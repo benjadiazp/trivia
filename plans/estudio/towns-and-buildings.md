@@ -704,3 +704,16 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
   (117,526): the rest found no room once turned.
 - `offGround()` 0 once `busy` is false in every tab. The slowest took between
   20 and 30 s to get there on the busy PC, on both builds.
+- Checked by the main session on the merged build (243047f), fresh tabs:
+  Jerusalén 30 E.C. three times and Rabá twice, `offGround()` 0/0/0 once not
+  busy, also after a year change to 1000 a.E.C. and back; a house and two
+  people tapped; no wrong slots, no stale polls; the temple step and Lázaro
+  open with nobody off the ground; Jericó's terraces and trees as before
+  (144 of 457 fields terraced, 11,889 trees). Rabá's tall bases are gone in
+  two live views. Not measured: arrival times.
+- `lastRebuild.restarts` at the temple step opened at once reads 10-11 on
+  the builds before and after this round (86fbddd, 243047f, final), on a
+  loaded PC: the count does not tell this round's code from load.
+- A far town dips while a page arrives (Betel's houses ~20 m under the drawn
+  ground for 6-12 s, then right): on the build before this round too. Its
+  row is in open-map-work.md.

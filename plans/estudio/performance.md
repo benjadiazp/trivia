@@ -782,3 +782,9 @@ next, on both builds.
   compute pipelines held back 20 s; 0 now). `slotsCheck().wrong.walk` counts it.
 - Not checked: Safari (an iPad's own page cache may not drop on a message;
   the `pagehide` part frees the card and the workers there), Firefox.
+- Checked by the main session (final main, one tab of the owner-free test
+  Chrome): a reload, a full page change and Back (the kept page came back and
+  rebuilt its map at the same year), and two trips through the home page by
+  links: 60 frames a second after each, one canvas, no errors; at home no
+  canvas and no `window.mapa`. The memory figures above are the agent's; the
+  main session did not measure them.

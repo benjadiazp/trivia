@@ -876,3 +876,17 @@ came once, 2.8 s after the cut: not explained); Getsemaní 68, 66, 80, 91 -> 118
 58, 69, 62; the temple 76, 70, 80, 84 -> 71, 70, 70, 63; Lázaro 117, 95, 92,
 70 -> 71, 66, 56, 73. What
 is left is in open-map-work.md.
+
+Checked by the main session after the merges (final main, loaded PC, the
+temple step opened at once on a fresh page, 1920 wide): the boy at 4.5-4.6 s,
+the teachers at 5.1-5.2, townsman 5.5, elder 5.7-5.8, María and the Temple at
+9.9-10.0, José at 10.3-10.4. On the builds before (same load): teachers at
+7.2 and 8.2 s. So the teachers' gain holds on a loaded PC, and the 3 s goal
+is not met: María and José still miss the first shot there. Names were on
+their people; no uncaught errors in six openings; `?memoria=baja` opened
+Lázaro clean. Left mid-step (the page changed 1.2-1.3 s after a step opened,
+with shaders still being made) by the home page, by a full page change and
+Back, and by reload: the map came back each time, nothing off the ground, no
+wrong slots or walks. With `?depurar` two console errors come as the device
+is freed (three's GPU timer: "Error resolving queries ... Buffer was
+unmapped"); none without it was looked for.
