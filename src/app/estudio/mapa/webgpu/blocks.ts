@@ -4,7 +4,7 @@
 // createBlockLayer: the symbolic towns) and by the houses' stand-ins past
 // the models' last level (webgpu/models.ts).
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, cameraPosition, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, instanceIndex, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, instanceIndex, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
 import { MASONRY_ATLAS, MASONRY_INDEX, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { METER } from "../units";
 import { withGi } from "./gi";
@@ -99,6 +99,9 @@ export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
   return c;
 });
 
+/** Trodden earth on a terrace, as on a yard's floor (townYards.ts). */
+const EARTH = "#a5845f";
+
 /** The symbolic towns: nothing of them nearer the camera than the first, all of them past the second (world units: 20 and 40 km). */
 const SYMBOLS_FROM = 2;
 const SYMBOLS_WHOLE = 4;
@@ -151,15 +154,27 @@ export function blockNodeMaterial(stone = false) {
   const q = p.div(METER * metersPerTile);
   const an: N = abs(n);
   const flat = an.y.greaterThan(0.5);
-  const at: N = select(flat, q.xz, select(an.x.greaterThan(an.z), q.zy, q.xy));
+  const face: N = select(flat, q.xz, select(an.x.greaterThan(an.z), q.zy, q.xy));
+  // Each height of tiles slid along by its own amount (the pictures tile
+  // sideways, and end in a joint above and below): the same dark stones stood
+  // one over the other every 2 m, and a tall base read as a printed pattern.
+  const at: N = select(flat, face, vec2(face.x.add(fract(sin(floor(face.y).mul(78.233).add(s.x.mul(9173))).mul(43758.5453))), face.y));
   const cellOf = (i: number) => vec2(i % cols, Math.floor(i / cols));
-  const cell = select(flat, cellOf(MASONRY_INDEX.earth), cellOf(MASONRY_INDEX.fieldstone));
+  // The Greek and Roman towns' pale stone is dressed (told by its colour, as
+  // masonry.ts does: light, and hardly yellow), a yard's wall in the river lands
+  // sun-dried brick (tan); the rest fieldstone.
+  const dressed = own.r.greaterThan(0.3).and(own.r.sub(own.b).div(own.r).lessThan(0.36));
+  const brick = own.r.sub(own.b).div(own.r).greaterThan(0.62);
+  const cell = select(flat, cellOf(MASONRY_INDEX.earth), select(dressed, cellOf(MASONRY_INDEX.ashlar), select(brick, cellOf(MASONRY_INDEX.mudbrick), cellOf(MASONRY_INDEX.fieldstone))));
   // (The gradients of the unwrapped position: no seam where the tile repeats.)
-  const tex: N = (map.sample(fract(at).mul(0.98).add(0.01).add(cell).mul(scale)) as N).grad(dFdx(at).mul(0.98).mul(scale), dFdy(at).mul(0.98).mul(scale));
+  const tex: N = (map.sample(fract(at).mul(0.98).add(0.01).add(cell).mul(scale)) as N).grad(dFdx(face).mul(0.98).mul(scale), dFdy(face).mul(0.98).mul(scale));
   // Rough stone, darker than the houses' dressed walls; darkest at its foot,
   // against the earth.
   // (Not a yard's floor, all of it at its slab's top.)
-  const shade = tex.r.mul(1.25).mul(select(flat, float(1), mix(0.7, 1, smoothstep(0, METER * 1.8, p.y))));
+  // (Its joints and hollows by the picture's occlusion: without it the
+  // courses washed out some metres away.)
+  const hollow = select(flat, float(1), tex.b.mul(tex.b));
+  const shade = tex.r.mul(1.35).mul(hollow).mul(select(flat, float(1), mix(0.7, 1, smoothstep(0, METER * 1.8, p.y))));
   // A house's lower storey, dug into the hill (townYards.ts, cities.ts
   // KIND.cellar): small windows under its ceiling, a few metres apart.
   // Under the steepest houses it is two or three storeys, each with its row
@@ -176,11 +191,14 @@ export function blockNodeMaterial(stone = false) {
   const pane = select(cellar.and(has), float(1).sub(smoothstep(px.negate().mul(0.5), px.mul(0.5), edge)).mul(smoothstep(METER * 0.2, METER * 0.8, px).oneMinus()), float(0));
   // A yard's store (KIND.yard, thicker than a wall): its door to the yard and
   // a roof of trodden earth.
-  const store = k.greaterThan(10.5).and(s.z.greaterThan(METER));
+  const store = abs(k.sub(11)).lessThan(0.5).and(s.z.greaterThan(METER));
+  // A terrace (KIND.terrace): trodden earth behind the top of its wall.
+  const soil = k.greaterThan(11.5).and(flat).and(p.z.lessThan(s.z.mul(0.5).sub(METER * 0.35)));
   const doorway = store.and(n.z.greaterThan(0.5)).and(abs(p.x).lessThan(METER * 0.5)).and(p.y.lessThan(s.y.sub(METER * 0.65)));
   const stoneShade = vec3(shade)
     .mul(select(k.greaterThan(9.5), float(1.18), float(1)))
     .mul(select(store.and(flat), vec3(0.86, 0.72, 0.58), vec3(1)))
+    .mul(select(soil, color(EARTH).div(own), vec3(1)))
     .mul(mix(1, 0.12, max(pane, select(doorway, smoothstep(METER * 0.2, METER * 0.8, px).oneMinus(), float(0)))));
   m.colorNode = vec4(mix(facade(own, p, n, s, k).div(own), stoneShade, step(7.5, k)), 1);
   return withGi(m);

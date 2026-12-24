@@ -15,8 +15,7 @@ import type { TownStone } from "./cityProfiles";
 // - Buildings (houses, walls, towers, great buildings) stand with their
 //   floor at the uphill side, sunk into it at most `BURY`, and a footing of
 //   stone the colour of the land's building stone fills down to the ground
-//   on the downhill side (Perspicacia «Casa»: houses on stone foundations;
-//   towns on slopes were built on terraces).
+//   on the downhill side (Perspicacia «Casa»: houses on stone foundations).
 // - A house on a steep slope is dug further into it (`sinkOf`), as far as its
 //   door allows, and what still stands out downhill is a lower storey of the
 //   house (`CELLAR`), not a pedestal.
@@ -33,9 +32,17 @@ export const BURY = 0.7;
 // A house may be dug this deep into a steep hill (m), and at most half its
 // own height: its back wall in the ground, the roof still over it.
 const DUG = 3;
+/**
+ * How far (m) a house's front wall and doorways may stand back from its
+ * box's edge, under eaves and arches (0.2-0.7 m in the models of 2026-12-24).
+ * On Rabá's slope of 0.8 the hill rises half a metre in between.
+ */
+export const SET_BACK = 0.8;
+/** One turned to face down the slope (townSlopes.ts) is dug in up to this share of its height: its door is on the open side, whatever the hill behind it. */
+export const DIG_SHARE = 0.62;
 /** Models whose own yard lies in the middle of the house (the open spots measured near the ground; `house-cla-m0`'s is paved with a pool, so none was measured). */
 const courts = new Map<string, boolean>([["house-cla-m0", true]]);
-const hasCourt = (id: string) => {
+export const hasCourt = (id: string) => {
   let yes = courts.get(id);
   if (yes === undefined) {
     const [w, , d] = MODELS[id]?.meters ?? [8, 4, 8];
@@ -193,6 +200,8 @@ export const footingColor = (model: string, land: TownStone | null = null) =>
  * bare stone's near black they read as slabs stood on end between the houses.
  */
 export const yardColor = (model: string, land: TownStone | null = null) => {
+  // (Egypt's and Mesopotamia's of sun-dried brick, as their houses: webgpu/blocks.ts.)
+  if (model.startsWith("house-egy") || model.startsWith("house-mes")) return "#bb9a6c";
   const c = footingColor(model, land);
   return c === LAND_FOOTING.basalt ? "#9c8468" : c;
 };
