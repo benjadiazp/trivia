@@ -511,6 +511,7 @@ export async function createMapScene(
     territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
     selectRoute: (id) => pickRoute(id),
+    standsAt: (x, y) => inspect.standsAt(x, y),
   });
   const { placePosition, markers, featureLabels, modernLabels, borderLabels, placeLabels } = names;
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of

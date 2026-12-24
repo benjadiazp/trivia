@@ -1032,6 +1032,19 @@ export function createInspect(ctx: InspectContext) {
       const b = chosen?.box();
       return b ? into.set(b.x, b.y + b.h / 2, b.z) : null;
     },
+    /**
+     * Whether a tag, a person or a building near enough to be named is right
+     * at a point of the screen: a finger's tap there is for it, not for the
+     * place whose dot is close by (sceneLabels.ts). From further away a
+     * building is a few pixels that nobody aimed at.
+     */
+    standsAt(clientX: number, clientY: number) {
+      if (hidden || today) return false;
+      const target = pickAt(clientX, clientY);
+      if (!target) return false;
+      const b = target.box();
+      return camera.position.distanceTo(anchor.set(b.x, b.y, b.z)) <= target.range;
+    },
     /** What is at a point of the screen, without choosing it (the context menu). */
     peekAt: (clientX: number, clientY: number) => (hidden || today ? null : peekAt(clientX, clientY)),
     /** Chooses what is at a point of the screen, as a tap would (the context menu's «¿Qué es esto?»). */

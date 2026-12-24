@@ -36,6 +36,8 @@ export type SceneLabelsDeps = {
   isWater: (x: number, z: number) => boolean;
   /** A journey's name on its line was tapped. */
   selectRoute: (id: string) => void;
+  /** Whether a person, a tag or a building stands right at a point of the page (inspect.ts): it comes before a place's dot a finger only came near to. */
+  standsAt: (clientX: number, clientY: number) => boolean;
 };
 
 /** A journey's line on the map, for its name: the segments' ends (x, y, z twice each), as they stand now. */
@@ -300,6 +302,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   /** Kept this far from the other journeys' lines if it can (pixels), to say which one it names. */
   const ROUTE_APART = 90;
   const RANK: Record<string, number> = { selected: 4, active: 3, past: 1, idle: 0, hidden: -1 };
+  /** How wide a place's dot and name are for a finger (CSS pixels), as the buttons are. */
+  const FINGER = 44;
   const projected = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const grid = createScreenGrid();
@@ -861,6 +865,34 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     for (const hit of hits) if (x >= hit.x0 && x <= hit.x1 && y >= hit.y0 && y <= hit.y1 && (!best || (best.kind !== "place" && hit.kind === "place"))) best = hit;
     return best;
   };
+  /**
+   * What a finger's tap chooses: a name or dot right under it, or the nearest
+   * place whose dot or name is within reach. A dot is 14 px wide, and nothing
+   * opened 8 px off it. Where places crowd together their reaches overlap and
+   * the nearest wins.
+   */
+  const touchAt = (cx: number, cy: number): Hit | null => {
+    const exact = hitAt(cx, cy);
+    if (exact && exact.kind !== "place") return exact;
+    const r = canvas.getBoundingClientRect();
+    const x = cx - r.left;
+    const y = cy - r.top;
+    let best: Hit | null = null;
+    let bestD = Infinity;
+    let bestMiddle = Infinity;
+    for (const hit of hits) {
+      if (hit.kind !== "place") continue;
+      const d = Math.hypot(Math.max(hit.x0 - x, 0, x - hit.x1), Math.max(hit.y0 - y, 0, y - hit.y1));
+      if (d > Math.max(0, FINGER / 2 - Math.min(hit.x1 - hit.x0, hit.y1 - hit.y0) / 2)) continue;
+      // Inside two of them (dots a few pixels apart): the nearer middle.
+      const middle = Math.hypot(x - (hit.x0 + hit.x1) / 2, y - (hit.y0 + hit.y1) / 2);
+      if (d > bestD || (d === bestD && middle >= bestMiddle)) continue;
+      best = hit;
+      bestD = d;
+      bestMiddle = middle;
+    }
+    return best && bestD > 0 && deps.standsAt(cx, cy) ? null : best;
+  };
   let overName = false;
   // When a name took the last tap: inspect.ts leaves it alone (the event goes
   // on, so the controls see the button go up too).
@@ -895,7 +927,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const long = performance.now() - downAt.t > 600;
     downAt = null;
     if (moved > 6 || long) return;
-    const hit = hitAt(e.clientX, e.clientY);
+    const hit = e.pointerType === "touch" ? touchAt(e.clientX, e.clientY) : hitAt(e.clientX, e.clientY);
     if (!hit) return;
     nameTap = e;
     if (hit.kind === "place") deps.pick(hit.id);
@@ -990,6 +1022,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         lands: on([...modernLabels, ...borderLabels]),
         routes: routeNames.filter((r) => r.shown).map((r) => r.name),
         bareDots: bareDots.length / 2,
+        // Where a tap opens what, in the canvas's pixels.
+        hits: hits.map(({ kind, id, x0, y0, x1, y1 }) => ({ kind, id, x0, y0, x1, y1 })),
         atlas: labels.stats(),
       };
     },
