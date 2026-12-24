@@ -456,9 +456,12 @@ busy, so nothing was timed.
   of two thinnings. (From the code and by elimination: `crowd` itself was not
   recorded.)
 - **The fix.** `vegetation.ts` keeps, for each plant, the last thinning it
-  stands through, and takes the least one that fits the budget. After it: 6 of
-  6 tabs at rest with the same 11,854 copies (the 5 of main that rested had
-  9,664 to 12,471), and 4 of 4 later at 11.4-13.2 s; on the phone proxy all.
+  stands through, and takes the least one that fits the budget. After it: on
+  the code as merged with main 859fd57, 6 of 6 fresh desktop tabs at rest by
+  15 s, all with the same 11,857 copies and no list pushed in the last 10 of
+  50 s (the 5 of main that rested had 9,664 to 12,471). Main did not rest at
+  the Carmelo either in one of its runs; this does. A slow pan there and at
+  the Lebanon moves the thinning a step at a time, not to and fro.
 - **Cost.** Planting again after a change of the fields, ms in all: the first
   way of doing it looked at every place of the full woods and took 1.7-2.6
   times as long on the phone proxy (Jericó 156 to 397, the Lebanon 405 to
@@ -474,7 +477,7 @@ busy, so nothing was timed.
   the ultra tiles and 2 with the fine ones: at most 3.6 % of a town's fields
   (Mahanaim), 1.6 % (Migdol), about 1 % or less in the rest.
 - Not seen: Belén, Nazaret, Hebrón, Siquem, Betel and Samaria, a fresh page
-  each, have 1-4 % steep and not terraced, about as many terraced and not
+  each, have 1-2.4 % steep and not terraced (Betel 3.9 %, 11 of 282), about as many terraced and not
   steep, the same at 20 and 40 s and after the tiles are worked out again: the
   layout reads the slope at another point than the check. In Hebrón's and
   Mahanaim's own strips (7 and 18 fields) none was wrong at 25 or 55 s.

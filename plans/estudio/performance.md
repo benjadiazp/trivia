@@ -688,9 +688,9 @@ milliseconds are not (Jerusalén draws the same and reads 1.6 ms less).
 ### Work nobody sees (2026-12-24, wave 9)
 
 GTX 1080 Ti, other agents' benches in turns; before and after on main a2f4b17
-unless said.
+unless said, and once more on 859fd57 with the same result.
 
-- **"After towns" on the phone proxy** (4x slower CPU): 14-27 ms steps, nine of
+- **"After towns" on the phone proxy** (4x slower CPU): 14-27 ms steps, ten of
   them in two rounds of four changes of year; none over 8 ms after, in two
   rounds. Looking through every town's houses for what stands in the fields
   (`countrysideOf`) was the largest part, gathering the parcels the rest: both
