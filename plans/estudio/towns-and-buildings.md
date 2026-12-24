@@ -652,3 +652,55 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
   at 3.7-4.0 s (she has a copy at 3.9 s but is first drawn at 9.8-10.1 s, as
   the Temple is, in two openings) and the teachers' 5.6-6.1 s (6.7-7.0 s
   here), nor anything on the phone proxy.
+
+### Towns and buildings, eleventh round: houses that belong to their hill (2026-12-24)
+
+- **Cause of the pedestals:** houses were laid square to streets that run
+  aslant over the slope. Rabá's had 4 m of fall under half of them, 7.6 m
+  under a tenth; bases 2.4 m (half) to 10.3 m, cut to a wedge.
+- **Houses turned to the slope** (`townSlopes.ts`, new): one with over 2.6 m
+  of fall on a slope over 0.2 faces down it, its back dug in (at most 0.62 of
+  its height). One too deep for the hill gives way to another kind of its land,
+  or is made shallower; clashes are moved apart by 3.2 m at most. No seeded
+  draw is used, so the rest of a town's plan stays. Bases now, m at 50 / 90 /
+  100 % of the houses, before / after: Rabá 2.4 / 5.5 / 10.3 to 0.6 / 1.4 /
+  3.9, Jerusalén 0.9 / 2.9 / 6.5 to 0.6 / 1.2 / 2.1 (fine ground, browser).
+  2,340 to 2,296 houses at Rabá, 3,468 to 3,458 at Jerusalén.
+- **Terraces before the doors** (`bankSteps`, rewritten; `KIND.terrace`):
+  earth level with the floor behind a low wall, steps at one end, and a lane
+  on along the slope to the next house, terrace or street.
+- **The floor is read at the front wall, not at the box's edge** (`SET_BACK`):
+  a model's front stands back 0.2-0.7 m under its eaves, and on Rabá's 0.8
+  slope the hill rose half a metre in between, over the doors and between a
+  house and its terrace. Two guesses (the front's middle; the box's edge) did
+  not mend it: the houses' own numbers did (drawn and sampled ground agree to
+  1 cm there).
+- **Stone** (`webgpu/blocks.ts`): courses of ashlar on pale stone, mud brick
+  on tan, field stone otherwise; rows slid so the picture does not repeat.
+  Galilee's bases and Babilonia's yard walls in their houses' own material.
+- **Towers** keep the ground at their own middle (`cityWalls.ts`), so a wall
+  stood again no longer moves them; `offGround()` lost its 2 m allowance for
+  walls and still reads 0.
+- **Source:** Perspicacia «Casa» and «Ciudad» (read this day) do not say
+  hill towns stood on terraces; comments that said so are corrected. «Casa»
+  tells of foundations on the rock or as deep as the stone wall over them.
+- **Fresh viewers**, pictures only. First: terraces "detached from their
+  houses", house bottoms "cut raggedly by the ground" (mended after). Second:
+  Rabá "partly, closer to no" (one house everywhere, separate stone boxes, steps
+  that end in dirt, streets "like flat stickers"), Jerusalén "partly, closer to
+  yes" ("too empty", no real streets). Left as rows in open-map-work.md.
+  Pictures: bench/results/towns11 (before-*, a5-*).
+- **Arrival, before / after**, fresh tabs in turns, first houses (median, s):
+  Jerusalén 3.87 / 3.36 (five each, quiet PC, a build before `SET_BACK`) and
+  4.82 / 4.84 (five each, `SET_BACK` in, GPU busy with other work); Rabá 4.07 /
+  3.80 (three each). The last change of blocks: Jerusalén 11.3 / 10.4 s, then
+  18.6 / 22.6 s in the busy run (later in four of five pairs: not known whether
+  it is the code or the load); Rabá 15.2 / 14.6 s. Worked out in Node, the
+  worker's build is 0.1-0.2 s longer at Rabá, Jerusalén's within the noise.
+- **Walking:** a terrace before a house blocks the walk (`surfaceAt` does not
+  know its top, so a walker went into its earth); read in code, not walked.
+- `check:casas`, all four years: 0 overlaps, 0 in a street, nobody in a house.
+  At 30 E.C. 16,484 grown houses (16,533 before) and 116,160 on grids
+  (117,526): the rest found no room once turned.
+- `offGround()` 0 once `busy` is false in every tab. The slowest took between
+  20 and 30 s to get there on the busy PC, on both builds.
