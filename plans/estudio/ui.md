@@ -296,4 +296,6 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   2 with the page frozen for 9 s, 2 of 2 at 9 frames a second.
   Tried on Pablo's second journey only (steps 2 and 6), though every step
   with travellers ends this way. Watched later the same day on Abrahán's step 2
-  and six steps of Pablo's first journey, played: it lands by them, no jump.
+  (not played, a regional view) and six steps of Pablo's first journey, played, a
+  picture a second: it lands by them, no jump seen. The PC was idle, so the
+  catch-up itself was not put to work there.

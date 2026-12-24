@@ -654,4 +654,4 @@ Only looked at, nothing changed; the faults are rows in `open-map-work.md`.
   1 try. The storm plays and calms, but the card hides the boat at the end.
 - **The territories' fade** (30 E.C., "Territorios" on, flown from 4 km to 130 m
   over Israel and back, a picture a second, 1 try): colour and border lines thin
-  out together from about 2.4 km and are gone between 700 and 500 m. No pop.
+  out together from about 2.4 km and are gone between 700 and 500 m. The same on the way up. No pop.
