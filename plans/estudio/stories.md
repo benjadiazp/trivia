@@ -645,3 +645,13 @@ colours now go with the camera's height over the ground: none under 500 m,
 whole from 2.5 km (`territories.ts` `setEyeHeight`), except on the territory
 picked or under the pointer. So "Territorios" shows no colours from street
 level. `?depurar`'s `groundView(5)` draws the ground without them.
+
+## Looked at, playing and at phone size (2026-12-23)
+
+Only looked at, nothing changed; the faults are rows in `open-map-work.md`.
+- **The lake at phone size** (402×874 at 3×, `?memoria=baja`): Capernaúm's first
+  houses come at 10 s and all by 15-20 s, the lake is drawn and its waves move.
+  1 try. The storm plays and calms, but the card hides the boat at the end.
+- **The territories' fade** (30 E.C., "Territorios" on, flown from 4 km to 130 m
+  over Israel and back, a picture a second, 1 try): colour and border lines thin
+  out together from about 2.4 km and are gone between 700 and 500 m. No pop.

@@ -295,4 +295,5 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   fell behind. After: tags in 4 of 4 fresh openings (two of them slow), 2 of
   2 with the page frozen for 9 s, 2 of 2 at 9 frames a second.
   Tried on Pablo's second journey only (steps 2 and 6), though every step
-  with travellers ends this way.
+  with travellers ends this way. Watched later the same day on Abrahán's step 2
+  and six steps of Pablo's first journey, played: it lands by them, no jump.

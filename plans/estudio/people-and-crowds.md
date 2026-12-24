@@ -270,3 +270,13 @@ What the looks rest on (all in our own words):
   2.12, 2.34, 2.01 without; `models` 0.56, 0.57, 0.56 and 0.54, 0.65, 0.53.
   No reading over 2.12 with them (3.04 without): the 10-15 ms seen after the
   merge did not come back, so nothing was changed.
+
+## Walkers and the yards' walls, watched (2026-12-23)
+
+30 E.C., 51 s in each town, every person's place read ten times a second and
+compared with the yards' wall blocks. Jerusalén: 600 people, 42.8 km walked,
+8,578 lengths of wall; one soldier was inside a wall for a single reading (the
+places are carried on between read-backs, so this can be the reading), nobody
+stood stuck. Capernaúm: 95 people (60 moved), 3.7 km, 105 lengths; nobody inside
+a wall, nobody stuck. Pictures from two streets of Jerusalén and one of
+Capernaúm show the same; the streets are nearly empty most of the time.
