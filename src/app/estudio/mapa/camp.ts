@@ -28,6 +28,7 @@ import * as THREE from "three";
 import { METER } from "./units";
 import type { ModelInstance } from "./models";
 import type { Vfx } from "./vfx";
+import { TABLEAUX } from "./tableau";
 import { createCrowd, type Poi } from "./crowd";
 import { dressOf } from "./cityProfiles";
 import { sunAt } from "./sky";
@@ -639,12 +640,15 @@ export function createCamp(o: CampOptions) {
     return a >= 0 && b >= 0 && a < q.w && b < q.h && q.bits[b * q.w + a] === 1;
   };
 
+  // None by a scene set out in the camp: at Meribá one burned behind a man's head.
+  const scenes = Object.values(TABLEAUX).map((t) => o.project(...t.at));
   const lightFires = (x: number, z: number) => {
     const l = layout!;
     stopFires();
     fireAt = { x, z };
     for (const { t } of nearestTents(x, z, 260).filter(({ t }) => t % 3 === 0).slice(0, 22)) {
       const [fx, fz] = world(l.e[t] + Math.sin(l.yaw[t]) * 5, l.s[t] + Math.cos(l.yaw[t]) * 5);
+      if (scenes.some((c) => Math.hypot(c[0] - fx, c[1] - fz) < 45 * METER)) continue;
       const at = new THREE.Vector3(fx, o.groundAt(fx, fz) + 0.3 * METER, fz);
       fires.push(o.vfx.source("fire", at, 6, 0.4, 0.55), o.vfx.source("smoke", at, 1.2, 0.4, 1.2));
     }

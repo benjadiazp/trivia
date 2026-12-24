@@ -406,7 +406,8 @@ export function createTales(g: TaleContext) {
       const fall = smooth(11, 12.2, t);
       // He stands among them on the deck, is brought to the rail and thrown.
       const rail = smooth(9.4, 10.8, t);
-      const side = mix(0.6, RAIL, rail) * unit + fall * 7.5 * unit;
+      // Not far from the side: on a phone he left the narrow picture as he fell.
+      const side = mix(0.6, RAIL, rail) * unit + fall * 5 * unit;
       const jo = list[n++];
       // Thrown, not walking: the ship and the fall move him.
       jo.ride = true;
