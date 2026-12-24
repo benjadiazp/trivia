@@ -193,14 +193,15 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const house = terraces && id.startsWith("house-");
         let floor = id === "city-gate" ? ground(x, z) : Math.max(f.mean, f.max - (big ? 1.5 : BURY) * METER);
         if (house && dig != null) {
-          // Its floor level with the ground before it, the highest along its
-          // front (by the middle alone, a hill that rises to one side came up
-          // over the door), or as low as it may be dug.
-          const lz = hd + 0.4 * METER;
+          // Its floor over the highest ground along its front wall (by the
+          // middle alone, a hill that rises to one side came up over the door
+          // and over the near edge of its terrace, which then read as a loose
+          // wall), or as low as it may be dug.
+          const lz = hd;
           const c = Math.cos(yaw);
           const s = Math.sin(yaw);
           let before = -Infinity;
-          for (const lx of [-hw, 0, hw]) before = Math.max(before, ground(x + lx * c + lz * s, z - lx * s + lz * c));
+          for (const lx of [-hw, -hw / 2, 0, hw / 2, hw]) before = Math.max(before, ground(x + lx * c + lz * s, z - lx * s + lz * c));
           floor = Math.max(before + 0.15 * METER, f.max - dig * METER);
         } else if (house) {
           // Dug into a steep hill, but its door no deeper than it always was:
