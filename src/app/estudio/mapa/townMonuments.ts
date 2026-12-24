@@ -75,8 +75,11 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
   };
   const placedMonuments = new WeakMap<Instance, Placed>();
   const placedRock = new WeakMap<Instance, Placed>();
-  /** `origin`: what the merged geometry is measured from (attachMonuments). */
+  /** `origin`: what the merged geometry is measured from (bringMonuments). */
   function* monumentSteps(list: Instance[], origin: { x: number; z: number }, pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
+    // A mesh of nothing until the first great building comes: its pipelines
+    // are made ahead (sceneWarm.ts hides a new mesh while they are).
+    if (!monumentMesh) bringMonuments(null, origin)();
     const parts: Placed[] = [];
     const middles: Instance[] = [];
     const m = new THREE.Matrix4();
@@ -151,26 +154,48 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     geometry.setAttribute("aFoot", new THREE.BufferAttribute(foot, 1));
     return geometry;
   }
-  const attachMonuments = (geometry: THREE.BufferGeometry | null, origin: { x: number; z: number }) => {
-    const before = !!monumentMesh;
-    if (monumentMesh) {
-      group.remove(monumentMesh);
-      monumentMesh.geometry.dispose();
-      monumentMesh = null;
-    }
-    if (!geometry) return;
-    monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
-    monumentMesh.position.set(origin.x, 0, origin.z);
-    monumentMesh.userData.warmed = before; // sceneWarm.ts
-    monumentMesh.receiveShadow = !!shadows;
-    if (shadows) castInPieces(monumentMesh, true);
-    group.add(monumentMesh);
+  /** One triangle with no size. */
+  const nothing = () => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, size] of [["position", 3], ["color", 3], ["normal", 3], ["aAO", 1], ["aFoot", 1]] as const) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size));
+    return g;
+  };
+  let coming: THREE.Mesh | null = null;
+  const letGo = (mesh: THREE.Mesh | null) => {
+    if (!mesh) return;
+    group.remove(mesh);
+    mesh.geometry.dispose();
+  };
+  /**
+   * The next merged mesh, in the scene but drawing nothing, so that its
+   * buffers reach the GPU before the swap and not in its frame. The function
+   * returned puts it in the place of the one shown.
+   */
+  const bringMonuments = (made: THREE.BufferGeometry | null, origin: { x: number; z: number }) => {
+    // (One brought before and never shown.)
+    letGo(coming);
+    const mesh = (coming = new THREE.Mesh(made ?? nothing(), monumentMaterial));
+    mesh.position.set(origin.x, 0, origin.z);
+    mesh.userData.warmed = !!monumentMesh; // sceneWarm.ts
+    mesh.receiveShadow = !!shadows;
+    if (shadows && made) castInPieces(mesh, true);
+    mesh.count = 0;
+    for (const twin of mesh.children) twin.visible = false;
+    group.add(mesh);
+    return () => {
+      if (coming !== mesh) return;
+      coming = null;
+      letGo(monumentMesh);
+      monumentMesh = mesh;
+      mesh.count = 1;
+      for (const twin of mesh.children) twin.visible = true;
+    };
   };
   return {
     /** Each great building's geometry in metres, by monumentKey (the worker sends those it made). */
     monumentCache,
     monumentSteps,
-    attachMonuments,
+    bringMonuments,
     /** The merged mesh shown now. */
     mesh: () => monumentMesh,
   };

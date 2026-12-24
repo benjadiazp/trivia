@@ -50,6 +50,8 @@ const LINE = 1.2;
 const NEAR_WIDTH = 2048;
 /** A road's half width on the ground, in metres, by kind. */
 const HALF_M = { paved: 3.5, dirt: 3, track: 1.6, path: 2.1 };
+/** How far round a house's middle the ground is trodden bare (world units: 17 m, so that those of a row and of the next one meet). */
+const HOUSE_GROUND = 17 * 0.0001;
 
 export const roadUniforms = {
   roadMask: { value: null as THREE.Texture | null },
@@ -81,7 +83,7 @@ export type RoadPainter = {
 /** The hamlets' paths and trodden ground (x, z, radius) in the country round the view (countryside.ts); the key changes with them. */
 export type Trodden = { key: string; lines: [number, number][][]; patches: [number, number, number][] };
 type Line = { points: [number, number][]; width: number };
-export type PaintTown = RoadTown & { streets: Line[]; exits: Line[]; paved: boolean; /** Its market square: x, z, radius. */ plaza?: [number, number, number] };
+export type PaintTown = RoadTown & { /** Its houses' middles. */ houses: [number, number][]; streets: Line[]; exits: Line[]; paved: boolean; /** Its market square: x, z, radius. */ plaza?: [number, number, number] };
 
 export function createRoads(
   project: (lat: number, lon: number) => [number, number],
@@ -131,36 +133,53 @@ export function createRoads(
     maskScene.add(maskMesh);
   }
   const clearColor = new THREE.Color();
-  /** The buffers a mask's quads are gathered into. */
-  type Quads = { pos: number[]; seg: number[]; info: number[]; clip: number[]; idx: number[] };
-  const newQuads = (): Quads => ({ pos: [], seg: [], info: [], clip: [], idx: [] });
+  /** The buffers a mask's quads are gathered into, with room for `room` of them, `n` in (a great town has some 25,000: plain arrays took too long in the frame of a year change). */
+  type Quads = { n: number; room: number; pos: Float32Array; seg: Float32Array; info: Float32Array; clip: Float32Array };
+  const newQuads = (room = 1024): Quads => ({ n: 0, room, pos: new Float32Array(room * 12), seg: new Float32Array(room * 16), info: new Float32Array(room * 16), clip: new Float32Array(room * 16) });
+  const roomier = (q: Quads) => {
+    const more = newQuads(q.room * 2);
+    for (const k of ["pos", "seg", "info", "clip"] as const) more[k].set(q[k]);
+    Object.assign(q, more, { n: q.n });
+  };
   /** One stretch of road as a quad grown by the soft edge on every side (round ends), in some mask's texels. */
   const pushQuad = (q: Quads, ax: number, ay: number, bx: number, by: number, half: number, kind: number, rect: THREE.Vector4, seed = 0) => {
     const reach = half + 1;
     const len = Math.hypot(bx - ax, by - ay) || 1;
     const ux = ((bx - ax) / len) * reach;
     const uy = ((by - ay) / len) * reach;
-    const base = q.pos.length / 3;
-    for (const [x, y] of [
-      [ax - ux - uy, ay - uy + ux],
-      [ax - ux + uy, ay - uy - ux],
-      [bx + ux + uy, by + uy - ux],
-      [bx + ux - uy, by + uy + ux],
-    ]) {
-      q.pos.push(x, y, 0);
-      q.seg.push(ax, ay, bx, by);
-      q.info.push(half, kind, seed, 0);
-      q.clip.push(rect.x, rect.y, rect.x + rect.z, rect.y + rect.w);
+    if (q.n === q.room) roomier(q);
+    const { pos, seg, info, clip } = q;
+    for (let k = 0; k < 4; k++) {
+      // Its corners: before a on one side and the other, past b on the other and the first.
+      const end = k < 2 ? -1 : 1;
+      const side = k === 0 || k === 3 ? 1 : -1;
+      const p = (q.n * 4 + k) * 3;
+      pos[p] = (k < 2 ? ax : bx) + end * ux - side * uy;
+      pos[p + 1] = (k < 2 ? ay : by) + end * uy + side * ux;
+      const o = (q.n * 4 + k) * 4;
+      seg[o] = ax;
+      seg[o + 1] = ay;
+      seg[o + 2] = bx;
+      seg[o + 3] = by;
+      info[o] = half;
+      info[o + 1] = kind;
+      info[o + 2] = seed;
+      clip[o] = rect.x;
+      clip[o + 1] = rect.y;
+      clip[o + 2] = rect.x + rect.z;
+      clip[o + 3] = rect.y + rect.w;
     }
-    q.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    q.n++;
   };
   const quadGeometry = (q: Quads) => {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(q.pos, 3));
-    geometry.setAttribute("aSeg", new THREE.Float32BufferAttribute(q.seg, 4));
-    geometry.setAttribute("aInfo", new THREE.Float32BufferAttribute(q.info, 4));
-    geometry.setAttribute("aClip", new THREE.Float32BufferAttribute(q.clip, 4));
-    geometry.setIndex(q.idx);
+    geometry.setAttribute("position", new THREE.BufferAttribute(q.pos.subarray(0, q.n * 12), 3));
+    geometry.setAttribute("aSeg", new THREE.BufferAttribute(q.seg.subarray(0, q.n * 16), 4));
+    geometry.setAttribute("aInfo", new THREE.BufferAttribute(q.info.subarray(0, q.n * 16), 4));
+    geometry.setAttribute("aClip", new THREE.BufferAttribute(q.clip.subarray(0, q.n * 16), 4));
+    const idx = new Uint32Array(q.n * 6);
+    for (let k = 0; k < q.n; k++) for (let i = 0; i < 6; i++) idx[k * 6 + i] = k * 4 + (i < 3 ? i : i === 3 ? 0 : i - 2);
+    geometry.setIndex(new THREE.BufferAttribute(idx, 1));
     return geometry;
   };
   const renderMask = (into: THREE.RenderTarget) => {
@@ -270,6 +289,12 @@ export function createRoads(
     // (kind 5: a ragged patch, no way with a middle and edges).
     for (const line of trodden.lines) lay(line, 2, Math.max(0.8, (HALF_M.path * METER) / texel));
     for (const [x, z, r] of trodden.patches) lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, r / texel), (Math.abs(x + z) * 977) % 6.28);
+    // The ground between a town's houses, trodden bare as a hamlet's is:
+    // without it the strips between the rows were the fields' red earth, and
+    // read as empty lots. Half as strong as a street, so these stay a shade apart.
+    if (texel < 12 * METER)
+      for (const t of towns)
+        for (const [x, z] of t.houses) lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, HOUSE_GROUND / texel), (Math.abs(x * 7 + z) * 97700) % 6.28);
     // The towns' streets (kind 3, or 4 paved: the blue channel) and the
     // roads out of their gates (dirt). From farther than this the shader
     // has faded the streets out (webgpu/ground.ts `lanes`).
