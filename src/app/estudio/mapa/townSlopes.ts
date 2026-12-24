@@ -126,7 +126,7 @@ export function* fitToSlopeSteps(o: {
     let by = 0;
     let x = 0;
     let z = 0;
-    streetGrid.near(f.b.x, f.b.z, f.r + 5 * METER + before, (st, i) => {
+    streetGrid.near(f.b.x, f.b.z, f.r + 9 * METER + before, (st, i) => {
       const { points, width } = o.streets[st];
       const p = points[i];
       const q = points[i + 1] ?? p;
