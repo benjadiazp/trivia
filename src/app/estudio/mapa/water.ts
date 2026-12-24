@@ -151,6 +151,8 @@ export const drawnSea = {
   peak: 1,
   /** The drawn water's height over its level (metres) at a world x/z now; null before its first frame. */
   heightAt: null as ((x: number, z: number) => number) | null,
+  /** The world height the still Mar de Galilea is drawn at; NaN before its first frame. */
+  galilea: NaN,
   /** Where the eye is (world x/z). */
   eye: { x: 0, z: 0 },
 };
