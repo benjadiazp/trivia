@@ -1383,7 +1383,7 @@
       ]
     },
     "puteoli": {
-      "at": [40.82624, 14.13052], "facing": 320, "bare": 9, "looks": [[0, 0, 4], [1, 2, 4], [4, 8, 0]],
+      "at": [40.82624, 14.13052], "facing": 320, "bare": 9, "looks": [[0, 0, 9], [1, 2, 9], [9, 12, 0]],
       "cast": [
         {"model": "pablo", "x": 0.35, "z": 1.5, "face": 193, "clip": "sit"},
         {"model": "lucas", "x": -0.95, "z": 1.3, "face": 135, "clip": "sit"},
@@ -1394,12 +1394,10 @@
         {"model": "+seat", "x": -1.13, "z": -1.2, "face": 40},
         {"model": "+seat", "x": 1.55, "z": 0.22, "face": 265},
         {"model": "+seat", "x": -1.6, "z": 0.12, "face": 80},
-        {"model": "+seat", "x": 1.5, "z": -1.08, "face": 310},
         {"model": "roman-citizen", "x": 1.35, "z": 0.2, "face": 265, "clip": "sit"},
         {"model": "greek-man", "x": -1.4, "z": 0.15, "face": 80, "clip": "sit"},
         {"model": "roman-woman", "x": 2.3, "z": 1.7, "face": 240, "clip": "idle"},
         {"model": "townswoman", "x": 0.1, "z": 2.4, "face": 185, "clip": "idle"},
-        {"model": "israelite-man", "x": 1.35, "z": -0.95, "face": 310, "clip": "sit"},
         {"model": "centurion", "x": -4.6, "z": -1.6, "face": 70, "clip": "idle"},
         {"model": "soldier-rome", "x": -5.2, "z": -0.4, "face": 80, "clip": "idle"},
         {"model": "house-cla-m1", "x": 3, "z": 11, "face": 180},
