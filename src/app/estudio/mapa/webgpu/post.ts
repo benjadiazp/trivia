@@ -54,6 +54,7 @@ import { currentWeather, weatherUniforms } from "../weather";
 import { lifeTime } from "../life";
 import type { Graphics } from "../graphics";
 import type { N } from "./common";
+import { whenAsked } from "./asyncPipelines";
 
 /** The settings this file reads (graphics.ts). */
 export type PostSettings = Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer" | "renderScale"> & { ao: number };
@@ -792,13 +793,18 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
      * map is idle. `hold` false lets the frames go on (what is compiled stays
      * hidden meanwhile, the caller's part): each frame then starts from the
      * renderer's own target and outputs (render), and `compiling` is set.
+     * `written`: called once all its shaders are written and only the driver's
+     * work is left (the meshes of `target`, each drawn once): another warm may
+     * start then, not before (three keeps one state for the compile under way).
      */
-    async warm(target: THREE.Object3D = scene, reveal?: () => () => void, hold = true, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene?: THREE.Scene } | null) {
+    async warm(target: THREE.Object3D = scene, reveal?: () => () => void, hold = true, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene?: THREE.Scene } | null, written?: () => void) {
       if (!built) built = build();
       const r = renderer as unknown as { _initialized: boolean; init(): Promise<unknown> };
       if (!r._initialized) await r.init();
       const onlyAO = !(settings.bloom || settings.aa !== "off" || settings.grade || settings.cineFx || settings.rays || settings.shimmer);
       const direct = !built.any || (onlyAO && !aoOn);
+      // (Another warm may be between two of its steps, its own outputs still set.)
+      restoreTargets();
       const currentTarget = renderer.getRenderTarget();
       const currentMRT = renderer.getMRT();
       let pending: Promise<unknown> = Promise.resolve();
@@ -845,6 +851,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
           renderer.setRenderTarget(scenePass.renderTarget);
           renderer.setMRT(scenePass.getMRT());
         }
+        if (written) whenAsked(renderer, target, written);
         const eye = into?.camera ?? camera;
         // `into.scene`: compiled with that scene's lights and environment
         // (a card bake's own), which are part of the pipelines' keys.
@@ -896,8 +903,9 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         if (stall) (stall as (typeof warmStalls)[number]).took = Math.round(performance.now() - started);
         // three put the pass's outputs back after each step it compiled:
         // undone here too when frames went on (what runs next, a bake or the
-        // road mask in a budgeted step, would draw to them).
-        if (held || goingOn) {
+        // road mask in a budgeted step, would draw to them). Not under another
+        // warm still writing its shaders: the last one does it.
+        if (held || (goingOn && unheldCount === 1)) {
           renderer.setRenderTarget(currentTarget);
           renderer.setMRT(currentMRT);
         }

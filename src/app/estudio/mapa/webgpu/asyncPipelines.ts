@@ -99,3 +99,48 @@ export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?
     return left === was;
   };
 }
+
+const asked = new WeakMap<object, WeakMap<object, () => void>>();
+/**
+ * Runs `then` once the pipelines of all the meshes in `target` have been asked
+ * for by the compile (compileAsync) that starts now: from there on it only
+ * waits for the driver. A frame later, so that one compile's shaders written
+ * after another's don't fall in the same frame.
+ */
+export function whenAsked(renderer: THREE.WebGPURenderer, target: THREE.Object3D, then: () => void) {
+  const pipelines = (renderer as unknown as { _pipelines?: Pipelines })._pipelines;
+  if (!pipelines?.getForRender) return;
+  let watched = asked.get(pipelines);
+  if (!watched) {
+    asked.set(pipelines, (watched = new WeakMap()));
+    const own = pipelines.getForRender;
+    const known = watched;
+    pipelines.getForRender = function (this: Pipelines, ro: unknown, promises: Promise<unknown>[] | null) {
+      const pipeline = own.call(this, ro, promises);
+      const object = (ro as { object: object }).object;
+      const told = known.get(object);
+      if (told) {
+        known.delete(object);
+        told();
+      }
+      return pipeline;
+    };
+  }
+  let left = 0;
+  const told = () => {
+    if (--left) return;
+    let done = false;
+    const go = () => {
+      if (!done) then();
+      done = true;
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    // (No frames come while the page is hidden.)
+    setTimeout(go, 100);
+  };
+  target.traverseVisible((o) => {
+    if (!(o as THREE.Mesh).isMesh) return;
+    left++;
+    watched.set(o, told);
+  });
+}
