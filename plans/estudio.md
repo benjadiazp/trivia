@@ -44,13 +44,13 @@ short: details go in the topic files.
 | 26 | Placement on terrain | done | [bug reports](estudio/bug-reports-and-reviews.md) |
 | 27 | Streets and gates | done | |
 | 28 | GPU breakdown | done | |
-| 29 | The countryside at work | first version; next: work clips (Meshy), smiths, tanners, quarries, farmsteads, kiln smoke | [countryside](estudio/countryside-and-plants.md) |
+| 29 | The countryside at work | first version (the hamlets' ovens smoke, 2026-12-23); next: work clips (Meshy), smiths, tanners, quarries, farmsteads | [countryside](estudio/countryside-and-plants.md) |
 | 30 | WebGPU | done (WebGPU only); next: per-draw CPU (terrain batches) | [WebGPU](estudio/rendering-webgpu.md) |
 | 31 | Sky per hour | done | [light](estudio/rendering-light.md) |
 | 32 | Realistic water | done (waves run with the wind, wakes with raised waves and foam, 2026-12-23); next: spray in storms, the wake's V seen from afar | [water](estudio/water.md) |
 | 33 | Gabaón story | done; left: an unarmed model for the kings (Meshy) | [stories](estudio/stories.md) |
 | 34 | Walls on terrain | done | |
-| 35 | Cinematic cameras | done; next: shots for more steps | [stories](estudio/stories.md) |
+| 35 | Cinematic cameras | done (nine more moments staged, 2026-12-23); next: people who come late on a fresh page, the card over the shot on phones, the steps still bare | [stories](estudio/stories.md) |
 | 36 | What is what (tags, cards) | done; next: rim glow, tags for workplaces; owner reviews the cards | [UI](estudio/ui.md) |
 | 37 | Music | first version; the owner listens | [stories](estudio/stories.md) |
 | 38 | Creation | done (narration recorded 2026-12-23); to do: animated dinosaurs, lava flow | [stories](estudio/stories.md) |
