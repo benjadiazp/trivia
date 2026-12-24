@@ -46,6 +46,8 @@ const DETAIL_WIDTH = 4096;
 const WIDE_WIDTH = 2048;
 /** A road's width on the mask, in detailed texels (as the canvases drew it). */
 const LINE = 1.2;
+/** Milliseconds a frame for gathering what that ring holds. */
+const RING_MS = 4;
 /** Texels across the ring that follows the camera (its box spans 2× the ring's radius). */
 const NEAR_WIDTH = 2048;
 /** A road's half width on the ground, in metres, by kind. */
@@ -240,7 +242,7 @@ export function createRoads(
   let currentYear = 0;
   let shown = "";
   let ringKey = "";
-  let gathering: WorkHandle | null = null;
+  let gathering: Generator<unknown, void, undefined> | null = null;
   let ringGeometry: THREE.BufferGeometry | null = null;
   const METER = 0.0001;
   // The year's roads led round the towns standing now: worked out when
@@ -367,10 +369,7 @@ export function createRoads(
       if (distance > 2.5 || roadUniforms.roadOn.value < 0.5) {
         roadUniforms.roadNearOn.value = 0;
         ringKey = "";
-        gathering?.cancel();
         gathering = null;
-        gathered?.geometry.dispose();
-        gathered = null;
         return false;
       }
       // In steps (×1.5), so zooming redraws it only now and then.
@@ -378,26 +377,29 @@ export function createRoads(
       const radius = Math.max(0.12, level * 3);
       const cell = radius / 3;
       const key = `${shown}|${townsKey}|${trodden.key}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
-      // The one under way is finished and painted first: a long pan would starve it.
-      if (gathering && !gathering.done) return false;
-      const painted = !!gathered;
-      paintRing();
-      if (key === ringKey) return painted;
-      ringKey = key;
-      // The box centred on the cell, not the camera: panning inside it is free.
-      const steps = ringSteps(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius, trodden);
-      if (!work) {
-        runAll(steps);
-        paintRing();
+      // Gathered in parts, a few ms a frame, and painted when it is all there:
+      // at a story's cut it was 17-29 ms of the longest frame. Here and not in
+      // the queue of the other work, where a town being built kept it waiting
+      // for seconds. One under way is finished first: a long pan would starve it.
+      if (gathering) {
+        const until = performance.now() + RING_MS;
+        while (performance.now() < until)
+          if (gathering.next().done) {
+            gathering = null;
+            paintRing();
+            break;
+          }
         return true;
       }
-      // In parts and before the other work: at a story's cut it was 17-29 ms
-      // of the longest frame. Meanwhile the last one stays, unless the camera
-      // left it: then the regions' coarser masks.
+      if (key === ringKey) return false;
+      ringKey = key;
+      // The box centred on the cell, not the camera: panning inside it is free.
+      gathering = ringSteps(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius, trodden);
+      // Until it is painted the last one stays, unless the camera left it:
+      // then the regions' coarser masks.
       const box = roadUniforms.roadNearBox.value;
       if (target.x < box.x || target.x > box.z || target.z < box.y || target.z > box.w) roadUniforms.roadNearOn.value = 0;
-      gathering = work.add("road ring", steps, { priority: -1, drawless: true });
-      return painted;
+      return true;
     },
     /**
      * For ?depurar (the map-visual-review skill): the ring as last drawn, in
@@ -455,8 +457,6 @@ export function createRoads(
     },
     dispose() {
       masks?.cancel();
-      gathering?.cancel();
-      gathered?.geometry.dispose();
       maskGeometry.dispose();
       ringGeometry?.dispose();
       maskMaterial?.dispose();
