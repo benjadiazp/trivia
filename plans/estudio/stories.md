@@ -506,7 +506,8 @@ who stands where, facing where, holding which clip, walking to where, between
 which seconds, round a spot and a bearing. For a step whose text is one moment
 and needs no script; what happens one thing after another stays in `stages.ts`.
 `check:mapa` checks its models, its place and that no town's outline of that
-year covers it (`inTown` where it should be in one).
+year covers it (`inTown` where it should be in one: the metres round it that the town
+keeps open, 0 on a court of its own).
 
 | Step | What is shown | Verses | Ours, not in the text |
 |---|---|---|---|
@@ -681,6 +682,15 @@ which makes one at a time.
   card leaves free and opens the view up to 1.45 times (`cinema.ts` `covered`).
   Not in Cine, nor on desktop.
 - **Nínive**: tableau `ninive`, Jonás and 20 Ninevites, some on their knees.
+- **Room in a town**: the towns' new plan put a house on the crossroads where
+  Jonás preached (14 of the 21 stood inside houses), and Pablo's guard in Roma
+  in another. A tableau's `inTown` is now the metres its town keeps open round
+  it (20 in both): no house, yard, stall or grown lane, the ground trodden or
+  paved as its streets are (`townBuild.ts` `clearings`). Not the market: its
+  place follows the plan, and it has a crowd and stalls of its own.
+  `npm run check:casas` builds the towns round every tableau, staged account
+  and life-size step in its year, and fails if anyone is in a house, a yard
+  wall or a great building.
 - **Names of who sits, kneels or lies** are over the body (`gaze.ts` `bodyOf`):
   for who lies, over the waist, not the feet. Under the water at the baptism
   that is still some 1.7 m of body away from Juan.

@@ -41,6 +41,13 @@ export function degreesOf({ at, facing }, [x, z]) {
   const north = Math.cos(b) * z - Math.sin(b) * x;
   return [at[0] + north / PER_LAT, at[1] + east / (PER_LAT * Math.cos((at[0] * Math.PI) / 180))];
 }
+/**
+ * Where a tableau stands inside a town (`inTown`: the metres round it): the
+ * town's plan keeps its houses, yards and lanes off it (townBuild.ts).
+ * @param {Record<string, { at: [number, number], inTown?: number }>} tableaux
+ * @returns {[lat: number, lon: number, metres: number][]}
+ */
+export const clearingsOf = (tableaux) => Object.values(tableaux).flatMap((t) => (t.inTown ? [/** @type {[number, number, number]} */ ([...t.at, t.inTown])] : []));
 const inside = ([lat, lon], poly) => {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {

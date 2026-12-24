@@ -493,7 +493,7 @@
       ]
     },
     "ninive": {
-      "at": [36.359, 43.152], "facing": 315, "bare": 0, "inTown": true, "looks": [[1, 20, 0]],
+      "at": [36.359, 43.152], "facing": 315, "bare": 0, "inTown": 20, "looks": [[1, 20, 0]],
       "cast": [
         {"model": "jonas", "x": 0, "z": 2.6, "face": 190, "clip": "talk"},
         {"model": "assyrian", "x": -2.38, "z": 1.33, "face": 62, "clip": "idle"},
@@ -574,7 +574,7 @@
       ]
     },
     "roma": {
-      "at": [41.89282, 12.482631], "facing": 330, "bare": 0, "inTown": true, "looks": [[1, 13, 0]],
+      "at": [41.89282, 12.482631], "facing": 330, "bare": 0, "inTown": 20, "looks": [[1, 13, 0]],
       "cast": [
         {"model": "pablo", "x": 0, "z": 2.4, "face": 185, "clip": "idle"},
         {"model": "soldier-rome", "x": 0.95, "z": 3.75, "face": 190, "clip": "idle"},
@@ -817,7 +817,7 @@
       ]
     },
     "templo-doce": {
-      "at": [31.7782, 35.23707], "facing": 85, "bare": 0, "inTown": true, "floor": 59, "looks": [[0, 0, 1], [1, 10, 0], [11, 12, 0]],
+      "at": [31.7782, 35.23707], "facing": 85, "bare": 0, "inTown": 0, "floor": 59, "looks": [[0, 0, 1], [1, 10, 0], [11, 12, 0]],
       "cast": [
         {"model": "jesus-nino", "x": 0, "z": 0, "face": 48, "clip": "sit", "scale": 0.84},
         {"model": "pharisee", "x": 1.75, "z": 1.55, "face": -132, "clip": "idle"},

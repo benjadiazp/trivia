@@ -29,6 +29,7 @@ import { townKind } from "./townSpec.mjs";
 import { createContactShadows } from "./contactShadows";
 import { currentGraphics, type Graphics } from "./graphics";
 import { METER, MODELS } from "./models";
+import { CLEARINGS } from "./tableau";
 import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
@@ -755,6 +756,7 @@ export async function createMapScene(
   // Inside Israel's camp (camp.ts, made below): no trees, grass or stones among the tents.
   let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({
+    clearings: CLEARINGS,
     scene,
     work,
     gpu: {
