@@ -79,6 +79,8 @@ export type InspectContext = {
   makeRoom?: (boxes: number[]) => void;
   /** Whether the step's people are on their ship: they are drawn as the ship alone. */
   aboard?: () => boolean;
+  /** A story's shots have the camera, or it is on its way back to the user's view (cinema.ts). */
+  cameraTaken?: () => boolean;
   /** The towns of the year are still on their way (setTownSteps comes after). */
   settling?: () => boolean;
 };
@@ -726,34 +728,49 @@ export function createInspect(ctx: InspectContext) {
       ctx.requestRender();
     }
   };
-  let down: { x: number; y: number; t: number } | null = null;
+  /** A press; `at`: what was under it, read then when the camera wasn't going to stay. */
+  let down: { x: number; y: number; t: number; at?: Choice } | null = null;
   const onDown = (e: PointerEvent) => {
     // The main button only: a right click opens the map's menu (BibleMap.tsx), not a card.
     down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    // Touching a filmed shot gives the camera back (cinema.ts), and it flies
+    // off at once: by the time a finger lifts, a tenth of a second later, the
+    // person it touched is kilometres away and nothing of theirs opened.
+    if (down && !hidden && !today && ctx.cameraTaken?.()) down.at = choiceAt(e.clientX, e.clientY);
+  };
+  // A finger's tap is followed by a click of the browser's own, on whatever is
+  // there by then: a card that came up under the finger took it, and where its
+  // «Cerrar» fell there it closed as it opened (on a phone, low on the right).
+  let opened = false;
+  const onTouchEnd = (e: TouchEvent) => {
+    if (opened && e.cancelable) e.preventDefault();
+    opened = false;
   };
   const onUp = (e: PointerEvent) => {
+    opened = false;
     if (!down || !e.isPrimary || hidden || today) return;
     if (ctx.tapTaken?.(e)) {
       down = null;
+      opened = true;
       return;
     }
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const long = performance.now() - down.t > 600;
+    const at = down.at;
     down = null;
     // A drag or a pinch moves the map; only a tap chooses.
     if (moved > 6 || long) return;
-    tapAt(e.clientX, e.clientY);
+    opened = !!choose(at ?? choiceAt(e.clientX, e.clientY));
   };
   // What a tap at this point of the screen chooses: a building or person,
   // else what lies on the ground (a territory).
-  const peekAt = (clientX: number, clientY: number): Picked | null => {
+  type Choice = { target: Target | null; picked: Picked | null };
+  const choiceAt = (clientX: number, clientY: number): Choice => {
     const target = pickAt(clientX, clientY);
-    return target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
+    return { target, picked: target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null) };
   };
-  const tapAt = (clientX: number, clientY: number): Picked | null => {
-    const target = pickAt(clientX, clientY);
+  const choose = ({ target, picked }: Choice): Picked | null => {
     chosen = target;
-    const picked = target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
     open = picked;
     ctx.ground?.choose(target ? null : picked);
     selectListener(picked);
@@ -764,6 +781,7 @@ export function createInspect(ctx: InspectContext) {
   canvas.addEventListener("pointerleave", onLeave);
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("touchend", onTouchEnd, { passive: false });
 
   // --- Each frame -------------------------------------------------------------------------
   const projected = new THREE.Vector3();
@@ -1033,10 +1051,23 @@ export function createInspect(ctx: InspectContext) {
       const b = chosen?.box();
       return b ? into.set(b.x, b.y + b.h / 2, b.z) : null;
     },
+    /**
+     * Whether a tag, a person or a building near enough to be named is right
+     * at a point of the screen: a finger's tap there is for it, not for the
+     * place whose dot is close by (sceneLabels.ts). From further away a
+     * building is a few pixels that nobody aimed at.
+     */
+    standsAt(clientX: number, clientY: number) {
+      if (hidden || today) return false;
+      const target = pickAt(clientX, clientY);
+      if (!target) return false;
+      const b = target.box();
+      return camera.position.distanceTo(anchor.set(b.x, b.y, b.z)) <= target.range;
+    },
     /** What is at a point of the screen, without choosing it (the context menu). */
-    peekAt: (clientX: number, clientY: number) => (hidden || today ? null : peekAt(clientX, clientY)),
+    peekAt: (clientX: number, clientY: number) => (hidden || today ? null : choiceAt(clientX, clientY).picked),
     /** Chooses what is at a point of the screen, as a tap would (the context menu's «¿Qué es esto?»). */
-    tapAt: (clientX: number, clientY: number) => (hidden || today ? null : tapAt(clientX, clientY)),
+    tapAt: (clientX: number, clientY: number) => (hidden || today ? null : choose(choiceAt(clientX, clientY))),
     /** For ?depurar: choose or hover a target by key ("landmark:antonia"), and the cost. */
     debug: () => ({
       stats,
@@ -1060,6 +1091,7 @@ export function createInspect(ctx: InspectContext) {
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("touchend", onTouchEnd);
       layer.remove();
     },
   };

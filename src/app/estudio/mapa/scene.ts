@@ -511,6 +511,8 @@ export async function createMapScene(
     territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
     selectRoute: (id) => pickRoute(id),
+    standsAt: (x, y) => inspect.standsAt(x, y),
+    cameraTaken: () => cinema.owns,
   });
   const { placePosition, markers, featureLabels, modernLabels, borderLabels, placeLabels } = names;
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
@@ -1087,6 +1089,7 @@ export async function createMapScene(
     glow: pickGlow.set,
     shapeOf: towns.shapeOf,
     aboard: () => story.aboard(),
+    cameraTaken: () => cinema.owns,
     workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
     // With "Territorios" or «¿Qué es esto?» on, the territory under the pointer
     // where nothing stands: its id read at the ground point (territories.ts).
