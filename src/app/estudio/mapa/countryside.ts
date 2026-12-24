@@ -565,8 +565,8 @@ export function createCountryside(ctx: CountrysideContext) {
   // --- On the lake and in the Lebanon ---------------------------------------------------
   const lakeY = () => {
     const [x, z] = ctx.project(32.83, 35.59);
-    // From the water itself once drawn (a point of its ground read 1.6 m too low), the keel 40 cm under it with the 60 cm added below.
-    if (Number.isFinite(drawnSea.galilea)) return drawnSea.galilea - 1 * METER;
+    // From the water itself once drawn (a point of its ground read 1.6 m too low), the keel 60 cm under it with the 60 cm added below.
+    if (Number.isFinite(drawnSea.galilea)) return drawnSea.galilea - 1.2 * METER;
     // The lake's ground reads 1 m under its surface (−213 against −212 m).
     return ctx.groundAt(x, z) * (212 / 213);
   };

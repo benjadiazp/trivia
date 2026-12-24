@@ -265,8 +265,8 @@ export function rideHeight(seconds: number, phase: number, w?: SeaWeather) {
   const est = w ? jonswap(w) : null;
   const hs = Number.isFinite(drawnSea.hs) ? drawnSea.hs : (est?.hs ?? 0);
   const peak = Number.isFinite(drawnSea.hs) ? drawnSea.peak : (est?.peak ?? 1);
-  // (Its keel 45 cm down, empty as it is: at the crests' height alone, an
+  // (Its keel 65 cm down, empty as it is: at the crests' height alone, an
   // everyday boat hung in the air over a fair day's ripples. In a storm the
   // crests lift it out of reach, as before.)
-  return hs * (0.6 + 0.2 * Math.sin(seconds * peak + phase)) - 0.45;
+  return hs * (0.6 + 0.2 * Math.sin(seconds * peak + phase)) - 0.65;
 }

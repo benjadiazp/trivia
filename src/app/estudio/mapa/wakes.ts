@@ -61,6 +61,9 @@ export const OARS = { seats: [1.5, -0.6], reach: 1.1, out: 3.1 };
  */
 export const rowing = new WeakMap<ModelInstance, { seconds: number; stroke: number; at: number }>();
 
+/** Boats already on their way when they appear (metres a second): the wake they would have left is laid behind them, straight astern. */
+export const underWay = new WeakMap<ModelInstance, number>();
+
 type Track = { x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number; way: number; pace: number };
 
 /** `shade`: webgpu/wakes.ts wakeMaterial. */
@@ -181,7 +184,20 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
           const prev = (tr.head + POINTS - 1) % POINTS;
           if (tr.count && (Math.hypot(x - tr.x[prev], z - tr.z[prev]) > 40 * METER || seconds < tr.last)) tr.count = 0;
           if (tr.count) tr.way += Math.hypot(x - tr.x[prev], z - tr.z[prev]) / METER;
-          else tr.way = tr.pace = 0;
+          else {
+            tr.way = tr.pace = 0;
+            const v = underWay.get(b);
+            if (v) {
+              for (let i = 0; i < POINTS - 1; i++) {
+                const ago = (POINTS - 1 - i) * STEP;
+                tr.x[i] = x - Math.sin(b.yaw) * v * ago * METER;
+                tr.z[i] = z - Math.cos(b.yaw) * v * ago * METER;
+                tr.t[i] = seconds - ago;
+              }
+              tr.head = tr.count = POINTS - 1;
+              tr.way = (POINTS - 1) * STEP * v;
+            }
+          }
           tr.x[tr.head] = x;
           tr.z[tr.head] = z;
           tr.t[tr.head] = seconds;

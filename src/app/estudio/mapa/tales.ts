@@ -49,7 +49,7 @@ import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
 import type { WeatherMode } from "./weather";
 import { TALE_LENGTH } from "./storyTimes";
-import { OARS, rowing } from "./wakes";
+import { OARS, rowing, underWay } from "./wakes";
 
 type LatLon = [number, number];
 
@@ -75,7 +75,7 @@ export type TaleContext = {
 type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover?: number; overcast?: number; rain?: number; storm?: number; hail?: number; wind?: number; windDir?: number; haze?: number; dust?: number; fog?: number; cell?: { x: number; z: number; r: number; y: number } };
 
 /** How deep the fishing boat's keel lies with its crew aboard (metres). */
-const BOAT_DRAFT = 0.55;
+const BOAT_DRAFT = 0.8;
 /** Seconds a stroke of the oars takes, and the share of it the blades are in the water. */
 const STROKE = 1.9;
 const PULL = 0.32;
@@ -492,6 +492,8 @@ export function createTales(g: TaleContext) {
         boat.sail = scene === "calm" ? 1 - smooth(3.4 + i * 0.4, 5.4 + i * 0.4, t) : 0;
         // Its oars out once the sail is down (their blades and the rings they leave go by the wake's clock).
         if (!scratch) {
+          // (Already under way as the step opens.)
+          if (scene === "calm") underWay.set(boat, 4);
           if (boat.sail > 0.02) rowing.delete(boat);
           else if (!rowing.has(boat)) rowing.set(boat, { seconds: STROKE, stroke: 0, at: 0 });
         }

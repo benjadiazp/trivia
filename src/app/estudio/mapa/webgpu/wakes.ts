@@ -43,7 +43,7 @@ export function wakeMaterial() {
     // Its grain stays with the water as the boat goes on.
     const along: N = at.z;
     // The water carries it about: not at the hull, more the farther back.
-    const drift: N = noise(vec2(along.mul(0.11), at.y.mul(0.05).add(7))).sub(0.5).mul(min(X.sub(hull.mul(0.4)).max(0).mul(0.07), 1.8));
+    const drift: N = noise(vec2(along.mul(0.11), at.y.mul(0.05).add(7))).sub(0.5).mul(min(X.sub(hull.mul(0.4)).max(0).mul(0.04), 1.2));
     const across: N = at.y.add(drift);
     const side: N = across.abs();
     // No waves longer than the hull can raise: the map's ships go faster than life.
@@ -70,14 +70,16 @@ export function wakeMaterial() {
     const size: N = min(pace.mul(pace).mul(0.026), 0.7);
     // The arms: one long crest each, from the stem out along the hull, a
     // trough inside it and a lower crest inside that.
-    const armAt: N = beam.mul(0.5).mul(smoothstep(-0.1, 0.42, X.div(hull))).add(X.mul(0.3));
-    const wide: N = X.mul(0.032).add(0.24);
+    const armAt: N = beam.mul(0.5).mul(smoothstep(-0.1, 0.42, X.div(hull))).add(X.mul(0.3)).add(0.1);
+    // (Thick where the stem throws it up.)
+    const stem: N = exp(X.div(-1.8));
+    const wide: N = X.mul(0.032).add(0.24).add(stem.mul(0.2));
     const d: N = side.sub(armAt).div(wide);
     const bell = (c: number, w: number) => exp(d.sub(c).div(w).pow(2).negate());
     // (Both only once the stern is past: beside the hull they made the hollow it seemed to sit in.)
     const passed: N = smoothstep(0.9, 1.7, X.div(hull));
     const arm: N = bell(0, 1).sub(bell(-1.7, 1).mul(0.6).mul(passed)).add(bell(-3.5, 1.1).mul(0.35).mul(passed));
-    const armHigh: N = min(size.mul(0.9), wide.mul(mix(0.16, 0.36, passed))).div(sqrt(X.mul(0.035).add(1))).mul(cos(slant.phase).mul(0.16).add(0.84));
+    const armHigh: N = min(size.mul(0.9), wide.mul(mix(0.3, 0.36, passed))).div(sqrt(X.mul(0.035).add(1))).mul(cos(slant.phase).mul(0.16).add(0.84));
     // (Not beside the hull: the hollow between the first two crests across the way
     // is as long as the boat, which then sat in a bowl.)
     const waves: N = fan.add(cross).mul(inside).mul(thin).mul(size).mul(smoothstep(0.8, 1.5, X.div(hull)));
@@ -89,17 +91,19 @@ export function wakeMaterial() {
     // The bow wave breaks along its crest, near the hull; then the crest is only a pale line.
     // (Sharp on its outer side, ragged inside, where the crest leaves its foam behind.)
     const curl: N = exp(d.add(0.1).div(select(d.greaterThan(-0.1), float(0.6), grain.mul(2.6).add(0.5))).pow(2).negate()).mul(smoothstep(1, 2.4, v)).mul(smoothstep(-0.3, 0.4, at.x));
-    const bow: N = curl.mul(exp(X.div(hull).negate()).mul(0.75).add(exp(X.div(v.mul(10)).negate()).mul(0.5))).mul(streaks.mul(0.5).add(0.5));
+    const bow: N = curl.mul(exp(X.div(hull).negate()).mul(0.95).add(exp(X.div(v.mul(10)).negate()).mul(0.5))).mul(streaks.mul(0.5).add(0.5));
     // The churned water astern: thick at the stern, opening into streaks.
     const astern: N = X.sub(hull.mul(0.94));
     // (Narrow at the pointed stern, a hull wide some metres on.)
     const half: N = beam.mul(exp(max(astern, 0).div(-2.5)).mul(-0.26).add(0.4)).add(max(astern, 0).mul(0.035));
     const strip: N = smoothstep(half.mul(1.25), half.mul(0.55), side.add(grain.sub(0.5).mul(half))).mul(smoothstep(-0.5, 1.2, astern));
     const fresh: N = exp(max(astern, 0).div(v.mul(1.8)).negate());
-    const churned: N = strip.mul(fresh.mul(0.45).add(left.mul(0.5))).mul(mix(streaks, 1, fresh.mul(0.45)).mul(0.8).add(0.2));
+    const churned: N = strip.mul(fresh.mul(0.65).add(left.mul(0.5))).mul(mix(streaks, 1, fresh.mul(0.45)).mul(0.8).add(0.2));
+    // Between the arms, what the bow wave left: thin streaks, soon gone.
+    const between: N = smoothstep(armAt, armAt.sub(wide.mul(2)), side).mul(smoothstep(0, 2, astern)).mul(exp(max(astern, 0).div(v.mul(2.2)).negate())).mul(streaks).mul(0.24).mul(smoothstep(1, 2.4, v));
     // The ripples are gone from all of it a good while longer.
     const smooth_: N = smoothstep(half.mul(1.7), half.mul(0.9), side).mul(smoothstep(-0.2, 1.5, astern)).mul(0.14);
-    const foam: N = max(max(churned, bow), smooth_).mul(left).toVar();
+    const foam: N = max(max(max(churned, bow), between), smooth_).mul(left).toVar();
 
     // The oars: two a side. Each blade goes in ahead, is drawn back past the
     // same water, and leaves a whirl there with a ring opening round it.
@@ -117,7 +121,7 @@ export function wakeMaterial() {
         const ring: N = exp(r.sub(open).div(w).pow(2).negate());
         const inner: N = exp(r.sub(open.mul(0.5)).div(w).pow(2).negate());
         height.addAssign(ring.add(inner.mul(0.5)).mul(live).mul(0.05));
-        foam.assign(max(foam, max(exp(r.div(open.mul(0.5).add(0.16)).pow(2).negate()).mul(live).mul(0.75), ring.mul(live).mul(0.34))));
+        foam.assign(max(foam, max(exp(r.div(open.mul(0.5).add(0.16)).pow(2).negate()).mul(live).mul(0.95), ring.mul(live).mul(0.5))));
       }
     });
     return vec4(clamp(foam, 0, 1), height, 0, 1);
