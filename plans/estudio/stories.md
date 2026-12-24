@@ -806,6 +806,30 @@ crowd somebody is always out of the picture, so the looking never ended.
   map at Mira and Cauda before 175 / 1.7 and 28 / 0.4; Malta 65 / 0.6 to 67 /
   0.7; the baptism, the lake and Jonás the same as before.
 
+### The moments on water, wave 12 (2026-12-24)
+
+- **The storm on the lake** (`tales.ts`, `storyTimes.ts`), in the order of Marcos
+  4:35-41: the crossing at evening; Jesús asleep on the planked stern, his head
+  on a cushion; the waves over the side and water in the boat; Pedro and Juan
+  bend over him; he stands, his hand raised; the calm. Not told: who woke him
+  and which cushion (the study note on 4:38 gives a helmsman's fleece or a
+  sandbag).
+- **The baptism** (`stages.ts`): the two stand apart as he is laid back, and the
+  water darkens round each body in place of a hard cut.
+- **The dark band**: `terrain.ts` paints linear light and `scene.ts` reads the
+  picture as sRGB, so the whole painted map is drawn darker than its photo (a
+  hill of 0.10 at 0.01). The atlas was tuned that way, so the paint stays; the
+  far land's darkness is lifted only from a low camera (`webgpu/ground.ts`,
+  `FAR_LAND`). `groundView(6)` turns the lift off to compare.
+- **Pablo's ships** (`voyage.ts`): Mira, the boat goes from one ship to the other
+  and they climb a ladder; Cnido, the wind on her bow, her sail half gathered,
+  a pennant; Siracusa and Regio, a town on the shore made of the map's own
+  houses (its shape is not from a source), and at Regio the sail is gathered up.
+  Nobody is seen to land at Regio. A ship within about 500 m of the coarse
+  coast floats over shallow ground painted as sand: keep her further out.
+- **Jonás's fish** (`greatFish.ts`): made in code, with jaws that open, an eye, a
+  gill and fins. Jonás 1:17 says only "un gran pez".
+
 ## The first seconds, wave 11 (2026-12-24)
 
 Why models of the temple step were "drawn late", per model. Two causes:
