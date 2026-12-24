@@ -458,9 +458,10 @@ export type CityWall = {
  * The ground changed (relief, finer tiles): each part of the wall moves up
  * or down with the ground at its own anchor (a station along the wall, a
  * tower, a gate), not the town's middle alone, so on a hill nothing floats
- * or sinks while the relief is exaggerated from afar.
+ * or sinks while the relief is exaggerated from afar. Worked out here; the
+ * function returned moves it, with the rest of its town.
  */
-export function regroundWall(w: CityWall, groundWorld: (x: number, z: number) => number) {
+export function regroundWall(w: CityWall, groundWorld: (x: number, z: number) => number): () => void {
   const { anchors, vertexAnchor, baseY, baseStub, pieceAnchor, pieceY } = w.relief;
   const [cx, y0, cz] = w.origin;
   const n = anchors.length / 3;
@@ -472,21 +473,22 @@ export function regroundWall(w: CityWall, groundWorld: (x: number, z: number) =>
   }
   // Most regrounds (finer tiles streaming in near the camera) leave a far
   // town's ground as it was: nothing to move or upload.
-  if (!moved) return false;
-  w.relief.applied = delta;
+  if (!moved) return () => {};
   const pos = w.geometry.getAttribute("position") as THREE.BufferAttribute;
   const stub = w.geometry.getAttribute("aStub") as THREE.BufferAttribute;
-  const p = pos.array as Float32Array;
-  const s = stub.array as Float32Array;
-  for (let v = 0; v < baseY.length; v++) {
-    const d = delta[vertexAnchor[v]];
-    p[v * 3 + 1] = baseY[v] + d;
-    s[v] = baseStub[v] + d;
-  }
-  pos.needsUpdate = true;
-  stub.needsUpdate = true;
-  w.pieces.forEach((piece, i) => (piece.y = pieceY[i] + delta[pieceAnchor[i]] * METER));
-  return moved;
+  return () => {
+    w.relief.applied = delta;
+    const p = pos.array as Float32Array;
+    const s = stub.array as Float32Array;
+    for (let v = 0; v < baseY.length; v++) {
+      const d = delta[vertexAnchor[v]];
+      p[v * 3 + 1] = baseY[v] + d;
+      s[v] = baseStub[v] + d;
+    }
+    pos.needsUpdate = true;
+    stub.needsUpdate = true;
+    w.pieces.forEach((piece, i) => (piece.y = pieceY[i] + delta[pieceAnchor[i]] * METER));
+  };
 }
 
 export type WallOptions = {
