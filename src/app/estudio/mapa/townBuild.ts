@@ -18,8 +18,8 @@ import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } 
 import { cityRiver } from "./cityRiver";
 import { COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
-import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor } from "./townStanding";
-import { homeBox, yardSteps, type Home } from "./townYards";
+import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box } from "./townStanding";
+import { bankSteps, homeBox, yardSteps, type Based, type Home } from "./townYards";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
 export { RUINED, REAL_TOWNS, TOWNS, fallDelay, generatedEra, inShape, inside, seeded, surfaceOf, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker };
@@ -132,11 +132,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   };
   // The houses' terraces wait until every house stands: one reaches out no
   // further than its neighbour's wall.
-  type Terrace = Home & { bottom: number; top: number };
-  let terraces: Terrace[] | null = [];
+  let terraces: Based[] | null = [];
+  let bases: Based[] = [];
   const homes: Home[] = [];
   function* terraceSteps(): Generator<string, void, undefined> {
     const list = terraces ?? [];
+    bases = list;
     terraces = null;
     const grid = pointGrid([{ points: homes.map((h) => [h.inst.position.x, h.inst.position.z]), width: 0 }]);
     for (const [n, t] of list.entries()) {
@@ -849,6 +850,29 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     }
   }
   yield* terraceSteps();
+  /** Whether something else stands in a yard's or a terrace's box. */
+  const takenBox = (b: Box) => {
+    const c = Math.cos(b.yaw);
+    const s = Math.sin(b.yaw);
+    for (const [i, j] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = b.x + i * b.hw * c + j * b.hd * s;
+      const z = b.z - i * b.hw * s + j * b.hd * c;
+      if (inTaken(x, z, METER) || onStairs(x, z, METER) || inFront(x, z) || ctx.waterAt(x, z) || Math.hypot(x - mx, z - mz) < plazaR || inClearing(x, z)) return true;
+    }
+    return !!keepOut?.hits(b.x, b.z, b.yaw, b.hw, b.hd) || courts.some((k) => Math.abs(k.x - b.x) < 0.003 && Math.abs(k.z - b.z) < 0.003 && gapBetween(b, { x: k.x, z: k.z, yaw: k.yaw, hw: k.half * 0.9, hd: k.half * 0.9 }) < 0);
+  };
+  // The retaining walls along the steep ground, from house to house.
+  const banks = bases.length ? yield* bankSteps({ homes, bases, ground, streets, taken: takenBox, colorOf: (h) => yardColor(h.inst.model, land) }) : [];
+  blocks.push(...banks);
+  // A few with a vine, a fig or the household's jars on the earth behind the wall.
+  for (const k of banks) {
+    const pick = hashOf(k.x, k.z, 230);
+    if (pick > 0.2 || k.d < 1.6 * METER) continue;
+    const at = (hashOf(k.x, k.z, 231) - 0.5) * (k.w - 1.6 * METER);
+    const front = k.d / 2 - 0.75 * METER;
+    const inst = model(pick < 0.11 ? "grapevine" : pick < 0.15 ? "olive-tree" : "jars", k.x + at * Math.cos(k.yaw) + front * Math.sin(k.yaw), k.z - at * Math.sin(k.yaw) + front * Math.cos(k.yaw), k.yaw, pick < 0.11 ? 0.55 : pick < 0.15 ? 0.4 : 0.7);
+    inst.position.y = k.y + k.h - 0.03 * METER;
+  }
   // The yards between neighbours, in the lands whose houses had them so
   // (the Greek, Egyptian and Mesopotamian models have their court inside).
   // Left out of a town far from the camera: thousands of walls too small to
@@ -861,16 +885,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       ground,
       streets,
       color: yardColor(homes[0]?.inst.model ?? "", land),
-      taken: (b) => {
-        const c = Math.cos(b.yaw);
-        const s = Math.sin(b.yaw);
-        for (const [i, j] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-          const x = b.x + i * b.hw * c + j * b.hd * s;
-          const z = b.z - i * b.hw * s + j * b.hd * c;
-          if (inTaken(x, z, METER) || onStairs(x, z, METER) || inFront(x, z) || ctx.waterAt(x, z) || Math.hypot(x - mx, z - mz) < plazaR || inClearing(x, z)) return true;
-        }
-        return !!keepOut?.hits(b.x, b.z, b.yaw, b.hw, b.hd) || courts.some((k) => Math.abs(k.x - b.x) < 0.003 && Math.abs(k.z - b.z) < 0.003 && gapBetween(b, { x: k.x, z: k.z, yaw: k.yaw, hw: k.half * 0.9, hd: k.half * 0.9 }) < 0);
-      },
+      taken: takenBox,
     });
     for (const k of yards) {
       blocks.push(k);
@@ -925,13 +940,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // Each house's neighbours from a grid, not by testing every house
     // against every other (Jerusalén's 1,200 houses: ~0.3 s).
     const others = pointGrid([{ points: houses, width: 0 }]);
-    const wallGrid = pointGrid([{ points: yardWalls.map((k) => [k.x, k.z]), width: 0 }]);
-    /** Whether a wall between two yards runs through here. */
+    const wallGrid = pointGrid([{ points: [...yardWalls, ...banks].map((k) => [k.x, k.z]), width: 0 }]);
+    /** Whether a wall between two yards, or a terrace, runs through here. */
     const onYardWall = (x: number, z: number) => {
       let hit = false;
       const b = { x, z, yaw: 0, hw: 0.7 * METER, hd: 0.7 * METER };
       wallGrid.near(x, z, 8 * METER, (_, i) => {
-        const k = yardWalls[i];
+        const k = i < yardWalls.length ? yardWalls[i] : banks[i - yardWalls.length];
         hit ||= gapBetween(b, { x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 }) < 0;
       });
       return hit;
