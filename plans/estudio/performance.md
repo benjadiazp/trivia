@@ -651,3 +651,36 @@ agents' tabs (GPU 32-95 %), so by counts and distances, not by times.
   programs apart on this card). It costs about 5 % of one core.
 - **`--against`**: pairs, A B A B. The same build on both sides kept the same
   camera in all 4 pairs; its times wandered by milliseconds, as they must.
+
+### The views heavier than their neighbours (2026-12-23, wave 8)
+
+iPad size (2388×1668, automatic detail 1.5), GTX 1080 Ti, both builds with the
+towns' arrival merged. Triangles, draws, whole-pass GPU ms, card load.
+
+| View | Before | After |
+| --- | --- | --- |
+| Jericó, 30 E.C., 1 km | 8.17 M, 104, 12.3 ms, 80 % | 4.04 M, 101, 9.1 ms, 62 % |
+| Sicar, 2 / 6 / 11 s | 6.87 / 7.18 / 6.80 M, 248 / 194 / 236, 19.2 / 17.1 / 18.1 ms, 99 % | 4.80 / 4.66 / 4.23 M, same draws, 17.6 / 15.6 / 15.8 ms, 97-99 % |
+| March, 8 / 14 / 22 / 28 s | 10.80 / 6.79 / 8.73 / 8.67 M, 125 / 160 / 265 / 274, 14.0 / 12.4 / 20.3 / 21.3 ms, 88-99 % | 4.30 / 3.48 / 4.59 / 4.75 M, 123 / 160 / 265 / 273, 11.4 / 10.7 / 17.1 / 18.0 ms, 77-99 % |
+| Capernaúm, 1 km | 1.96 M, 111, 7.9 ms, 55 % | 2.01 M, 112, 7.2 ms, 50 % |
+| Jerusalén, 1 km | 3.01 M, 113, 11.0 ms, 73 % | 3.01 M, 113, 9.4 ms, 63 % |
+
+One run each beside other agents' work, so the triangles are sure and the
+milliseconds are not (Jerusalén draws the same and reads 1.6 ms less).
+
+- **The ground round the camera** (grass, crops, stones, shrubs) sent 3.1 M
+  triangles a frame, most of them shrunk to nothing in the vertex stage or
+  behind the camera. `patchChunks.ts` sorts the copies into chunks of 50 and
+  lists those that can show. The picture is the same (Sicar's foreground: under
+  0.3 % of the values differ by more than 16, the film's grain). It costs
+  0.1-0.2 ms of CPU a frame (`grass`), and is off for the side views when
+  shadow maps are on.
+- **The date palms** take their lighter levels nearer (`PALM_LEVELS`), and
+  their cards nearer only when seen from low down (`PALM_CARDS`): from above
+  the card shows the trunk and a round crown.
+- **The palm's card was blue-grey**: baked from the plain picture, without
+  `frondGreen`. Baked green now. (`standardNodeMaterial` can't be used in a
+  bake: its weather reads the place and laid snow on it.)
+- **Tried and left**: the same limits for olives and vines. The olive's card
+  and its lightest level are both paler than its middle level on Sicar's hill,
+  and no one shade mends the card (at Jerusalén it was not paler).

@@ -308,6 +308,8 @@ export function createSceneLand(deps: SceneLandDeps) {
       return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };
     },
     gpu: gpu.grassNodeMaterial,
+    camera,
+    casts: !!shadows,
     work: deps.work,
   });
   scene.add(grass.mesh);
@@ -324,6 +326,8 @@ export function createSceneLand(deps: SceneLandDeps) {
     inTown: noCover,
     round: (x, z, reach, shown) => gpu.scrubRound.value.set(x, z, reach, shown),
     gpu: gpu.coverNodeMaterial,
+    camera,
+    casts: !!shadows,
     work: deps.work,
   });
   scene.add(cover.group);

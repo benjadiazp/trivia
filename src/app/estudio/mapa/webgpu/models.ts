@@ -69,7 +69,7 @@ import { WARM_FADE, WARM_FIRST } from "../sceneWarm";
 
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
-import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
+import { IMPOSTOR_RANGE, MODELS, LEVELS, PALM_CARDS, PALM_LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
 import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardShade, cardTile, type Impostor } from "../impostors";
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
@@ -149,6 +149,8 @@ const FADES = typeof location === "undefined" || new URLSearchParams(location.se
 const WANTS = 2 * L + 1;
 // In the loaded mask: the model's card draw is shown (a copy fades into it only then).
 const CARD_SHOWN = VIEW_LISTS;
+// In the loaded mask too: the model is the date palm, whose levels end nearer (models.ts PALM_LEVELS, PALM_CARDS).
+const PALM = 1 << (CARD_SHOWN + 1);
 // A copy's flags (info.w).
 const SHOWN = 1;
 const PLAIN = 2;
@@ -212,6 +214,10 @@ export function createGpuModels(
       i = modelNames.length;
       if (i >= MAX_MODELS) throw new Error("too many models");
       modelIndex.set(model, i);
+      if (model === "date-palm") {
+        loadedMask.array[i] |= PALM;
+        loadedDirty = true;
+      }
       modelNames.push(model);
     }
     return i;
@@ -345,7 +351,8 @@ export function createGpuModels(
   const planes = uniformArray(Array.from({ length: 6 }, () => new THREE.Vector4()), "vec4");
   const pixels = uniform(1000);
   const far = uniform(1000);
-  const until = uniformArray(LEVELS.map((l) => l.until), "float");
+  // (The palms' own after the rest's: `limits` picks.)
+  const until = uniformArray([...LEVELS.map((l) => l.until), ...PALM_LEVELS], "float");
   const lod = uniform(1);
   // Eased down while the frame draws more than TRIANGLE_BUDGET (read back),
   // back up when well under it.
@@ -940,19 +947,28 @@ export function createGpuModels(
       // The cards' and stand-ins' ranges by the plain distance: the budget's
       // bias picks lighter levels, it doesn't drop far copies.
       const far0: N = dist.div(data.y).toVar();
-      const last = LEVELS[L - 1].until;
+      const loadedNow: N = cLoaded.element(uint(data.z)).toVar();
+      const palm: N = loadedNow.bitAnd(PALM).notEqual(0);
+      const limits: N = select(palm, uint(L), uint(0)).toVar();
+      // A palm whose card isn't made yet keeps its lightest level as far as
+      // the rest do: without it the groves were bare ground on arriving.
+      const cardless: N = loadedNow.bitAnd(1 << CARD).equal(0).or(flags.bitAnd(PLAIN).equal(0));
+      const steep: N = smoothstep(PALM_CARDS.low, PALM_CARDS.high, eye.y.sub(p.y).div(dist));
+      const cardFrom: N = select(palm, mix(PALM_CARDS.from, until.element(L - 1) as N, steep), until.element(L - 1)).toVar();
+      const last: N = select(cardless, until.element(L - 1), cardFrom).toVar();
+      const untilOf = (l: number): N => (l === L - 1 ? last : until.element(limits.add(l)));
       // A copy playing its own clip (a fallen soldier) keeps a real level
       // where others become cards: a card would show it standing.
       If(flags.bitAnd(CLIP).notEqual(0).and(d.greaterThanEqual(last)).and(d.lessThan(IMPOSTOR_RANGE)), () => {
-        d.assign(last * 0.999);
+        d.assign(last.mul(0.999));
       });
       const level = uint(L).toVar();
-      for (let l = L - 1; l >= 0; l--) If(d.lessThan(until.element(l)), () => {
+      for (let l = L - 1; l >= 0; l--) If(d.lessThan(untilOf(l)), () => {
           level.assign(l);
         });
       // Its card is wanted within card range, in view or not (so turning
       // round finds it baked): only the kinds near enough get one.
-      If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L)).and(far0.lessThan(IMPOSTOR_RANGE)), () => {
+      If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L).or(d.greaterThanEqual(cardFrom))).and(far0.lessThan(IMPOSTOR_RANGE)), () => {
         atomicStore(cWanted.element(uint(data.z).mul(W).add(L)), uint(1));
       });
       const put = (m: N, slot: number | N, entry: N = i) => {
@@ -967,7 +983,7 @@ export function createGpuModels(
       // by the time the copy reaches it, instead of a lighter one shown
       // meanwhile and swapped as it comes in.
       for (let l = 0; l < L; l++)
-        If(ok.and(level.equal(l + 1)).and(d.lessThan(LEVELS[l].until * PREFETCH)), () => {
+        If(ok.and(level.equal(l + 1)).and(d.lessThan(untilOf(l).mul(PREFETCH))), () => {
           atomicStore(cWanted.element(uint(data.z).mul(W).add(l)), uint(1));
         });
       If(ok.and(level.greaterThanEqual(L)), () => {
@@ -994,7 +1010,7 @@ export function createGpuModels(
         // Within the band below its level's limit, and both this level and
         // the next (or the card) loaded as they are, with their fade draws
         // ready: drawn by both, dissolving (FADE). Otherwise as it is.
-        const lim: N = until.element(level);
+        const lim: N = select(level.equal(L - 1), last, until.element(limits.add(level)));
         const through: N = d.sub(lim.mul(1 - BAND)).div(lim.mul(BAND));
         const bits: N = uint(through.clamp(0, 1).mul(126).add(1)).shiftLeft(uint(24));
         const nextLevel: N = level.add(1);
@@ -1801,6 +1817,16 @@ export function createGpuModels(
   };
   // The parts' materials for baking: masonry by its node material, the rest as they are.
   const bakeMaterials = new Map<THREE.Material, THREE.Material>();
+  // A palm's fronds in the green its model has (sway.ts frondGreen): baked from
+  // the plain material the card kept the picture's grey tips, and a grove
+  // turned blue-grey where its cards began. Not standardNodeMaterial: its
+  // weather reads the place, and a bake stands nowhere on the map (it snowed).
+  const frondBake = (src: THREE.MeshStandardMaterial) => {
+    const m = new THREE.MeshStandardNodeMaterial();
+    m.copy(src as never);
+    if (src.map) m.colorNode = vec4(frondGreen((texture(src.map) as N).rgb), 1);
+    return m;
+  };
   // A row of views a step on the frame budget (frameWork.ts), one atlas
   // finished before the next starts (they share one depth texture).
   function* bakeCardSteps(model: string, parts: Part[]): Generator<unknown, void, undefined> {
@@ -1815,7 +1841,7 @@ export function createGpuModels(
         own.push((mat = standardNodeMaterial(p.material as THREE.MeshStandardMaterial, (rgb: N) => dressAlbedo(model, rgb, float(code), at))));
       } else if (!mat) {
         const masonry = p.material.userData.masonry as number | undefined;
-        mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material;
+        mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material.userData.fronds ? frondBake(p.material as THREE.MeshStandardMaterial) : p.material;
         bakeMaterials.set(p.material, mat);
       }
       const mesh = new THREE.Mesh(p.geometry, mat);
@@ -2892,7 +2918,7 @@ export function createGpuModels(
       const object = new THREE.Group();
       for (const p of lvl.parts) {
         const masonry = p.material.userData.masonry as number | undefined;
-        const mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material;
+        const mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material.userData.fronds ? frondBake(p.material as THREE.MeshStandardMaterial) : p.material;
         const mesh = new THREE.Mesh(p.geometry, mat);
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(p.local);
@@ -3054,7 +3080,7 @@ export function createGpuModels(
       return { copies: at.length - empty, empty, loose: looseList.length, slots: slotOf.size + looseSlots.size, wrong };
     },
     /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
-    drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0 })).filter((d) => d.copies > 0),
+    drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0, tris: (lastDrawn[i] ?? 0) * d.tris })).filter((d) => d.copies > 0),
     /** Whether half of these models are in, one of their levels or their card (the rest may never be asked for by this view). */
     ready(models: Set<string>) {
       const mask = loadedMask.array as Uint32Array;

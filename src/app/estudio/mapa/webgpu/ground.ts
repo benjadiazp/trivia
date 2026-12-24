@@ -811,9 +811,27 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         .div(fieldSize);
       const lod = max(0, log2(px.div(field.texel)));
       const cov = sharedTexture(map, fU.add(wob), { level: lod }).a;
-      const info: N = (textureLoad(map.value, ivec2(clamp(fU, vec2(0), vec2(0.9999)).mul(BUDGET.fieldMask))) as N).onRenderUpdate(() => map.value);
-      const kind = info.r.mul(255).div(16).add(0.01).floor();
-      If(cov.greaterThan(0.004).and(kind.greaterThan(0.5)), () => {
+      // The parcel here: of the four texels blended in `cov`, the one that
+      // counts most in it. With the nearest texel alone a field ended (where
+      // that one was empty) or gave way to its neighbour in the texels' own
+      // 4 m steps, seen from near; this follows the blend's smooth line.
+      const info: N = vec4(0).toVar();
+      If(cov.greaterThan(0.004), () => {
+        const spot: N = fU.add(wob).mul(BUDGET.fieldMask).sub(0.5).toVar();
+        const part: N = fract(spot);
+        const most: N = float(0).toVar();
+        for (let k = 0; k < 4; k++) {
+          const c = vec2(k & 1, k >> 1);
+          const t: N = ((textureLoad(map.value, ivec2(clamp(floor(spot).add(c), vec2(0), vec2(BUDGET.fieldMask - 1)))) as N).onRenderUpdate(() => map.value) as N).toVar();
+          const counts: N = t.a.mul(k & 1 ? part.x : part.x.oneMinus()).mul(k >> 1 ? part.y : part.y.oneMinus()).toVar();
+          If(counts.greaterThan(most), () => {
+            most.assign(counts);
+            info.assign(t);
+          });
+        }
+      });
+      const kind = info.r.mul(255).div(16).add(0.01).floor().toVar();
+      If(kind.greaterThan(0.5), () => {
         const rnd = info.g;
         const b = info.b.mul(255);
         const terr = step(127.5, b);

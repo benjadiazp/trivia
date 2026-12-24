@@ -15,6 +15,7 @@ import { METER } from "./models";
 import { lifeTime } from "./life";
 import { BUDGET } from "./memory";
 import { createRefill, type FrameWork } from "./frameWork";
+import { createPatchChunks, type Around } from "./patchChunks";
 
 export type GrassContext = {
   /** The frame's building budget: the maps are filled in parts. */
@@ -26,6 +27,10 @@ export type GrassContext = {
   cropAt?: (x: number, z: number) => { density: number; height: number; r: number; g: number; b: number };
   /** The blades' node material (webgpu/cover.ts). */
   gpu: typeof import("./webgpu/cover").grassNodeMaterial;
+  /** Only what this camera sees is drawn. */
+  camera: THREE.PerspectiveCamera;
+  /** Shadow maps are drawn: the stalks behind the camera cast into the view. */
+  casts: boolean;
 };
 
 // Two layers: full tufts close by, and beyond them a sparse layer of plain
@@ -41,7 +46,7 @@ const PATCH = FAR.patch; // the widest layer
 const TEX = 96; // samples of the height and density maps
 const SPAN = PATCH * 1.4; // what they cover: more than the patch, so it can move a little
 
-/** One layer of tufts: `SIDE`² of them over a `PATCH`-wide square, blades of `SEG` segments. */
+/** One layer of tufts: `SIDE`² of them over a `PATCH`-wide square, blades of `SEG` segments; its copies in chunks (patchChunks.ts). */
 function tufts(SIDE: number, PATCH: number, SEG: number) {
   // One tuft: three tapered blades fanned out, 3 segments each, 1 tall
   // and about 1 wide, bent in the shader.
@@ -73,7 +78,7 @@ function tufts(SIDE: number, PATCH: number, SEG: number) {
   blade.setAttribute("aBlade", new THREE.Float32BufferAttribute(on, 3));
   blade.setIndex(idx);
   const geometry = new THREE.InstancedBufferGeometry().copy(blade as unknown as THREE.InstancedBufferGeometry);
-  geometry.instanceCount = SIDE * SIDE;
+  geometry.instanceCount = 0;
   blade.dispose();
   const offsets = new Float32Array(SIDE * SIDE * 2);
   const rands = new Float32Array(SIDE * SIDE * 4);
@@ -89,10 +94,7 @@ function tufts(SIDE: number, PATCH: number, SEG: number) {
       rands[n * 4 + 2] = rnd() * Math.PI * 2;
       rands[n * 4 + 3] = rnd();
     }
-  geometry.setAttribute("aOffset", new THREE.InstancedBufferAttribute(offsets, 2));
-  geometry.setAttribute("aRand", new THREE.InstancedBufferAttribute(rands, 4));
-
-  return geometry;
+  return { geometry, chunks: createPatchChunks(offsets, rands, PATCH) };
 }
 
 /** Tufts of crop stalks: four thin stems, each with its ear at the top (0.7-1 of its height). */
@@ -126,12 +128,12 @@ function cropTufts(SIDE: number, PATCH: number, SEG: number) {
   stalk.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   stalk.setAttribute("aBlade", new THREE.Float32BufferAttribute(on, 3));
   stalk.setIndex(idx);
-  const geometry = tufts(SIDE, PATCH, 1);
+  const { geometry, chunks } = tufts(SIDE, PATCH, 1);
   geometry.setIndex(stalk.getIndex());
   geometry.setAttribute("position", stalk.getAttribute("position"));
   geometry.setAttribute("normal", stalk.getAttribute("normal"));
   geometry.setAttribute("aBlade", stalk.getAttribute("aBlade"));
-  return geometry;
+  return { geometry, chunks };
 }
 
 export function createGrass(ctx: GrassContext) {
@@ -161,21 +163,45 @@ export function createGrass(ctx: GrassContext) {
     lifeTime,
   };
   const makeLayer = (layer: { side: number; patch: number; seg: number }, hole: number, crops = false) => {
-  const geometry = crops ? cropTufts(layer.side, layer.patch, layer.seg) : tufts(layer.side, layer.patch, layer.seg);
+  const { geometry, chunks } = crops ? cropTufts(layer.side, layer.patch, layer.seg) : tufts(layer.side, layer.patch, layer.seg);
   const own = { grassPatch: { value: layer.patch }, grassHole: { value: hole }, grassEdge: { value: crops ? 0.2 : hole > 0 ? 0.12 : 0.3 } };
-  const mesh = new THREE.Mesh(geometry, ctx.gpu(uniforms, layer.patch, hole, own.grassEdge.value, crops) as unknown as THREE.Material);
+  const mesh = new THREE.Mesh(geometry, ctx.gpu(uniforms, chunks.copies, layer.patch, hole, own.grassEdge.value, crops) as unknown as THREE.Material);
   mesh.frustumCulled = false;
-  return mesh;
+  return { mesh, chunks, geometry };
   };
-  const near = makeLayer(NEAR, 0);
+  const nearLayer = makeLayer(NEAR, 0);
   // The near layer thins out all the way to 20 m; the far one comes in under it from about 8 m.
-  const far = makeLayer(FAR, NEAR.patch * 0.25);
-  const crops = makeLayer(CROPS, 0, true);
+  const farLayer = makeLayer(FAR, NEAR.patch * 0.25);
+  const cropLayer = makeLayer(CROPS, 0, true);
+  const near = nearLayer.mesh;
+  const far = farLayer.mesh;
+  const crops = cropLayer.mesh;
   // The stalks stand tall enough to cast (webgpu/shadows.ts); the grass only receives.
   crops.userData.casts = true;
   const mesh = new THREE.Group();
   mesh.add(near, far, crops);
   mesh.visible = false;
+
+  // What the GPU's maps hold, for choosing the copies that may show: the
+  // arrays above are written over while the next maps are being filled.
+  const shown = { center: uniforms.grassTexCenter.value, span: SPAN, tex: TEX, version: 0 };
+  const shownHeights = new Float32Array(TEX * TEX);
+  const shownDensity = new Float32Array(TEX * TEX);
+  const shownCrop = new Float32Array(TEX * TEX);
+  const largest = (of: Float32Array, a: Around) => {
+    let top = 0;
+    for (let j = a.j0; j <= a.j1; j++) for (let i = a.i0; i <= a.i1; i++) top = Math.max(top, of[j * TEX + i]);
+    return top;
+  };
+  // The thickest a layer may grow there: webgpu/cover.ts's own thinning
+  // toward the patch's edge, at the blade nearest the middle (its random
+  // part, and patchChunks.ts's hundredth, taken in the grass's favour).
+  const thinned = (from: number, d: number) => 1 - THREE.MathUtils.smoothstep(d - 0.13, from, 0.5) ** 0.6 * 0.95;
+  const PAST = 0.58; // of the patch: everything has shrunk to nothing
+  const nearMost = (a: Around, d: number) => (d > PAST ? 0 : largest(shownDensity, a) * thinned(0.06, d) * uniforms.grassNear.value);
+  // (Under the near layer the far one leaves a hole.)
+  const farMost = (a: Around, d: number, to: number) => (d > PAST || to + 0.02 < (uniforms.grassNear.value * NEAR.patch * 0.25 * 0.7) / FAR.patch ? 0 : largest(shownDensity, a) * thinned(0.14, d));
+  const cropMost = (a: Around, d: number) => (d > PAST ? 0 : largest(shownCrop, a));
 
   // No field in the patch: the stalks' layer isn't drawn at all.
   // The GPU keeps the old maps until the last step sends the new ones whole.
@@ -204,11 +230,30 @@ export function createGrass(ctx: GrassContext) {
     heightTex.needsUpdate = true;
     densityTex.needsUpdate = true;
     cropTex.needsUpdate = true;
-    crops.visible = anyCrop;
+    crops.visible = cropsHere = anyCrop;
     cropColorTex.needsUpdate = true;
     uniforms.grassTexCenter.value.set(cx, cz);
+    shownHeights.set(heights);
+    shownDensity.set(density);
+    for (let n = 0; n < shownCrop.length; n++) shownCrop[n] = crop[n * 4];
+    shown.version++;
   }
+  let cropsHere = true;
   const refill = createRefill(ctx.work, "grass", fillSteps);
+  let nearWas = -1;
+  /** The copies that may show from here; a layer with none isn't drawn. */
+  const pick = () => {
+    // (How much of the near layer is out counts in its bounds: worked out again when it changes.)
+    if (nearWas !== uniforms.grassNear.value) {
+      nearWas = uniforms.grassNear.value;
+      shown.version++;
+    }
+    const center = uniforms.grassCenter.value;
+    const { camera } = ctx;
+    if (near.visible) near.visible = (nearLayer.geometry.instanceCount = nearLayer.chunks.pick({ center, maps: shown, heights: shownHeights, camera, most: nearMost })) > 0;
+    far.visible = (farLayer.geometry.instanceCount = farLayer.chunks.pick({ center, maps: shown, heights: shownHeights, camera, most: farMost })) > 0;
+    crops.visible = cropsHere && (cropLayer.geometry.instanceCount = cropLayer.chunks.pick({ center, maps: shown, heights: shownHeights, camera: ctx.casts ? null : camera, most: cropMost })) > 0;
+  };
 
   return {
     mesh,
@@ -229,6 +274,7 @@ export function createGrass(ctx: GrassContext) {
       refill.near(target.x, target.z, PATCH * 0.15);
       // After a cut the maps are another place's: nothing until these are in.
       if (!refill.covers(target.x, target.z, PATCH * 0.35)) mesh.visible = false;
+      else pick();
       return false;
     },
     /** The ground changed (relief, finer tiles): stand the blades on it again. */
@@ -237,6 +283,7 @@ export function createGrass(ctx: GrassContext) {
     },
     dispose() {
       refill.dispose();
+      for (const l of [nearLayer, farLayer, cropLayer]) l.chunks.copies.free();
       for (const m of [near, far, crops]) {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();

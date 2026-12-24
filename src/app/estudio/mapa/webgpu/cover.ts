@@ -6,8 +6,9 @@
 // copies that grow, drawn indirectly, is left for later: the patches are
 // small, and most copies that don't grow cost only their vertex stage.)
 import * as THREE from "three/webgpu";
-import { Fn, attribute, clamp, cos, float, floor, fract, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varying, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, attribute, clamp, cos, float, floor, fract, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, instanceIndex, select, sin, smoothstep, step, storage, texture, uint, uv, varying, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
+import type { PatchCopies } from "../patchChunks";
 import { shared, u, type N } from "./common";
 import { dewBeads, dewed, snowLies, weatherNodes } from "./weather";
 import { withSkyVisibility } from "./gi"; // [gi hook, row 48]
@@ -19,6 +20,19 @@ type Tex = { value: THREE.Texture };
 /** The maps of a patch, read in the vertex stage (no derivatives there). */
 const at = (t: THREE.Texture, p: N): N => (texture(t, p) as N).level(0);
 
+/** A copy's place in the patch and its random numbers: the copies come in the chunks the CPU listed (patchChunks.ts). */
+const copyOf = (c: PatchCopies): { aOffset: N; aRand: N } => {
+  const chunks = new THREE.StorageBufferAttribute(c.chunks, 1);
+  const offsets = new THREE.StorageBufferAttribute(c.offsets, 2);
+  const rands = new THREE.StorageBufferAttribute(c.rands, 4);
+  c.send = () => (chunks.needsUpdate = true);
+  c.free = () => [chunks, offsets, rands].forEach((a) => a.dispose());
+  const size = uint(c.size);
+  const chunk: N = (storage(chunks, "uint", chunks.count) as N).toReadOnly().element(instanceIndex.div(size));
+  const at: N = chunk.mul(size).add(instanceIndex.mod(size));
+  return { aOffset: (storage(offsets, "vec2", offsets.count) as N).toReadOnly().element(at), aRand: (storage(rands, "vec4", rands.count) as N).toReadOnly().element(at) };
+};
+
 export type GrassUniforms = { grassCenter: V2; grassTexCenter: V2; grassSpan: Num; grassHeight: Tex; grassDensity: Tex; grassCrop: Tex; grassCropColor: Tex; grassFade: Num; /** How much of the near layer is out: from higher up its thick grass is a green disc. */ grassNear: Num };
 
 /**
@@ -26,7 +40,7 @@ export type GrassUniforms = { grassCenter: V2; grassTexCenter: V2; grassSpan: Nu
  * covers, `edge`: where it starts to thin). `crops`: the fields' stalks, from
  * the crop maps (how thick, how tall, their colour) instead of the grass's.
  */
-export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number, edge: number, crops = false) {
+export function grassNodeMaterial(g: GrassUniforms, copies: PatchCopies, patch: number, hole: number, edge: number, crops = false) {
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
   // Both sides lit as the front: the back of a blade or a card is not in
   // its own shadow.
@@ -36,8 +50,7 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
   const span = shared(g.grassSpan, 0);
   const fade = shared(g.grassFade, 1);
   const nearK = shared(g.grassNear, 1);
-  const aOffset: N = attribute("aOffset", "vec2");
-  const aRand: N = attribute("aRand", "vec4");
+  const { aOffset, aRand } = copyOf(copies);
   // Set in the vertex stage, read in the fragment one.
   const tip: N = varyingProperty("float", "vGrassTip");
   const tint: N = varyingProperty("vec3", "vGrassTint");
@@ -98,7 +111,7 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
 export type CoverUniforms = { coverCenter: V2; coverTexCenter: V2; coverPatch: Num; coverSpan: Num; coverHeight: Tex; coverLand: Tex; coverFade: Num };
 
 /** groundCover.ts's stones (`map` null) and shrubs (two pictures side by side in `map`). `tex`: samples of its maps across. */
-export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", map: THREE.Texture | null, tex: number) {
+export function coverNodeMaterial(cu: CoverUniforms, copies: PatchCopies, kind: "stone" | "shrub", map: THREE.Texture | null, tex: number) {
   const m = new THREE.MeshLambertNodeMaterial({ side: map ? THREE.DoubleSide : THREE.FrontSide, alphaTest: map ? 0.5 : 0 });
   if (map) m.normalNode = normalViewGeometry;
   const center = shared(cu.coverCenter, new THREE.Vector2());
@@ -106,8 +119,7 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
   const patch = shared(cu.coverPatch, 0);
   const span = shared(cu.coverSpan, 0);
   const fade = shared(cu.coverFade, 1);
-  const aOffset: N = attribute("aOffset", "vec2");
-  const aRand: N = attribute("aRand", "vec4");
+  const { aOffset, aRand } = copyOf(copies);
   const tint: N = varyingProperty("vec3", "vCoverTint");
   const half: N = varyingProperty("float", "vCoverHalf");
   m.positionNode = Fn(() => {
