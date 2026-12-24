@@ -587,3 +587,50 @@ One fault. With them went 1,981 models, 2,210 blocks and 298 parts of walls.
 - Left: a tower or gate stands on the mean of the ground under it but is moved
   by the ground at its middle, so when a wall is stood again it can shift by
   up to 1.5 m.
+
+### Towns and buildings, tenth round: how a town arrives and stands (2026-12-24)
+
+Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
+(later d5e8384) against the branch; ranges are of all the tabs.
+
+- **Built once on arrival.** Jerusalén's four builds on a fresh page were: far
+  from the camera, without yards; on the coarse ground, with yards (shown
+  first); on the fine ground; and that one again, asked for while its answer
+  was being unpacked. The ground and the towns are now told where the camera is
+  going (`setBound`; `sceneGround.ts` asks for those tiles first), a town waits
+  up to 0.9 s for them (`GROUND_WAIT_MS`; 3 s when they are on their way), and
+  one being unpacked is not asked for again. Five fresh tabs each, before /
+  after: the step in the temple 3 builds / 1, a flight to Jerusalén 4 / 2 (the
+  other is of the page's opening year); first houses 3.33-3.62 / 3.38-3.71 s;
+  the boy 6.01-6.27 / 3.23-3.52 s, María 9.52-9.64 / 3.72-3.98, the teachers
+  6.01-6.52 / 5.64-6.07. `temple-herodes` is drawn at ~10 s in both builds,
+  though the flight draws it at ~3 s: probably when the shot turns to it.
+- **Walls with the town**: an empty wall mesh is in the group from the start
+  (`townWalls.ts` `standIn`), so their pipelines are made before the first town
+  is: 4.41-4.65 / 2.93-3.20 s.
+- **A year's town, fields and river at once** (`fieldsIn`, `aheadSteps`,
+  `showAhead`): the fields the new towns will have, off the roads they will
+  have, are laid out and drawn while the old town stands, and shown in the
+  frame of the swap. Before: 0.15-0.25 s on the old fields, then bare land till
+  1.8-2.4 s (Babilonia 3.8 s, its river 0.2 s after it). After, all in one
+  sample: Jerusalén to 1000 a.E.C. 1.1 s (town alone before 0.8-0.9), back
+  1.6 s (1.0-1.1), Babilonia 2.7-2.9 s (2.2). The hold is 6 s at most.
+  Their trees and vines follow in a few ms a frame (`plantSome`): planted in
+  the swap's frame they held it 220 ms on the phone proxy.
+- **Phone proxy**, two tabs each, before / after: town 5.7-6.6 / 9.4-11.7 s;
+  its fields right at 13 s or later / with it; worst frame 335-351 / 280-301 ms
+  there, 209-283 / 195-247 back. No step of the fields over 8 ms. Steps over it
+  that were there before: "models place" (47-50 ms), "cities" (49-58), "towns
+  early".
+- **Low walls along steep slopes** (`bankSteps`): where a base is over 2.3 m,
+  retaining walls level along the slope, before its lowest corner and, over
+  4.2 m, from its sides halfway up; at least three lengths long, clear of
+  streets and houses, some with a vine, an olive or jars. Taller bases have a
+  row of cellar windows a storey (`webgpu/blocks.ts`). 16,533 houses at 30
+  E.C., as before. A viewer who had not seen the code, after two rounds:
+  Jerusalén "yes, at a glance", Rabá "no. It is still villas on pedestals, now
+  with stray beams between them".
+- `offGround()` 0 in every reading, on the final build: five fresh tabs at
+  Jerusalén 30 E.C. (at 10, 20 and 30 s), to 1000 a.E.C. and back, two changes
+  0.6 s apart, Babilonia 539 a.E.C., and all but Babilonia with
+  `?memoria=baja`. Jericó keeps 144 fields terraced, of 143 on steep ground.
