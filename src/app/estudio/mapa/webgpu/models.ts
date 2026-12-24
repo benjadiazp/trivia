@@ -65,6 +65,7 @@ import {
 import { modelLoader, pictureLoader } from "../gltf";
 import CARDS from "@/data/cards.json";
 import { BUDGET } from "../memory";
+import { WARM_FADE, WARM_FIRST } from "../sceneWarm";
 
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
@@ -167,7 +168,8 @@ export function createGpuModels(
   requestRender: () => void,
   work?: FrameWork,
   /** Compiles pipelines off the frame (scene.ts post.warm): the view's, or into a card bake's target. */
-  warm?: (object: THREE.Object3D, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }) => Promise<unknown>,
+  // `turn`: sceneWarm.ts WARM_FIRST and the rest.
+  warm?: (object: THREE.Object3D, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }, turn?: number) => Promise<unknown>,
   /** Shadow maps are drawn (shadows.ts): lists and draws of their own per cascade. */
   casts = false
 ) {
@@ -1452,7 +1454,7 @@ export function createGpuModels(
   // the draws themselves are hidden until then, and compileAsync skips
   // what is hidden. They share the draws' cache key (shareShaders,
   // webgpu/index.ts), so the frame finds the shaders made.
-  const warmDraws = (meshes: THREE.Mesh[]): Promise<unknown> => {
+  const warmDraws = (meshes: THREE.Mesh[], turn?: number): Promise<unknown> => {
     const holder = new THREE.Group();
     holder.matrixWorldAutoUpdate = false;
     holder.children = meshes.map((mesh) => {
@@ -1472,9 +1474,10 @@ export function createGpuModels(
       }
     };
     // A warm that never settles must not keep them hidden for good: past
-    // 10 s they are drawn anyway (built in the frame, as before).
-    const late = new Promise((resolve) => setTimeout(resolve, 10000));
-    return Promise.race([Promise.all([warm!(holder)]), late]).catch(() => {}).finally(ready);
+    // 10 s they are drawn anyway (built in the frame, as before). The fades,
+    // last in line and missed by nobody, may wait for all the others.
+    const late = new Promise((resolve) => setTimeout(resolve, turn === WARM_FADE ? 40000 : 10000));
+    return Promise.race([Promise.all([warm!(holder, undefined, turn)]), late]).catch(() => {}).finally(ready);
   };
   /**
    * The draws that cast a part's shadow: one per cascade this level casts
@@ -1572,7 +1575,7 @@ export function createGpuModels(
     // Its draws stay hidden until then too: three builds the shader of any
     // mesh it is asked to draw, even with no copies in its list.
     if (warm && mains.length) {
-      void warmDraws(mains).finally(() => {
+      void warmDraws(mains, model.startsWith("house-") ? WARM_FIRST : undefined).finally(() => {
         if (disposed) return;
         markLoaded(model, level);
         requestRender();
@@ -1587,7 +1590,7 @@ export function createGpuModels(
     };
     if (!FADES) {
       // No fade draws: the cull never finds this level's fade bit.
-    } else if (warm && fades.length) void warmDraws(fades).finally(fadeReady);
+    } else if (warm && fades.length) void warmDraws(fades, WARM_FADE).finally(fadeReady);
     else fadeReady();
     if (level === L - 1 && cardWanted.has(model)) cardFor(model, lvl.parts);
     requestRender();

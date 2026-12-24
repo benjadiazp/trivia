@@ -22,6 +22,12 @@ export type SceneWarmDeps = {
   hiddenLayers: () => THREE.Object3D[];
 };
 
+/** The turns of the warms that wait (createSceneWarm). */
+export const WARM_FIRST = 0;
+export const WARM_NOW = 1;
+export const WARM_FADE = 2;
+export const WARM_LATER = 3;
+
 export function createSceneWarm(deps: SceneWarmDeps) {
   const { post, scene, work, requestRender } = deps;
   // Pipelines made before they are drawn (post.warm: compileAsync). One
@@ -30,17 +36,19 @@ export function createSceneWarm(deps: SceneWarmDeps) {
   // What the view needs now goes before what is made ready for later
   // (warmLater): the houses of a town flown to on a fresh page waited for the
   // weather, the water's mirror and the stories' hidden layers.
-  const waiting: { now: (() => void)[]; later: (() => void)[] } = { now: [], later: [] };
+  // By turn: WARM_FIRST a town's houses, WARM_NOW, WARM_FADE what copies fade
+  // through (they switch at once without it), WARM_LATER.
+  const waiting: (() => void)[][] = [[], [], [], []];
   let running = false;
   const next = () => {
-    const start = waiting.now.shift() ?? waiting.later.shift();
+    const start = waiting.find((w) => w.length)?.shift();
     running = !!start;
     start?.();
   };
   /** Runs `run` in its turn among the warms, one at a time. */
-  const enqueue = (run: () => unknown, later = false) =>
+  const enqueue = (run: () => unknown, turn = WARM_NOW) =>
     new Promise<unknown>((resolve, reject) => {
-      waiting[later ? "later" : "now"].push(() => {
+      waiting[turn].push(() => {
         void Promise.resolve()
           .then(run)
           .then(resolve, reject)
@@ -97,7 +105,7 @@ export function createSceneWarm(deps: SceneWarmDeps) {
       }
       return post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined, hold);
     };
-    return enqueue(run, later);
+    return enqueue(run, later ? WARM_LATER : WARM_NOW);
   };
   // The first frame waits behind «Cargando» while the view's pipelines are
   // made (at most a few seconds); then, in idle time, what is hidden now
@@ -140,7 +148,7 @@ export function createSceneWarm(deps: SceneWarmDeps) {
           if (deps.isDisposed()) return;
           post?.warmPasses();
           requestRender();
-        }, true);
+        }, WARM_LATER);
       })(),
       { idle: true, priority: 9 }
     );
