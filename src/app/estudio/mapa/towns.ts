@@ -33,60 +33,14 @@ import { createTownWalls } from "./townWalls";
 import { blockedIn, countrysideOf, paintableOf } from "./townQueries";
 import { createTownMonuments } from "./townMonuments";
 import { createTownCrowds } from "./townCrowds";
+import { bundledWorker } from "./bundledWorker";
 import { crossingsOf, stepWalkers } from "./townWalkers";
 import { fingerprintTowns, offGroundOf, watchCrowd } from "./townsDebug";
 
 export { REAL_TOWNS, type TownPlace } from "./townBuild";
 
-/**
- * The towns' worker, started from a Blob. The bundler's own way (a shared
- * entry script, `turbopack-worker-….js#params=…`, that reads which chunks to
- * load from its URL's fragment) ran the wrong worker here: a second worker
- * made that way started the masonry worker's code (the first one made),
- * whose answers never came for the towns. That is very likely what kept the
- * terrain's bundled worker from ever answering too (package 0). So the
- * bundler is asked for the worker as usual, but with a stand-in Worker that
- * only keeps the URL it is given; the chunk list is read from it and loaded
- * by a few lines of our own (the entry's own steps) in a Blob worker. The
- * chunks are the same files, named by their content.
- */
-function townsWorker(): Worker {
-  let asked = "";
-  const Real = globalThis.Worker;
-  class Keep {
-    constructor(url: string | URL) {
-      asked = String(url);
-    }
-  }
-  (globalThis as { Worker: unknown }).Worker = Keep;
-  try {
-    new Worker(new URL("./towns.worker.ts", import.meta.url), { type: "module" });
-  } finally {
-    (globalThis as { Worker: unknown }).Worker = Real;
-  }
-  const at = asked.indexOf("#params=");
-  // Not the bundler's entry (another bundler, the dev server): as it is.
-  if (at < 0) return new Real(asked, { type: "module" });
-  const params = decodeURIComponent(asked.slice(at + 8));
-  const program = `(() => {
-    const i = ${params};
-    const origin = ${JSON.stringify(location.origin)};
-    const t = Array.isArray(i[0]) ? i[0] : [];
-    const n = (k) => (typeof i[k] === "string" ? i[k] : "");
-    const a = t.length > 0 ? t.shift() : undefined;
-    // The page's modules ask window (memory.ts reads window.screen):
-    // \`typeof window\` checks are compiled away in the page's bundle, so a
-    // worker without it failed while evaluating them, silently.
-    self.window = self;
-    self.screen = ${JSON.stringify({ width: screen.width, height: screen.height })};
-    Object.assign(self, { TURBOPACK_NEXT_CHUNK_URLS: t, TURBOPACK_ASSET_SUFFIX: n(1), TURBOPACK_CHUNK_BASE_PATH: n(2), NEXT_DEPLOYMENT_ID: n(3), NEXT_CLIENT_ASSET_SUFFIX: n(4) });
-    const urls = t.map((u) => new URL(u, origin).toString());
-    t.reverse();
-    if (a) urls.push(new URL(a, origin).toString());
-    importScripts(...urls);
-  })();`;
-  return new Real(URL.createObjectURL(new Blob([program], { type: "text/javascript" })));
-}
+/** The towns' worker, started from a Blob (bundledWorker.ts says why). */
+const townsWorker = () => bundledWorker(() => new Worker(new URL("./towns.worker.ts", import.meta.url), { type: "module" }));
 
 export type TownContext = Omit<BuildContext, "crowdCap"> & {
   scene: THREE.Scene;
