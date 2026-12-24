@@ -10,7 +10,8 @@
 // streets within 3.5 m, so a junction here is a shared point.
 import { METER } from "./units";
 
-export type Street = { points: [number, number][]; width: number };
+/** `loose`: an end that leads to no other street (1 its first point, 2 its last); `stairs`: for each stretch between two points, whether it is cut into steps (townStreets.ts). */
+export type Street = { points: [number, number][]; width: number; loose?: number; stairs?: number[] };
 type XZ = [number, number];
 
 const JOIN = 3.5 * METER; // the crowd's own rule for a crossing

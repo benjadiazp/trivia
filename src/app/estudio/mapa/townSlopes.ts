@@ -32,6 +32,12 @@ const LOW_BASE = 1.7;
 const SHALLOW = 0.72;
 /** Between two houses (m), as the packing leaves at least. */
 const APART = 0.15;
+/** A house of a kind too deep for a slope may be built this much smaller all round: plots were smaller up a hill. */
+const SMALLER = 0.86;
+/** The share of a Greek or Roman hill town's steep plots with a house of the land's own (`local`). */
+const LOCAL_SHARE = 0.5;
+/** The share of the steep plots with a second house built against the first, where there is room, on the same level of the hill. */
+const PAIRED = 0.45;
 /** The farthest a house is moved from its plot (m). */
 const MOVED = 3.2;
 /** Kept between a door and the street below it, for its terrace (m; townYards.ts), where there is room. */
@@ -49,6 +55,8 @@ const boxOf = (p: Plot): Box => {
 export function* fitToSlopeSteps(o: {
   plots: Plot[];
   kinds: string[];
+  /** The land's own houses, among a Greek or Roman town's: smaller, so they fit where a deep one doesn't. */
+  local?: string[];
   ground: (x: number, z: number) => number;
   streets: Street[];
   /** Whether a house may not stand so (walls, great buildings, stairs, water, a story's clearing). */
@@ -56,44 +64,55 @@ export function* fitToSlopeSteps(o: {
 }): Generator<string, Plot[], undefined> {
   const { ground } = o;
   const e = 6 * METER;
+  /** The way down at a point, and how steep it is. */
+  const fallAt = (x: number, z: number) => {
+    const dx = (ground(x - e, z) - ground(x + e, z)) / (2 * e);
+    const dz = (ground(x, z - e) - ground(x, z + e)) / (2 * e);
+    return { dx, dz, slope: Math.hypot(dx, dz) };
+  };
+  /** The house for a steep plot: of its own kind if that fits the hill, else of another that does; how it is made to fit and how deep it is dug in. */
+  const fitted = (p: Plot, { dx, dz, slope }: ReturnType<typeof fallAt>): Plot => {
+    const local = !!o.local?.length && o.kinds.includes(p.kind) && hashOf(p.x, p.z, 243) < LOCAL_SHARE;
+    // How each house of the land would stand here: its base once it is dug in.
+    const tried = (local ? o.local! : o.kinds.includes(p.kind) ? o.kinds : [p.kind]).map((kind) => {
+      const m = MODELS[kind].meters;
+      const own = houseShape(kind, p.x, p.z) ?? [1, 1, 1];
+      const stands = (deep: number, small: number) => {
+        // (`scale` holds the smaller plots of the houses made in code, the same for all of a land.)
+        const high = m[1] * p.scale * own[1] * small;
+        const fall = slope * m[2] * p.scale * deep * small;
+        const dig = Math.min(fall, high * DIG_SHARE, hasCourt(kind) ? fall * 0.18 + 0.25 : Infinity);
+        return { dig, base: fall - dig };
+      };
+      let deep = own[2];
+      while (deep > SHALLOW && stands(deep, 1).base > LOW_BASE * 0.6) deep = Math.max(SHALLOW, deep - 0.05);
+      // (Only the large ones: a small one made smaller has doors for children.)
+      let small = 1;
+      while (m[2] > 9 && small > SMALLER && stands(deep, small).base > LOW_BASE) small = Math.max(SMALLER, small - 0.07);
+      return { kind, stretch: [own[0] * small, own[1] * small, deep * small] as [number, number, number], ...stands(deep, small) };
+    });
+    const least = Math.min(...tried.map((t) => t.base));
+    const good = tried.filter((t) => t.base <= Math.max(LOW_BASE, least + 0.3));
+    const pick = good.find((t) => t.kind === p.kind) ?? good[Math.floor(hashOf(p.x, p.z, 240) * good.length)];
+    return { ...p, kind: pick.kind, stretch: pick.stretch, dig: pick.dig, yaw: Math.atan2(dx, dz) };
+  };
+  const fitOf = (p: Plot, steep: boolean, ox = p.x, oz = p.z): Fit => {
+    const b = boxOf(p);
+    return { p, b, c: Math.cos(p.yaw), s: Math.sin(p.yaw), r: Math.hypot(b.hw, b.hd), steep, ox, oz };
+  };
   const fits: Fit[] = [];
   let any = false;
   for (const [n, p] of o.plots.entries()) {
     if (n % 256 === 255) yield "slopes";
-    const dx = (ground(p.x - e, p.z) - ground(p.x + e, p.z)) / (2 * e);
-    const dz = (ground(p.x, p.z - e) - ground(p.x, p.z + e)) / (2 * e);
-    const slope = Math.hypot(dx, dz);
+    const way = fallAt(p.x, p.z);
     let steep = false;
-    if (slope > STEEP && p.kind.startsWith("house-")) {
+    if (way.slope > STEEP && p.kind.startsWith("house-")) {
       const b = boxOf(p);
-      const turn = Math.atan2(dx, dz) - p.yaw;
-      steep = slope * 2 * (Math.abs(Math.sin(turn)) * b.hw + Math.abs(Math.cos(turn)) * b.hd) > FALL * METER;
+      const turn = Math.atan2(way.dx, way.dz) - p.yaw;
+      steep = way.slope * 2 * (Math.abs(Math.sin(turn)) * b.hw + Math.abs(Math.cos(turn)) * b.hd) > FALL * METER;
     }
-    let q = p;
-    if (steep) {
-      any = true;
-      // How each house of the land would stand here: its base once it is dug in.
-      const tried = (o.kinds.includes(p.kind) ? o.kinds : [p.kind]).map((kind) => {
-        const m = MODELS[kind].meters;
-        const own = houseShape(kind, p.x, p.z) ?? [1, 1, 1];
-        // (`scale` holds the smaller plots of the houses made in code, the same for all of a land.)
-        const high = m[1] * p.scale * own[1];
-        const stands = (deep: number) => {
-          const fall = slope * m[2] * p.scale * deep;
-          const dig = Math.min(fall, high * DIG_SHARE, hasCourt(kind) ? fall * 0.18 + 0.25 : Infinity);
-          return { dig, base: fall - dig };
-        };
-        let deep = own[2];
-        while (deep > SHALLOW && stands(deep).base > LOW_BASE * 0.6) deep = Math.max(SHALLOW, deep - 0.05);
-        return { kind, stretch: [own[0], own[1], deep] as [number, number, number], ...stands(deep) };
-      });
-      const least = Math.min(...tried.map((t) => t.base));
-      const good = tried.filter((t) => t.base <= Math.max(LOW_BASE, least + 0.3));
-      const pick = good.find((t) => t.kind === p.kind) ?? good[Math.floor(hashOf(p.x, p.z, 240) * good.length)];
-      q = { ...p, kind: pick.kind, stretch: pick.stretch, dig: pick.dig, yaw: Math.atan2(dx, dz) };
-    }
-    const b = boxOf(q);
-    fits.push({ p: q, b, c: Math.cos(q.yaw), s: Math.sin(q.yaw), r: Math.hypot(b.hw, b.hd), steep, ox: p.x, oz: p.z });
+    any ||= steep;
+    fits.push(fitOf(steep ? fitted(p, way) : p, steep));
   }
   if (!any) return o.plots;
 
@@ -213,5 +232,52 @@ export function* fitToSlopeSteps(o: {
       break;
     }
   }
-  return fits.filter((_, i) => stood[i]).map((f) => ({ ...f.p, x: f.b.x, z: f.b.z }));
+  // A second house built against some of them, side by side on the same level
+  // of the hill («Casa»: houses so close that one could cross from roof to
+  // roof). One by one on a slope they stood as separate boxes with bare
+  // hillside between.
+  const all = fits.filter((_, i) => stood[i]);
+  const standing = pointGrid([{ points: all.map((f) => [f.b.x, f.b.z]), width: 0 }]);
+  const added: [number, number][] = [];
+  const later = [{ points: added, width: 0 }];
+  const addedGrid = pointGrid(later);
+  const first = all.length;
+  const among = (f: Fit) => {
+    let hit = false;
+    standing.near(f.b.x, f.b.z, 20 * METER, (_, j) => (hit ||= !!clash(f, all[j])));
+    if (!hit) addedGrid.near(f.b.x, f.b.z, 20 * METER, (_, j) => (hit ||= !!clash(f, all[first + j])));
+    return hit;
+  };
+  for (let i = 0; i < first; i++) {
+    if (i % 64 === 63) yield "slopes";
+    const f = all[i];
+    if (!f.steep || hashOf(f.ox, f.oz, 241) > PAIRED) continue;
+    const kinds = o.kinds.includes(f.p.kind) ? o.kinds : (o.local ?? [f.p.kind]);
+    const start = hashOf(f.ox, f.oz, 242) < 0.5 ? -1 : 1;
+    for (const side of [start, -start]) {
+      // Tried where a house as wide as this one would stand, then set wall to wall.
+      const kind = kinds[Math.floor(hashOf(f.ox, f.oz, 244 + side) * kinds.length)];
+      const wide = f.b.hw + (MODELS[kind].meters[0] * f.p.scale * METER) / 2;
+      const x = f.b.x + side * wide * f.c;
+      const z = f.b.z - side * wide * f.s;
+      const way = fallAt(x, z);
+      // (Not round a spur or a gully, where the two would turn from each other.)
+      const yaw = Math.atan2(way.dx, way.dz);
+      if (way.slope < STEEP || Math.cos(yaw - f.p.yaw) < 0.95) continue;
+      const p = { ...fitted({ kind, x, z, yaw, scale: f.p.scale }, way), yaw: f.p.yaw };
+      const b = boxOf(p);
+      // Fronts in one line.
+      const across = side * (f.b.hw + b.hw + (APART + 0.02) * METER);
+      const along = f.b.hd - b.hd;
+      p.x = f.b.x + across * f.c + along * f.s;
+      p.z = f.b.z - across * f.s + along * f.c;
+      const g = fitOf(p, true);
+      if (among(g) || onStreet(g, DOORSTEP * METER).by > 0 || o.blocked(p.kind, g.b)) continue;
+      all.push(g);
+      added.push([g.b.x, g.b.z]);
+      addedGrid.add(0, added.length - 1);
+      break;
+    }
+  }
+  return all.map((f) => ({ ...f.p, x: f.b.x, z: f.b.z }));
 }

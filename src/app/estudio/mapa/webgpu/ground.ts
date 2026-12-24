@@ -170,13 +170,17 @@ const roadTexel = (c: N): N => unpackRoad((textureLoad(noRoads, c) as N).onRende
 const noNearRoads = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
 noNearRoads.needsUpdate = true;
 const roadNearTexel = (c: N): N => unpackRoad((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
-/** The streets in the ring's blue channel: coverage and its paved share. */
+/** The streets in the ring's blue channel: how far in from their edges (STREET_EDGE at the edge, 1 in the middle), and the shares of it paved and on stairs. */
 const unpackStreet = (t: N): N => {
   const b = t.b.mul(255).add(0.5).floor();
   const paved = step(127.5, b);
-  const cov = b.sub(paved.mul(128)).div(127);
-  return vec2(cov, cov.mul(paved));
+  const rest = b.sub(paved.mul(128));
+  const stairs = step(63.5, rest);
+  const cov = rest.sub(stairs.mul(64)).div(63);
+  return vec3(cov, cov.mul(paved), cov.mul(stairs));
 };
+/** A street's value in the mask just inside its edge; what is left up to 1 tells how near its middle a point is. */
+const STREET_EDGE = 0.6;
 /** The ring's alpha: where across the nearest way (1 on its middle line). */
 const acrossNearTexel = (c: N): N => vec3((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads).a);
 const streetNearTexel = (c: N): N => unpackStreet((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
@@ -218,7 +222,7 @@ export function roadMaskNodeMaterial() {
   const inside: N = p.x.greaterThanEqual(clip.x).and(p.y.greaterThanEqual(clip.y)).and(p.x.lessThanEqual(clip.z)).and(p.y.lessThanEqual(clip.w));
   m.maskNode = inside.and(cov.greaterThanEqual(0.5 / 127));
   // Kinds: 0 dirt road, 1 paved road (red, with its bit), 2 track (green),
-  // 3 earth street, 4 paved street (blue, with its bit; only the ring's
+  // 3 earth street, 4 paved street, 6 and 7 the same cut into steps (blue, with their bits; only the ring's
   // target has the channel), 5 ground trodden bare round a hamlet's houses (green: a
   // patch with a ragged edge, its outline from a seed).
   const kind = info.y;
@@ -228,14 +232,17 @@ export function roadMaskNodeMaterial() {
   const turn = atan(q.y, q.x);
   const lobes = sin(turn.mul(3).add(info.z)).mul(0.1).add(sin(turn.mul(7).add(info.z.mul(2.3))).mul(0.07)).add(sin(turn.mul(13).add(info.z.mul(5.1))).mul(0.04));
   const patch = clamp(info.x.mul(lobes.add(0.82)).sub(d).div(info.x.mul(0.25)), 0, 1);
-  const g = select(kind.greaterThan(4.5), patch, select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0)));
-  const b = select(kind.greaterThan(2.5).and(kind.lessThan(4.5)), packed(3.5), float(0));
+  const patched = kind.greaterThan(4.5).and(kind.lessThan(5.5));
+  const g = select(patched, patch, select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0)));
   // Alpha (the ring only): where across the way, 1 on its middle line, 0 at
   // its edges. Max blending keeps the nearest middle where ways meet. The
   // ground paints wheel ruts, a crown and kerbs by it.
   const across = clamp(float(1).sub(d.div(max(info.x, 0.5))), 0, 1);
+  const paved = kind.equal(4).or(kind.equal(7));
+  const street = cov.mul(across.mul(1 - STREET_EDGE).add(STREET_EDGE)).mul(63).add(0.5).floor();
+  const b = select(kind.greaterThan(2.5).and(patched.not()), street.add(select(kind.greaterThan(5.5), float(64), float(0))).add(select(paved, float(128), float(0))).div(255), float(0));
   // A trodden patch: between the ruts and the crown, so neither is painted.
-  m.colorNode = vec4(r, g, b, select(kind.greaterThan(4.5), step(0.01, patch).mul(0.7), across));
+  m.colorNode = vec4(r, g, b, select(patched, step(0.01, patch).mul(0.7), across));
   return m;
 }
 const field = {
@@ -578,9 +585,15 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const rutTilt: N = vec2(0).toVar();
     const rutStays: N = float(1).toVar();
     const lane: N = vec2(0).toVar();
+    // Across a town's street, 0 at its edge and 1 in its middle; how much of it is stairs; how much it is cut into the hill above it (0-1).
+    const inLane: N = float(0).toVar();
+    const laneStairs: N = float(0).toVar();
+    const laneCut: N = float(0).toVar();
     const nearness: N = float(0).toVar();
     // Paving pictures: their place and size outside the branches (WGSL).
     const pUV = fract(groundUV.mul(1.0)).mul(0.98).add(0.01);
+    const LANE_STONES = 1.6;
+    const pUVLane = fract(groundUV.mul(LANE_STONES)).mul(0.98).add(0.01);
     const pavX: N = uvX.mul(0.98);
     const pavY: N = uvY.mul(0.98);
     If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
@@ -622,9 +635,28 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // town would be one smear).
       const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
       const lanes = smoothstep(0.00018, 0.0004, px).oneMinus();
-      const sCov = smoothstep(0.15, 0.6, sm.x).mul(lanes);
+      // (Its edge worn in and out by some decimetres: ruled straight, it read as a sticker.)
+      const frays = noise(groundN.mul(9000).add(2.3)).mul(0.6).add(noise(groundN.mul(2600).add(8.1)).mul(0.4)).sub(0.5).mul(0.34).mul(smoothstep(0.0001, 0.0005, px).oneMinus());
+      const sCov = smoothstep(0.12, 0.4, sm.x.add(frays.mul(step(0.02, sm.x)))).mul(lanes).toVar();
       const sPaved = smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004)));
       lane.assign(vec2(sCov.mul(sPaved.oneMinus()), sCov.mul(sPaved)));
+      inLane.assign(clamp(sm.x.sub(STREET_EDGE).div(1 - STREET_EDGE), 0, 1));
+      laneStairs.assign(smoothstep(0.5, 0.9, sm.z.div(max(sm.x, 0.004))));
+      // On a hill a street lies level across, cut into the slope on its upper
+      // side: lit so, and not as the hillside it crosses.
+      If(sCov.greaterThan(0.02).and(px.lessThan(0.0003)).and(demN.y.lessThan(0.995)), () => {
+        const e = 1.2 * METER;
+        const at = (dx: number, dz: number): N => streetAt(clamp(inBox(ground.add(vec2(dx, dz)), road.nearBox), 0, 1), road.nearRect).x;
+        const grad = vec2(at(e, 0).sub(sm.x), at(0, e).sub(sm.x)).toVar(); // (one side each: a pixel's cost)
+        const steepness = length(grad);
+        const inward = grad.div(max(steepness, 1e-4)).toVar();
+        const sure = smoothstep(0.02, 0.1, steepness);
+        // (The ground's normal leans down the hill.)
+        const across = dot(demN.xz, inward).toVar();
+        const rim = smoothstep(0.32, 0.05, inLane).mul(sure);
+        rutTilt.addAssign(inward.mul(across).mul(sure).mul(sCov).mul(rim.oneMinus()).mul(0.8));
+        laneCut.assign(rim.mul(smoothstep(0.05, 0.3, across)).mul(smoothstep(0.0001, 0.0003, px).oneMinus()));
+      });
     });
     // All the ways here, for what is painted over the ground later (fields).
     const wayAll = clamp(way.x.add(way.y).add(way.z).add(lane.x).add(lane.y), 0, 1);
@@ -776,17 +808,43 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const verge = smoothstep(0.02, 0.2, a.add(n3.mul(0.5).add(n10.mul(0.5)).sub(0.5).mul(0.34)).add(nearness.oneMinus()));
         layer(way.x.add(way.z.mul(0.8)).mul(verge), dirt, dirtT, 0.86);
         // Flags, laid in the soil's colour of the place, grey and worn smooth.
-        const pv: N = (texture(paving(), pUV) as N).grad(pavX, pavY);
+        // (A town's lanes in smaller stones than the highways' flags.)
+        const inTownLane = lane.y.greaterThan(way.y);
+        const pv: N = (texture(paving(), select(inTownLane, pUVLane, pUV)) as N).grad(select(inTownLane, pavX.mul(LANE_STONES), pavX), select(inTownLane, pavY.mul(LANE_STONES), pavY));
         const flagN = pv.zw.mul(2).sub(1);
         const flag = mix(vec3(0.33, 0.31, 0.27), vec3(0.42, 0.39, 0.33), n10.mul(0.6).add(n3.mul(0.4))).mul(mix(1, pv.x.mul(2), fd));
         // A kerb along a paved road's edges: a row of larger stones, raised.
         const kerb = smoothstep(0.14, 0.06, a).mul(nearness);
         const flags = mix(flag, flag.mul(1.12), kerb);
         const flagT = { y: mix(pv.y, float(0.9), kerb.mul(0.6)), n: flagN };
-        layer(way.y.add(lane.y), flags, flagT, 0.62);
+        layer(way.y, flags, flagT, 0.62);
+        // A town's paved street: its stones warmed by the earth in their
+        // joints, buried in it along the walls and here and there in the middle.
+        const earthOn = smoothstep(0.5, 0.12, inLane.add(n3.sub(0.5).mul(0.7)).add(n10.sub(0.5).mul(0.5))).mul(nearness);
+        const bare = smoothstep(0.6, 0.78, n10.mul(0.55).add(n3.mul(0.45))).mul(0.6);
+        const buried = clamp(max(earthOn, bare).mul(1.15).sub(smoothstep(0.45, 0.8, pv.y).mul(0.3)), 0, 1);
+        const stones = flag.mul(vec3(1.12, 1.03, 0.9)).mul(inLane.mul(0.16).add(0.9));
+        layer(lane.y, mix(stones, troddenC.mul(1.02), buried), { y: mix(pv.y, tSoil.y.mul(0.3).add(0.3), buried), n: mix(flagN, tSoil.n.mul(0.4), buried) }, 0.72);
         // Earth streets: trodden darker than the roads, with the town's litter.
         // Its grain: the soil's pebbles pressed into it, and some litter.
         layer(lane.x, troddenC, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(mix(0.25, 0.55, reliefOn.ruts.min(1))) }, 0.9);
+        const laneAll = lane.x.add(lane.y);
+        // Where a street climbs steeply it is a stair: low steps level across
+        // the slope, each with an edge of stone, a shadow at the next one's foot.
+        const down = length(demN.xz).div(max(demN.y, 0.2));
+        const RISE = 0.3;
+        const treads = smoothstep(0.5, 0.2, px.mul(down).div(METER * RISE)).mul(laneStairs).mul(laneAll).mul(smoothstep(0.02, 0.25, inLane)).mul(smoothstep(0.1, 0.2, down)).toVar();
+        If(treads.greaterThan(0.01), () => {
+          const f = fract(world.y.div(METER * RISE).add(n3.sub(0.5).mul(0.3)).add(n10.mul(1.5))).toVar();
+          const edge = smoothstep(0.3, 0.16, f);
+          const foot = smoothstep(0.7, 0.92, f);
+          g.assign(mix(g, stone.mul(1.05), edge.mul(treads).mul(0.6)));
+          g.mulAssign(foot.mul(treads).mul(0.58).oneMinus());
+          // The treads lie level, their risers face down the hill.
+          rutTilt.addAssign(demN.xz.mul(foot.mul(2).oneMinus()).mul(treads).mul(0.8));
+        });
+        // The shade of the cut on the upper side.
+        g.mulAssign(laneCut.mul(laneAll).mul(0.2).oneMinus());
       });
       // A little of the photo's own hue, so regions keep their colour; in
       // and round an ancient town, the warm hue of natural soil instead
