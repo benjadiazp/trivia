@@ -22,8 +22,10 @@ const WIDEST = 13 * METER;
 /** Narrower than this it is only a slot between two walls, closed at the front. */
 const YARD = 1.6 * METER;
 /** A yard wall's height over the ground, and how thick it is. */
-const HIGH = 1.9 * METER;
+const HIGH = 1.5 * METER;
 const THICK = 0.45 * METER;
+/** How far a wall runs into the house it ends at: a house's own wall stands a little in from its sides as measured, and a wall ending at those stood by itself. */
+const INTO = 0.5 * METER;
 /** The most a yard's terrace stands over its lowest side: past it the hill shows through its upper part. */
 const TERRACE = 2 * METER;
 /** The way into a yard. */
@@ -117,6 +119,8 @@ export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefi
       }
       /** A length of wall, in pieces where the ground falls along it. */
       const wall = (x0: number, x1: number, z: number) => {
+        if (x0 === 0) x0 = -INTO;
+        if (x1 === gap) x1 = gap + INTO;
         const whole = part(x0, x1, z - THICK / 2, z + THICK / 2);
         const g = sampleFootprint(ground, whole.x, whole.z, whole.yaw, whole.hw, whole.hd, 3);
         const n = Math.min(4, Math.max(1, Math.round((g.max - g.min) / (0.9 * METER))));

@@ -1460,6 +1460,8 @@ export function createGpuModels(
   // --- Loading levels (as models.ts) -----------------------------------------------
   let loadedDirty = false;
   let disposed = false;
+  // Asked for by name (bring): their pipelines go before the rest's.
+  const sooner = new Set<string>();
   const markLoaded = (model: string, level: number) => {
     loadedMask.array[indexOf(model)] |= 1 << level;
     loadedDirty = true;
@@ -1472,7 +1474,7 @@ export function createGpuModels(
   // webgpu/index.ts), so the frame finds the shaders made.
   /** What a story's step needs first (`prefer`): each model's turn among the warms. */
   let asked = new Map<string, number>();
-  const turnOf = (model: string) => Math.min(asked.get(model) ?? WARM_NOW, model.startsWith("house-") ? WARM_FIRST : Infinity);
+  const turnOf = (model: string) => Math.min(asked.get(model) ?? WARM_NOW, model.startsWith("house-") || sooner.has(model) ? WARM_FIRST : Infinity);
   /**
    * The lightest level of each, and of those a shot comes close to the finest
    * too, at once: read meanwhile if there is no list to draw them from yet.
@@ -2181,7 +2183,7 @@ export function createGpuModels(
   /** Those already put into the list drawn while another is placed. */
   let looseShown: ModelInstance[] | null = null;
   const roomFor = (n: number, least: number) => Math.max(least, n * 2);
-  function* placeSteps(base: ModelInstance[], loose: ModelInstance[], staged: boolean, towns = onTowns): Generator<unknown, void, undefined> {
+  function* placeSteps(base: ModelInstance[], loose: ModelInstance[], staged: boolean, towns = onTowns, shown?: () => void): Generator<unknown, void, undefined> {
     const from = new THREE.Vector3(Math.round(camera.position.x), 0, Math.round(camera.position.z));
     // The towns' still copies come first among the still ones.
     let townStill = 0;
@@ -2308,6 +2310,7 @@ export function createGpuModels(
         a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
         a.needsUpdate = true;
       }
+    shown?.();
     requestRender();
   }
   /** An empty slot: no flags, so the cull passes over it. */
@@ -2408,7 +2411,7 @@ export function createGpuModels(
       for (const i of list) if (looseSlots.has(i) === shown && (i.dynamic ? moving-- : still--) > 0) kept.push(i);
     return kept;
   };
-  const place = (base: ModelInstance[], loose: ModelInstance[], towns = onTowns) => {
+  const place = (base: ModelInstance[], loose: ModelInstance[], towns = onTowns, shown?: () => void) => {
     placing?.cancel();
     placing = null;
     dropComing();
@@ -2417,11 +2420,11 @@ export function createGpuModels(
     // A short list (a story's few copies, the start) at once; a large one
     // over a few frames.
     if (!work || base.length + loose.length < PLACE_CHUNK * 2) {
-      runAll(placeSteps(base, loose, false, towns));
+      runAll(placeSteps(base, loose, false, towns, shown));
       return;
     }
     letStagingGo();
-    const handle: WorkHandle = work.add("models place", placeSteps(base, loose, true, towns), {
+    const handle: WorkHandle = work.add("models place", placeSteps(base, loose, true, towns, shown), {
       priority: -1,
       drawless: true,
       onDone: () => {
@@ -2814,10 +2817,37 @@ export function createGpuModels(
      * The copies on the map, shown from the next update() on. `loose`: those
      * that come and go as the camera moves, never driven; setLoose changes
      * them alone. `towns`: how many of the first are the towns', and the
-     * relief of the ground they stand on (setRelief).
+     * relief of the ground they stand on (setRelief). `shown`: called in the
+     * step that puts this list on screen (never, if a newer one comes first).
      */
-    set(base: ModelInstance[], loose: ModelInstance[] = [], towns: OnTowns = { count: 0, relief: 1 }) {
-      place(base, loose, towns);
+    set(base: ModelInstance[], loose: ModelInstance[] = [], towns: OnTowns = { count: 0, relief: 1 }, shown?: () => void) {
+      place(base, loose, towns, shown);
+    },
+    /**
+     * Asks for the files of copies about to come: each model's lightest level,
+     * and the one the camera would see from here. The function returned says
+     * whether all can be drawn (a file that failed isn't waited for).
+     */
+    bring(copies: Iterable<Pick<ModelInstance, "model" | "position" | "scale">>) {
+      const nearest = new Map<string, number>();
+      for (const { model, position, scale } of copies) {
+        if (!MODELS[model]) continue;
+        const d = position.distanceTo(camera.position) / (recOf(model).factor * scale);
+        if (d < (nearest.get(model) ?? Infinity)) nearest.set(model, d);
+      }
+      for (const [model, d] of nearest) {
+        sooner.add(model);
+        load(model, L - 1);
+        const level = LEVELS.findIndex((l) => d < l.until * lod.value);
+        if (level >= 0) load(model, level);
+      }
+      return () =>
+        [...nearest.keys()].every((model) => {
+          const list = levels.get(model) ?? [];
+          if (list[L - 1] === "failed") return true;
+          // One of its levels in, and its draws not kept hidden while their pipelines are made (sceneWarm.ts).
+          return list.some((lvl, l) => typeof lvl === "object" && loadedMask.array[indexOf(model)] & (1 << l) && lvl.draws.every((d) => !d.mesh.userData.waits));
+        });
     },
     /** The ground's height factor as drawn now: the towns' still copies follow it until they come standing on it. */
     setRelief(k: number) {

@@ -203,6 +203,15 @@ export function createDrawWarm(deps: DrawWarmDeps) {
   // Each watched parent's child count and last child (a mesh swapped for a new one keeps the count).
   const drawCounts = new Map<THREE.Object3D, [number, THREE.Object3D | undefined]>();
   const waitingDraws = new Map<THREE.Object3D, { since: number; visible: boolean }>();
+  // (`waits`: read by the models' layer, to tell whether a town's houses would show: webgpu/models.ts bring.)
+  const wait = (d: THREE.Object3D, w: { since: number; visible: boolean }) => {
+    waitingDraws.set(d, w);
+    d.userData.waits = true;
+  };
+  const endWait = (d: THREE.Object3D) => {
+    waitingDraws.delete(d);
+    d.userData.waits = false;
+  };
   let drawsWarming = false;
   // Steered by someone: the controls held (and their glide after), a flight, a shot.
   let steering = false;
@@ -237,7 +246,7 @@ export function createDrawWarm(deps: DrawWarmDeps) {
           // each time Jerusalén was built anew. So has a story's own model:
           // webgpu/models.ts makes its pipelines and hides it till then.)
           if (!drawable(k) || k.userData.warmed) continue;
-          if (quiet) waitingDraws.set(k, { since: now, visible: k.visible });
+          if (quiet) wait(k, { since: now, visible: k.visible });
           else drawWarm.moving++;
         }
     }
@@ -253,7 +262,7 @@ export function createDrawWarm(deps: DrawWarmDeps) {
       if (moving || !d.parent || now - w.since > WARM_DRAWS_FOR) {
         if (!drawsWarming || moving) drawWarm.timedOut++;
         d.visible = w.visible;
-        waitingDraws.delete(d);
+        endWait(d);
       }
     // Hidden each frame after their own parts have set them (the models set theirs every frame).
     for (const [d, w] of waitingDraws) {
@@ -295,7 +304,7 @@ export function createDrawWarm(deps: DrawWarmDeps) {
         for (const d of batch) {
           const w = waitingDraws.get(d);
           if (w) d.visible = w.visible;
-          waitingDraws.delete(d);
+          endWait(d);
         }
         drawsWarming = false;
         requestRender();

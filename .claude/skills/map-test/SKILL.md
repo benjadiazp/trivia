@@ -161,8 +161,11 @@ Use the steps below (a tab of your own) to look at things, not to time them.
    That is not enough: the music and sound effects play through Web Audio
    (score.ts, sfx.ts), which still sound. Also, before anything plays, wrap
    `AudioContext` so every context's output is silenced:
-   `const AC = window.AudioContext; window.AudioContext = class extends AC { constructor(...a) { super(...a); const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); Object.defineProperty(this, "destination", { get: () => g }); } };`
-   (run it right after navigating, before pressing play). Muted clips
+   `if (!window.__muted) { window.__muted = true; const AC = window.AudioContext; window.AudioContext = class extends AC { constructor(...a) { super(...a); const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); Object.defineProperty(this, "destination", { get: () => g, configurable: true }); } }; }`
+   (run it right after navigating, before pressing play). Keep the guard:
+   run twice without it, the wrap wraps itself, the page throws «Cannot
+   redefine property: destination» and shows «This page couldn't load»,
+   which looks like the map crashing and is not (2026-12-24). Muted clips
    still fire their play calls, so log those to check the narrator rather
    than listening.
 4. `window.mapa` (with `?depurar`, or `?medir` for the same without the profiler):
