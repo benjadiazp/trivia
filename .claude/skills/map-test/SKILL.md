@@ -145,6 +145,9 @@ snapshots after rounds 2 and N to /tmp/bench-map-heap/; then
 WebGPU render objects by what they draw, and the paths that hold samples.
 Snapshots are ~700 MB each: delete them after.
 
+`heap.mjs --calle` instead reads what the street allocates a second, garbage
+included, by function (build with `MAP_PROFILE=1` for the names).
+
 Use the steps below (a tab of your own) to look at things, not to time them.
 
 ## Looking

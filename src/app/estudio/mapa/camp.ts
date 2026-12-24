@@ -14,9 +14,10 @@
 //
 // Drawing: far too many tents for the model layer (models.ts), so the camp
 // draws itself, by distance:
-// - beyond ~5 km, each square kilometre is a few hundred dark ridges, one
-//   for each run of tents along a row;
-// - nearer, each tent is a small ridge (4 triangles);
+// - beyond ~900 m, a run of five tents along a row is one copy (20
+//   triangles; 10 from 2.5 km, 4 from 6 km), and from 2.5 km the blocks of
+//   3 km × 3 km are one draw;
+// - nearer, each tent is a small ridge (6 triangles);
 // - within a few hundred metres, a tent in code (34 triangles);
 // - the nearest few dozen are the Meshy tent, with the people walking the
 //   lanes (crowd.ts), the flocks in their folds, the tabernacle and the
@@ -32,8 +33,8 @@ import { dressOf } from "./cityProfiles";
 import { sunAt } from "./sky";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 import { BIG_CHUNK, BLOCK, CELL, COURT, LANE, PITCH, SIDES, SITES, STAYS, TRIBES, keyOf, layoutSteps, rng, slotPos, unpackLayout, type LatLon, type Layout, type Stay } from "./campLayout";
-import { bannerGeometry, midTent, miniTent, rowRidge, softSprite } from "./campShapes";
-import { campMatrix, createBlockMeshes, type CampBlock } from "./campBlocks";
+import { bannerGeometry, farRun, farTents, midTent, miniTent, rowTents, softSprite } from "./campShapes";
+import { campMatrix, createBlockMeshes, type CampBlock, type CampGroup } from "./campBlocks";
 import { createPillar } from "./campPillar";
 
 import { bundledWorker } from "./bundledWorker";
@@ -49,7 +50,11 @@ const MID_RANGE = 450;
 // Beyond ~900 m the small tents were a dotted grid two pixels wide the
 // anti-aliasing smoothed away: the runs of rows read from there on.
 const MINI_RANGE = 900;
+const FAR_RANGE = 2500;
+const FARTHER_RANGE = 6000;
 const ROWS_RANGE = 30000;
+// The side of a group of blocks drawn as one from afar, in blocks.
+const GROUP = 3;
 const NEAR_RANGE = 110;
 const NEAR_MAX = 40;
 // People, flocks and fires around the point the camera looks at.
@@ -97,7 +102,7 @@ export function createCamp(o: CampOptions) {
   const perMeter = { lat: 0.001 / ((dz - oz) / METER), lon: 0.001 / ((dx - ox) / METER) };
 
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const geometries = { mid: midTent(), mini: miniTent(), miniWide: miniTent(true), rows: rowRidge() };
+  const geometries = { mid: midTent(), mini: miniTent(), miniWide: miniTent(true), rows: rowTents(), far: farTents(), farther: farRun() };
   const glowMaterial = new THREE.PointsMaterial({ size: 8 * METER, map: softSprite(1), color: "#ffb35c", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const bannerMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   const mannaMaterial = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: "#f6f3ea", transparent: true, opacity: 0, depthWrite: false });
@@ -131,6 +136,7 @@ export function createCamp(o: CampOptions) {
   let layout: Layout | null = null;
   const cache = new Map<string, Layout>();
   let blocks: Block[] = [];
+  let groups: CampGroup[] = [];
   let cellBlocks = new Map<string, Block>();
   let epoch = 0;
   let banners: THREE.Mesh | null = null;
@@ -186,7 +192,15 @@ export function createCamp(o: CampOptions) {
     }
     b.mini = b.rows = b.mid = b.glow = undefined;
   };
+  const dropGroup = (g: CampGroup) => {
+    if (!g.mesh) return;
+    group.remove(g.mesh);
+    g.mesh.dispose();
+    g.mesh = g.from = undefined;
+  };
   const clear = () => {
+    for (const g of groups) dropGroup(g);
+    groups = [];
     for (const b of blocks) disposeBlock(b);
     for (const b of cellBlocks.values()) disposeBlock(b);
     blocks = [];
@@ -361,6 +375,14 @@ export function createCamp(o: CampOptions) {
       const [a, b] = key.split(",").map(Number);
       blocks.push({ key, tents, e0: a * BIG_CHUNK, s0: b * BIG_CHUNK, size: BIG_CHUNK, tier: 0, epoch: -1 });
     }
+    const squares = new Map<string, CampGroup>();
+    for (const b of blocks) {
+      const k = keyOf(b.e0, b.s0, BIG_CHUNK * GROUP);
+      const g = squares.get(k);
+      if (g) g.blocks.push(b);
+      else squares.set(k, { blocks: [b] });
+    }
+    groups = [...squares.values()];
     for (const [key, tents] of l.cells) {
       const [a, b] = key.split(",").map(Number);
       cellBlocks.set(key, { key, tents, e0: a * CELL, s0: b * CELL, size: CELL, tier: 0, epoch: -1 });
@@ -446,7 +468,7 @@ export function createCamp(o: CampOptions) {
   // --- Building the blocks' meshes ---
   const matrix = campMatrix;
   // The blocks' meshes (campBlocks.ts).
-  const { tentMesh, rowsMesh, glowPoints, strike } = createBlockMeshes({
+  const { tentMesh, rowsMesh, groupMesh, glowPoints, strike } = createBlockMeshes({
     layout: () => layout!,
     world,
     groundFor,
@@ -675,7 +697,7 @@ export function createCamp(o: CampOptions) {
     // A little give, so a block on the edge doesn't flip back and forth.
     const give = (limit: number, tier: number) => limit * (current === tier ? 1.1 : 1);
     if (b.size === CELL) return d < give(MID_RANGE, 1) ? 1 : 0;
-    return d < give(MINI_RANGE, 1) ? 1 : d < give(ROWS_RANGE, 2) ? 2 : 0;
+    return d < give(MINI_RANGE, 1) ? 1 : d < give(FAR_RANGE, 2) ? 2 : d < give(ROWS_RANGE, 3) ? 3 : 0;
   };
 
   const api = {
@@ -844,10 +866,37 @@ export function createCamp(o: CampOptions) {
             changed = true;
           }
         }
-        if (b.rows) b.rows.visible = b.tier === 2;
+        if (b.rows) {
+          b.rows.visible = b.tier >= 2;
+          const g = b.tier !== 3 ? geometries.rows : (b.d ?? 0) > FARTHER_RANGE ? geometries.farther : geometries.far;
+          if (b.rows.geometry !== g) {
+            b.rows.geometry = g;
+            changed = true;
+          }
+        }
         if (b.glow) b.glow.visible = b.tier > 0 && night > 0.02;
         // Far ones not needed for a while are let go.
         if (b.tier === 0 && (b.mini || b.rows)) disposeBlock(b);
+      }
+      // The blocks far away, some nine to a draw. Not while the camp is struck: each goes in its own time.
+      for (const g of groups) {
+        const together = !struck && g.blocks.every((b) => b.tier === 3 && b.rows && b.epoch === epoch);
+        if (together && (!g.mesh || g.blocks.some((b, k) => b.rows !== g.from![k])) && performance.now() - start < 3) {
+          dropGroup(g);
+          g.mesh = groupMesh(g, geometries.far);
+          group.add(g.mesh);
+          changed = true;
+        }
+        if (!g.mesh) continue;
+        if (g.blocks.some((b) => b.tier === 0)) {
+          dropGroup(g);
+          continue;
+        }
+        // One put together from runs since set on newer ground is shown until it is made again.
+        g.mesh.visible = together;
+        if (!together) continue;
+        g.mesh.geometry = g.blocks.every((b) => b.d! > FARTHER_RANGE) ? geometries.farther : geometries.far;
+        for (const b of g.blocks) b.rows!.visible = false;
       }
       for (const b of cellBlocks.values()) {
         if (b.mid) b.mid.visible = b.tier === 1;
@@ -909,14 +958,19 @@ export function createCamp(o: CampOptions) {
       let draws = 0;
       for (const b of [...blocks, ...cellBlocks.values()])
         for (const [m, per] of [
-          [b.mini, 4],
-          [b.rows, 6],
+          [b.mini, 6],
+          [b.rows, b.tier < 3 ? 20 : b.d! > FARTHER_RANGE ? 4 : 10],
           [b.mid, 34],
         ] as const)
           if (m?.visible) {
             tris += m.count * per;
             draws++;
           }
+      for (const { mesh } of groups)
+        if (mesh?.visible) {
+          tris += (mesh.count * mesh.geometry.getAttribute("position").count) / 3;
+          draws++;
+        }
       return {
         stay: l.stay.id,
         ordered: l.ordered,

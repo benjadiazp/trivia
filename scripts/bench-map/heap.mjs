@@ -13,6 +13,11 @@
 //   node scripts/bench-map/heap.mjs [--rounds 4]
 //     [--url http://localhost:3057] [--port 3057] [--snapshot]
 //
+// --calle: instead, what the page allocates each second at the street of
+// Jerusalén (30 E.C., 68 m from the target, the camera still, no profiler
+// panel), garbage included: what makes the collector run in the middle of a
+// walk. [--secs 10] a reading, three of them, [--warm 20] before.
+//
 // --snapshot also writes heap snapshots after the second and the last round
 // to /tmp/bench-map-heap/; compare them with scripts/bench-map/snapshot.mjs
 // (or DevTools' Memory panel, "Comparison", if they are small enough).
@@ -22,6 +27,7 @@ import { join } from "node:path";
 // source-map-js comes with Next (not a dependency of ours): without it, positions stay unnamed.
 const SourceMapConsumer = await import("source-map-js").then((m) => m.SourceMapConsumer).catch(() => null);
 import { launchChrome, openPage, sleep, waitForMap, waitHttp } from "./chrome.mjs";
+import { CAMERA } from "./camera.mjs";
 import { guard, track } from "./guard.mjs";
 import { TMP } from "./machine.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
@@ -76,6 +82,56 @@ async function snapshot(page, file) {
   console.log(`  snapshot ${file}`);
 }
 
+/** The bytes of a sampling profile by allocating function and by stack (the top few frames of our own code). */
+function sumUp(profile) {
+  const bySite = new Map();
+  const byTop = new Map();
+  let total = 0;
+  const walk = (node, stack) => {
+    const here = [...stack, node.callFrame];
+    const self = node.selfSize;
+    if (self) {
+      total += self;
+      const frames = here.filter((f) => f.url).reverse();
+      const top = frames[0] ? frameName(frames[0]) : "(native)";
+      byTop.set(top, (byTop.get(top) ?? 0) + self);
+      const site = frames.slice(0, 6).map(frameName).join(" ← ");
+      bySite.set(site, (bySite.get(site) ?? 0) + self);
+    }
+    for (const c of node.children) walk(c, here);
+  };
+  walk(profile.head, []);
+  return { total, bySite, byTop };
+}
+function print(title, bySite, byTop, unit = "MB", per = 1e6) {
+  const n = (x) => (x / per).toFixed(unit === "MB" ? 1 : 3).padStart(7);
+  console.log(`\n${title}`);
+  console.log("\nBy allocating function:");
+  for (const [k, v] of [...byTop].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${n(v)} ${unit}  ${k}`);
+  console.log("\nBy stack (6 frames):");
+  for (const [k, v] of [...bySite].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${n(v)} ${unit}  ${k}`);
+}
+
+/** What the street allocates a second, garbage included. */
+async function street(page) {
+  const secs = Number(opt("secs", 10));
+  const pose = await page.eval(`(async () => { ${CAMERA} await go(30, "jerusalen", 0.1); return pose(0.004, 0.0008); })()`);
+  console.log(`street: posed ${JSON.stringify(pose)}`);
+  await sleep(Number(opt("warm", 20)) * 1000);
+  let last;
+  for (let i = 1; i <= 3; i++) {
+    // The heap only as it fills: a drop is a collection, not counted.
+    const grown = await page.eval(`(async () => { let up = 0, last = performance.memory.usedJSHeapSize, frames = 0, on = true; const tick = () => { frames++; if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); const t0 = performance.now(); while (performance.now() - t0 < ${secs * 1000}) { await new Promise((r) => setTimeout(r, 100)); const now = performance.memory.usedJSHeapSize; if (now > last) up += now - last; last = now; } on = false; return { up, secs: (performance.now() - t0) / 1000, frames }; })()`);
+    await page.send("HeapProfiler.startSampling", { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+    const t0 = Date.now();
+    await sleep(secs * 1000);
+    const { profile } = await page.send("HeapProfiler.stopSampling");
+    last = { ...sumUp(profile), secs: (Date.now() - t0) / 1000 };
+    console.log(`reading ${i}: allocated ${(last.total / 1e6 / last.secs).toFixed(2)} MB/s; the heap grew ${(grown.up / 1e6 / grown.secs).toFixed(2)} MB/s between collections, ${Math.round(grown.frames / grown.secs)} frames a second`);
+  }
+  print("A second of the last reading:", last.bySite, last.byTop, "MB/s", 1e6 * last.secs);
+}
+
 async function main() {
   let server = null;
   if (!opt("url", null)) {
@@ -84,7 +140,7 @@ async function main() {
     server = track(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" }));
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
-  const chrome = await launchChrome({ port: PORT + 1000, width: 1470, height: 745, extra: ["--js-flags=--expose-gc"] });
+  const chrome = await launchChrome({ port: PORT + 1000, width: 1470, height: 745, extra: ["--js-flags=--expose-gc", "--enable-precise-memory-info"] });
   try {
     const page = await openPage(chrome, 1470, 745);
     const said = new Set();
@@ -100,6 +156,11 @@ async function main() {
     await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${RENDERER}&nitidez=1&medir${opt("memoria", null) ? `&memoria=${opt("memoria")}` : ""}` });
     await waitForMap(page);
     await page.send("HeapProfiler.enable");
+    if (flag("calle")) {
+      await street(page);
+      await page.close();
+      return;
+    }
     const heap = async () => {
       await page.send("HeapProfiler.collectGarbage");
       await sleep(300);
@@ -127,29 +188,8 @@ async function main() {
     await page.send("HeapProfiler.stopSampling");
 
     // Live samples by allocating stack (the top few frames of our own code).
-    const bySite = new Map();
-    const byTop = new Map();
-    let total = 0;
-    const walk = (node, stack) => {
-      const here = [...stack, node.callFrame];
-      const self = node.selfSize;
-      if (self) {
-        total += self;
-        const frames = here.filter((f) => f.url).reverse();
-        const top = frames[0] ? frameName(frames[0]) : "(native)";
-        byTop.set(top, (byTop.get(top) ?? 0) + self);
-        const site = frames.slice(0, 6).map(frameName).join(" ← ");
-        bySite.set(site, (bySite.get(site) ?? 0) + self);
-      }
-      for (const c of node.children) walk(c, here);
-    };
-    walk(profile.head, []);
-    const mb = (x) => (x / 1e6).toFixed(1);
-    console.log(`\nStill alive at the end, allocated after round 1: ${mb(total)} MB (heap ${heaps.join(" → ")} MB)`);
-    console.log("\nBy allocating function:");
-    for (const [k, v] of [...byTop].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${mb(v).padStart(7)} MB  ${k}`);
-    console.log("\nBy stack (6 frames):");
-    for (const [k, v] of [...bySite].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${mb(v).padStart(7)} MB  ${k}`);
+    const { total, bySite, byTop } = sumUp(profile);
+    print(`Still alive at the end, allocated after round 1: ${(total / 1e6).toFixed(1)} MB (heap ${heaps.join(" → ")} MB)`, bySite, byTop);
     page.close();
   } finally {
     await chrome.stop();

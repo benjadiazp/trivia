@@ -27,6 +27,14 @@ export type CampBlock = {
   index?: Map<number, number>;
 };
 
+/** The blocks of a square of 3 km, drawn as one from afar. */
+export type CampGroup = {
+  blocks: CampBlock[];
+  mesh?: THREE.InstancedMesh;
+  /** The blocks' own runs it was put together from: another one, and it is made again. */
+  from?: (THREE.InstancedMesh | undefined)[];
+};
+
 /** A tent's (or a run's) instance matrix, turned by `yaw`, scaled, rising along its length by `rise`. */
 export const campMatrix = (out: Float32Array, o16: number, x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number, rise = 0) => {
     const c = Math.cos(yaw);
@@ -152,6 +160,36 @@ export function createBlockMeshes(ctx: BlockMeshesContext) {
     mesh.computeBoundingSphere();
     return mesh;
   };
+  /** The runs of a group's blocks (all built) in one mesh: one draw for up to nine. */
+  const groupMesh = (g: CampGroup, geometry: THREE.BufferGeometry) => {
+    const parts = g.blocks.map((b) => b.rows!);
+    const mesh = new THREE.InstancedMesh(geometry, material, parts.reduce((n, m) => n + m.instanceMatrix.count, 0));
+    const arr = mesh.instanceMatrix.array as Float32Array;
+    const colors = new Float32Array(mesh.count * 3);
+    mesh.position.copy(parts[0].position);
+    const sphere = new THREE.Sphere().makeEmpty();
+    const own = new THREE.Sphere();
+    let at = 0;
+    for (const m of parts) {
+      arr.set(m.instanceMatrix.array, at * 16);
+      colors.set(m.instanceColor!.array, at * 3);
+      const dx = m.position.x - mesh.position.x;
+      const dz = m.position.z - mesh.position.z;
+      const end = at + m.instanceMatrix.count;
+      for (; at < end; at++) {
+        arr[at * 16 + 12] += dx;
+        arr[at * 16 + 14] += dz;
+      }
+      own.copy(m.boundingSphere!);
+      own.center.x += dx;
+      own.center.z += dz;
+      sphere.union(own);
+    }
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+    mesh.boundingSphere = sphere;
+    g.from = parts;
+    return mesh;
+  };
   /** The fires before every third tent, glowing at night. */
   const glowPoints = (b: CampBlock) => {
     const l = ctx.layout();
@@ -214,5 +252,5 @@ export function createBlockMeshes(ctx: BlockMeshesContext) {
     mesh.count = count;
     if (!count) mesh.visible = false;
   };
-  return { tentMesh, rowsMesh, glowPoints, strike };
+  return { tentMesh, rowsMesh, groupMesh, glowPoints, strike };
 }

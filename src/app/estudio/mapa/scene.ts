@@ -1231,7 +1231,10 @@ export async function createMapScene(
     yield "paths";
     newWays = (yield* ecology.setRoadsSteps(r.key, r.list)) || newWays;
     yield "roads";
-    if (farmland.setTowns(towns.countryside(), currentYear) || newWays) {
+    const country = yield* towns.countryside();
+    yield "country";
+    const moved = yield* farmland.setTownsSteps(country, currentYear);
+    if (moved || newWays) {
       countryside.relay(); // [countryside hook, row 29] the hamlets keep off the year's towns and ways, and the plants off the hamlets
       vegetation.reset();
     }
