@@ -69,6 +69,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Towns and buildings
 
+- **Regression on main, being fixed (wave 9):** on a fresh page 76 of Jerusalén's 4,400 houses (30 E.C.) can stay 20 to 34 m under the drawn ground, all on the slopes round the great buildings' pads. A race: 76 in 3 of 4 fresh tabs on b069038, 1 of 2 on 859fd57, 0 of 2 on a2f4b17. The houses are stood on the ground of when the fine tile came under the old pads, and the town's own new pads never reach them. Seen with `bench/results/w9-buried.js`. 2026-12-24. M. `towns.ts` `regroundOne`, `showSteps`, `reground`; `scene.ts` `regroundTowns`; `sceneGround.ts` `taking`.
 - Tall bases on the steepest ground are lower but not gone: Rabá has 570 over 2.7 m true, and on Jerusalén's south slope big houses still end in a sharp wedge downhill. Rabá, Bet-san, Samaria and Cesarea de Filipo have no yards or terraces between houses (Greek houses have their court inside). Next: a lower terrace or an earth bank at the downhill corner. 2026-12-23. M. `townBuild.ts` `footing`, `townYards.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
 - After a year change on the phone proxy the farmland's step ("after towns") is still 18-51 ms. 2026-12-23. S. `farmland.ts` `setTowns`, `scene.ts` `afterTownsSteps`.
