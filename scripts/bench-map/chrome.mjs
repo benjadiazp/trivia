@@ -296,7 +296,7 @@ export async function waitForMap(page) {
   for (const until = Date.now() + 120000; !ready && Date.now() < until; ) if (!(ready = await ask())) await sleep(200);
   if (typeof ready === "string") throw new Error(`the map did not open, nothing was measured: «${ready}»${/gráficos/.test(ready) ? " (no graphics device: too many map tabs or a game on the card; try again when it is freer)" : ""}`);
   if (!ready) {
-    const seen = await Promise.race([page.eval(`JSON.stringify({ url: location.href, mapa: typeof window.mapa, canvas: document.querySelectorAll("canvas").length, text: document.body?.innerText.slice(0, 160) })`).catch((e) => String(e)), sleep(5000).then(() => "the tab does not answer")]);
+    const seen = await Promise.race([page.eval(`JSON.stringify({ url: location.href, mapa: typeof window.mapa, canvas: document.querySelectorAll("canvas").length, making: document.querySelector("[data-making]")?.dataset.making ?? null, text: document.body?.innerText.slice(0, 160) })`).catch((e) => String(e)), sleep(5000).then(() => "the tab does not answer")]);
     throw new Error(`window.mapa never came: ${seen}`);
   }
   // A device lost later leaves the page counting frames with nothing drawn: the bench asks for __deviceLost at the end.

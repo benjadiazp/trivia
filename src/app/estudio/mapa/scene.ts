@@ -168,6 +168,14 @@ export async function createMapScene(
   // and TSL materials (webgpu/). The only one since 2026-12-11 (owner): where
   // the browser has no WebGPU (or no adapter) the map is not drawn and
   // BibleMap.tsx says why (NoWebGPU). Asked for while the terrain loads.
+  // Left already (before this file's code arrived): nothing is started. The
+  // abort below would never be heard, and a renderer would be made for nobody.
+  if (left?.aborted) throw new MapLeft("the map was left before its making began");
+  // What the making waits for, for whoever finds a page that never opens
+  // (seen three times in the benchmarks, 2026-12-24, with no canvas and no
+  // message): read as `data-making` on the map's element.
+  const stage = (part: string) => (container.dataset.making = part);
+  stage("files");
   const params = new URLSearchParams(window.location.search);
   const graphics = currentGraphics();
   const gpuReady = (async () => {
@@ -226,6 +234,7 @@ export async function createMapScene(
   // with no canvas; the adapter or device request is the likely wait, not
   // confirmed.)
   here();
+  stage("gpu");
   let lateTimer = 0;
   const gpuChoice = await Promise.race([gpuReady, new Promise<"late">((resolve) => (lateTimer = window.setTimeout(() => resolve("late"), 20000)))]);
   clearTimeout(lateTimer);
@@ -238,9 +247,12 @@ export async function createMapScene(
   // The coarse maps painted in terrainPaint.ts's worker where it runs (1.5-4 s
   // of the main thread before the first picture on a phone), with the normal
   // maps the ground is lit by.
+  stage("ground");
   const built = await buildTerrainOff(meta, wideData, detailData, { wide: wideColors, detail: detailColors, fine: fineColors });
   const terrain = built.m;
+  stage("pictures");
   await pictures;
+  stage("water");
   // --- The water's depth (webgpu/water.ts), a map a task -------------------
   // Pauses are safe only up to here: from the scene on, the closures refer to
   // what is made further down, and what they start could answer in a pause.
@@ -271,6 +283,7 @@ export async function createMapScene(
   // The last pause: from here on there is a scene, and its own dispose.
   here();
   left?.removeEventListener("abort", leaveEarly);
+  stage("scene");
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
     return new THREE.Vector2(x, z);
@@ -355,6 +368,7 @@ export async function createMapScene(
   };
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
+  delete container.dataset.making;
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
 

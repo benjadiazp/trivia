@@ -198,6 +198,8 @@ export default function BibleMap() {
     // The sounds of the land can start only after the user touches the page.
     const unlock = () => unlockSfx();
     el.addEventListener("pointerdown", unlock);
+    // (scene.ts goes on from here: what the making waits for.)
+    el.dataset.making = "code";
     import("./scene")
       .then(({ createMapScene }) => createMapScene(el, places, importance, left.signal))
       .then((created) => {
