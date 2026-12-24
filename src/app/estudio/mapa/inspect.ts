@@ -78,6 +78,8 @@ export type InspectContext = {
   makeRoom?: (boxes: number[]) => void;
   /** Whether the step's people are on their ship: they are drawn as the ship alone. */
   aboard?: () => boolean;
+  /** A story's shots have the camera, or it is on its way back to the user's view (cinema.ts). */
+  cameraTaken?: () => boolean;
   /** The towns of the year are still on their way (setTownSteps comes after). */
   settling?: () => boolean;
 };
@@ -725,10 +727,15 @@ export function createInspect(ctx: InspectContext) {
       ctx.requestRender();
     }
   };
-  let down: { x: number; y: number; t: number } | null = null;
+  /** A press; `at`: what was under it, read then when the camera wasn't going to stay. */
+  let down: { x: number; y: number; t: number; at?: Choice } | null = null;
   const onDown = (e: PointerEvent) => {
     // The main button only: a right click opens the map's menu (BibleMap.tsx), not a card.
     down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    // Touching a filmed shot gives the camera back (cinema.ts), and it flies
+    // off at once: by the time a finger lifts, a tenth of a second later, the
+    // person it touched is kilometres away and nothing of theirs opened.
+    if (down && !hidden && !today && ctx.cameraTaken?.()) down.at = choiceAt(e.clientX, e.clientY);
   };
   const onUp = (e: PointerEvent) => {
     if (!down || !e.isPrimary || hidden || today) return;
@@ -738,21 +745,21 @@ export function createInspect(ctx: InspectContext) {
     }
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const long = performance.now() - down.t > 600;
+    const at = down.at;
     down = null;
     // A drag or a pinch moves the map; only a tap chooses.
     if (moved > 6 || long) return;
-    tapAt(e.clientX, e.clientY);
+    choose(at ?? choiceAt(e.clientX, e.clientY));
   };
   // What a tap at this point of the screen chooses: a building or person,
   // else what lies on the ground (a territory).
-  const peekAt = (clientX: number, clientY: number): Picked | null => {
+  type Choice = { target: Target | null; picked: Picked | null };
+  const choiceAt = (clientX: number, clientY: number): Choice => {
     const target = pickAt(clientX, clientY);
-    return target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
+    return { target, picked: target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null) };
   };
-  const tapAt = (clientX: number, clientY: number): Picked | null => {
-    const target = pickAt(clientX, clientY);
+  const choose = ({ target, picked }: Choice): Picked | null => {
     chosen = target;
-    const picked = target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
     open = picked;
     ctx.ground?.choose(target ? null : picked);
     selectListener(picked);
@@ -1046,9 +1053,9 @@ export function createInspect(ctx: InspectContext) {
       return camera.position.distanceTo(anchor.set(b.x, b.y, b.z)) <= target.range;
     },
     /** What is at a point of the screen, without choosing it (the context menu). */
-    peekAt: (clientX: number, clientY: number) => (hidden || today ? null : peekAt(clientX, clientY)),
+    peekAt: (clientX: number, clientY: number) => (hidden || today ? null : choiceAt(clientX, clientY).picked),
     /** Chooses what is at a point of the screen, as a tap would (the context menu's «¿Qué es esto?»). */
-    tapAt: (clientX: number, clientY: number) => (hidden || today ? null : tapAt(clientX, clientY)),
+    tapAt: (clientX: number, clientY: number) => (hidden || today ? null : choose(choiceAt(clientX, clientY))),
     /** For ?depurar: choose or hover a target by key ("landmark:antonia"), and the cost. */
     debug: () => ({
       stats,

@@ -38,6 +38,8 @@ export type SceneLabelsDeps = {
   selectRoute: (id: string) => void;
   /** Whether a person, a tag or a building stands right at a point of the page (inspect.ts): it comes before a place's dot a finger only came near to. */
   standsAt: (clientX: number, clientY: number) => boolean;
+  /** A story's shots have the camera, or it is on its way back to the user's view (cinema.ts). */
+  cameraTaken: () => boolean;
 };
 
 /** A journey's line on the map, for its name: the segments' ends (x, y, z twice each), as they stand now. */
@@ -893,11 +895,12 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     }
     return best && bestD > 0 && deps.standsAt(cx, cy) ? null : best;
   };
+  const hitFor = (e: PointerEvent) => (e.pointerType === "touch" ? touchAt(e.clientX, e.clientY) : hitAt(e.clientX, e.clientY));
   let overName = false;
   // When a name took the last tap: inspect.ts leaves it alone (the event goes
   // on, so the controls see the button go up too).
   let nameTap: PointerEvent | null = null;
-  let downAt: { x: number; y: number; t: number } | null = null;
+  let downAt: { x: number; y: number; t: number; hit?: Hit | null } | null = null;
   const onNameMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || e.buttons) return;
     const hit = hitAt(e.clientX, e.clientY);
@@ -920,14 +923,18 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   };
   const onNameDown = (e: PointerEvent) => {
     downAt = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    // The camera is flying off: what the finger touched, not the name that has
+    // come under it by the time it lifts (inspect.ts does the same).
+    if (downAt && deps.cameraTaken()) downAt.hit = hitFor(e);
   };
   const onNameUp = (e: PointerEvent) => {
     if (!downAt || !e.isPrimary) return;
     const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
     const long = performance.now() - downAt.t > 600;
+    const pressed = downAt.hit;
     downAt = null;
     if (moved > 6 || long) return;
-    const hit = e.pointerType === "touch" ? touchAt(e.clientX, e.clientY) : hitAt(e.clientX, e.clientY);
+    const hit = pressed === undefined ? hitFor(e) : pressed;
     if (!hit) return;
     nameTap = e;
     if (hit.kind === "place") deps.pick(hit.id);
