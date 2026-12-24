@@ -15,7 +15,15 @@ import * as THREE from "three";
 export class LabelAnchor {
   readonly position = new THREE.Vector3();
   visible = true;
+  /** Whether its name is on the map (the page's button says so too: `data-label`). */
+  named = false;
   constructor(readonly element: HTMLElement) {}
+  /** Writes to the page only on a change: reading it back for some 200 names a frame cost a tenth of their time. */
+  setNamed(on: boolean) {
+    if (on === this.named) return;
+    this.named = on;
+    this.element.dataset.label = on ? "1" : "0";
+  }
 }
 
 /** A picture in the atlas: its place (UV, flipped as canvas textures are) and size in CSS pixels. */
