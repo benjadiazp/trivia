@@ -33,6 +33,10 @@ const RETRY_AFTER = [500, 2000, 8000];
  * The wrapper returns whether everything was drawn: false when an object was
  * left out and its pipeline is still to come (one that failed for good isn't
  * waited for).
+ *
+ * A material with a function in `userData.drawnFirst` has it called once,
+ * when something of it is first really drawn (the ground's tiles: what they
+ * replace stays till then).
  */
 export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?: THREE.Object3D }) => boolean, ready: () => void, off = false) {
   const pipelines = (renderer as unknown as { _pipelines?: Pipelines })._pipelines;
@@ -67,7 +71,14 @@ export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?
     if (!accept(ro as { scene?: THREE.Object3D })) return own.call(this, ro);
     const pipeline = pipelines.getForRender(ro, pending);
     if (!pending.length) retry(ro, pipeline);
-    if (!backend.get(pipeline).pipeline && (failed.get(pipeline)?.tries ?? 0) < RETRY_AFTER.length) left++;
+    const made = !!backend.get(pipeline).pipeline;
+    if (!made && (failed.get(pipeline)?.tries ?? 0) < RETRY_AFTER.length) left++;
+    const data = (ro as { material?: THREE.Material }).material?.userData;
+    if (made && data?.drawnFirst) {
+      const first = data.drawnFirst as () => void;
+      delete data.drawnFirst;
+      queueMicrotask(first);
+    }
     for (const p of pending) void p.finally(ready);
     pending.length = 0;
   };

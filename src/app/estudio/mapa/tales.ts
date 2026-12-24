@@ -1034,6 +1034,7 @@ export function createTales(g: TaleContext) {
   return {
     /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
     group,
+    models: (scene: TaleScene) => listOf(scene, false).map((o) => o.model),
     begin(scene: TaleScene) {
       current = scene;
       fired = new Set();

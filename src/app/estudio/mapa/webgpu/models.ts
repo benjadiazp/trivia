@@ -65,7 +65,7 @@ import {
 import { modelLoader, pictureLoader } from "../gltf";
 import CARDS from "@/data/cards.json";
 import { BUDGET } from "../memory";
-import { WARM_FADE, WARM_FIRST } from "../sceneWarm";
+import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_LATER, WARM_NOW, WARM_STORY } from "../sceneWarm";
 
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
@@ -170,8 +170,8 @@ export function createGpuModels(
   requestRender: () => void,
   work?: FrameWork,
   /** Compiles pipelines off the frame (scene.ts post.warm): the view's, or into a card bake's target. */
-  // `turn`: sceneWarm.ts WARM_FIRST and the rest.
-  warm?: (object: THREE.Object3D, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }, turn?: number) => Promise<unknown>,
+  // `turn`: sceneWarm.ts WARM_FIRST and the rest; a function is asked when a turn is picked.
+  warm?: (object: THREE.Object3D, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }, turn?: number | (() => number)) => Promise<unknown>,
   /** Shadow maps are drawn (shadows.ts): lists and draws of their own per cascade. */
   casts = false
 ) {
@@ -1472,7 +1472,21 @@ export function createGpuModels(
   // the draws themselves are hidden until then, and compileAsync skips
   // what is hidden. They share the draws' cache key (shareShaders,
   // webgpu/index.ts), so the frame finds the shaders made.
-  const warmDraws = (meshes: THREE.Mesh[], turn?: number): Promise<unknown> => {
+  /** What a story's step needs first (`prefer`): each model's turn among the warms. */
+  let asked = new Map<string, number>();
+  const turnOf = (model: string) => Math.min(asked.get(model) ?? WARM_NOW, model.startsWith("house-") || sooner.has(model) ? WARM_FIRST : Infinity);
+  /**
+   * The lightest level of each, and of those a shot comes close to the finest
+   * too, at once: read meanwhile if there is no list to draw them from yet.
+   * A thing's (a tree's) finest first: its lightest is a cloud of flat shards from near.
+   */
+  const loadAsked = () => {
+    for (const [model, turn] of asked)
+      for (const level of turn === WARM_CAST ? [L - 1] : !MODELS[model]?.anim ? [0, L - 1] : [L - 1, 0])
+        if (capacity) load(model, level);
+        else if (MODELS[model] && !PROCEDURAL[model]) loadedParts(baseOf(model), level).catch(() => {});
+  };
+  const warmDraws = (meshes: THREE.Mesh[], turn?: number | (() => number)): Promise<unknown> => {
     const holder = new THREE.Group();
     holder.matrixWorldAutoUpdate = false;
     holder.children = meshes.map((mesh) => {
@@ -1574,6 +1588,9 @@ export function createGpuModels(
         draw: d,
         // [reflections hook, row 48] In the water's mirror or not (whatever its material says).
         reflect: reflects(model),
+        // A step's own: hidden till its warm below, not a second time for the scene's (sceneWarm.ts).
+        // (What the water mirrors still needs the scene's, which makes the mirror's too.)
+        warmed: !!warm && asked.has(model) && !reflects(model),
       };
       writeDraw(d, mesh);
       group.add(mesh);
@@ -1593,7 +1610,7 @@ export function createGpuModels(
     // Its draws stay hidden until then too: three builds the shader of any
     // mesh it is asked to draw, even with no copies in its list.
     if (warm && mains.length) {
-      void warmDraws(mains, model.startsWith("house-") || sooner.has(model) ? WARM_FIRST : undefined).finally(() => {
+      void warmDraws(mains, () => turnOf(model)).finally(() => {
         if (disposed) return;
         markLoaded(model, level);
         requestRender();
@@ -2324,6 +2341,7 @@ export function createGpuModels(
       load(modelNames[model], L - 1);
       addStandIn(modelNames[model]);
     }
+    loadAsked();
   };
   /**
    * The loose copies replaced in their own stretches: all of them written
@@ -2438,6 +2456,8 @@ export function createGpuModels(
   // card and its model side by side).
   let lastDrawn: number[] = [];
   let hidden: Set<string> | null = null;
+  /** The models drawn at least once (`seen`). */
+  const seenOnce = new Set<string>();
   let lodByHand: number | null = null;
   const readBack = async () => {
     reading = true;
@@ -2837,6 +2857,30 @@ export function createGpuModels(
     setLoose(loose: ModelInstance[]) {
       looseWanted = loose;
       requestRender();
+    },
+    /**
+     * A story's step begins: the people it names (`named`) have their files
+     * read and their pipelines made before anything else, then the rest of
+     * its scene (`cast`). `ahead`: the next step's people, after all the rest.
+     */
+    prefer(named: string[], cast: string[]) {
+      asked = new Map([...cast.map((m) => [m, WARM_CAST] as const), ...named.map((m) => [m, WARM_STORY] as const)]);
+      loadAsked();
+    },
+    ahead(named: string[]) {
+      // (One asked for already, by this step or the town, keeps its turn.)
+      for (const m of named) if (!asked.has(m) && !levels.has(m)) asked.set(m, WARM_LATER);
+      loadAsked();
+    },
+    /** Whether a copy can be seen: it has its place in the list drawn, and its model has been on screen. */
+    seen(inst: ModelInstance) {
+      if (slotAt(inst) === undefined) return false;
+      if (seenOnce.has(inst.model)) return true;
+      const m = indexOf(inst.model);
+      if (!(loadedMask.array as Uint32Array)[m]) return false;
+      const drawn = draws.some(({ mesh }, i) => lastDrawn[i] > 0 && mesh.visible && mesh.userData.model === m && (mesh.userData.level as number) <= CARD);
+      if (drawn) seenOnce.add(inst.model);
+      return drawn;
     },
     touch() {
       touched = true;

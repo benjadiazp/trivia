@@ -1063,6 +1063,7 @@ export function createBabylon(ctx: BabylonContext) {
     /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
     group,
     furnish,
+    models: (stage: BabylonStage) => listOf(stage).map((o) => o.model),
     /** A new play or seek of a step: its sounds may fire again. */
     begin(stage: BabylonStage) {
       // A step inside the hall: at once.

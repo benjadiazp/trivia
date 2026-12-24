@@ -24,6 +24,7 @@ import { createBabylon, type Babylon, type BabylonStage } from "./babylon";
 import { createTales, type TaleScene } from "./tales";
 import { createStages, type StageScene, type Stages } from "./stages";
 import { createTableaux } from "./tableau";
+import { personOfModel } from "./landmarks";
 import { JERICHO, sceneSeconds } from "./storyTimes";
 
 type LatLon = [number, number];
@@ -121,6 +122,8 @@ export type StoryContext = {
   standAt?: (x: number, z: number) => number;
   /** The same on what a town built there: its courts, steps and platforms (towns.ts surfaceAt). */
   floorAt?: (x: number, z: number) => number;
+  /** Whether those great buildings are drawn yet (tableau.ts). */
+  courtDrawn?: (x: number, z: number) => boolean;
   /** Whether a river is painted there. */
   inRiver?: (lat: number, lon: number) => boolean;
   /** Weathered limestone (webgpu/materials.ts), for the staged tombs. */
@@ -395,6 +398,8 @@ export type StoryPlayer = {
   /** Shows a step at a given time, without playing it (for checking). */
   seek: (step: StoryStep, t: number) => void;
   stop: () => void;
+  /** The models of a step's scene, each once, those of the people it names first (`named` of them). */
+  cast: (step: StoryStep) => { models: string[]; named: number };
   /**
    * Each frame of the map, for a step that has ended: its company stays where
    * it arrived, sized again for the view as the user zooms.
@@ -1109,6 +1114,15 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       frame = requestAnimationFrame(settled);
     },
     stop,
+    cast(step) {
+      // (Aboard, nobody is drawn but the ship.)
+      const named = step.travel === "ship" ? [] : charactersOf(step.people, step.year);
+      const all = step.effects.flatMap((e): string[] => (e.type === "tableau" ? tableaux.models(e.id) : e.type === "stage" ? stagesMade().models(e.scene) : e.type === "tale" ? tales.models(e.scene) : e.type === "babylon" ? (babylon?.models(e.stage) ?? []) : []));
+      // Of a scene set out, only who is in it: Jesús at twelve has a model of his own.
+      const people = all.length ? all.filter((m) => named.includes(m) || step.people?.includes(personOfModel(m, () => true) ?? "")) : named;
+      const own = [...new Set([...people, ...step.effects.flatMap((e) => (e.type === "tableau" ? tableaux.first(e.id) : []))])];
+      return { models: [...new Set([...own, ...all])], named: own.length };
+    },
     settle,
     afloat() {
       if (running) return;

@@ -129,6 +129,11 @@ export type HoleMask = {
   tile: number;
 };
 
+// A tile's that has no finer level over it: nowhere (its size below zero).
+const noMask = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat, THREE.UnsignedByteType);
+noMask.needsUpdate = true;
+const NO_HOLE: HoleMask = { mask: noMask, origin: new THREE.Vector2(), step: new THREE.Vector2(1, 1), size: new THREE.Vector2(-1, -1), tiles: new THREE.Vector2(1, 1), tile: 1 };
+
 /** A dirt road's half width in metres (roads.ts HALF_M.dirt). */
 const ROAD_HALF_M = 3;
 /** The rivers' colour on a clear day (sRGB #4a9fd0, as terrain.ts strokes them on the wide map). */
@@ -271,15 +276,15 @@ const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.gr
  */
 export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; photo?: boolean; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean; layers?: () => { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null } | null }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
-  // `perTile`: one material for every streamed tile of a level, each mesh
-  // bringing its own pictures (`userData.ground`, read per object). Building
+  // `perTile`: one material for every streamed tile of both levels, each mesh
+  // bringing its own pictures and its own hole (`userData.ground`, read per object). Building
   // this material's shader takes ~25 ms of the main thread, and tiles come
   // and go as the camera turns: a material per tile rebuilt it for each.
   // The textures sit in the per-object bind group, so each mesh keeps its own.
-  type Tile = { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null };
+  type Tile = { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null; under?: HoleMask | null };
   // `layers`: the tiles drawn together (terrainBatch.ts), their pictures
   // layers of texture arrays, the layer being the piece's instance.
-  const tileTexture = (t: THREE.Texture, key: keyof Tile): N => {
+  const tileTexture = (t: THREE.Texture, key: "map" | "kind" | "normals"): N => {
     const layered = opts.layers;
     if (layered) return (texture(t, uv()) as N).depth(int(batchIndirectIndex)).onRenderUpdate(() => layered()?.[key] ?? t);
     const node: N = texture(t, uv());
@@ -300,6 +305,25 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
   const local: N = varying(positionWorld.sub(vec3(noiseOrigin.x, 0, noiseOrigin.y)));
   const groundN: N = local.xz;
 
+  // The finer level a mesh leaves its hole for: the material's own, or each tile's.
+  const holeOf = (object: THREE.Object3D) => (object.userData.ground as Tile | undefined)?.under ?? NO_HOLE;
+  const holeNow = !opts.perTile
+    ? opts.under && {
+        mask: (c: N): N => textureLoad(opts.under!.mask, c),
+        origin: vec2(opts.under.origin) as N,
+        step: vec2(opts.under.step) as N,
+        size: vec2(opts.under.size) as N,
+        tiles: vec2(opts.under.tiles) as N,
+        tile: float(opts.under.tile) as N,
+      }
+    : {
+        mask: (c: N): N => (textureLoad(noMask, c) as N).onObjectUpdate(({ object }: N) => holeOf(object).mask),
+        origin: (uniform(new THREE.Vector2()) as N).onObjectUpdate(({ object }: N) => holeOf(object).origin),
+        step: (uniform(new THREE.Vector2()) as N).onObjectUpdate(({ object }: N) => holeOf(object).step),
+        size: (uniform(new THREE.Vector2()) as N).onObjectUpdate(({ object }: N) => holeOf(object).size),
+        tiles: (uniform(new THREE.Vector2()) as N).onObjectUpdate(({ object }: N) => holeOf(object).tiles),
+        tile: (uniform(1) as N).onObjectUpdate(({ object }: N) => holeOf(object).tile),
+      };
   // Where this map leaves the ground to another.
   const keep = Fn(() => {
     const k: N = float(1).toVar();
@@ -310,16 +334,16 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         k.assign(0);
       });
     }
-    const h = opts.under;
+    const h = holeNow;
     if (h) {
-      const tiles = vec2(h.tiles);
+      const tiles = h.tiles;
       const at = (t: N) => {
         const inside = t.x.greaterThanEqual(0).and(t.y.greaterThanEqual(0)).and(t.x.lessThan(tiles.x)).and(t.y.lessThan(tiles.y));
         const c = ivec2(clamp(t, vec2(0), tiles.sub(1)));
-        return inside.and((textureLoad(h.mask, c) as N).r.greaterThan(0.5));
+        return inside.and(h.mask(c).r.greaterThan(0.5));
       };
-      const s = ground.sub(vec2(h.origin)).div(vec2(h.step));
-      const size = vec2(h.size);
+      const s = ground.sub(h.origin).div(h.step);
+      const size = h.size;
       If(s.x.greaterThanEqual(0).and(s.y.greaterThanEqual(0)).and(s.x.lessThanEqual(size.x)).and(s.y.lessThanEqual(size.y)), () => {
         const t = min(s, size.sub(0.001)).div(h.tile).floor();
         If(at(t), () => {
@@ -328,9 +352,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           const edge = f.x
             .lessThan(inset)
             .and(at(t.sub(vec2(1, 0))).not())
-            .or(f.x.greaterThan(h.tile - inset).and(at(t.add(vec2(1, 0))).not()))
+            .or(f.x.greaterThan(h.tile.sub(inset)).and(at(t.add(vec2(1, 0))).not()))
             .or(f.y.lessThan(inset).and(at(t.sub(vec2(0, 1))).not()))
-            .or(f.y.greaterThan(h.tile - inset).and(at(t.add(vec2(0, 1))).not()));
+            .or(f.y.greaterThan(h.tile.sub(inset)).and(at(t.add(vec2(0, 1))).not()));
           If(edge.not(), () => {
         k.assign(0);
       });

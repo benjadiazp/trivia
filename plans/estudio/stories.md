@@ -655,3 +655,58 @@ Only looked at, nothing changed; the faults are rows in `open-map-work.md`.
 - **The territories' fade** (30 E.C., "Territorios" on, flown from 4 km to 130 m
   over Israel and back, a picture a second, 1 try): colour and border lines thin
   out together from about 2.4 km and are gone between 700 and 500 m. The same on the way up. No pop.
+
+## The first seconds, wave 9 (2026-12-24)
+
+Why the named people came late: their files arrive in under a second, but
+their pipelines waited ~8 s behind some 55 kinds of town model in the warm-up,
+which makes one at a time.
+- **Turns** (`sceneWarm.ts`): a step's named people first (`WARM_STORY`), the
+  rest of its scene after the houses (`WARM_CAST`), the next step's named
+  people last. `story.ts` `cast(step)` says who they are, `models.ts`
+  `prefer` and `ahead` ask for them. A tableau marks a thing the shot is close
+  to with `"first": true` (Zaqueo's tree: its full model is read first).
+- **Names** wait until their person has been drawn (`scene.ts` `nameStory`).
+- **The temple**: who stands in a court waits until that town's great
+  buildings are the ones drawn (`towns.ts` `courtsDrawn`): their heights are
+  known before, while the last place's are still shown or the shader is made.
+  Nor do they stand on a court built before the ground's finer tiles came: it
+  is drawn 36 m under them, inside the hill, until its town is built again.
+- **The white ground** was two faults: the coarser map left its hole for fine
+  tiles whose shader was still being made (~1 s), and camera and people were
+  set on the fine heights while the coarse map was drawn, so it was seen from
+  below. Both streamed levels now share one material, asked for as the map
+  opens; a tile takes the coarser one's place only once it can be drawn.
+- **On a phone** the filmed camera puts its subject in the middle of what the
+  card leaves free and opens the view up to 1.45 times (`cinema.ts` `covered`).
+  Not in Cine, nor on desktop.
+- **Nínive**: tableau `ninive`, Jonás and 20 Ninevites, some on their knees.
+- **Names of who sits, kneels or lies** are over the body (`gaze.ts` `bodyOf`):
+  for who lies, over the waist, not the feet. Under the water at the baptism
+  that is still some 1.7 m of body away from Juan.
+
+Seconds from the cut to the person's first frame, first story in a fresh tab:
+
+| Step | Before, desktop | After, desktop | Before, phone size | After, phone size |
+|---|---|---|---|---|
+| Lázaro: Jesús | 9.6, 9.1 | 3.2, 2.9 | 8.5, 8.1 | 3.5, 3.4 |
+| Temple: the boy Jesús | not timed | 6.3, 6.2 | 11.1, 14.1 | 6.7, 4.5 |
+| Temple: María / José, who walk in | not seen, 14.6 / 11.3, 14.6 | 9.7, 9.7 / 10.1, 10.1 | 11.9, 14.3 / not seen | 10.9, 10.7 / not seen |
+| Zaqueo: Jesús / Zaqueo | 11.9, 12.4 / 11.3, 11.8 | 2.7, 2.8 / 3.1, 3.1 | 8.8, 9.5 / 8.6, 8.1 | 3.3, 2.8 / 3.7, 3.2 |
+| Bautismo: Jesús / Juan | 6.0, 6.6 / 6.3, 7.0 | 3.0, 3.0 / 3.0, 3.0 | 5.5, 5.5 / 5.7, 5.8 | 3.2, 2.8 / 3.2, 2.8 |
+
+Desktop after: with the towns' wave 9 merged. The boy came at 5.1 and 5.4 s
+before that merge: his town now shows sooner but on coarse ground, and is built
+again on the fine one. The phone's other times are from before it.
+Phone size: 402×874 at 3×, `?memoria=baja`, CPU not slowed; in the
+first run other programs had the card at 98 %. A name stood over nobody 0.7 to
+7.0 s before on the phone, 0.0 to 0.1 s after; 0.0 s on desktop. No white
+ground in the pictures of the 8 desktop runs. Played on from the step before
+(desktop) it is better too: names over nobody for 6.6-7.1 s before in the
+temple (3 of 3) and 5.9 s at the baptism (1 of 1), 0.0 s after; the temple's
+people come with the court, at 4.8-5.5 s, and none stands on the bare hill (4 of 4).
+
+Cost (PC, uncapped, against the build before): a story step playing 0, +0.1,
+-0.6 ms a frame and +16 MB of GPU memory; Jerusalén's street +0.4, -0.1 ms. It
+was +0.4 ms in the story while the names were looked for every frame: in a
+crowd somebody is always out of the picture, so the looking never ended.
