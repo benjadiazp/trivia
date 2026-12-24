@@ -135,7 +135,11 @@ const HEAP_GROWTH = Number(opt("heap-growth", 60));
 const MEMORIA = opt("memoria", DEVICE.phone ? "baja" : null);
 // Extra URL parameters (e.g. "post=0" or "brillo=0&suavizado=no"), and the sharpness held.
 const PARAMS = opt("params", "");
-const NITIDEZ = opt("nitidez", DEVICE.phone ? null : "1");
+// With --display (a real screen) the sharpness is left to the map's own
+// dynamic resolution, as the owner sees it, unless --nitidez holds it: it
+// was held at 1 there too, so a 4K screen at 150 % was measured with less
+// than half its pixels (2026-12-24).
+const NITIDEZ = opt("nitidez", DEVICE.phone || opt("display", null) ? null : "1");
 // Ablation: each switch (URL parameters) run against the default.
 const ABLATE = opt("ablate", null)?.split(",");
 // The performance tools (scripts/bench-map/perf).
