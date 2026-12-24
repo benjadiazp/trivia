@@ -427,7 +427,7 @@ export function createInspect(ctx: InspectContext) {
     for (const inst of storyModels) {
       const id = personOf(inst.model);
       // One not on stage yet, or gone from it, has no name over an empty place.
-      if (!id || seen.has(id) || inst.visible === false) continue;
+      if (!id || seen.has(id) || inst.visible === false || inst.untagged) continue;
       add(inst, id);
     }
     // A voyage draws the ship and nobody on it: its travellers are named over it.

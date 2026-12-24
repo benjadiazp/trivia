@@ -495,7 +495,9 @@ export function createStages(ctx: StageContext) {
       const out = walk([[J.on + 0.6, 0, 0], [J.on + 6, 3, SHORE + 5]], t);
       const p = t > J.on + 0.6 ? out : w;
       const back = smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t));
-      put(scene, next(), p.x - back * 1.6, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.2, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
+      put(scene, next(), p.x - back * 1.2, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.2, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
+      // No name over empty water while he is under it.
+      list[0].untagged = back > 0.6;
       const juan = put(scene, next(), 0.78, 0.62, Math.PI + 0.75, DEEP);
       // His arms out to him and leaning over him, from laying him back till he
       // stands again: bowing, they hung at his sides.

@@ -103,7 +103,7 @@ function oarGeometry() {
  * sleeps, the squall comes, the boat fills, they go to him, he is on his feet,
  * he speaks, it is calm.
  */
-const C = { squall: 5.6, full: 10.4, wake: 10.4, stands: 12.7, speaks: 13.4, still: 14.6 };
+const C = { squall: 5.6, full: 9.4, wake: 10.4, stands: 12.7, speaks: 13.4, still: 14.6 };
 /** The stern's planks, laid at the height of the boat's thwarts: from there aft (metres from its middle), and how far over the floor. */
 export const STERN = { from: -0.72, to: -2.95, up: 0.75 };
 /** Where everyone is before they wake him, along the boat and across it, clear of its thwarts and its mast: Pedro, Juan, the one who bails, the others. */
@@ -520,7 +520,7 @@ export function createTales(g: TaleContext) {
       // across them, bring him to the rail, lift him over it (1.3 m) and let go.
       const rail = smooth(9.2, 10.7, t);
       const held = smooth(8.9, 9.7, t);
-      const sinks = smooth(FISH + 0.1, FISH + 0.4, t);
+      const sinks = smooth(FISH + 0.3, FISH + 0.65, t);
       const side = (mix(0.6, RAIL + 0.35, rail) + OVERBOARD * fall) * unit;
       const jo = list[n++];
       // Thrown, not walking: the ship and the fall move him.
@@ -530,12 +530,13 @@ export function createTales(g: TaleContext) {
       const lying = held * (1 - smooth(0.35, 1, fall));
       const sea = scratch ? 0 : seaAt(x + 0.87 * lying * unit, z + side);
       // In the water to his chest beside her, the men at the rail over him, until the fish comes.
-      const inWater = sea + (-1.12 + 0.07 * Math.sin(t * 2.3) - 1.6 * sinks) * unit;
+      const inWater = sea + (-0.95 + 0.07 * Math.sin(t * 2.3) - 1.6 * sinks) * unit;
       put(jo, x + 0.87 * lying * unit, z + side, mix(0.9, Math.PI / 2, held) + Math.PI / 2 * smooth(0.5, 1, fall), scale, mix(onDeck(0, RAIL * rail) + (1.12 * held + 0.3 * rail) * unit, inWater, fall * fall) + 1.5 * fall * (1 - fall) * unit);
       jo.tilt = lying > 0.001 ? [-1.45 * lying, 0] : undefined;
       jo.clip = undefined;
       // (Till its mouth has closed on him.)
-      jo.visible = t < FISH + 0.25;
+      jo.visible = t < FISH + 0.5;
+      jo.untagged = t > FISH - 1;
       // The sailors: two hold him and throw him, the rest cling on and look
       // (1:12-15). How many, and who throws, is not told.
       const places: [number, number][] = [[-0.42, 0.1], [0.42, 0.1], [-3.4, 0.9], [3.3, 1.1], [-5.6, -0.8], [5.4, -0.5], [2.2, -1.5]];
@@ -935,7 +936,7 @@ export function createTales(g: TaleContext) {
 
   /** How full of water the boat he sleeps in is (0-1): the waves come in as the squall grows; bailed a little once it is calm. */
   function swamped(t: number) {
-    return smooth(C.squall + 1.6, C.full, t) * (1 - 0.25 * smooth(C.still + 0.5, C.still + 4, t));
+    return smooth(C.squall + 0.9, C.full, t) * (1 - 0.25 * smooth(C.still + 0.5, C.still + 4, t));
   }
 
   /** The wind on the lake, m/s: a fair one they sail with before the squall, next to none in the calm after it. */
@@ -1106,7 +1107,7 @@ export function createTales(g: TaleContext) {
     const full = swamped(t);
     bilge.visible = full > 0.02;
     if (!bilge.visible) return;
-    const h = mix(0.45, 1.06, full);
+    const h = mix(0.45, 1.2, full);
     const rough = 0.35 + 0.65 * storm("calm", t);
     const [bow, side] = [-Math.tan(boat.tilt?.[0] ?? 0), Math.tan(boat.tilt?.[1] ?? 0)];
     const p = bilge.geometry.getAttribute("position") as THREE.BufferAttribute;

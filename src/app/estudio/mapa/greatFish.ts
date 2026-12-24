@@ -155,10 +155,10 @@ const WAY: [number, number, number, number][] = [
   [-1.5, -10, -6.5, 0.5],
   [-0.7, -4.6, -2.4, 0.5],
   [0, 0, 0.1, 0.4],
-  [0.6, 1.6, 0.8, 0.2],
-  [1.3, 4, -0.7, -0.22],
-  [2.2, 7.6, -4.6, -0.5],
-  [3.4, 12.5, -10.5, -0.6],
+  [0.7, 1.4, 0.3, 0.2],
+  [1.6, 4, -1.3, -0.22],
+  [2.7, 7.6, -5, -0.5],
+  [4, 12.5, -10.5, -0.6],
 ];
 /** Where the middle of its mouth is and how it points, `t` seconds from when it has him; null while it is not there. */
 export function fishAt(t: number): { x: number; y: number; pitch: number; gape: number } | null {
@@ -173,5 +173,5 @@ export function fishAt(t: number): { x: number; y: number; pitch: number; gape: 
     const m2 = ((p3[j] - p1[j]) / (p3[0] - p1[0] || 1)) * d;
     return (2 * k ** 3 - 3 * k ** 2 + 1) * p1[j] + (k ** 3 - 2 * k ** 2 + k) * m1 + (3 * k ** 2 - 2 * k ** 3) * p2[j] + (k ** 3 - k ** 2) * m2;
   };
-  return { x: at(1), y: at(2), pitch: at(3), gape: smooth(-1.2, -0.4, t) * (1 - smooth(0.05, 0.5, t)) };
+  return { x: at(1), y: at(2), pitch: at(3), gape: smooth(-1.2, -0.4, t) * (1 - smooth(0.2, 0.75, t)) };
 }
