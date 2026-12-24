@@ -18,7 +18,7 @@ import { attribute, float, positionGeometry, select as either, uint, uniform, va
 import { animTexture, type AnimData } from "./animation";
 import { boneStaff } from "./staff";
 import { ALIASES, baseOf } from "./aliases";
-import { bundleTint, dressAlbedo, dressCode, kitOf, lookOfCode } from "./webgpu/dress";
+import { bundleTint, dressAlbedo, dressCode, kitOf, lookOfCode, zoneOf } from "./webgpu/dress";
 import { kitShown } from "./webgpu/kit";
 import { wornPart } from "./webgpu/garments";
 import { animateMaterial, poseAt, type Pose } from "./viewerAnimation";
@@ -347,7 +347,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
       const src = child as THREE.Mesh;
       const worn = !!(src.material as THREE.Material).userData.kit;
       const at: N = varying((uniform(src.matrix.clone()) as N).mul(vec4(positionGeometry, 1)).xyz);
-      const material = makeNode(src.material as THREE.Material, worn ? (rgb) => rgb.mul(varying(bundleTint(float(code), uint(attribute("kit", "float") as N)))) : code ? (rgb) => dressAlbedo(model, rgb, float(code), at) : undefined);
+      const material = makeNode(src.material as THREE.Material, worn ? (rgb) => rgb.mul(varying(bundleTint(float(code), uint(attribute("kit", "float") as N)))) : code ? (rgb) => dressAlbedo(float(zoneOf(model)), rgb, float(code), at) : undefined);
       if (src.geometry.getAttribute("skinIndex")) poses.push(animateMaterial(material, baked.texture, src.matrix));
       // The pieces of the other looks, and those this copy doesn't carry, fold to nothing.
       if (worn) {

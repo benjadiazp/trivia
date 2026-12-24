@@ -21,8 +21,12 @@
 // one of its fixed looks instead: its code holds the look's number, and the
 // look's colours are rows of one table all the people's shaders share, so an
 // alias is drawn with its base's own material and pipeline.
+//
+// Each model's own colour groups are rows of that table too, not numbers in
+// its shader: every person is drawn by the same shader (webgpu/models.ts), and
+// a story's first step waits for one pipeline instead of one for each kind.
 import * as THREE from "three/webgpu";
-import { float, fract, max, min, mix, smoothstep, uint, uniformArray, vec3 } from "three/tsl";
+import { Fn, If, Loop, float, fract, max, min, mix, smoothstep, storage, uint, vec3 } from "three/tsl";
 import ZONES from "@/data/dress-zones.json";
 import { ALIASES, GARMENTS, LOOKS, baseOf, isGeneric, lookOf } from "../aliases";
 import { kitPick, Piece } from "./kit";
@@ -96,7 +100,6 @@ const lookRows = LOOKS.flatMap((look) => {
   }
   return rows;
 });
-const lookTable: N = lookRows.length ? uniformArray(lookRows, "vec4") : null;
 /** Bit 21 of the code: a fixed look, its number in the low 7 bits (in place of the shades it doesn't use). */
 const FIXED = 1 << 21;
 /** The code of an alias in its first look, as its card is baked. */
@@ -193,118 +196,179 @@ function garmentsOf(groups: number[][]): { role: number; slot: number; light: nu
   });
 }
 
-/**
- * The colour of a texel of a dressed person of this model (linear `rgb`);
- * `t` is the copy's second tint, its code when negative; `at` where the
- * texel is on the body (the model's metres, its own pose).
- */
-export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
-  const zone = zones[baseOf(model)];
-  if (!zone) return rgb;
-  const groups = zone.groups;
-  const garments = garmentsOf(groups);
-  // The face: no dye there, whatever colour a lit cheek comes nearest.
-  const face: N = smoothstep(zone.face[0] - 0.015, zone.face[0] + 0.015, at.y).mul(smoothstep(zone.face[1] - 0.015, zone.face[1] + 0.015, at.z));
-  // The features alone, for a fixed look: not the cloth or hair beside them.
-  const side = baseOf(model) === "nehemias" ? 0.085 : 0.055; // his cheeks are the colour of his gold hems
-  const features: N = face.mul(float(1).sub(smoothstep(side, side + 0.015, at.x.abs()))).mul(float(1).sub(smoothstep(zone.face[0] + 0.15, zone.face[0] + 0.17, at.y)));
-  const code: N = uint(max(t.negate().sub(1), 0));
-  const on: N = t.lessThan(-0.5);
-  const nat: N = field(code, 0, 3);
-  const dye: N = field(code, 3, 4);
-  const fixed: N = field(code, 21, 1).equal(uint(1));
-  const look: N = field(code, 0, 7).mul(uint(LOOK_ROWS));
-  // A look's garments it doesn't name stay as made.
-  const asMade: N = float(field(code, 7, 2).equal(uint(0)).or(fixed));
-  const skinTone: N = float(field(code, 9, 3)).mul(0.05).add(0.83);
-  const hairTone: N = float(field(code, 12, 3)).mul(0.12).add(0.45);
-  const lightness: N = float(field(code, 15, 3)).mul(0.04).add(0.86);
+// --- The table the shader reads --------------------------------------------------------
+// One buffer for every person: the fixed looks' rows, then each model's
+// (ZONE_ROWS: its face, its cord, two rows a colour group), then the natural
+// shades and the dyes. A storage buffer, not a uniform array: three keeps a
+// copy of an array for every draw and sends it again every frame.
+const ZONE_ROWS = 2 + GROUPS * 2;
+const ZONES_AT = lookRows.length;
+const zoneNames = Object.keys(zones);
+const NATURAL_AT = ZONES_AT + zoneNames.length * ZONE_ROWS;
+const DYES_AT = NATURAL_AT + NATURAL.length;
+const table: N = (() => {
+  const data = new Float32Array((DYES_AT + DYES.length) * 4);
+  lookRows.forEach((r, i) => data.set([r.x, r.y, r.z, r.w], i * 4));
+  zoneNames.forEach((name, z) => {
+    const { face, groups } = zones[name];
+    if (groups.length > GROUPS) throw new Error(`${name}: more than ${GROUPS} colour groups`);
+    const at = (ZONES_AT + z * ZONE_ROWS) * 4;
+    // The features alone reach this far from the nose: Nehemías's cheeks are the colour of his gold hems.
+    data.set([face[0], face[1], name === "nehemias" ? 0.085 : 0.055, 0], at);
+    const cord = CORD[name];
+    if (cord) data.set([...cord, 1], at + 4);
+    const garments = garmentsOf(groups);
+    for (let k = 0; k < GROUPS; k++) {
+      const g = groups[k];
+      // (One it doesn't have is a colour no texel is near.)
+      if (!g) data.set([99, 99, 99, 0], at + 8 + k * 8);
+      else data.set([g[0], g[1], g[2], g[3], garments[k].role, garments[k].slot, Math.max(garments[k].light, 0.02), Math.max(luminance(g), 0.02)], at + 8 + k * 8);
+    }
+  });
+  NATURAL.forEach((c, i) => data.set(c, (NATURAL_AT + i) * 4));
+  DYES.forEach((c, i) => data.set(c, (DYES_AT + i) * 4));
+  return storage(new THREE.StorageBufferAttribute(data, 4), "vec4", data.length / 4).toReadOnly();
+})();
+/** Where a model's colour groups are in the table (-1: it has none, and is drawn as made). */
+export const zoneOf = (model: string) => zoneNames.indexOf(baseOf(model));
 
-  // In sRGB, where the groups were made.
-  const c: N = rgb.max(vec3(0)).pow(vec3(1 / 2.2));
-  // Each group's weight falls off with the texel's distance to it, so the
-  // texels between two groups (a hem, a fold's edge) blend instead of
-  // flickering from one to the other.
-  // Skin wins a close call: a face with a patch of dye is far worse than
-  // a hem left its own colour.
-  const d2 = groups.map(([r, g, b, role]) => {
-    const d: N = c.sub(vec3(r, g, b)).dot(c.sub(vec3(r, g, b)));
-    return role === 1 ? max(d.sub(0.004), 0) : d;
-  });
-  let near: N = d2[0];
-  for (const d of d2.slice(1)) near = min(near, d);
-  let sum: N = float(0);
-  let out: N = vec3(0);
-  let cloth: N = float(0);
-  groups.forEach(([r, g, b, role], k) => {
-    let w: N = d2[k].sub(near).div(-0.004).exp();
-    const row: N = lookTable ? lookTable.element(look.add(uint(k))) : null;
-    // Cloth isn't painted down at the feet, nor shoes above the shins: a
-    // group's colour is often in both.
-    const painted: N = row ? fixed.and(row.w.greaterThan(0).and(at.y.greaterThan(0.1)).or(row.w.lessThan(0).and(at.y.lessThan(0.5)))) : null;
-    if (role === 4) w = w.mul(float(1).sub(face));
-    // Nor is a face: a look may paint a group taken for skin (a pink veil) or hair (a shaved head).
-    if (painted) w = w.mul(float(1).sub(features.mul(float(painted))));
-    const ref = vec3(r, g, b);
-    let to: N;
-    if (MASKS) to = vec3(...[[0.5, 0.5, 0.5], [0, 1, 0], [0, 0, 1], [1, 1, 1], [1, 0, 0]][role]);
-    else if (role === 1) to = c.mul(vec3(skinTone, skinTone.mul(0.985), skinTone.mul(0.97)));
-    else if (role === 2) {
-      // Black to brown; one in eight going grey.
-      const grey: N = float(field(code, 12, 3).equal(uint(7)));
-      to = mix(c.mul(hairTone), vec3(luma(c).mul(2.4).add(0.18)), grey.mul(0.75));
-    }
-    else if (role >= 3) {
-      // Each garment its own colour: the copy's pick moved along by the slot.
-      const { role: own, slot, light } = garments[k];
-      let pal: N;
-      if (own === 3) pal = pickOf(NATURAL, nat.add(uint(slot * 3)).mod(uint(NATURAL.length)));
-      else if (slot === 0) pal = pickOf(DYES, dye);
-      else {
-        const i: N = dye.add(uint(slot * 5)).mod(uint(DYES.length));
-        pal = pickOf(DYES, i.equal(uint(PURPLE)).select(uint(8), i));
-      }
-      // The new colour at the group's brightness, each texel lighter or
-      // darker as it was against its group (folds, weave, wear).
-      const fold: N = luma(c).div(Math.max(light, 0.02));
-      // Sun and washing faded every dye a little toward grey.
-      const faded: N = own === 4 ? mix(pal, vec3(luma(pal)), 0.25) : pal;
-      const dyed: N = faded.mul(fold).mul(lightness).min(vec3(1));
-      to = mix(dyed, c, asMade);
-    } else to = c;
-    if (painted) {
-      const fold: N = mix(float(1), luma(c).div(max(luma(ref), 0.02)), row.w.abs()).clamp(0.3, 1.5);
-      to = painted.select(row.rgb.mul(fold).mul(lightness).min(vec3(1)), to);
-      if (role !== 2) cloth = cloth.add(role >= 3 ? w : w.mul(float(painted)));
-    }
-    sum = sum.add(w);
-    out = out.add(to.mul(w));
-  });
-  // (A face texel nearest a dye alone keeps its own colour.)
-  let mixed: N = out.add(c.mul(1e-6)).div(sum.add(1e-6));
-  const cord = CORD[baseOf(model)];
-  if (cord) {
-    const round: N = smoothstep(cord[0] - 0.006, cord[0] + 0.006, at.y).mul(float(1).sub(smoothstep(cord[1] - 0.006, cord[1] + 0.006, at.y)));
-    const dark: N = float(1).sub(smoothstep(0.26, 0.46, luma(c)));
-    const cloth: N = mix(pickOf(NATURAL, nat.add(uint(cord[2] * 3)).mod(uint(NATURAL.length))), vec3(0.8, 0.72, 0.62), asMade);
-    const twist: N = at.x.add(at.z).mul(55).add(at.y.mul(110)).sin().mul(0.2).add(0.7);
-    mixed = mix(mixed, cloth.mul(twist), round.mul(dark));
-  }
-  // A look's bands across its cloth: a hem, a fringe, a striped skirt.
-  if (lookTable) {
-    const share: N = cloth.div(sum.add(1e-6)).mul(float(fixed));
-    const shade: N = luma(mixed);
-    for (let i = 0; i < BANDS; i++) {
-      const span: N = lookTable.element(look.add(uint(GROUPS + i * 2)));
-      const colour: N = lookTable.element(look.add(uint(GROUPS + i * 2 + 1))).rgb;
-      const within: N = smoothstep(span.x.sub(0.004), span.x.add(0.004), at.y).mul(float(1).sub(smoothstep(span.y.sub(0.004), span.y.add(0.004), at.y)));
-      const stripe: N = span.z.greaterThan(0).select(float(fract(at.y.div(max(span.z, 0.01))).lessThan(0.5)), float(1));
-      // Lit and folded as the cloth under it.
-      mixed = mix(mixed, colour.mul(shade.mul(1.1).add(0.25).clamp(0.35, 1.05)), within.mul(stripe).mul(share).mul(span.w));
-    }
-  }
-  const linear: N = mixed.pow(vec3(2.2));
-  return on.select(linear, rgb);
+/**
+ * The colour of a texel of a dressed person (linear `rgb`); `zone` its
+ * model's (zoneOf), `t` the copy's second tint, its code when negative; `at`
+ * where the texel is on the body (the model's metres, its own pose).
+ */
+export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
+  return Fn(() => {
+    const result: N = vec3(rgb).toVar();
+    // Nobody in clothes of their own (a named person, a beast) pays for the rest.
+    If(t.lessThan(-0.5).and(zone.greaterThan(-0.5)), () => {
+      const from: N = uint(zone).mul(uint(ZONE_ROWS)).add(uint(ZONES_AT)).toVar();
+      const head: N = table.element(from).toVar();
+      // The face: no dye there, whatever colour a lit cheek comes nearest.
+      const face: N = smoothstep(head.x.sub(0.015), head.x.add(0.015), at.y).mul(smoothstep(head.y.sub(0.015), head.y.add(0.015), at.z)).toVar();
+      // The features alone, for a fixed look: not the cloth or hair beside them.
+      const features: N = face.mul(float(1).sub(smoothstep(head.z, head.z.add(0.015), at.x.abs()))).mul(float(1).sub(smoothstep(head.x.add(0.15), head.x.add(0.17), at.y))).toVar();
+      const code: N = uint(max(t.negate().sub(1), 0)).toVar();
+      const nat: N = field(code, 0, 3);
+      const dye: N = field(code, 3, 4);
+      const fixed: N = field(code, 21, 1).equal(uint(1)).toVar();
+      const look: N = field(code, 0, 7).mul(uint(LOOK_ROWS)).toVar();
+      // A look's garments it doesn't name stay as made.
+      const asMade: N = float(field(code, 7, 2).equal(uint(0)).or(fixed)).toVar();
+      const skinTone: N = float(field(code, 9, 3)).mul(0.05).add(0.83).toVar();
+      const hairTone: N = float(field(code, 12, 3)).mul(0.12).add(0.45).toVar();
+      const lightness: N = float(field(code, 15, 3)).mul(0.04).add(0.86).toVar();
+      const natural = (i: N): N => table.element(i.mod(uint(NATURAL.length)).add(uint(NATURAL_AT))).rgb;
+
+      // In sRGB, where the groups were made.
+      const c: N = result.max(vec3(0)).pow(vec3(1 / 2.2)).toVar();
+      const own: N = luma(c).toVar();
+      // Each group's weight falls off with the texel's distance to it, so the
+      // texels between two groups (a hem, a fold's edge) blend instead of
+      // flickering from one to the other.
+      // Skin wins a close call: a face with a patch of dye is far worse than
+      // a hem left its own colour.
+      const group = (k: N): N => table.element(from.add(uint(2)).add(k.mul(uint(2))));
+      const distance = (g: N): N => {
+        const d: N = c.sub(g.xyz).dot(c.sub(g.xyz));
+        return g.w.equal(1).select(max(d.sub(0.004), 0), d);
+      };
+      const each = (then: (k: N) => void) => Loop({ start: uint(0), end: uint(GROUPS), type: "uint", condition: "<" }, ({ i }: N) => then(i));
+      const near: N = float(1e9).toVar();
+      each((k) => {
+        near.assign(min(near, distance(group(k))));
+      });
+      const sum: N = float(0).toVar();
+      const out: N = vec3(0).toVar();
+      const cloth: N = float(0).toVar();
+      each((k) => {
+        const g: N = group(k).toVar();
+        const role: N = g.w;
+        const w: N = distance(g).sub(near).div(-0.004).exp().toVar();
+        // A group this far from the texel adds nothing that can be seen.
+        If(w.greaterThan(1e-5), () => {
+          const garment: N = table.element(from.add(uint(3)).add(k.mul(uint(2)))).toVar();
+          const row: N = table.element(look.add(k)).toVar();
+          // Cloth isn't painted down at the feet, nor shoes above the shins: a
+          // group's colour is often in both.
+          const painted: N = fixed.and(row.w.greaterThan(0).and(at.y.greaterThan(0.1)).or(row.w.lessThan(0).and(at.y.lessThan(0.5)))).toVar();
+          If(role.equal(4), () => {
+            w.mulAssign(float(1).sub(face));
+          });
+          // Nor is a face: a look may paint a group taken for skin (a pink veil) or hair (a shaved head).
+          w.mulAssign(float(1).sub(features.mul(float(painted))));
+          const to: N = c.toVar();
+          If(role.equal(1), () => {
+            to.assign(c.mul(vec3(skinTone, skinTone.mul(0.985), skinTone.mul(0.97))));
+          })
+            .ElseIf(role.equal(2), () => {
+              // Black to brown; one in eight going grey.
+              const grey: N = float(field(code, 12, 3).equal(uint(7)));
+              to.assign(mix(c.mul(hairTone), vec3(own.mul(2.4).add(0.18)), grey.mul(0.75)));
+            })
+            .ElseIf(role.greaterThan(2.5), () => {
+              // Each garment its own colour: the copy's pick moved along by the slot.
+              const slot: N = uint(garment.y);
+              const pal: N = natural(nat.add(slot.mul(uint(3)))).toVar();
+              If(garment.x.greaterThan(3.5), () => {
+                const i: N = dye.add(slot.mul(uint(5))).mod(uint(DYES.length)).toVar();
+                If(slot.greaterThan(uint(0)).and(i.equal(uint(PURPLE))), () => {
+                  i.assign(uint(8));
+                });
+                // Sun and washing faded every dye a little toward grey.
+                const dyed: N = table.element(i.add(uint(DYES_AT))).rgb.toVar();
+                pal.assign(mix(dyed, vec3(luma(dyed)), 0.25));
+              });
+              // The new colour at the group's brightness, each texel lighter or
+              // darker as it was against its group (folds, weave, wear).
+              to.assign(mix(pal.mul(own.div(garment.z)).mul(lightness).min(vec3(1)), c, asMade));
+            });
+          If(painted, () => {
+            const fold: N = mix(float(1), own.div(garment.w), row.w.abs()).clamp(0.3, 1.5);
+            to.assign(row.rgb.mul(fold).mul(lightness).min(vec3(1)));
+          });
+          if (MASKS) {
+            to.assign(vec3(0.5));
+            [[0, 1, 0], [0, 0, 1], [1, 1, 1], [1, 0, 0]].forEach((m, r) => {
+              If(role.equal(r + 1), () => {
+                to.assign(vec3(...m));
+              });
+            });
+          }
+          If(role.greaterThan(2.5).or(painted.and(role.notEqual(2))), () => {
+            cloth.addAssign(w);
+          });
+          sum.addAssign(w);
+          out.addAssign(to.mul(w));
+        });
+      });
+      // (A face texel nearest a dye alone keeps its own colour.)
+      const mixed: N = out.add(c.mul(1e-6)).div(sum.add(1e-6)).toVar();
+      const cord: N = table.element(from.add(uint(1))).toVar();
+      If(cord.w.greaterThan(0.5), () => {
+        const round: N = smoothstep(cord.x.sub(0.006), cord.x.add(0.006), at.y).mul(float(1).sub(smoothstep(cord.y.sub(0.006), cord.y.add(0.006), at.y)));
+        const dark: N = float(1).sub(smoothstep(0.26, 0.46, own));
+        const band: N = mix(natural(nat.add(uint(cord.z).mul(uint(3)))), vec3(0.8, 0.72, 0.62), asMade);
+        const twist: N = at.x.add(at.z).mul(55).add(at.y.mul(110)).sin().mul(0.2).add(0.7);
+        mixed.assign(mix(mixed, band.mul(twist), round.mul(dark)));
+      });
+      // A look's bands across its cloth: a hem, a fringe, a striped skirt.
+      If(fixed, () => {
+        const share: N = cloth.div(sum.add(1e-6)).toVar();
+        const shade: N = luma(mixed).toVar();
+        for (let i = 0; i < BANDS; i++) {
+          const span: N = table.element(look.add(uint(GROUPS + i * 2))).toVar();
+          const colour: N = table.element(look.add(uint(GROUPS + i * 2 + 1))).rgb;
+          const within: N = smoothstep(span.x.sub(0.004), span.x.add(0.004), at.y).mul(float(1).sub(smoothstep(span.y.sub(0.004), span.y.add(0.004), at.y)));
+          const stripe: N = span.z.greaterThan(0).select(float(fract(at.y.div(max(span.z, 0.01))).lessThan(0.5)), float(1));
+          // Lit and folded as the cloth under it.
+          mixed.assign(mix(mixed, colour.mul(shade.mul(1.1).add(0.25).clamp(0.35, 1.05)), within.mul(stripe).mul(share).mul(span.w)));
+        }
+      });
+      result.assign(mixed.pow(vec3(2.2)));
+    });
+    return result;
+  })();
 }
 
 /** The cloths a bundle is tied in. */
