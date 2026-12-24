@@ -400,9 +400,19 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
     });
     // Dew: tiny glints toward the sun at dawn.
     If(W.dew.greaterThan(0.01).and(close.greaterThan(0.01)), () => {
-      const g = step(0.996, hash(floor(ground.div(METER * 0.025))));
+      // Round drops of 4 to 8 mm, each at its own place in its 5 cm cell, never
+      // drawn under a pixel wide but fainter instead. (A whole cell lit up was
+      // an orange square on the ground, 2.5 cm wide.)
+      const q: N = ground.div(METER * 0.05);
+      const cell: N = floor(q);
+      const [h1, h2]: N[] = [hash(cell), hash(cell.add(17.3))];
+      const off: N = q.sub(cell).sub(0.5).sub(vec2(h2.sub(0.5), fract(h2.mul(7.3)).sub(0.5)).mul(0.6));
+      const r: N = fract(h1.mul(91)).mul(0.04).add(0.04);
+      const wide: N = clamp(max(r, px.div(METER * 0.05).mul(0.7)), 0, 0.3);
+      const g = step(0.985, h1).mul(smoothstep(wide, wide.mul(0.3), length(off))).mul(r.div(wide).mul(r.div(wide)));
       const toSun = max(dot(normalize(cameraPosition.sub(world)), u.sunDirection.mul(vec3(-1, 1, -1))), 0);
-      color.addAssign(u.sunColor.mul(g.mul(W.dew).mul(close).mul(land).mul(toSun.mul(0.8).add(0.4))));
+      // (Half the sun's colour: a drop mirrors the pale sky too.)
+      color.addAssign(mix(u.sunColor, vec3(dot(u.sunColor, vec3(0.3, 0.59, 0.11))), 0.5).mul(g.mul(W.dew).mul(close).mul(land).mul(toSun.mul(0.8).add(0.4))));
     });
     color.mulAssign(W.flash.mul(1.2).add(1));
   });

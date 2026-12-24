@@ -10,8 +10,8 @@
 // (a few thousand at most) and the GPU turns each card to the camera.
 import * as THREE from "three";
 import { METER } from "./models";
-import { storyUniforms } from "./life";
 import { BUDGET } from "./memory";
+import { weatherWind } from "./weather";
 
 export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "splash" | "ash" | "lava" | "cinder" | "hail";
 
@@ -25,8 +25,9 @@ const SPECS: Record<VfxKind, Spec> = {
   spark: { life: [0.8, 1.8], size: [0.12, 0.25], grow: -0.5, rise: 3.5, drag: 0.1, color: ["#ffd27a", "#ff9a3a"], alpha: 1, glow: true, frame: 2 },
   spray: { life: [1, 2], size: [2, 5], grow: 1.5, rise: 0.5, drag: 0.8, color: ["#e3eef2", "#ffffff"], alpha: 0.5, glow: false, frame: 0 },
   // Water thrown up where a wave strikes a hull: small, quick, and falling
-  // back (the wide, slow spray read as mist lying on the lake).
-  splash: { life: [0.5, 1.1], size: [0.25, 0.7], grow: 1.2, rise: 4.2, drag: 0.3, color: ["#dfeaee", "#ffffff"], alpha: 0.7, glow: false, frame: 0, gravity: 9.8, out: 2.6 },
+  // back (the wide, slow spray read as mist lying on the lake), each card a
+  // scatter of drops (as round puffs they read as smoke).
+  splash: { life: [0.45, 0.95], size: [0.35, 0.9], grow: 0.6, rise: 3.4, drag: 0.3, color: ["#cfdde2", "#ffffff"], alpha: 0.8, glow: false, frame: 3, gravity: 9.8, out: 2.2 },
   // An eruption, seen from kilometres away (creation.ts): the ash column
   // boiling up, glowing lava thrown out of the vent, and black cinders thrown
   // out with it, hard-edged and falling back in arcs (as soft grey puffs
@@ -40,11 +41,11 @@ const SPECS: Record<VfxKind, Spec> = {
   hail: { life: [1.8, 2.4], size: [0.5, 0.9], grow: 0, rise: -36, drag: 0, color: ["#d9e2e8", "#9fb0bc"], alpha: 1, glow: false, frame: 2, gravity: 9.8, out: 0.3 },
 };
 
-/** The pictures, side by side: a lumpy puff, a flame tongue, a spark. */
+/** The pictures, side by side (webgpu/vfx.ts FRAMES of them): a lumpy puff, a flame tongue, a spark, a scatter of drops. */
 function atlas() {
-  const S = 128;
+  const S = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = S * 3;
+  canvas.width = S * 4;
   canvas.height = S;
   const g = canvas.getContext("2d")!;
   // A puff: overlapping soft blobs.
@@ -79,6 +80,16 @@ function atlas() {
   sg.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = sg;
   g.fillRect(S * 2, 0, S, S);
+  // Water flung up: drops, most of them fine, thick near the middle, a few drawn out along the way they fly.
+  for (let i = 0; i < 420; i++) {
+    const a = rnd() * Math.PI * 2;
+    const far = rnd() ** 1.3 * S * 0.44;
+    const r = 0.8 + rnd() ** 6 * 3.4;
+    g.fillStyle = `rgba(255,255,255,${(0.9 - (far / S) * 1.2).toFixed(2)})`;
+    g.beginPath();
+    g.ellipse(S * 3.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 1.4), r, a, 0, Math.PI * 2);
+    g.fill();
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
@@ -203,8 +214,11 @@ export function createVfx(scene: THREE.Scene, gpu: Gpu) {
         e.carry -= n;
         if (n) emit(e.kind, e.at, n, e.spread, e.scale);
       }
-      // A gentle breeze from the west carries smoke and dust away.
-      const wind = 0.6 * METER;
+      // The weather's wind carries them away (metres a second gained each
+      // second, along x and z): a breeze of 3 m/s bends an oven's smoke, a
+      // gale does not tear it off the picture.
+      const wind = weatherWind();
+      const push = (0.1 * METER * Math.min(1, 10 / Math.max(1e-3, wind.length()))) * dt;
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.age += dt;
@@ -215,8 +229,8 @@ export function createVfx(scene: THREE.Scene, gpu: Gpu) {
         }
         const sp = SPECS[p.kind];
         const drag = Math.exp(-sp.drag * dt);
-        p.vx = p.vx * drag + wind * dt * 0.5;
-        p.vz *= drag;
+        p.vx = p.vx * drag + wind.x * push;
+        p.vz = p.vz * drag + wind.y * push;
         p.vy *= p.kind === "spark" ? 0.98 : drag;
         if (p.kind === "spark") p.vy -= 2.5 * METER * dt;
         if (sp.gravity) p.vy -= sp.gravity * METER * dt;

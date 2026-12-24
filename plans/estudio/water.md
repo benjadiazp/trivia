@@ -281,3 +281,35 @@ Galilea and the Mar Salado have a smooth shelf under their drawn surface; its
 first 20 cm are painted as silt and the lake's own colour is full 70 cm down: terrain-and-ground.md, "Shores,
 rock, rivers and ruts". The Mar Salado's floor has its own duller colour; the
 blue it shared with Galilea glowed through the shelf.
+
+### The wake, third pass, and small ones, 2026-12-24
+
+- **The dent.** The story's boats («Calma una tormenta», «Camina sobre el
+  agua») sat 1.6 m too low: `tales.ts` read the lake's level off one point of
+  its bed, which now has a hollow, and the waves were cut into a bowl to keep
+  them dry. The level comes from the water (`drawnSea.galilea`), also for the
+  net-casting crews (`countryside.ts`), whose boat lay sunk to its gunwales. The everyday boats hung over a calm
+  lake: `rideHeight` puts their keel 65 cm down.
+- **The cut in the waves** is pointed like the hull for a fishing boat (known
+  by its length under 3 times its half width); a ship keeps the ellipse.
+- **The arms** were dashes because the foam was drawn only where Kelvin's
+  slanting waves stood high. Now each is one crest, drawn whole from the stem,
+  with a second inside it; Kelvin's waves are fainter and only astern. The
+  churned strip starts narrow at the pointed stern; ripples are smoothed in it.
+- **Oars** made in code (12 instances, one draw), out once the sail is down,
+  with a ring where each blade goes in. `wakes.ts` `rowing` keeps blades and
+  rings on one clock: the way the boat has gone. `underWay` lays the wake a
+  boat already under way would have left as a step opens.
+- **Splashes** are a fourth picture in the particles' atlas, a scatter of
+  drops. All particles drift with `weatherWind()`; it was always toward +x.
+- **The orange specks** were the ground's dew (`webgpu/weather.ts`): each
+  glint lit a whole 2.5 cm cell. Now round drops of 4 to 8 mm.
+- **The far card's sail:** drawn over the baked picture in the card's shader;
+  how far it is set travels in the snow's varying (a boat has no snow).
+- **Cost** (GTX 1080 Ti, 1280x720, other agents on the PC, medians): two
+  runs each in turns: lake close astern 6.5 and 9.1 ms GPU before, 6.9 and 3.7
+  after; storm from astern 6.5 and 6.4 before, 7.5 and 6.3 after; the story's
+  own shot 4.1 and 4.3 before, 3.9 and 3.9 after; ~56.5 fps (the screen's rate) in all.
+  Draws +1. Triangles in the calm from astern: 2.070 M before, 2.072 M after,
+  on fresh pages (two earlier runs gave +50,000 to +95,000; not explained). The water's own part could not be told
+  from the noise (-2.3 to 3.8 ms for the same picture).

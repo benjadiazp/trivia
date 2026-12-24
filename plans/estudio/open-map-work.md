@@ -40,10 +40,9 @@ in budgeted steps, the WebGL path's leftovers).
 ### Water
 
 - What skipping the seabed's copy saves in time: it is made once a frame now, and not at all where no water can be seen (2026-12-23, water.md); counted, not timed (the GPU was busy). Time it on a quiet machine: Jerusalén's street, 31.7767 N 35.2335 E, 30 m off, 4° up, looking north from the south, year 30, `mapa.scene.debug().water.sightOn` false against true; `npm run bench:mapa`'s whole pass. Not measured on an Apple GPU. S. `webgpu/water.ts`, `webgpu/waterSeen.ts`.
-- The wake, after a second pass (a fresh look, 2026-12-23): from straight above its two arms are broken into dashes; from close astern no V can be told and the boat seems to sit in a dent (the waves are kept low round the hull, `waterCuts`); the spray at the bow is round puffs that read as smoke (`vfx.ts` `splash`); in the calm the boat is rowed and no oar shows. In «Calma una tormenta». M. `webgpu/water.ts`, `webgpu/wakes.ts`, `vfx.ts`.
+- The wake, after a third pass (2026-12-24, water.md). What a fresh look still found: in the storm the waves swallow it and the bow throws nothing; seen from afar in the calm (17 s of «Calma una tormenta») its arms break into even dashes; from straight above it is three streaks with too little between them; the spray's drops are all of a size. S-M. `webgpu/wakes.ts`, `vfx.ts`.
 - The profiler times the whole pass on every machine since 2026-12-23. The Mac's baseline (`bench/baseline.json`) holds the old, shorter GPU times: against it every view with water will look slower. Save it again on the Mac before comparing. S. `scripts/bench-map.mjs`.
-- Orange square specks lie on the ground and float near the camera at dawn (32.02 N 35.29 E, 5 m off, 6:30); there before this round too. Found 2026-12-23, not looked into. S.
-- The fishing boat's far card shows its sail furled when it is set (2026-12-23). Also `vfx.ts` has one kind of particles blown always toward +x, not by the wind. S each.
+- The fishing boat's set sail seen from astern has a dark wedge under the yard, most of the sheet's middle (`webgpu/sway.ts` `setSail`; there before 2026-12-24). S.
 - Far cards show no dew and people's cards no snow: the far-card material is at WebGPU's limit of 16 varyings. Dew near the ground is done (2026-12-23). S each.
 
 ### Weather
@@ -86,6 +85,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### People and crowds
 
+- `models.slotsCheck()` read `place` 84 to 230 just after a tap in «Calma una tormenta» in 4 of 5 openings of the water agent's build (wave 10), 0 by the next sample in all but one; never in 4 openings of the build before. Not seen by the main session on the merged build (two openings, six taps, some 60 samples, all 0), nor by the agent once it patched the check to name the copies. Open: a read taken between the page moving the boats' people and the GPU's copy, or a real slip of a frame. `stale` and every other count were always 0. 2026-12-24. S. `webgpu/models.ts` `slotsCheck`, `tales.ts`.
 - Far travellers are placed again only once they have moved half a pixel (wave 9, to make less garbage): nobody has looked at them in a narrow-angle filmed shot, where the step could show. 2026-12-24. S. `travel.ts`.
 - Grabbing (arm IK; rows in `ikOut`, not new buffers). Looking is done for the staged moments (`gaze.ts`, 2026-12-23); left of it: town people glancing at a story's traveller who passes (their places are on the GPU, so it belongs in `ikSolve`). people-and-crowds. L and M. `webgpu/models.ts`, `gaze.ts`.
 - Far cards carrying each person's own bag, bundle or staff (their clothes' colours are done; an alias's card shows its first look only). people-and-crowds. M. `impostors.ts`, `webgpu/kit.ts`, `scripts/bake-cards.mjs`.

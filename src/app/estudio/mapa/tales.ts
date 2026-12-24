@@ -37,6 +37,7 @@
 // Illustration, not from the Bible: the numbers of people, where they stand,
 // the altars' and the boats' look, the routes, the exact seconds.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PROSTRATE } from "./prostrate";
 import { METER } from "./units";
 import { setCelestialOverride, setStoryFill } from "./sky";
@@ -48,6 +49,7 @@ import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
 import type { WeatherMode } from "./weather";
 import { TALE_LENGTH } from "./storyTimes";
+import { OARS, rowing, underWay } from "./wakes";
 
 type LatLon = [number, number];
 
@@ -73,7 +75,22 @@ export type TaleContext = {
 type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover?: number; overcast?: number; rain?: number; storm?: number; hail?: number; wind?: number; windDir?: number; haze?: number; dust?: number; fog?: number; cell?: { x: number; z: number; r: number; y: number } };
 
 /** How deep the fishing boat's keel lies with its crew aboard (metres). */
-const BOAT_DRAFT = 0.3;
+const BOAT_DRAFT = 0.7;
+/** Seconds a stroke of the oars takes, and the share of it the blades are in the water. */
+const STROKE = 1.9;
+const PULL = 0.32;
+/** The fishing boat's rail where the oars lie on it: out from its middle and up from its keel (metres). */
+const RAIL_OUT = 1.2;
+const RAIL_UP = 1.42;
+/** An oar: a round loom and a flat blade over its last fifth, a metre long along +z (stretched to its length), its breadth in metres. */
+function oarGeometry() {
+  const loom = new THREE.CylinderGeometry(0.032, 0.036, 0.84, 6).rotateX(Math.PI / 2).translate(0, 0, 0.42);
+  const blade = new THREE.BoxGeometry(0.03, 0.2, 0.2).translate(0, 0, 0.9);
+  const merged = mergeGeometries([loom, blade])!;
+  loom.dispose();
+  blade.dispose();
+  return merged;
+}
 /** The ship's deck over the waterline, and its rail out from the middle (metres). */
 const DECK = 1.5;
 const RAIL = 2.3;
@@ -181,9 +198,12 @@ export function createTales(g: TaleContext) {
   group.visible = false;
   g.scene.add(group);
 
-  // The lake's surface: its ground reads 1 m below it (−213 against −212 m),
-  // and both scale with the relief, so the ratio holds at any relief.
+  // The lake's level, LAKE_RAISE under the surface as drawn. Taken from the
+  // water itself: read off the ground (1 m below it, −213 against −212 m) at
+  // one point, it was 1.6 m too low once that point's data had a hollow, and
+  // the boats sat that deep in a bowl cut into the lake to keep them dry.
   const lakeY = () => {
+    if (Number.isFinite(drawnSea.galilea)) return drawnSea.galilea - LAKE_RAISE;
     const [x, z] = at(LAKE_DEEP);
     return g.groundAt(x, z) * (212 / 213);
   };
@@ -196,6 +216,8 @@ export function createTales(g: TaleContext) {
   // --- Props built here (stock materials: drawn on both renderers) ---------------
   const stoneMaterial = new THREE.MeshLambertMaterial({ color: "#a39578", flatShading: true });
   const woodMaterial = new THREE.MeshLambertMaterial({ color: "#6b4a2c" });
+  // The oars: weathered, as the boat's own planks are.
+  const oarMaterial = new THREE.MeshLambertMaterial({ color: "#8c8071" });
   const waterMaterial = new THREE.MeshLambertMaterial({ color: "#5f8fa6", transparent: true, opacity: 0.85, emissive: "#14323f" });
   const stoneGeometry = new THREE.DodecahedronGeometry(1, 0);
   // Jehová's altar: 12 stones (1 Reyes 18:31), wood on top, a trench round it.
@@ -241,6 +263,13 @@ export function createTales(g: TaleContext) {
     };
     greatFish.add(new THREE.Mesh(body, fishMaterial), fin([[-9, 0.3], [-11.6, 2.9], [-12.2, 2.7], [-10.9, 0], [-12, -2.4], [-11.4, -2.6], [-9, -0.3]]), fin([[0.5, 1.8], [-1.5, 2.35], [-5, 1.75], [-6.5, 0.9]]));
   }
+  // The oars of the boats on the lake, two a side: a round loom, a flat blade
+  // at its end, the whole a metre long along z (from the hand to the tip), laid
+  // from hand to water every frame (layOars). One draw for all.
+  const oars = new THREE.InstancedMesh(oarGeometry(), oarMaterial, OARS.seats.length * 2 * 3);
+  oars.frustumCulled = false;
+  oars.count = 0;
+  group.add(oars);
   group.add(greatFish, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
   const props = [greatFish, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
 
@@ -463,11 +492,19 @@ export function createTales(g: TaleContext) {
         // then taken in, and rowed in the calm. Rowed all along against the
         // wind of the other night (Marcos 6:48).
         boat.sail = scene === "calm" ? 1 - smooth(3.4 + i * 0.4, 5.4 + i * 0.4, t) : 0;
+        // Its oars out once the sail is down (their blades and the rings they leave go by the wake's clock).
+        if (!scratch) {
+          // (Already under way as the step opens.)
+          if (scene === "calm") underWay.set(boat, 4);
+          if (boat.sail > 0.02) rowing.delete(boat);
+          else if (!rowing.has(boat)) rowing.set(boat, { seconds: STROKE, stroke: 0, at: 0 });
+        }
         // The fishing boat is ~8 m long and ~2.6 m across its hull; its floor ~0.3 m over the keel.
-        hulls.push({ x: b.x, z: b.z, yaw: b.yaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: keel + 0.3 * unit, gunwale: keel + 0.85 * unit, bow: ride.bow, side: ride.side });
+        // (Cut deeper than that floor: down to its draft, the lake showed in its bilge.)
+        hulls.push({ x: b.x, z: b.z, yaw: b.yaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: keel + 0.1 * unit, gunwale: keel + 1.1 * unit, bow: ride.bow, side: ride.side });
       }
       /** The height of boat i's floor, `along` and `across` metres from its middle. */
-      const floorOf = (i: number, along: number, across: number) => list[i].position.y + (0.45 + rides[i].bow * along + rides[i].side * across) * unit;
+      const floorOf = (i: number, along: number, across: number) => list[i].position.y + (0.52 + rides[i].bow * along + rides[i].side * across) * unit;
       // Who is in the main boat: places along it (metres from the middle).
       const b = boatAt(0);
       const fwd = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
@@ -485,10 +522,10 @@ export function createTales(g: TaleContext) {
         // Until they wake him he lies asleep, his head on the pillow at the stern.
         const js = list[n++];
         const up = smooth(8.2, 9.3, t);
-        inBoat(mix(-1.3, -2.7, up), 0, js, b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        inBoat(mix(-1.3, -2.25, up), 0, js, b.yaw + Math.PI * smooth(9.5, 10.5, t));
         js.position.y += 0.2 * unit * (1 - up);
         js.tilt = up < 1 ? [-1.42 * (1 - up), 0] : undefined;
-        for (let i = 0; i < N.disciples; i++) inBoat(2.7 - (i % 5) * 1.05, i % 2 ? 0.5 : -0.5, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
+        for (let i = 0; i < N.disciples; i++) inBoat(1.95 - (i % 5) * 0.87, i % 2 ? 0.5 : -0.5, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
         // The other boats' men (4:36).
         for (let i = 0; i < 8; i++) {
           const ob = boatAt(1 + (i % 2));
@@ -514,7 +551,7 @@ export function createTales(g: TaleContext) {
         const walkOn = waterAt(jxz.x, jxz.z);
         const ji = list[n++];
         // Back in the boat, they sit with the rest at the stern.
-        if (back >= 0.98) inBoat(-3.2, 0.5, ji);
+        if (back >= 0.98) inBoat(-2.7, 0.35, ji);
         else {
           // On the sea his steps are his own (a seek back out of the boat too).
           ji.ride = false;
@@ -525,7 +562,7 @@ export function createTales(g: TaleContext) {
         const pxz = { x: mix(mix(b.x + side.x * 1.2 * unit, meet.x, pedroOut), b.x + side.x * 2.6 * unit, back), z: mix(mix(b.z + side.z * 1.2 * unit, meet.z, pedroOut), b.z + side.z * 2.6 * unit, back) };
         const pi = list[n++];
         if (t < 10) inBoat(0.4, 0.8, pi, b.yaw + Math.PI / 2);
-        else if (back >= 0.98) inBoat(-3.2, -0.5, pi);
+        else if (back >= 0.98) inBoat(-2.7, -0.35, pi);
         else {
           // Sinking, the water held where his feet were: up to his chest.
           pi.ride = false;
@@ -539,7 +576,7 @@ export function createTales(g: TaleContext) {
         for (let i = 0; i < N.disciples - 1; i++) {
           const o = list[n++];
           const watching = i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2;
-          inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, o, b.yaw + mix(watching, Math.PI + (i % 2 ? -0.15 : 0.15), homage));
+          inBoat(1.95 - (i % 5) * 0.95, i % 2 ? 0.55 : -0.55, o, b.yaw + mix(watching, Math.PI + (i % 2 ? -0.15 : 0.15), homage));
           const from = 18.7 + hash(i, 15) * 0.4;
           o.clip = t >= from && has(o, "bow") ? { name: "bow", start: from, once: true } : undefined;
         }
@@ -777,9 +814,58 @@ export function createTales(g: TaleContext) {
   const nightOf = (scene: TaleScene) => (scene === "walkWater" ? 0.25 : scene === "calm" ? 0.2 : 0);
 
   // --- The props at t ---------------------------------------------------------------
+  const oarBasis = new THREE.Matrix4();
+  const oarSize = new THREE.Matrix4();
+  const oarHand = new THREE.Vector3();
+  const oarTip = new THREE.Vector3();
+  const oarX = new THREE.Vector3();
+  const oarY = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  /** Each rowed boat's oars, over its rail and down to the water, where their stroke has them. */
+  const layOars = (scene: TaleScene, t: number, unit: number) => {
+    let n = 0;
+    if (scene === "calm" || scene === "walkWater")
+      for (const boat of listOf(scene, false)) {
+        const row = rowing.get(boat);
+        if (boat.model !== "fishing-boat" || !row) continue;
+        const at = row.stroke ? row.at : (t / STROKE) % 1;
+        // In the water drawn back past the seat, then up and forward again.
+        const pulls = at < PULL;
+        const back = pulls ? at / PULL : 1 - smooth(PULL, 0.96, at);
+        const lift = pulls ? 0 : Math.sin(((at - PULL) / (1 - PULL)) * Math.PI) ** 0.6;
+        const [s, c] = [Math.sin(boat.yaw), Math.cos(boat.yaw)];
+        const [bow, side] = [-Math.tan(boat.tilt?.[0] ?? 0), Math.tan(boat.tilt?.[1] ?? 0)];
+        const put = (o: THREE.Vector3, along: number, across: number, up: number) => o.set(boat.position.x + (s * along + c * across) * unit, boat.position.y + (up + bow * along + side * across) * unit, boat.position.z + (c * along - s * across) * unit);
+        for (const seat of OARS.seats)
+          for (const hand of [1, -1]) {
+            const reach = OARS.reach * (1 - 2 * back);
+            put(oarTip, seat + reach, OARS.out * hand, BOAT_DRAFT - 0.2 + 0.65 * lift);
+            // Over the rail, and its handle a little way in.
+            put(oarX, seat, RAIL_OUT * hand, RAIL_UP);
+            oarHand.copy(oarX).sub(oarTip);
+            const outboard = oarHand.length();
+            oarHand.multiplyScalar(1 + (0.85 * unit) / outboard).add(oarTip);
+            const length = oarHand.distanceTo(oarTip);
+            // z from the hand to the tip; the blade stands on edge as it pulls, lies flat as it comes back.
+            const z = oarTip.clone().sub(oarHand).normalize();
+            oarX.crossVectors(UP, z).normalize();
+            oarY.crossVectors(z, oarX);
+            const feather = lift * (Math.PI / 2);
+            const x2 = oarX.clone().multiplyScalar(Math.cos(feather)).addScaledVector(oarY, Math.sin(feather));
+            oarY.crossVectors(z, x2);
+            oarBasis.makeBasis(x2, oarY, z).setPosition(oarHand);
+            oars.setMatrixAt(n++, oarBasis.multiply(oarSize.makeScale(unit, unit, length)));
+          }
+      }
+    oars.count = n;
+    oars.visible = n > 0;
+    if (n) oars.instanceMatrix.needsUpdate = true;
+  };
+
   const setProps = (scene: TaleScene, t: number, unit: number) => {
     for (const p of props) p.visible = false;
-    group.visible = scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension";
+    layOars(scene, t, unit);
+    group.visible = scene === "calm" || scene === "walkWater" || scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension";
     if (scene === "march")
       banners.forEach((b, i) => {
         const { x, z, yaw } = bannerAt[i];
@@ -1143,9 +1229,10 @@ export function createTales(g: TaleContext) {
     dispose() {
       this.clear();
       g.scene.remove(group);
-      for (const m of [stoneGeometry, boxGeometry, ...greatFish.children.map((c) => (c as THREE.Mesh).geometry), altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
+      oars.dispose();
+      for (const m of [oars.geometry, stoneGeometry, boxGeometry, ...greatFish.children.map((c) => (c as THREE.Mesh).geometry), altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
       puffMaterial.map?.dispose();
-      for (const m of [fishMaterial, stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
+      for (const m of [oarMaterial, fishMaterial, stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
     },
   };
 }
