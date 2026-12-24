@@ -299,3 +299,67 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   (not played, a regional view) and six steps of Pablo's first journey, played, a
   picture a second: it lands by them, no jump seen. The PC was idle, so the
   catch-up itself was not put to work there.
+
+## Touching the map (2026-12-24, wave 9)
+
+- **A place's dot and name are finger-sized on touch** (`sceneLabels.ts`
+  `touchAt`): 44 px across, as the buttons are. The reach of two places can
+  overlap; the nearest wins. A near miss gives way to a name right under the
+  finger and to a person, a tag or a building right there, if it is near
+  enough to be named (`inspect.ts` `standsAt`), and comes before the land.
+  A mouse or a pencil still has to be on the dot. Real touches at 402×874
+  (`?memoria=baja`) and 1180×820, in Galilea and round Jerusalén from 20, 8
+  and 3 km (Jerusalén, Gólgota, Getsemaní and the Monte de los Olivos in
+  view): 0 to 20 px off a dot opened the nearest place every time, 32 px off
+  opened one only where another's name or dot was within reach.
+- **A person touched in a filmed shot opens their card on a phone.** What a
+  tap chooses was read when the finger lifted. The shot gives the camera back
+  when the finger lands, so a tenth of a second later the person was
+  kilometres away; a quick mouse click got there in time. Now it is read when
+  the finger lands (`inspect.ts` and `sceneLabels.ts`, while `cinema.owns`;
+  `cinema.ts` untouched). Amalec: 0 of 3 before on a phone, after it 4 of 4 on
+  a phone, 4 of 4 on a tablet and 4 of 4 with the mouse, held or not.
+- **A card that opened under the finger closed itself.** The browser follows a
+  touch with a click of its own, on whatever is there by then; where the new
+  card's «Cerrar» fell under the finger it took that click. On a phone the
+  Pórtico Real's card closed as it opened, 5 of 5, in the build before too.
+  `inspect.ts` `onTouchEnd` stops that click after a tap that chose something.
+- **The owner's call: what one touch does while a shot is on the screen.** As
+  it is, any touch ends the shot. Three choices:
+  1. *Go back, as now.* The camera flies to where the user was before the
+     story, often the whole region (664 km up at Amalec). It costs nothing to
+     keep, and nobody is left standing somewhere odd; but a tap by mistake
+     loses the scene, and the way back is to leave the step and return.
+  2. *Stay where the shot was.* The user can look round the scene from there.
+     The code has this mode already (`release("inPlace")`, used when a story
+     ends), so it is small. It costs the shots that follow (the scene plays
+     on without them), a small jump when the shot was lower or closer than the
+     map's own camera may go, and flying out by hand afterwards.
+  3. *A tap on a person opens their card and the film goes on; only a drag or
+     a pinch takes the camera.* The kindest to a tap by mistake, and the card
+     is read beside its person. It costs the most work: a touch must be told
+     from a drag before the camera is let go, the card has to leave the person
+     in view on a phone (it takes up to 45 % of the height), and a tap would
+     no longer be a way out («Tomar la cámara» and Esc stay).
+  2 and 3 go together well: a tap opens the card, a drag starts from where the
+  shot stood.
+- **«¿Qué es esto?» on open land** already said whose land it is (since
+  2026-12-22, "The ground answers" above). Tried with real taps: Judea and
+  Galilea at 30 E.C., Judá in 1100 a.E.C. At 30 E.C. the card near Belén says
+  «Judea, Samaria e Idumea»: the source map draws the three as one land, with
+  no line between them, so the map can't tell them apart.
+- **The names cost half as much over a wide view.** Wave 6 gave the lands and
+  rivers that fill the view their turn before the lesser towns, and each spot
+  tried for a name went through every place to see whose dots it would cover;
+  each route's line was projected whole every frame too, and whether a name
+  shows was read back from the page's button. Now a name asks only of the dots
+  in the 64 px squares under it (`someDot`), the lines are projected when a
+  name looks for its spot, and the button is only written to
+  (`LabelAnchor.setNamed`). The rules are the same. The profiler's `labels`,
+  build before and after in turns, two pairs, no other program on the card
+  over 1 %: the Mediterranean 0.64 to 0.28 and 0.59 to 0.27 ms, Jerusalén from
+  1 km 0.15 to 0.10 and 0.14 to 0.09. The whole frame over the sea: 3.6 to 2.8
+  and 3.5 to 2.9 ms. Names shown at 24 views (three sizes): the same but for a
+  few lesser towns and one route in 4, and the build before differs from
+  itself as much between two openings (which name wins a tight spot depends on
+  where the names were on the way there).
