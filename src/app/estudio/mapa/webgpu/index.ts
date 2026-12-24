@@ -10,6 +10,7 @@ import * as THREE from "three/webgpu";
 import { viewportSharedTexture } from "three/tsl";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
+import { letGo } from "./letGo";
 export { createGpuModels } from "./models";
 export { createGpuCrowds } from "./crowd";
 export { masonryNodeMaterial, pointSprites, rockNodeMaterial, wallNodeMaterial } from "./materials";
@@ -136,6 +137,21 @@ export function stopCompiles(renderer: THREE.WebGPURenderer) {
   };
   if (r._objects) r._objects.get = stop;
   if (r._pipelines) r._pipelines.getForRender = stop;
+}
+
+/**
+ * The map is left: its renderer goes, and its device with all its memory now.
+ * three destroys the device last, after waiting for its timestamps to come
+ * back (?depurar), and a page put away for the Back button never gets there.
+ */
+export function endRenderer(renderer: THREE.WebGPURenderer) {
+  const device = (renderer.backend as unknown as { device?: GPUDevice | null }).device;
+  void renderer.dispose();
+  device?.destroy();
+  // post.ts puts its own in the device's place: it leads to the scene, and the
+  // device is still held by three's wait for its loss in a page put away.
+  if (device) delete (device as Partial<GPUDevice>).createRenderPipelineAsync;
+  letGo(renderer);
 }
 
 /**

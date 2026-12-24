@@ -1519,7 +1519,7 @@ export function createGpuModels(
     // A warm that never settles must not keep them hidden for good: past
     // 10 s they are drawn anyway (built in the frame, as before). The fades,
     // last in line and missed by nobody, may wait for all the others.
-    const late = new Promise((resolve) => setTimeout(resolve, turn === WARM_FADE ? 40000 : 10000));
+    const late = new Promise((resolve) => lates.push(window.setTimeout(resolve, turn === WARM_FADE ? 40000 : 10000)));
     return Promise.race([Promise.all([warm!(holder, undefined, turn)]), late]).catch(() => {}).finally(ready);
   };
   /**
@@ -2165,6 +2165,8 @@ export function createGpuModels(
     return upper && image?.data ? { data: image.data, bones: image.width / 3, upper } : null;
   });
   let stagingIdle = 0;
+  /** The caps of the warms (`late`), cleared on leaving: a page put away for the Back button keeps its timers, and they the scene. */
+  const lates: number[] = [];
   let placing: WorkHandle | null = null;
   const staging = new Map<THREE.StorageBufferAttribute, Float32Array | Uint32Array>();
   const stagingOf = (a: THREE.StorageBufferAttribute, cap: number) => {
@@ -2259,6 +2261,8 @@ export function createGpuModels(
     const st = target(startState) as Float32Array;
     const pl = target(play) as Float32Array;
     const prev = target(previous) as Uint32Array;
+    // Written over in place below: where the list drawn now has its walks, while they still wait to be carried.
+    const asked = !staged && !grows && carryPending ? prev.slice(0, instances.length) : null;
     const slots = new Map<ModelInstance, number>();
     const looseNew = new Map<ModelInstance, number>();
     const perModel = new Map<number, number>();
@@ -2289,6 +2293,14 @@ export function createGpuModels(
           const inst = next[k];
           prev[k] = inst ? (slotAt(inst) ?? 0xffffffff) : 0xffffffff;
         }
+    // The list drawn now never had its walks carried in (its pipelines were
+    // still compiling, or both lists came between two frames): its slots hold
+    // the state of the list before it, or nothing, and a copy that took its
+    // walk from there never walked again. So each looks where that one would have.
+    if (!grows && carryPending) {
+      const before = asked ?? (previous.array as Uint32Array);
+      for (let k = 0; k < n; k++) if (prev[k] !== 0xffffffff) prev[k] = before[prev[k]];
+    }
     // The swap, in one step: the new list goes in whole.
     if (grows) {
       yield* resizeSteps(room, { posYaw: p, scaleStretch: sc, tilts: t, info: inf, startState: st, play: pl, previous: prev });
@@ -3152,15 +3164,17 @@ export function createGpuModels(
     /**
      * ?depurar: the buffers on the GPU against the copies they should hold
      * (after a patch above all): copies in the wrong slot, the still ones not
-     * where they stand, any with another model or other flags, and empty
-     * slots that would draw. All but the counts must be 0.
+     * where they stand, any with another model or other flags, empty slots
+     * that would draw, and people left without a walk (one that was carried
+     * from a slot never filled stood stiff for good). All but the counts must be 0.
      */
     async slotsCheck() {
       if (placing || looseWanted || carryPending) return { busy: true };
       const at = instances.slice();
       const still = firstDynamic;
-      const [p, f] = (await Promise.all([renderer.getArrayBufferAsync(posYaw), renderer.getArrayBufferAsync(info)])).map((b) => new Float32Array(b as ArrayBuffer));
-      const wrong = { slot: 0, place: 0, model: 0, flags: 0, empty: 0, twice: at.length - new Set(at).size };
+      const start = (startState.array as Float32Array).slice(0, at.length * 4);
+      const [p, f, walk] = (await Promise.all([posYaw, info, animState].map((a) => renderer.getArrayBufferAsync(a)))).map((b) => new Float32Array(b as ArrayBuffer));
+      const wrong = { slot: 0, place: 0, model: 0, flags: 0, empty: 0, walk: 0, twice: at.length - new Set(at).size };
       let empty = 0;
       at.forEach((inst, n) => {
         const o = n * 4;
@@ -3173,6 +3187,7 @@ export function createGpuModels(
         if (n < still && (p[o] !== Math.fround(inst.position.x - frameAt.x) || p[o + 2] !== Math.fround(inst.position.z - frameAt.z) || p[o + 3] !== Math.fround(inst.yaw))) wrong.place++;
         if (f[o + 2] !== modelIndex.get(inst.model)) wrong.model++;
         if (f[o + 3] !== flagsOf(inst)) wrong.flags++;
+        if (start[o] > 0.5 !== walk[o] > 0.5) wrong.walk++;
       });
       wrong.twice -= Math.max(0, empty - 1);
       return { copies: at.length - empty, empty, loose: looseList.length, slots: slotOf.size + looseSlots.size, wrong };
@@ -3215,6 +3230,8 @@ export function createGpuModels(
     dispose() {
       disposed = true;
       clearTimeout(stagingIdle);
+      clearTimeout(trailing);
+      for (const id of lates) clearTimeout(id);
       for (const d of draws) {
         d.mesh.geometry.dispose();
       }

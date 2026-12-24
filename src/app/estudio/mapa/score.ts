@@ -498,9 +498,14 @@ export function createScore(ambienceUnder: (level: number) => void) {
       live = false;
       if (timer) clearInterval(timer);
       stopAll(0.2);
-      setTimeout(() => master?.disconnect(), 400);
+      if (master) disconnectSoon(master);
     },
   };
+}
+
+/** After the last fade. Apart, so the timer holds the node alone: one still waiting in a page put away kept the whole scene. */
+function disconnectSoon(node: AudioNode) {
+  setTimeout(() => node.disconnect(), 400);
 }
 
 // Equal-power fade curves.

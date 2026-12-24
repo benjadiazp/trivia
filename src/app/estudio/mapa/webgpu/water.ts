@@ -1034,6 +1034,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
       else spray.mesh.visible = false;
     },
     dispose() {
+      // The frame leads to its renderer and the whole scene: not held once the map is left.
+      copied.frame = null;
       drawnSea.hs = NaN;
       drawnSea.galilea = NaN;
       drawnSea.heightAt = null;

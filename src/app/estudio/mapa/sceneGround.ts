@@ -999,6 +999,8 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     /** Stops the streaming and lets go of the tiles. */
     dispose() {
       clearTimeout(streamTimer);
+      clearTimeout(groundTimer);
+      clearTimeout(othersTimer);
       window.removeEventListener("online", backOnline);
       fineStream.dispose();
       ultraStream?.dispose();

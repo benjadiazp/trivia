@@ -284,10 +284,19 @@ window.__settle = async (quietMs = 3000, maxMs = 30000) => {
 // Waits for window.mapa.scene after a navigation.
 export async function waitForMap(page) {
   // The map's own message (BibleMap.tsx: no graphics device, no WebGPU, not loaded) ends the wait at once.
-  const ready = await page.eval(`(async () => { for (let i = 0; i < 600; i++) { if (window.mapa && window.mapa.scene) return true; const said = /El mapa no pudo preparar los gráficos|No se pudo cargar el mapa|El mapa en 3D necesita un navegador reciente/.exec(document.body?.innerText ?? ""); if (said) return said[0]; await new Promise((r) => setTimeout(r, 200)); } return false; })()`);
+  // Asked in short questions, each with its own limit: a map that opens makes
+  // Chrome drop the map the tab had before (BibleMap.tsx), and a question on
+  // its way just then was never answered, with the machine's bench lock held.
+  const ask = () =>
+    Promise.race([
+      page.eval(`(() => { if (window.mapa && window.mapa.scene) return true; const said = /El mapa no pudo preparar los gráficos|No se pudo cargar el mapa|El mapa en 3D necesita un navegador reciente/.exec(document.body?.innerText ?? ""); return said ? said[0] : false; })()`).catch(() => false),
+      sleep(5000).then(() => false),
+    ]);
+  let ready = false;
+  for (const until = Date.now() + 120000; !ready && Date.now() < until; ) if (!(ready = await ask())) await sleep(200);
   if (typeof ready === "string") throw new Error(`the map did not open, nothing was measured: «${ready}»${/gráficos/.test(ready) ? " (no graphics device: too many map tabs or a game on the card; try again when it is freer)" : ""}`);
   if (!ready) {
-    const seen = await page.eval(`JSON.stringify({ url: location.href, mapa: typeof window.mapa, canvas: document.querySelectorAll("canvas").length, text: document.body?.innerText.slice(0, 160) })`).catch((e) => String(e));
+    const seen = await Promise.race([page.eval(`JSON.stringify({ url: location.href, mapa: typeof window.mapa, canvas: document.querySelectorAll("canvas").length, text: document.body?.innerText.slice(0, 160) })`).catch((e) => String(e)), sleep(5000).then(() => "the tab does not answer")]);
     throw new Error(`window.mapa never came: ${seen}`);
   }
   // A device lost later leaves the page counting frames with nothing drawn: the bench asks for __deviceLost at the end.
