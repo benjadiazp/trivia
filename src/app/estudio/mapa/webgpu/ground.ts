@@ -842,10 +842,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           const f = fract(world.y.div(METER * RISE).add(n3.sub(0.5).mul(0.3)).add(n10.mul(1.5))).toVar();
           const edge = smoothstep(0.3, 0.16, f);
           const foot = smoothstep(0.7, 0.92, f);
-          g.assign(mix(g, stone.mul(1.05), edge.mul(treads).mul(0.6)));
-          g.mulAssign(foot.mul(treads).mul(0.58).oneMinus());
+          g.assign(mix(g, stone.mul(1.05), edge.mul(treads).mul(0.4)));
+          g.mulAssign(foot.mul(treads).mul(0.34).oneMinus());
           // The treads lie level, their risers face down the hill.
-          rutTilt.addAssign(demN.xz.mul(foot.mul(2).oneMinus()).mul(treads).mul(0.8));
+          rutTilt.addAssign(demN.xz.mul(foot.mul(2).oneMinus()).mul(treads).mul(0.5));
         });
         // The shade of the cut on the upper side.
         g.mulAssign(laneCut.mul(laneAll).mul(0.2).oneMinus());

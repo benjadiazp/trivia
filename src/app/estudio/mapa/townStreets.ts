@@ -116,20 +116,20 @@ export function* pathSteps(o: { feet: XZ[]; streets: Street[]; solid: Box[]; fre
     pathGrid.near(x, z, 14 * METER, (st, i, d) => ends.push({ at: paths[st].points[i], d: d + 3 * METER }));
     ends.sort((a, b) => a.d - b.d);
     let way: XZ[] | null = null;
-    for (const { at } of ends.slice(0, 9))
+    for (const { at } of ends.slice(0, 5))
       if (clear(foot, at)) {
         way = [foot, at];
         break;
       }
     // Round one corner: first along the hill or down it, then to the street.
     const start = hashOf(x, z, 250) * Math.PI * 2;
-    for (let k = 0; k < 16 && !way && ends.length; k++) {
-      const a = start + (k % 8) * (Math.PI / 4);
-      const r = (k < 8 ? 5 : 9) * METER;
+    for (let k = 0; k < 8 && !way && ends.length; k++) {
+      const a = start + k * (Math.PI / 4);
+      const r = 6 * METER;
       const by: XZ = [x + Math.sin(a) * r, z + Math.cos(a) * r];
       if (!clear(foot, by)) continue;
       const near = ends.map((q) => ({ at: q.at, d: Math.hypot(q.at[0] - by[0], q.at[1] - by[1]) })).sort((p, q) => p.d - q.d);
-      for (const { at } of near.slice(0, 4))
+      for (const { at } of near.slice(0, 3))
         if (clear(by, at)) {
           way = [foot, by, at];
           break;
@@ -152,5 +152,8 @@ export function* pathSteps(o: { feet: XZ[]; streets: Street[]; solid: Box[]; fre
     points.forEach((_, i) => pathGrid.add(paths.length - 1, i));
   }
   markStairs(paths, o.ground);
+  // (A path is a stair from end to end or not at all: steps on its steep
+  // stretches only read as loose scraps of stair on the hill.)
+  for (const p of paths) if (p.stairs) p.stairs = p.stairs.filter(Boolean).length * 2 >= p.stairs.length ? p.stairs.map(() => 1) : undefined;
   return paths;
 }

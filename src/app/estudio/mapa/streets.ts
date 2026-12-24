@@ -208,15 +208,19 @@ export function pointGrid(streets: Street[], cell = 6 * METER) {
     add,
     /** Each street point within r of x, z: calls fn(street, index, distance). */
     near(x: number, z: number, r: number, fn: (s: number, i: number, d: number) => void) {
-      const span = Math.ceil(r / cell);
-      const cx = Math.floor(x / cell);
-      const cz = Math.floor(z / cell);
-      for (let a = -span; a <= span; a++)
-        for (let b = -span; b <= span; b++) {
-          const list = cells.get(keyOf(cx + a, cz + b));
+      // (Only the cells the circle reaches, and the far points left out before
+      // the square root: the towns' building asks this by the hundred thousand.)
+      const a1 = Math.floor((x + r) / cell);
+      const b0 = Math.floor((z - r) / cell);
+      const b1 = Math.floor((z + r) / cell);
+      const most = r * r * 1.0001;
+      for (let a = Math.floor((x - r) / cell); a <= a1; a++)
+        for (let b = b0; b <= b1; b++) {
+          const list = cells.get(keyOf(a, b));
           if (!list) continue;
           for (const [s, i] of list) {
             const [px, pz] = streets[s].points[i];
+            if ((px - x) * (px - x) + (pz - z) * (pz - z) > most) continue;
             const d = Math.hypot(px - x, pz - z);
             if (d <= r) fn(s, i, d);
           }

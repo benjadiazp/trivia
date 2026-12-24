@@ -111,23 +111,19 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
     return g;
   },
   // A terrace's wall (townYards.ts bankSteps): leaning a little into the hill,
-  // its top uneven, with the earth that has washed and been thrown against its
-  // foot (past z 0.5; webgpu/blocks.ts paints that as soil). No underside, no back.
+  // its top uneven. No underside, no back. (Earth piled along its foot was
+  // tried: a brown band with a straight lower edge, which a fresh viewer took
+  // for the underside of a floating plinth.)
   bank: () => {
     const at: number[] = [];
     const quad = (a: number[], b: number[], c: number[], d: number[]) => at.push(...a, ...b, ...c, ...a, ...c, ...d);
     const xs = [-0.5, -0.27, -0.04, 0.21, 0.5];
     const top = [1, 0.965, 0.99, 0.955, 1];
     const face = [0.47, 0.455, 0.475, 0.46, 0.47];
-    // The earth: how high up the wall and how far out it lies at each place.
-    // (Nearly even: the hill cuts it off, and a jagged one left a row of points.)
-    const pile = [0.36, 0.41, 0.37, 0.42, 0.36];
-    const reach = [0.8, 0.86, 0.81, 0.87, 0.8];
     for (let i = 0; i < 4; i++) {
       const [x0, x1] = [xs[i], xs[i + 1]];
       quad([x0, 0, 0.5], [x1, 0, 0.5], [x1, top[i + 1], face[i + 1]], [x0, top[i], face[i]]);
       quad([x0, top[i], face[i]], [x1, top[i + 1], face[i + 1]], [x1, 1, -0.5], [x0, 1, -0.5]);
-      quad([x0, -0.5, reach[i]], [x1, -0.5, reach[i + 1]], [x1, pile[i + 1], 0.501 - 0.03 * pile[i + 1]], [x0, pile[i], 0.501 - 0.03 * pile[i]]);
     }
     quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0.47], [-0.5, 1, -0.5]);
     quad([0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.47]);

@@ -124,7 +124,6 @@ export function blockNodeMaterial(stone = false) {
   const n: N = varying(normalGeometry);
   const s: N = varying(size);
   const k: N = varying(kind);
-  const shapeZ: N = varying(positionGeometry.z as N);
   // The node material multiplies by the instance colour after: divided out
   // here, so the facade's own colours (doors, hatches) stay as they are.
   const own: N = max(instanceColor, vec3(1e-3));
@@ -154,9 +153,7 @@ export function blockNodeMaterial(stone = false) {
   const scale = vec2(1 / cols, 1 / rows);
   const q = p.div(METER * metersPerTile);
   const an: N = abs(n);
-  // The earth against a terrace's foot, past its front (cities.ts "bank"): soil, however steep it lies.
-  const pile = k.greaterThan(11.5).and(shapeZ.greaterThan(0.505));
-  const flat = an.y.greaterThan(0.5).or(pile);
+  const flat = an.y.greaterThan(0.5);
   const face: N = select(flat, q.xz, select(an.x.greaterThan(an.z), q.zy, q.xy));
   // Each height of tiles slid along by its own amount (the pictures tile
   // sideways, and end in a joint above and below): the same dark stones stood
@@ -197,7 +194,7 @@ export function blockNodeMaterial(stone = false) {
   const store = abs(k.sub(11)).lessThan(0.5).and(s.z.greaterThan(METER));
   // A terrace (KIND.terrace): trodden earth behind the top of its wall.
   // (And the rim of a house's footing, which read as a grey slab laid on it.)
-  const soil = pile.or(abs(k.sub(8)).lessThan(0.5).and(flat)).or(k.greaterThan(11.5).and(flat).and(p.z.lessThan(s.z.mul(0.5).sub(METER * 0.35))));
+  const soil = abs(k.sub(8)).lessThan(0.5).and(flat).or(k.greaterThan(11.5).and(flat).and(p.z.lessThan(s.z.mul(0.5).sub(METER * 0.35))));
   const doorway = store.and(n.z.greaterThan(0.5)).and(abs(p.x).lessThan(METER * 0.5)).and(p.y.lessThan(s.y.sub(METER * 0.65)));
   // Its door of planks under a stone lintel, and the ends of the roof's beams
   // over it. (A plain dark hole read as an unfinished shed.)
@@ -210,7 +207,7 @@ export function blockNodeMaterial(stone = false) {
   const stoneShade = vec3(shade)
     .mul(select(k.greaterThan(9.5), float(1.18), float(1)))
     .mul(select(store.and(flat), vec3(0.86, 0.72, 0.58), vec3(1)))
-    .mul(select(soil, color(EARTH).mul(select(pile, float(0.82), float(1))).div(own), vec3(1)))
+    .mul(select(soil, color(EARTH).div(own), vec3(1)))
     .mul(select(lintel, float(1.3), float(1)))
     .mul(mix(1, 0.12, pane));
   const built = mix(mix(stoneShade, wood.div(own).mul(1.6), beams), wood.div(own), select(doorway, float(1), float(0)));
