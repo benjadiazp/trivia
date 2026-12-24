@@ -1567,7 +1567,7 @@ export async function createMapScene(
     // The real-size towns, at every distance, in place of the old symbols.
     towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
     towns.setShown(!today && !pv);
-    towns.showBlocks(gpuModels.housesReady);
+    towns.showBlocks(gpuModels.ready);
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;

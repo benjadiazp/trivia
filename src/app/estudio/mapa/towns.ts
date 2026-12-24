@@ -168,7 +168,7 @@ export function createTowns(ctx: TownContext) {
   ctx.scene.add(group);
   // On a fresh page the towns are built some 10 s before their houses' models
   // are in: footings and yards alone looked like ruins. Out of sight until
-  // the first house's model is ready (scene.ts), BLOCKS_ALONE_MS at most.
+  // the nearest town's houses can be drawn (scene.ts), BLOCKS_ALONE_MS at most.
   const blockGroup = new THREE.Group();
   blockGroup.visible = false;
   group.add(blockGroup);
@@ -1089,11 +1089,13 @@ export function createTowns(ctx: TownContext) {
       if (near) blocksHere();
       wallDetail();
     },
-    /** Each frame, until the blocks show (not by how many houses are drawn: a hamlet has few). */
-    showBlocks(housesReady: () => boolean) {
+    /** Each frame, until the blocks show: with the houses of the town nearest the view (`ready`: these models can be drawn, most of them). */
+    showBlocks(ready: (models: Set<string>) => boolean) {
       if (blockGroup.visible || !built.length) return;
       blocksSince ||= performance.now();
-      blockGroup.visible = housesReady() || performance.now() - blocksSince > BLOCKS_ALONE_MS;
+      const town = built.reduce((a, b) => (b.houses.length && focusTo(b) < focusTo(a) ? b : a));
+      const houses = new Set(town.models.map((m) => m.model as string).filter((m) => m.startsWith("house-")));
+      blockGroup.visible = ready(houses) || performance.now() - blocksSince > BLOCKS_ALONE_MS;
     },
     /** The ground is drawn at another height: the towns follow it at once, stretched, until they are set on it (reground). */
     setRelief(k: number) {

@@ -27,7 +27,27 @@ export function createSceneWarm(deps: SceneWarmDeps) {
   // Pipelines made before they are drawn (post.warm: compileAsync). One
   // compile at a time, so a phone's Safari, slow to compile, gets them one
   // after another between frames rather than all in one.
-  let warmChain: Promise<unknown> = Promise.resolve();
+  // What the view needs now goes before what is made ready for later
+  // (warmLater): the houses of a town flown to on a fresh page waited for the
+  // weather, the water's mirror and the stories' hidden layers.
+  const waiting: { now: (() => void)[]; later: (() => void)[] } = { now: [], later: [] };
+  let running = false;
+  const next = () => {
+    const start = waiting.now.shift() ?? waiting.later.shift();
+    running = !!start;
+    start?.();
+  };
+  /** Runs `run` in its turn among the warms, one at a time. */
+  const enqueue = (run: () => unknown, later = false) =>
+    new Promise<unknown>((resolve, reject) => {
+      waiting[later ? "later" : "now"].push(() => {
+        void Promise.resolve()
+          .then(run)
+          .then(resolve, reject)
+          .finally(next);
+      });
+      if (!running) next();
+    });
   // Shows a hidden subtree (and where it is) for the moment the scene is walked.
   const reveal = (root: THREE.Object3D) => () => {
     const kept: [THREE.Object3D, boolean, boolean][] = [];
@@ -51,7 +71,8 @@ export function createSceneWarm(deps: SceneWarmDeps) {
   /** `hidden`: also what is hidden in `target`; or a function showing just what is to be compiled (and giving back how to hide it). */
   // `hold` false: the frames go on meanwhile (what is compiled must stay hidden till then).
   // `mirror`: for the water's mirror's pass instead (webgpu/reflections.ts; [reflections hook, row 48]).
-  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false, hold = true, mirror = false): Promise<unknown> => {
+  // `later`: after all that the view needs now.
+  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false, hold = true, mirror = false, later = false): Promise<unknown> => {
     if (!post) return Promise.resolve();
     const run = () => {
       if (deps.isDisposed()) return undefined;
@@ -76,8 +97,7 @@ export function createSceneWarm(deps: SceneWarmDeps) {
       }
       return post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined, hold);
     };
-    warmChain = warmChain.then(run, run);
-    return warmChain;
+    return enqueue(run, later);
   };
   // The first frame waits behind «Cargando» while the view's pipelines are
   // made (at most a few seconds); then, in idle time, what is hidden now
@@ -88,7 +108,7 @@ export function createSceneWarm(deps: SceneWarmDeps) {
       (function* () {
         // The weather's layers, hidden until it rains, snows or storms.
         const weather = scene.getObjectByName("weather");
-        if (weather) void warm(weather, true);
+        if (weather) void warm(weather, true, true, false, true);
         yield;
         // [reflections hook, row 48] The water's mirror's pipelines (its own
         // target and outputs), for what it would draw now: the first flight to
@@ -96,7 +116,7 @@ export function createSceneWarm(deps: SceneWarmDeps) {
         // froze the map for its 3 s cap after loading (the mirror's ground
         // pipelines are slow to make); unheld it ran with no page errors and
         // the roads drawn (the road mask warmNewDraws warns of: not seen).
-        void warm(undefined, false, false, true);
+        void warm(undefined, false, false, true, true);
         yield;
         // The ground's pieces and batches that draw nothing now (the wide and
         // detailed maps' batches under the finer tiles at a town): their
@@ -104,31 +124,26 @@ export function createSceneWarm(deps: SceneWarmDeps) {
         // the start of a flight (hitch «lago»: one frame in eight of ~300 ms
         // with the light of the land's larger ground shader, the GPU process
         // compiling, almost no script). Unheld, shown only for the walk.
-        void warm(deps.terrainGroup(), true, false);
+        void warm(deps.terrainGroup(), true, false, false, true);
         yield;
         // What a story shows that is hidden now: its own objects (the sea's
         // walls, Gabaón, Babilonia's hall, the tales: story.kit()) and the
         // plants and stones round the camera, shown only down low. «Contar la
         // historia» made their pipelines in its first frames (hitch «story»:
         // 13 of its 18, on production too). Unheld, shown only for the walk.
-        for (const layer of deps.hiddenLayers()) void warm(layer, true, false);
+        for (const layer of deps.hiddenLayers()) void warm(layer, true, false, false, true);
         yield;
         // Then one frame with every effect's pass run at its present
         // strength (nothing shows): their pipelines made now, not in the
         // first lightning flash or a story's first shot.
-        void warmChain.then(() => {
+        void enqueue(() => {
           if (deps.isDisposed()) return;
           post?.warmPasses();
           requestRender();
-        });
+        }, true);
       })(),
       { idle: true, priority: 9 }
     );
-  /** Runs `run` in the chain of warms, after those before it. */
-  const enqueue = (run: () => unknown) => {
-    warmChain = warmChain.then(run, run);
-    return warmChain;
-  };
   return { warm, warmLater, enqueue };
 }
 
