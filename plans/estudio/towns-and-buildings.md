@@ -690,4 +690,17 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
   that end in dirt, streets "like flat stickers"), Jerusalén "partly, closer to
   yes" ("too empty", no real streets). Left as rows in open-map-work.md.
   Pictures: bench/results/towns11 (before-*, a5-*).
-@@CHECKS@@
+- **Arrival, before / after**, fresh tabs in turns, first houses (median, s):
+  Jerusalén 3.87 / 3.36 (five each, quiet PC, a build before `SET_BACK`) and
+  4.82 / 4.84 (five each, `SET_BACK` in, GPU busy with other work); Rabá 4.07 /
+  3.80 (three each). The last change of blocks: Jerusalén 11.3 / 10.4 s, then
+  18.6 / 22.6 s in the busy run (later in four of five pairs: not known whether
+  it is the code or the load); Rabá 15.2 / 14.6 s. Worked out in Node, the
+  worker's build is 0.1-0.2 s longer at Rabá, Jerusalén's within the noise.
+- **Walking:** a terrace before a house blocks the walk (`surfaceAt` does not
+  know its top, so a walker went into its earth); read in code, not walked.
+- `check:casas`, all four years: 0 overlaps, 0 in a street, nobody in a house.
+  At 30 E.C. 16,484 grown houses (16,533 before) and 116,160 on grids
+  (117,526): the rest found no room once turned.
+- `offGround()` 0 once `busy` is false in every tab. The slowest took between
+  20 and 30 s to get there on the busy PC, on both builds.
