@@ -755,6 +755,10 @@ export async function createMapScene(
   // camp (camp.ts), only while Israel is there.
   // Inside Israel's camp (camp.ts, made below): no trees, grass or stones among the tents.
   let campContains = (x: number, z: number) => (void x, void z, false);
+  // Where the camera is going, told to the ground and the towns before it gets
+  // there: a fresh page holds its frames while shaders are made, and a cut or
+  // a flight shows only 1-2 s after it was asked for.
+  let boundTo: { x: number; z: number; eye: THREE.Vector3; since: number } | null = null;
   const towns = createTowns({
     clearings: CLEARINGS,
     scene,
@@ -772,7 +776,7 @@ export async function createMapScene(
       return (x, z) => at((z - z0) / perLat, (x - x0) / perLon);
     },
     nearRelief: NEAR_RELIEF,
-    bring: gpuModels.bring,
+    bring: (copies) => gpuModels.bring(copies, boundTo?.eye),
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
@@ -785,7 +789,8 @@ export async function createMapScene(
     },
     roads: () => roads.lines(),
     // [towns worker hook, package 3] The ground for the towns' worker to copy (townGround.ts).
-    ground: () => ({ meta: terrain.meta, wide: terrain.wideHeights, detail: terrain.detailHeights, relief, ultra: ultraGrounds, fine: fineGrounds }),
+    ground: () => ({ meta: terrain.meta, wide: terrain.wideHeights, detail: terrain.detailHeights, relief, ultra: ultraGrounds, fine: fineGrounds, ahead: { ultra: grounds.ultraAhead, fine: grounds.fineAhead } }),
+    groundComing: (box) => ground.coming(box),
     keepPads: (pads) => {
       padsByTown.clear();
       for (const [id, list] of pads) if (list.length) padsByTown.set(id, list);
@@ -1590,6 +1595,8 @@ export async function createMapScene(
     // From very high up the towns are specks that would only flicker.
     cities.group.visible = distance < 140 && !today && !pv;
     // The real-size towns, at every distance, in place of the old symbols.
+    // There, or taken elsewhere by whoever steers.
+    if (boundTo && ((Math.hypot(controls.target.x - boundTo.x, controls.target.z - boundTo.z) < 0.02 && distance < 3) || (!flight && !cinema.directing) || performance.now() - boundTo.since > 8000)) setBound(null);
     towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
     towns.setShown(!today && !pv);
     towns.showBlocks(gpuModels.ready);
@@ -2223,8 +2230,16 @@ export async function createMapScene(
     },
   });
 
+  const setBound = (at: { x: number; z: number } | null, eye = camera.position) => {
+    if (!at && !boundTo) return;
+    boundTo = at && { x: at.x, z: at.z, eye: eye.clone(), since: performance.now() };
+    ground.setBound(at && { x: at.x, z: at.z });
+    towns.setBound(at && { x: at.x, z: at.z });
+  };
   const fly =(to: THREE.Vector3, toTarget: THREE.Vector3) => {
     flight = { from: camera.position.clone(), to, fromTarget: controls.target.clone(), toTarget, start: performance.now() };
+    // (Close enough for its towns to be seen near by.)
+    setBound(to.distanceTo(toTarget) < 3 ? toTarget : null, to);
     requestRender();
   };
 
@@ -2454,6 +2469,11 @@ export async function createMapScene(
       const { models: cast, named } = story.cast(step);
       gpuModels.prefer(cast.slice(0, named), cast.slice(named));
       const done = story.play(step);
+      // Filmed: its first shot cuts there in the next frame drawn.
+      if (cinema.directing) {
+        const first = cinema.poseAt(0);
+        setBound(first.position.distanceTo(first.focus) < 3 ? first.focus : null, first.position);
+      }
       storyRunning = true;
       void done.finally(() => {
         if (lastPlayed === step) storyRunning = false;
