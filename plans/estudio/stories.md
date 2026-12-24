@@ -841,7 +841,7 @@ each and a fourth, filmed (that build still had the order of levels told above):
 | Townsman | 5.40, 5.63, 5.56; 6.08 | 3.92, 4.03, 4.06; 4.26 |
 | Elder | 5.82, 5.84, 5.98; 6.50 | 3.92, 4.03, 4.06; 4.46 |
 
-PC with other programs on the GPU (30-60 %), 1280x720, six openings each:
+PC with other programs on the GPU (30-60 %), 1280x720, six openings of main, five of this:
 teachers 8.1-8.6 -> 5.0-5.8, townsman 8.5-9.0 -> 5.5-6.3, elder 9.0-9.5 ->
 5.7-6.4 (one of main's at 4.4, drawn as a card). María and José at 9.6-9.9 and
 10.1-10.3 in both builds: they miss the cut at 4.2 s. Phone size: no change
