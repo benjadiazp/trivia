@@ -2074,6 +2074,24 @@ export async function createMapScene(
     transition: "opacity 0.6s",
   });
   container.appendChild(storyNote);
+  // What a phone's story card covers of the height, and the button over the
+  // map (cinema.ts `covered`). Read again a few times a second: the card is as
+  // tall as the step's text.
+  let covers: { top: number; bottom: number } | null = null;
+  let coversAt = 0;
+  const cardCovers = () => {
+    if (cine || !storyRise) return null;
+    const now = performance.now();
+    if (covers && now - coversAt < 250) return covers;
+    coversAt = now;
+    const card = container.parentElement?.querySelector("[data-map-cover][aria-label^='Historia:']");
+    const view = container.getBoundingClientRect();
+    if (!card || !view.height) return covers;
+    const top = 60 / view.height;
+    const bottom = Math.min(0.75, Math.max(0, (view.bottom - card.getBoundingClientRect().top) / view.height));
+    covers = { top, bottom };
+    return covers;
+  };
   const standCache = new Map<number, (x: number, z: number) => number>();
   let standStamp = 0;
   const story = createStory({
@@ -2089,6 +2107,7 @@ export async function createMapScene(
       },
       blocked: (x, z, r) => towns.blocked(x, z, r),
       shiftX: cine ? 0 : storyShift * 0.5,
+      covered: cardCovers,
     }),
     place: (id) => {
       const p = placePosition.get(id);
