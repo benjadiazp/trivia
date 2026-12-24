@@ -67,6 +67,8 @@ export const paintableOf = (built: Built[]) =>
 
 /** How high a step a walker takes: from a terrace's edge or a flight's first step (world units). */
 const STEP_UP = 0.55 * METER;
+/** The crack between a flight of steps and the wall it goes up along: stepped over, not fallen into. */
+const GAP = 0.15 * METER;
 /** What people walk on top of: a hill house's terrace, a yard's beaten floor, the steps up to them. */
 const walkedOn = (k: Instance) => k.kind === KIND.terrace || k.kind === KIND.steps;
 /** The top of one of those at a point within `r` of it, or -Infinity: steps are taken as the slope they climb (high at their -x). */
@@ -87,7 +89,7 @@ const topOf = (k: Instance, x: number, z: number, r: number) => {
  */
 export function terraceAt(built: Built[], x: number, z: number) {
   let y = -Infinity;
-  for (const b of built) if (Math.hypot(b.center[0] - x, b.center[1] - z) < 0.3) for (const k of b.blocks) if (walkedOn(k)) y = Math.max(y, topOf(k, x, z, 0));
+  for (const b of built) if (Math.hypot(b.center[0] - x, b.center[1] - z) < 0.3) for (const k of b.blocks) if (walkedOn(k)) y = Math.max(y, topOf(k, x, z, k.kind === KIND.steps ? GAP : 0));
   return y;
 }
 
