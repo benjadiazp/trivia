@@ -148,6 +148,7 @@ export function endRenderer(renderer: THREE.WebGPURenderer) {
   const device = (renderer.backend as unknown as { device?: GPUDevice | null }).device;
   void renderer.dispose();
   device?.destroy();
+  letGo(renderer);
 }
 
 /**
