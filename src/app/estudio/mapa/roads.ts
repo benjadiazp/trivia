@@ -46,6 +46,8 @@ const DETAIL_WIDTH = 4096;
 const WIDE_WIDTH = 2048;
 /** A road's width on the mask, in detailed texels (as the canvases drew it). */
 const LINE = 1.2;
+/** Milliseconds a frame for gathering what that ring holds. */
+const RING_MS = 4;
 /** Texels across the ring that follows the camera (its box spans 2× the ring's radius). */
 const NEAR_WIDTH = 2048;
 /** A road's half width on the ground, in metres, by kind. */
@@ -240,6 +242,7 @@ export function createRoads(
   let currentYear = 0;
   let shown = "";
   let ringKey = "";
+  let gathering: Generator<unknown, void, undefined> | null = null;
   let ringGeometry: THREE.BufferGeometry | null = null;
   const METER = 0.0001;
   // The year's roads led round the towns standing now: worked out when
@@ -274,7 +277,8 @@ export function createRoads(
     return routed;
   }
   const ring = { radius: 0, texel: 0, roads: 0, streets: 0 };
-  const drawRing = (cx: number, cz: number, radius: number, trodden: Trodden) => {
+  /** What the ring's box holds, gathered in steps that draw nothing; `paintRing` paints it. */
+  function* ringSteps(cx: number, cz: number, radius: number, trodden: Trodden): Generator<unknown, void, undefined> {
     if (!painter || !nearTarget || !maskMesh) return;
     const texel = (2 * radius) / NEAR_WIDTH;
     const rect = roadUniforms.roadNearRect.value;
@@ -294,34 +298,48 @@ export function createRoads(
       }
       return n;
     };
-    const { list, towns } = route();
-    Object.assign(ring, { radius, texel, roads: 0, streets: 0 });
+    const { list, towns } = yield* routeSteps();
+    const count = { radius, texel, roads: 0, streets: 0 };
     for (const { kind, runs } of list) {
       const half = Math.max(0.6, ((kind === 2 ? HALF_M.track : kind === 1 ? HALF_M.paved : HALF_M.dirt) * METER) / texel);
-      for (const run of runs) ring.roads += lay(run, kind, half);
+      for (const run of runs) count.roads += lay(run, kind, half);
     }
+    yield "roads";
     // The hamlets' paths, and the ground trodden bare round their houses
     // (kind 5: a ragged patch, no way with a middle and edges).
     for (const line of trodden.lines) lay(line, 2, Math.max(0.8, (HALF_M.path * METER) / texel));
     for (const [x, z, r] of trodden.patches) lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, r / texel), (Math.abs(x + z) * 977) % 6.28);
+    yield "paths";
     // The ground between a town's houses, trodden bare as a hamlet's is:
     // without it the strips between the rows were the fields' red earth, and
     // read as empty lots. Half as strong as a street, so these stay a shade apart.
     if (texel < 12 * METER)
-      for (const t of towns)
+      for (const t of towns) {
+        if (Math.max(Math.abs((t.box[0] + t.box[2]) / 2 - cx) - (t.box[2] - t.box[0]) / 2, Math.abs((t.box[1] + t.box[3]) / 2 - cz) - (t.box[3] - t.box[1]) / 2) > radius * 1.5) continue;
         for (const [x, z] of t.houses) lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, HOUSE_GROUND / texel), (Math.abs(x * 7 + z) * 97700) % 6.28);
+        yield "house ground";
+      }
     // The towns' streets (kind 3, or 4 paved: the blue channel) and the
     // roads out of their gates (dirt). From farther than this the shader
     // has faded the streets out (webgpu/ground.ts `lanes`).
     if (texel < 12 * METER)
       for (const t of towns) {
-        for (const st of t.streets) ring.streets += lay(st.points, t.paved ? 4 : 3, Math.max(0.5, st.width / 2 / texel));
+        for (const st of t.streets) count.streets += lay(st.points, t.paved ? 4 : 3, Math.max(0.5, st.width / 2 / texel));
         // Its squares, trodden as its streets are (a stretch as short as a step, with round ends).
         for (const [x, z, r] of t.plazas) lay([[x - METER, z], [x + METER, z]], t.paved ? 4 : 3, (r * 0.85) / texel);
         for (const e of t.exits) lay(exitWay(e.points, t), 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));
+        yield "streets";
       }
+    gathered = { cx, cz, radius, count, geometry: quadGeometry(q) };
+  }
+  let gathered: { cx: number; cz: number; radius: number; count: typeof ring; geometry: THREE.BufferGeometry } | null = null;
+  const paintRing = () => {
+    if (!gathered || !nearTarget || !maskMesh) return;
+    const { cx, cz, radius, count, geometry } = gathered;
+    gathered = null;
+    Object.assign(ring, count);
     ringGeometry?.dispose();
-    ringGeometry = quadGeometry(q);
+    ringGeometry = geometry;
     maskMesh.geometry = ringGeometry;
     // The ring's camera: its texels, row 0 at the box's north edge.
     maskCamera.top = 0;
@@ -351,6 +369,7 @@ export function createRoads(
       if (distance > 2.5 || roadUniforms.roadOn.value < 0.5) {
         roadUniforms.roadNearOn.value = 0;
         ringKey = "";
+        gathering = null;
         return false;
       }
       // In steps (×1.5), so zooming redraws it only now and then.
@@ -358,10 +377,28 @@ export function createRoads(
       const radius = Math.max(0.12, level * 3);
       const cell = radius / 3;
       const key = `${shown}|${townsKey}|${trodden.key}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
+      // Gathered in parts, a few ms a frame, and painted when it is all there:
+      // at a story's cut it was 17-29 ms of the longest frame. Here and not in
+      // the queue of the other work, where a town being built kept it waiting
+      // for seconds. One under way is finished first: a long pan would starve it.
+      if (gathering) {
+        const until = performance.now() + RING_MS;
+        while (performance.now() < until)
+          if (gathering.next().done) {
+            gathering = null;
+            paintRing();
+            break;
+          }
+        return true;
+      }
       if (key === ringKey) return false;
       ringKey = key;
       // The box centred on the cell, not the camera: panning inside it is free.
-      drawRing(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius, trodden);
+      gathering = ringSteps(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius, trodden);
+      // Until it is painted the last one stays, unless the camera left it:
+      // then the regions' coarser masks.
+      const box = roadUniforms.roadNearBox.value;
+      if (target.x < box.x || target.x > box.z || target.z < box.y || target.z > box.w) roadUniforms.roadNearOn.value = 0;
       return true;
     },
     /**

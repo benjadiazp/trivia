@@ -3,6 +3,7 @@
 // wait hidden until theirs are made instead of stopping a frame to compile.
 import * as THREE from "three";
 import type { createFrameWork } from "./frameWork";
+import { BUDGET } from "./memory";
 
 type Gpu = typeof import("./webgpu");
 type Post = ReturnType<Gpu["createPost"]>;
@@ -32,6 +33,8 @@ export const WARM_CAST = 0.5;
 export const WARM_NOW = 1;
 export const WARM_FADE = 2;
 export const WARM_LATER = 3;
+/** How many warms of models wait for the GPU driver at once (enqueue `together`). On phones one: Safari is slow to compile, and its frames would pay. */
+const TOGETHER = BUDGET.tier === "low" ? 1 : 4;
 
 export function createSceneWarm(deps: SceneWarmDeps) {
   const { post, scene, work, requestRender } = deps;
@@ -46,30 +49,62 @@ export function createSceneWarm(deps: SceneWarmDeps) {
   // WARM_LATER. A turn given as a function is asked each time one is picked:
   // a model already waiting goes ahead when a story's step needs it.
   type Turn = number | (() => number);
-  const waiting: { turn: Turn; start: () => void }[] = [];
-  let running = false;
+  const waiting: { turn: Turn; together: boolean; start: () => void }[] = [];
+  let alone = false;
+  // A warm whose shaders are being written (`building`) has the renderer to
+  // itself: three keeps one state for the compile under way. Those `beside`
+  // wait for the GPU driver only.
+  let building = false;
+  let beside = 0;
   const next = () => {
+    if (alone || building) return;
     let first = -1;
     let best = Infinity;
     waiting.forEach((w, i) => {
       const turn = typeof w.turn === "function" ? w.turn() : w.turn;
       if (turn < best) [first, best] = [i, turn];
     });
-    const entry = first >= 0 ? waiting.splice(first, 1)[0] : undefined;
-    running = !!entry;
-    entry?.start();
+    if (first < 0) return;
+    // (Nobody goes round the first in line: it starts as soon as those before it let it.)
+    const { together } = waiting[first];
+    if (together && best < WARM_NOW ? beside >= TOGETHER : beside > 0) return;
+    const entry = waiting.splice(first, 1)[0];
+    if (together) {
+      building = true;
+      beside++;
+    } else alone = true;
+    entry.start();
   };
-  /** Runs `run` in its turn among the warms, one at a time. */
-  const enqueue = (run: () => unknown, turn: Turn = WARM_NOW) =>
+  /**
+   * Runs `run` in its turn among the warms, one at a time. `together`: while
+   * what it makes is wanted now (a turn before WARM_NOW), the next one starts
+   * once this one says it only waits for the driver (`built`), a few at once.
+   * Each kind of person is a pipeline of its own that takes the driver
+   * 0.15-0.4 s on one of its threads: one after another, the teachers round
+   * the boy Jesús came 2.5 s after him.
+   */
+  const enqueue = (run: (built: () => void) => unknown, turn: Turn = WARM_NOW, together = false) =>
     new Promise<unknown>((resolve, reject) => {
       const start = () => {
+        let wrote = false;
+        const built = () => {
+          if (wrote || !together) return;
+          wrote = true;
+          building = false;
+          next();
+        };
         void Promise.resolve()
-          .then(run)
+          .then(() => run(built))
           .then(resolve, reject)
-          .finally(next);
+          .finally(() => {
+            if (together) beside--;
+            else alone = false;
+            built();
+            next();
+          });
       };
-      waiting.push({ turn, start });
-      if (!running) next();
+      waiting.push({ turn, together, start });
+      next();
     });
   // Shows a hidden subtree (and where it is) for the moment the scene is walked.
   const reveal = (root: THREE.Object3D) => () => {

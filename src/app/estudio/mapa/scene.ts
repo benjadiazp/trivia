@@ -682,10 +682,10 @@ export async function createMapScene(
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into, turn) => {
-    // In the chain of warms, one at a time; frames go on meanwhile. A
+    // In the chain of warms, a few at once; frames go on meanwhile. A
     // level's fade draws (the view's), or a card bake (`into` its target).
-    const run = () => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never));
-    return warmer.enqueue(run, turn);
+    const run = (built: () => void) => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never, built));
+    return warmer.enqueue(run, turn, !into);
   }, !!shadows);
   const models = gpuModels;
   // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.

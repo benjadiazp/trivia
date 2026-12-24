@@ -322,6 +322,9 @@ export default function BibleMap() {
     setPlaceId(null);
     const j = journeys.find((x) => x.id === id);
     if (!j) return;
+    // Its people are named over their heads: on a fresh page the list waited
+    // for the browser to be idle, up to 4 s that a story keeps busy.
+    void loadPeople();
     setStep(0);
     const first = events.find((e) => e.journey === j.id && e.step === 0)!;
     setYear(first.when);

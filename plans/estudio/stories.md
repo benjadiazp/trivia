@@ -805,3 +805,74 @@ crowd somebody is always out of the picture, so the looking never ended.
 - **Cost** (draws / M tris, 1280×720): the ship steps 49-109 / 0.5-0.9, the bare
   map at Mira and Cauda before 175 / 1.7 and 28 / 0.4; Malta 65 / 0.6 to 67 /
   0.7; the baptism, the lake and Jonás the same as before.
+
+## The first seconds, wave 11 (2026-12-24)
+
+Why models of the temple step were "drawn late", per model. Two causes:
+
+- **The teachers and the others (5.2-6.5 s)**: a fault. Each kind of person has
+  a pipeline of its own that takes the GPU driver 0.15-0.4 s, and the warm-up
+  made them one at a time, the copies long placed. Now up to four wait for the
+  driver at once (`sceneWarm.ts` `enqueue` `together`; one on phones). Only
+  the waiting overlaps: three keeps one state for the compile under way, so
+  the next starts once the one before has asked for all its pipelines
+  (`asyncPipelines.ts` `whenAsked`). Two real `compileAsync` at once
+  are not safe.
+- **María and José (3.5-4.3 s, at times 10)**: the same queue, behind the boy's
+  finest level. Their pipelines came just before or just after the cut at
+  4.2 s; the next shots don't show them until the camera turns at 9.3 s, so
+  who missed the first shot came 6 s later. Waiting for the driver together
+  mends it on a quiet PC. (Each person's lightest level before anybody's finest
+  was tried too: no effect on desktop or at phone size, taken out.)
+- **The Temple (10 s)**: no fault. No shot looks at it before that: on a settled
+  page it is not among the drawn at 0.5, 2, 4, 6 and 9 s of the step, and is at
+  10. The colonnade and the wall behind the people are other models.
+
+Seconds from the step's cut to the first frame, fresh tab, the step opened 0.3 s
+after the map can be used, builds in turns. Quiet PC, 1600x900: three openings
+each and a fourth, filmed (that build still had the order of levels told above):
+
+| Model | Before | After |
+|---|---|---|
+| The boy Jesús | 2.97, 3.15, 3.27; 3.59 | 3.24, 3.38, 3.40; 3.42 |
+| María | 3.72, 3.71, 3.68; 4.22 | 3.24, 3.38, 3.40; 3.42 |
+| José | 4.16, 4.14, 4.10; 10.3 | 3.24, 3.38, 3.40; 3.42 |
+| Pharisee, Levite | 5.19, 5.42, 5.35; 5.87 | 3.40, 3.58, 3.65; 3.88 |
+| Townsman | 5.40, 5.63, 5.56; 6.08 | 3.92, 4.03, 4.06; 4.26 |
+| Elder | 5.82, 5.84, 5.98; 6.50 | 3.92, 4.03, 4.06; 4.46 |
+
+PC with other programs on the GPU (30-60 %), 1280x720, six openings of main, five of this:
+teachers 8.1-8.6 -> 5.0-5.8, townsman 8.5-9.0 -> 5.5-6.3, elder 9.0-9.5 ->
+5.7-6.4 (one of main's at 4.4, drawn as a card). María and José at 9.6-9.9 and
+10.1-10.3 in both builds: they miss the cut at 4.2 s. Phone size: no change
+(teachers 6.4-7.6 s, ten openings each), one at a time there on purpose.
+
+The cost: the boy himself is 0.1-0.4 s later, and between 2 and 7 s the frames
+are longer, since the shaders are written closer together and the people are
+there to draw: over 33 ms 17-21 against 14 of some 230 on the quiet PC, 30-37
+of 160 against 16-23 of 200 on the busy one.
+Jerusalén's first houses on a plain flight (theirs wait together too): quiet
+3.71, 3.61, 4.02, 3.83 -> 3.08, 3.29, 3.60, 3.47 s; busy 4.60, 4.70, 5.10, 4.79
+-> 3.84, 4.22, 4.33, 4.11; in three pairs before those, as the load rose, 4.76,
+4.97, 6.47 -> 5.10, 5.40, 5.79.
+
+**Names**: a tag needs people.json, asked for only in the browser's idle time,
+which a story opened at once doesn't leave (up to 4 s). `chooseJourney` asks for
+it now. Tag after its person on the quiet PC: at most 0.17 s in 8 openings
+(temple 4, Lázaro and Zaqueo 2 each), up to 1.2 s on main in the same runs. The
+cause fits: with 6 s of idle page before the story, main's tags came within
+0.17 s too (2 openings). The 2-3 s reported before were not seen again.
+
+**Long frames** of a cut: the near roads' mask (`roads.ts`) laid all its
+stretches in the frame of the cut, 17-29 ms. Now it gathers them for 4 ms a
+frame and paints once, the same texels as before in three views. (In the
+queue of the other work it waited behind the towns: no near roads for over 6 s
+at Zaqueo's cut.) They are painted 0.6-1.05 s after a cut, 0.65 on main.
+Longest frame in 5 s, page settled at Jerusalén, a probe of its own (not
+`--hitch`), four rounds each (the last two of the final build):
+opening Babilonia 172, 172, 203, 181 -> 134, 150, 147, 149; its feast 86, 92,
+78, 85 -> 87, 81, 97, 78; Jesús 126, 86, 74, 144 -> 66, 64, 278, 120 (the 278
+came once, 2.8 s after the cut: not explained); Getsemaní 68, 66, 80, 91 -> 118,
+58, 69, 62; the temple 76, 70, 80, 84 -> 71, 70, 70, 63; Lázaro 117, 95, 92,
+70 -> 71, 66, 56, 73. What
+is left is in open-map-work.md.
