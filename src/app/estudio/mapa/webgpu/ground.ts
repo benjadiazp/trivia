@@ -636,15 +636,19 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
       const lanes = smoothstep(0.00018, 0.0004, px).oneMinus();
       // (Its edge worn in and out by some decimetres: ruled straight, it read as a sticker.)
-      const frays = noise(groundN.mul(9000).add(2.3)).mul(0.6).add(noise(groundN.mul(2600).add(8.1)).mul(0.4)).sub(0.5).mul(0.34).mul(smoothstep(0.0001, 0.0005, px).oneMinus());
-      const sCov = smoothstep(0.12, 0.4, sm.x.add(frays.mul(step(0.02, sm.x)))).mul(lanes).toVar();
+      // (Only where there is an edge: worked out over all the ground it cost for nothing.)
+      const frays: N = float(0).toVar();
+      If(sm.x.greaterThan(0.02).and(sm.x.lessThan(0.62)).and(px.lessThan(0.0005)), () => {
+        frays.assign(noise(groundN.mul(6000).add(2.3)).sub(0.5).mul(0.34).mul(smoothstep(0.0001, 0.0005, px).oneMinus()));
+      });
+      const sCov = smoothstep(0.12, 0.4, sm.x.add(frays)).mul(lanes).toVar();
       const sPaved = smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004)));
       lane.assign(vec2(sCov.mul(sPaved.oneMinus()), sCov.mul(sPaved)));
       inLane.assign(clamp(sm.x.sub(STREET_EDGE).div(1 - STREET_EDGE), 0, 1));
       laneStairs.assign(smoothstep(0.5, 0.9, sm.z.div(max(sm.x, 0.004))));
       // On a hill a street lies level across, cut into the slope on its upper
       // side: lit so, and not as the hillside it crosses.
-      If(sCov.greaterThan(0.02).and(px.lessThan(0.0003)).and(demN.y.lessThan(0.995)), () => {
+      If(sCov.greaterThan(0.02).and(px.lessThan(0.0002)).and(demN.y.lessThan(0.99)), () => {
         const e = 1.2 * METER;
         const at = (dx: number, dz: number): N => streetAt(clamp(inBox(ground.add(vec2(dx, dz)), road.nearBox), 0, 1), road.nearRect).x;
         const grad = vec2(at(e, 0).sub(sm.x), at(0, e).sub(sm.x)).toVar(); // (one side each: a pixel's cost)
@@ -654,8 +658,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         // (The ground's normal leans down the hill.)
         const across = dot(demN.xz, inward).toVar();
         const rim = smoothstep(0.32, 0.05, inLane).mul(sure);
-        rutTilt.addAssign(inward.mul(across).mul(sure).mul(sCov).mul(rim.oneMinus()).mul(0.8));
-        laneCut.assign(rim.mul(smoothstep(0.05, 0.3, across)).mul(smoothstep(0.0001, 0.0003, px).oneMinus()));
+        rutTilt.addAssign(inward.mul(across).mul(sure).mul(sCov).mul(rim.oneMinus()).mul(0.8).mul(smoothstep(0.00012, 0.0002, px).oneMinus()));
+        laneCut.assign(rim.mul(smoothstep(0.05, 0.3, across)).mul(smoothstep(0.00008, 0.0002, px).oneMinus()));
       });
     });
     // All the ways here, for what is painted over the ground later (fields).

@@ -64,7 +64,7 @@ export function markStairs(streets: Street[], ground: (x: number, z: number) => 
 }
 
 /** How far a door may be from the street its path goes to (m), and how wide that path is. */
-const PATH_REACH = 34;
+const PATH_REACH = 26;
 const PATH_WIDTH = 1.3 * METER;
 
 /**
@@ -94,7 +94,7 @@ export function* pathSteps(o: { feet: XZ[]; streets: Street[]; solid: Box[]; fre
     return hit;
   };
   const clear = (a: XZ, b: XZ) => {
-    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (0.9 * METER)));
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (1.2 * METER)));
     for (let k = 1; k <= n; k++) {
       const x = a[0] + ((b[0] - a[0]) * k) / n;
       const z = a[1] + ((b[1] - a[1]) * k) / n;
