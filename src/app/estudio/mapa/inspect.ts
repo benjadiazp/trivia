@@ -737,10 +737,20 @@ export function createInspect(ctx: InspectContext) {
     // person it touched is kilometres away and nothing of theirs opened.
     if (down && !hidden && !today && ctx.cameraTaken?.()) down.at = choiceAt(e.clientX, e.clientY);
   };
+  // A finger's tap is followed by a click of the browser's own, on whatever is
+  // there by then: a card that came up under the finger took it, and where its
+  // «Cerrar» fell there it closed as it opened (on a phone, low on the right).
+  let opened = false;
+  const onTouchEnd = (e: TouchEvent) => {
+    if (opened && e.cancelable) e.preventDefault();
+    opened = false;
+  };
   const onUp = (e: PointerEvent) => {
+    opened = false;
     if (!down || !e.isPrimary || hidden || today) return;
     if (ctx.tapTaken?.(e)) {
       down = null;
+      opened = true;
       return;
     }
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
@@ -749,7 +759,7 @@ export function createInspect(ctx: InspectContext) {
     down = null;
     // A drag or a pinch moves the map; only a tap chooses.
     if (moved > 6 || long) return;
-    choose(at ?? choiceAt(e.clientX, e.clientY));
+    opened = !!choose(at ?? choiceAt(e.clientX, e.clientY));
   };
   // What a tap at this point of the screen chooses: a building or person,
   // else what lies on the ground (a territory).
@@ -770,6 +780,7 @@ export function createInspect(ctx: InspectContext) {
   canvas.addEventListener("pointerleave", onLeave);
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("touchend", onTouchEnd, { passive: false });
 
   // --- Each frame -------------------------------------------------------------------------
   const projected = new THREE.Vector3();
@@ -1079,6 +1090,7 @@ export function createInspect(ctx: InspectContext) {
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("touchend", onTouchEnd);
       layer.remove();
     },
   };
