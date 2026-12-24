@@ -194,7 +194,7 @@ export const footingColor = (model: string, land: TownStone | null = null) =>
  */
 export const yardColor = (model: string, land: TownStone | null = null) => {
   const c = footingColor(model, land);
-  return c === LAND_FOOTING.basalt ? "#857663" : c;
+  return c === LAND_FOOTING.basalt ? "#9c8468" : c;
 };
 /** Ground samples over a footprint (half sizes hw, hd, turned by yaw): n×n points, corners and edges included. */
 export function sampleFootprint(ground: (x: number, z: number) => number, x: number, z: number, yaw: number, hw: number, hd: number, n: number) {

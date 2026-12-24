@@ -749,6 +749,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       // The shared courtyards: a wall of field stone to the street with its
       // way in, and the families' oven and hand mill inside.
       const near = pointGrid([{ points: houses, width: 0 }]);
+      const stood = pointGrid([{ points: homes.map((h) => [h.inst.position.x, h.inst.position.z]), width: 0 }]);
       for (const [n, k] of courts.entries()) {
         if (n % 32 === 31) yield "courts";
         // (A great city keeps only a share of its houses: no yard left without them.)
@@ -762,14 +763,46 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           const [x, z] = at(lx, lz);
           const yaw = k.yaw + turn;
           const f = sampleFootprint(ground, x, z, yaw, len / 2, 0.25 * METER, 3);
-          blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 2.1 * METER, d: 0.5 * METER, yaw, color: yardColor(houseKinds[0], land), kind: KIND.footing });
+          blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 1.8 * METER, d: 0.5 * METER, yaw, color: yardColor(houseKinds[0], land), kind: KIND.footing });
         };
+        // Along each side wherever no house stands against it, so that every
+        // wall ends at a house or at another wall: the houses are narrower
+        // than the yard, and walls laid only on the sides without one stood by
+        // themselves in the grass.
         const gap = 0.9 * METER;
-        const len = k.half - gap;
-        for (const e of [-1, 1]) yardWall(e * (gap + len / 2), k.half, len);
-        // The sides without a house: its spots stand the way each looks away from (townPlan.ts).
-        if (k.open.includes(0)) yardWall(0, -k.half, k.half * 2);
-        for (const [i, e] of [[1, -1], [2, 1]] as const) if (k.open.includes(i)) yardWall(e * k.half, 0, k.half * 2, Math.PI / 2);
+        const beside: Home[] = [];
+        stood.near(k.x, k.z, k.half + 14 * METER, (_, i) => beside.push(homes[i]));
+        const atHouse = (lx: number, lz: number) => {
+          const [x, z] = at(lx, lz);
+          return beside.some((h) => {
+            const b = homeBox(h);
+            const dx = x - b.x;
+            const dz = z - b.z;
+            const reach = 0.2 * METER;
+            return Math.abs(dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw)) < b.hw + reach && Math.abs(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) < b.hd + reach;
+          });
+        };
+        const steps = Math.round((k.half * 2) / (0.25 * METER));
+        for (let side = 0; side < 4; side++) {
+          // (0 the street's, 1 the back, 2 and 3 the left and right.)
+          const e = side % 2 ? -1 : 1;
+          const spot = (t: number): [number, number] => (side < 2 ? [t, e * k.half] : [e * k.half, t]);
+          let from: number | null = null;
+          for (let n = 0; n <= steps + 1; n++) {
+            const t = -k.half + (k.half * 2 * n) / steps;
+            const bare = n <= steps && !(side === 0 && Math.abs(t) < gap) && !atHouse(...spot(t));
+            if (bare) from ??= t;
+            else if (from != null) {
+              // Into the house that stopped it, or to the corner; not over the way in.
+              const to = t - (k.half * 2) / steps;
+              const more = (end: number) => (side === 0 && Math.abs(end) <= gap + 0.3 * METER ? 0 : k.half - Math.abs(end) < 0.1 * METER ? 0.25 : 0.6) * METER;
+              const a = from - more(from);
+              const b = to + more(to);
+              if (to - from > 0.3 * METER) yardWall(...spot((a + b) / 2), b - a, side < 2 ? 0 : Math.PI / 2);
+              from = null;
+            }
+          }
+        }
         model("bread-oven", ...at(-0.55 * k.half, -0.35 * k.half), k.yaw);
         if (hashOf(k.x, k.z, 5) < 0.6) model("hand-mill", ...at(0.45 * k.half, 0.2 * k.half), k.yaw + 0.6);
       }
