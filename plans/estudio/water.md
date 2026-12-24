@@ -288,7 +288,7 @@ blue it shared with Galilea glowed through the shelf.
   agua») sat 1.6 m too low: `tales.ts` read the lake's level off one point of
   its bed, which now has a hollow, and the waves were cut into a bowl to keep
   them dry. The level comes from the water (`drawnSea.galilea`), also for the
-  net-casting crews (`countryside.ts`). The everyday boats hung over a calm
+  net-casting crews (`countryside.ts`), whose boat lay sunk to its gunwales. The everyday boats hung over a calm
   lake: `rideHeight` puts their keel 65 cm down.
 - **The cut in the waves** is pointed like the hull for a fishing boat (known
   by its length under 3 times its half width); a ship keeps the ellipse.
@@ -310,6 +310,6 @@ blue it shared with Galilea glowed through the shelf.
   runs each in turns: lake close astern 6.5 and 9.1 ms GPU before, 6.9 and 3.7
   after; storm from astern 6.5 and 6.4 before, 7.5 and 6.3 after; the story's
   own shot 4.1 and 4.3 before, 3.9 and 3.9 after; ~56.5 fps (the screen's rate) in all.
-  Draws +1; triangles +50,000 in the storm and +95,000 in the calm (of 2.44
-  and 1.87 M; why was not looked into). The water's own part could not be told
+  Draws +1. Triangles in the calm from astern: 2.070 M before, 2.072 M after,
+  on fresh pages (two earlier runs gave +50,000 to +95,000; not explained). The water's own part could not be told
   from the noise (-2.3 to 3.8 ms for the same picture).
