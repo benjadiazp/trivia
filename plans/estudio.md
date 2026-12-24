@@ -207,6 +207,16 @@ is a bit broken", "how deep are the generations"):
 
 ### Map engine (owner, 2026-12-09)
 
+- The machine that counts (owner, 2026-12-24): the owner's Windows PC, and
+  the map must be extra fast on it. A GTX 1080 Ti on a 4K screen at 150 %
+  scaling: a 2560x1440 page at pixel ratio 1.5, so about seven times the
+  pixels of the benchmarks' usual 1470x745 window. Measure there
+  (`npm run bench:mapa -- --display 2560x1440@1.5`, with the map's own
+  dynamic resolution) and say the render scale the map settled on beside the
+  frames a second: a steady 60 at a lowered scale is not headroom. The Mac,
+  Safari, iPhone and iPad need no testing for now (browsers behave about the
+  same); keep phones from getting worse with one `?memoria=baja` look a
+  change.
 - Stay on three.js in TypeScript. No engine rewrite in Rust or anything
   else: the costs are on the GPU and in a few CPU loops, not in the
   language, and a rewrite would stop the content for weeks.

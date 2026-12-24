@@ -5,7 +5,11 @@ description: Check a change to the Bible map in the browser - build, serve on po
 
 # Testing the Bible map
 
-The map is made for an M5 MacBook and M4 iPads. Never test on the owner's
+The machine that counts is the owner's Windows PC (owner, 2026-12-24): a
+GTX 1080 Ti on a 4K screen at 150 % scaling, so a 2560x1440 page at pixel
+ratio 1.5. Measure at that size (`--display 2560x1440@1.5`, below) and say
+the render scale the map settled on: the default 1470x745 window has a
+seventh of its pixels. The Mac and the iPads need no testing for now. Never test on the owner's
 `localhost:3000`, never change their localStorage, keep audio muted.
 
 ## Benchmarks first
@@ -211,5 +215,6 @@ Use the steps below (a tab of your own) to look at things, not to time them.
    tiles and towns before a screenshot.
 5. The profiler panel (top right) gives fps, GPU time, size, draw calls,
    triangles and CPU time per part of the frame. Aim for 60 fps on the
-   Mac; dynamic resolution lowers the size when the GPU is short.
+   owner's PC at its screen's full sharpness (pixel ratio 1.5); dynamic
+   resolution lowers the size when the GPU is short, which hides the cost.
 6. Close your tab and stop the 3001 server at the end.
