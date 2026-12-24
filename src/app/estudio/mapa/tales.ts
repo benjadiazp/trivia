@@ -75,7 +75,7 @@ export type TaleContext = {
 type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover?: number; overcast?: number; rain?: number; storm?: number; hail?: number; wind?: number; windDir?: number; haze?: number; dust?: number; fog?: number; cell?: { x: number; z: number; r: number; y: number } };
 
 /** How deep the fishing boat's keel lies with its crew aboard (metres). */
-const BOAT_DRAFT = 0.8;
+const BOAT_DRAFT = 0.7;
 /** Seconds a stroke of the oars takes, and the share of it the blades are in the water. */
 const STROKE = 1.9;
 const PULL = 0.32;
@@ -498,10 +498,11 @@ export function createTales(g: TaleContext) {
           else if (!rowing.has(boat)) rowing.set(boat, { seconds: STROKE, stroke: 0, at: 0 });
         }
         // The fishing boat is ~8 m long and ~2.6 m across its hull; its floor ~0.3 m over the keel.
-        hulls.push({ x: b.x, z: b.z, yaw: b.yaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: keel + 0.3 * unit, gunwale: keel + 1.1 * unit, bow: ride.bow, side: ride.side });
+        // (Cut deeper than that floor: down to its draft, the lake showed in its bilge.)
+        hulls.push({ x: b.x, z: b.z, yaw: b.yaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: keel + 0.1 * unit, gunwale: keel + 1.1 * unit, bow: ride.bow, side: ride.side });
       }
       /** The height of boat i's floor, `along` and `across` metres from its middle. */
-      const floorOf = (i: number, along: number, across: number) => list[i].position.y + (0.45 + rides[i].bow * along + rides[i].side * across) * unit;
+      const floorOf = (i: number, along: number, across: number) => list[i].position.y + (0.52 + rides[i].bow * along + rides[i].side * across) * unit;
       // Who is in the main boat: places along it (metres from the middle).
       const b = boatAt(0);
       const fwd = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };

@@ -528,7 +528,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const near: N = smoothstep(2, 7, q).oneMinus().mul(on);
       dy = dy.sub(max(dy.sub(h.w.add(rise).div(METER)), 0).mul(near).mul(0.75));
       // (Its rail is wider than its waterline: cut to the rail, a dry trough ran round it.)
-      const inside: N = smoothstep(0.5, 0.85, q).oneMinus().mul(on);
+      // A fishing boat (short for its width) is pointed at both ends: cut round
+      // as a ship is, the lake fell away under its quarters down to the keel.
+      const lens: N = across.abs().div(max(along.mul(along).oneMinus(), 0.02)).add(smoothstep(0.75, 1, along.abs()).mul(1.1));
+      const inside: N = select(h.x.lessThan(h.y.mul(3)), smoothstep(0.8, 1.02, lens), smoothstep(0.5, 0.85, q)).oneMinus().mul(on);
       dy = mix(dy, min(dy, h.z.add(rise).div(METER)), inside);
     }
     for (let i = 0; i < FEET; i++) {
