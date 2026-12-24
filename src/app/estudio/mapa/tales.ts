@@ -449,6 +449,8 @@ export function createTales(g: TaleContext) {
       const ship = list[n++];
       put(ship, x, z, yaw, scale, line - SHIP_DRAFT * unit);
       ship.tilt = leanOf(ride);
+      // Her sail gathered up in the storm: set, it also hid what is done on deck.
+      ship.sail = 1;
       // No waves inside it, and round it none over its rail.
       hulls.push({ x, z, yaw, halfLength: 13.5 * unit, halfWidth: 3.4 * unit, top: line - 0.3 * unit, gunwale: line + 1 * unit, bow: ride.bow, side: ride.side });
       // Jonás over the side (1:15): a fall from the deck into the sea, then gone.
@@ -541,7 +543,10 @@ export function createTales(g: TaleContext) {
       }
       if (scene === "mira") {
         const [cx, cz] = near(COASTER.along, COASTER.across);
-        afloat(list[n++], cx, cz, yaw + COASTER.turn, COASTER.size);
+        const cyaw = yaw + COASTER.turn;
+        const c2 = afloat(list[n++], cx, cz, cyaw, COASTER.size);
+        const [cs, cc] = [Math.sin(cyaw) * unit, Math.cos(cyaw) * unit];
+        n = man(list, n, COASTER.crew, (o, along, across, face) => put(o, cx + cs * along + cc * across, cz + cc * along - cs * across, face, scale, c2.line + ((deckAt(along) - SHIP_DRAFT) * COASTER.size + c2.ride.bow * along + c2.ride.side * across) * unit), has, cyaw);
       }
     } else if (scene === "calm" || scene === "walkWater") {
       const y = lakeY();
@@ -1311,6 +1316,14 @@ export function createTales(g: TaleContext) {
       // fixed places, so the drawn list is sampled and put back.
       const sample = (t: number) => place(scene, t, unit, true);
       const of = (fn: (t: number) => THREE.Vector3, yaw?: number): Subject => (t) => ({ pos: out.copy(fn(t)), yaw });
+      // How high the ship lies on the waves now, as drawn: the camera goes up
+      // and down with her. From still water, a crest took her out of the picture.
+      const lift = () => (shown && current === scene ? listOf(scene, false)[0].position.y + SHIP_DRAFT * unit : 0);
+      const aboard = (fn: (t: number) => ModelInstance, yaw?: number): Subject => (t) => {
+        out.copy(fn(t).position);
+        out.y += lift();
+        return { pos: out, yaw };
+      };
       switch (ref) {
         case "@elias":
           return of((t) => sample(t)[0].position);
@@ -1337,14 +1350,14 @@ export function createTales(g: TaleContext) {
         case "@pablo":
           if (isVoyage(scene)) {
             const i = listOf(scene, true).findIndex((o) => o.model === "pablo");
-            return (t) => ({ pos: out.copy(sample(t)[i].position), yaw: yawOf(LEGS[scene].heading) });
+            return aboard((t) => sample(t)[i], yawOf(LEGS[scene].heading));
           }
           return null;
         case "@ship":
-          if (isVoyage(scene)) return (t) => ({ pos: out.copy(sample(t)[0].position).setY(0), yaw: yawOf(LEGS[scene].heading) });
-          return () => ({ pos: out.set(...((p) => [p[0], 0, p[1]] as const)(at(SHIP))), yaw: -Math.PI / 2 });
+          if (isVoyage(scene)) return (t) => ({ pos: out.copy(sample(t)[0].position).setY(lift()), yaw: yawOf(LEGS[scene].heading) });
+          return () => ({ pos: out.set(...((p) => [p[0], lift(), p[1]] as const)(at(SHIP))), yaw: -Math.PI / 2 });
         case "@jonas":
-          return of((t) => sample(Math.max(10.5, Math.min(t, 12.4)))[1].position);
+          return aboard((t) => sample(Math.max(10.5, Math.min(t, 12.4)))[1]);
         case "@boat":
           if (isVoyage(scene)) {
             const i = listOf(scene, true).findIndex((o) => o.model === "fishing-boat");

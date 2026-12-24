@@ -45,7 +45,7 @@ export const LEGS: Record<VoyageScene, Leg> = {
   // Working up to the cape against the north-westerlies of the season.
   cnido: { at: [36.6735, 27.374], heading: 285, speed: 1.2, furled: 0, wind: 12, toward: 135, hours: [[0, 8], [4.6, 17], [9.4, 13]], notes: [[1, 4.3, "Pasan los días con el viento en contra"]] },
   // Past the cape, southward, and round into the shelter of the island.
-  salmone: { at: [35.312, 26.2965], heading: 160, speed: 3, furled: 0, wind: 8, toward: 150, sea: 6, hours: [[0, 16.5]] },
+  salmone: { at: [35.314, 26.306], heading: 160, speed: 3, furled: 0, wind: 8, toward: 150, sea: 6, hours: [[0, 16.5]] },
   // To leeward of Cauda, driven on by the euroaquilón, a wind from the east-north-east (27:14).
   cauda: { at: [34.825, 24.0525], heading: 262, speed: 2.2, furled: 1, wind: 24, toward: 247, storm: 0.85, sea: 17, hours: [[0, 15]] },
   siracusa: { at: [37.0905, 15.299], heading: 350, speed: 0, furled: 1, wind: 2.5, toward: 60, hours: [[0, 9.5], [4.6, 16.8], [9.4, 8]], notes: [[0.6, 4.3, "Primer día"], [4.9, 9.1, "Segundo día"], [9.7, 13.4, "Tercer día"]] },
@@ -157,14 +157,20 @@ export const IN_BOAT: Partial<Record<VoyageScene, Post[]>> = {
   ],
 };
 /** The ship they came in from Cesarea, at Mira: a coaster, smaller; how many times the grain ship's size, and where she lies from her (metres ahead, to the left). */
-export const COASTER = { size: 0.68, along: -14, across: 62, turn: 0.35 };
+export const COASTER = {
+  size: 0.68,
+  along: -14,
+  across: 62,
+  turn: 0.35,
+  crew: [[2.8, 1], [1.7, -1.2], [-1, -1.5], [-2.4, -1.2], [-3.2, 0.8], [-4.4, -0.6]].map(([along, across], i): Post => ({ model: i % 3 === 1 ? "townsman" : "sailor", along, across, face: -1.9 })),
+};
 /** The way of the small boat, from the ship's middle (metres ahead, to the left), and when it goes. */
 export const BOAT_WAY: Partial<Record<VoyageScene, { from: [number, number]; to: [number, number]; t: [number, number] }>> = {
   mira: { from: [-13, 50], to: [2.5, 7.4], t: [-6, 14] },
   siracusa: { from: [30, 70], to: [8, 11], t: [-4, 16] },
 };
 
-export const voyageCast = (s: VoyageScene) => ["merchant-ship", ...ABOARD[s].map((p) => p.model), ...(IN_BOAT[s] ? ["fishing-boat", ...IN_BOAT[s]!.map((p) => p.model)] : []), ...(s === "mira" ? ["merchant-ship"] : [])];
+export const voyageCast = (s: VoyageScene) => ["merchant-ship", ...ABOARD[s].map((p) => p.model), ...(IN_BOAT[s] ? ["fishing-boat", ...IN_BOAT[s]!.map((p) => p.model)] : []), ...(s === "mira" ? ["merchant-ship", ...COASTER.crew.map((p) => p.model)] : [])];
 
 /** Puts everyone aboard on her deck as she lies: `fore` and `left`, her axes in the world; `floor` the height of a point of her deck. */
 export function man(list: ModelInstance[], from: number, posts: Post[], put: (o: ModelInstance, along: number, across: number, yaw: number) => void, has: (o: ModelInstance, clip: string) => boolean, yaw: number) {

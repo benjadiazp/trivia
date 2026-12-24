@@ -27,7 +27,7 @@ const SPECS: Record<VfxKind, Spec> = {
   // Water thrown up where a wave strikes a hull: small, quick, and falling
   // back (the wide, slow spray read as mist lying on the lake), each card a
   // scatter of drops (as round puffs they read as smoke).
-  splash: { life: [0.45, 1], size: [0.22, 1.35], grow: 0.6, rise: 3.4, drag: 0.3, color: ["#cfdde2", "#ffffff"], alpha: 0.85, glow: false, frame: 3, gravity: 9.8, out: 2.2 },
+  splash: { life: [0.45, 1], size: [0.2, 0.95], grow: 0.6, rise: 3.4, drag: 0.3, color: ["#cfdde2", "#ffffff"], alpha: 0.85, glow: false, frame: 3, gravity: 9.8, out: 2.2 },
   // An eruption, seen from kilometres away (creation.ts): the ash column
   // boiling up, glowing lava thrown out of the vent, and black cinders thrown
   // out with it, hard-edged and falling back in arcs (as soft grey puffs
@@ -81,15 +81,15 @@ function atlas() {
   g.fillStyle = sg;
   g.fillRect(S * 2, 0, S, S);
   // Water flung up, in two pictures: a fine scatter, thick near the middle; and
-  // a few heavy drops and torn sheets among fine ones, each drawn out along
-  // the way it flies. (One picture alone: every burst had drops of one size.)
-  for (let i = 0; i < 90; i++) {
+  // a few heavy drops far apart. (One picture alone: every burst had drops of
+  // one size. Drawn out from the middle, as they were, a burst was a flower.)
+  for (let i = 0; i < 46; i++) {
     const a = rnd() * Math.PI * 2;
-    const far = rnd() ** 0.9 * S * 0.42;
-    const r = 1.2 + rnd() ** 3 * 10;
-    g.fillStyle = `rgba(255,255,255,${(0.95 - (far / S) * 1.1).toFixed(2)})`;
+    const far = rnd() ** 0.6 * S * 0.42;
+    const r = 1 + rnd() ** 3.5 * 7;
+    g.fillStyle = `rgba(255,255,255,${(0.95 - (far / S) * 0.9).toFixed(2)})`;
     g.beginPath();
-    g.ellipse(S * 4.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1.2 + rnd() * 1.8), r * 0.75, a, 0, Math.PI * 2);
+    g.ellipse(S * 4.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 0.9), r, rnd() * Math.PI, 0, Math.PI * 2);
     g.fill();
   }
   for (let i = 0; i < 420; i++) {
@@ -98,7 +98,7 @@ function atlas() {
     const r = 0.8 + rnd() ** 6 * 3.4;
     g.fillStyle = `rgba(255,255,255,${(0.9 - (far / S) * 1.2).toFixed(2)})`;
     g.beginPath();
-    g.ellipse(S * 3.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 1.4), r, a, 0, Math.PI * 2);
+    g.ellipse(S * 3.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 0.8), r, rnd() * Math.PI, 0, Math.PI * 2);
     g.fill();
   }
   const texture = new THREE.CanvasTexture(canvas);
