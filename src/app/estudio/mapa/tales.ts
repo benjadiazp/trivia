@@ -54,7 +54,8 @@ import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
 import type { WeatherMode } from "./weather";
 import { TALE_LENGTH } from "./storyTimes";
-import { ABOARD, BOAT_WAY, COASTER, IN_BOAT, LEGS, RAISED, ROPES, VOYAGE_SCENES, WAIST, deckAt, isVoyage, man, ropeGeometry, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
+import { MOUTH, createGreatFish, fishAt } from "./greatFish";
+import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, RAISED, ROPES, ladderGeometry, onShore, VOYAGE_SCENES, WAIST, deckAt, isVoyage, man, ropeGeometry, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
 import { OARS, rowing, underWay } from "./wakes";
 
 type LatLon = [number, number];
@@ -162,6 +163,8 @@ const STILL: HullRide = { y: 0, bow: 0, side: 0 };
 /** Jonás: how far from the rail he falls (metres), and the second the great fish has him. */
 const OVERBOARD = 3.6;
 const FISH = 15.6;
+/** Some 16 m from its snout to its tail. */
+const FISH_SIZE = 0.85;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (a: number, b: number, x: number) => {
@@ -309,26 +312,8 @@ export function createTales(g: TaleContext) {
   const banners = MARCH_ORDER.flatMap((d) => d.tribes).map((t) => ({ pole: new THREE.Mesh(boxGeometry, woodMaterial), a: new THREE.Mesh(boxGeometry, cloth(t.flag[0])), b: new THREE.Mesh(boxGeometry, cloth(t.flag[1])) }));
   const bannerAt: { x: number; z: number; yaw: number }[] = banners.map(() => ({ x: 0, z: 0, yaw: 0 }));
   const bannerMeshes = banners.flatMap((b) => [b.pole, b.a, b.b]);
-  // The great fish (Jonás 1:17): only its back and its tail, dark, breaking the
-  // water where he went under. What kind it was the Bible does not say.
-  const fishMaterial = new THREE.MeshPhongMaterial({ color: "#3b4a50", shininess: 14, specular: "#1d282d" });
-  const greatFish = new THREE.Group();
-  {
-    const body = new THREE.SphereGeometry(1, 40, 20);
-    const p = body.getAttribute("position");
-    for (let i = 0; i < p.count; i++) {
-      const [a, b, c] = [p.getX(i), p.getY(i), p.getZ(i)];
-      // Thick at the head (+x), thin toward the tail.
-      const k = a > 0 ? 1 : 1 + a * 0.78;
-      p.setXYZ(i, a > 0 ? a * 6 : a * 10, b * 2.1 * k, c * 1.9 * k);
-    }
-    body.computeVertexNormals();
-    const fin = (points: [number, number][]) => {
-      const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.16, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.08, bevelSegments: 2 });
-      return new THREE.Mesh(g.translate(0, 0, -0.08), fishMaterial);
-    };
-    greatFish.add(new THREE.Mesh(body, fishMaterial), fin([[-9, 0.3], [-11.6, 2.9], [-12.2, 2.7], [-10.9, 0], [-12, -2.4], [-11.4, -2.6], [-9, -0.3]]), fin([[0.5, 1.8], [-1.5, 2.35], [-5, 1.75], [-6.5, 0.9]]));
-  }
+  // The great fish (Jonás 1:17): greatFish.ts.
+  const greatFish = createGreatFish();
   // The oars of the boats on the lake, two a side: a round loom, a flat blade
   // at its end, the whole a metre long along z (from the hand to the tip), laid
   // from hand to water every frame (layOars). One draw for all.
@@ -354,8 +339,14 @@ export function createTales(g: TaleContext) {
     return rope;
   });
   group.add(...ropes);
-  group.add(greatFish, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
-  const props = [stern, pillow, bilge, greatFish, ...ropes, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
+  // The rope ladder down her side to the small boat at Mira, and the strip of
+  // cloth at her masthead that tells where the wind is from.
+  const ladder = new THREE.Mesh(ladderGeometry(), ropeMaterial);
+  const pennantMaterial = new THREE.MeshLambertMaterial({ color: "#a5402c", side: THREE.DoubleSide });
+  const pennant = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 1), pennantMaterial);
+  pennant.frustumCulled = false;
+  group.add(greatFish.group, ladder, pennant, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
+  const props = [stern, pillow, bilge, greatFish.group, ladder, pennant, ...ropes, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
 
   const ways = {
     run: new Way(RUN_WAY, g.project),
@@ -371,6 +362,8 @@ export function createTales(g: TaleContext) {
   const order = MARCH_ORDER;
   // A second set per scene for the shots to sample other moments without moving what is drawn.
   const lists = new Map<string, ModelInstance[]>();
+  // Where each town on a shore stands, once found (voyage.ts onShore).
+  const shores = new Map<VoyageScene, ReturnType<typeof onShore>>();
   // How many of each kind, at the start of each list.
   const SAILORS = 7;
   const N = { baal: 40, crowd: 140, boatsCalm: 3, disciples: 11, sinaiPeople: 180, perTribe: 40, apostles: 11 };
@@ -527,7 +520,7 @@ export function createTales(g: TaleContext) {
       // across them, bring him to the rail, lift him over it (1.3 m) and let go.
       const rail = smooth(9.2, 10.7, t);
       const held = smooth(8.9, 9.7, t);
-      const sinks = smooth(FISH - 0.5, FISH, t);
+      const sinks = smooth(FISH + 0.1, FISH + 0.4, t);
       const side = (mix(0.6, RAIL + 0.35, rail) + OVERBOARD * fall) * unit;
       const jo = list[n++];
       // Thrown, not walking: the ship and the fall move him.
@@ -541,7 +534,8 @@ export function createTales(g: TaleContext) {
       put(jo, x + 0.87 * lying * unit, z + side, mix(0.9, Math.PI / 2, held) + Math.PI / 2 * smooth(0.5, 1, fall), scale, mix(onDeck(0, RAIL * rail) + (1.12 * held + 0.3 * rail) * unit, inWater, fall * fall) + 1.5 * fall * (1 - fall) * unit);
       jo.tilt = lying > 0.001 ? [-1.45 * lying, 0] : undefined;
       jo.clip = undefined;
-      jo.visible = t < FISH;
+      // (Till its mouth has closed on him.)
+      jo.visible = t < FISH + 0.25;
       // The sailors: two hold him and throw him, the rest cling on and look
       // (1:12-15). How many, and who throws, is not told.
       const places: [number, number][] = [[-0.42, 0.1], [0.42, 0.1], [-3.4, 0.9], [3.3, 1.1], [-5.6, -0.8], [5.4, -0.5], [2.2, -1.5]];
@@ -570,7 +564,7 @@ export function createTales(g: TaleContext) {
         const line = ride.y * METER;
         put(o, sx, sz, syaw, scale * size, line - SHIP_DRAFT * size * unit);
         o.tilt = leanOf(ride);
-        o.sail = leg.furled;
+        o.sail = typeof leg.furled === "number" ? leg.furled : mix(leg.furled[2], leg.furled[3], smooth(leg.furled[0], leg.furled[1], t));
         hulls.push({ x: sx, z: sz, yaw: syaw, halfLength: 13.5 * unit * size, halfWidth: 3.4 * unit * size, top: line - 0.3 * size * unit, gunwale: line + DECK * size * unit, bow: ride.bow, side: ride.side });
         return { line, ride };
       };
@@ -602,13 +596,40 @@ export function createTales(g: TaleContext) {
         boat.tilt = leanOf(r);
         boat.sail = 0;
         if (!scratch) {
-          underWay.set(boat, 2);
+          underWay.set(boat, go < 1 ? 2 : 0);
           if (!rowing.has(boat)) rowing.set(boat, { seconds: STROKE, stroke: 0, at: 0 });
         }
         hulls.push({ x: bx, z: bz, yaw: byaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: keel + 0.1 * unit, gunwale: keel + 1.1 * unit, bow: r.bow, side: r.side });
         const [bs, bc] = [Math.sin(byaw), Math.cos(byaw)];
+        const first = n;
         n = man(list, n, IN_BOAT[scene]!, (o, along, across, face) => put(o, bx + (bs * along + bc * across) * unit, bz + (bc * along - bs * across) * unit, face, scale, keel + (0.52 + r.bow * along + r.side * across) * unit), has, byaw);
+        // At Mira they go up her side one after another, by the ladder, and
+        // stand on her deck looking down at the boat.
+        if (scene === "mira")
+          IN_BOAT.mira!.forEach(({ model }, i) => {
+            const climb = CLIMB[model];
+            if (!climb || t <= climb[0]) return;
+            const o = list[first + i];
+            const k = clamp01((t - climb[0]) / (climb[1] - climb[0]));
+            const over = smooth(0.82, 1, k);
+            const [along, across] = [mix(LADDER.along, climb[2], over), mix(LADDER.across + 0.28, climb[3], over)];
+            const [lx, lz] = near(along, across);
+            const step = smooth(0, 0.16, k);
+            const deck = line + (WAIST - SHIP_DRAFT + ride.bow * along + ride.side * across) * unit;
+            const up = k < 0.82 ? mix(o.position.y, deck + 0.75 * unit, smooth(0.08, 0.82, k)) : deck + 0.75 * (1 - over) * unit;
+            put(o, mix(o.position.x, lx, step), mix(o.position.z, lz, step), yaw - Math.PI / 2 + Math.PI * smooth(0.9, 1, k), scale, up);
+            o.clip = k < 0.9 && has(o, "pull") ? { name: "pull", start: climb[0] } : undefined;
+          });
       }
+      // The town on the shore, where there is one.
+      const town = ON_SHORE[scene];
+      if (town)
+        for (const h of (shores.get(scene) ?? shores.set(scene, onShore(town, x0, z0, unit, stand)).get(scene)!)) {
+          const o = list[n++];
+          if (scratch) continue;
+          if (h) put(o, h.x, h.z, h.yaw, scale * h.size);
+          else o.visible = false;
+        }
       if (scene === "mira") {
         const [cx, cz] = near(COASTER.along, COASTER.across);
         const cyaw = yaw + COASTER.turn;
@@ -1028,6 +1049,8 @@ export function createTales(g: TaleContext) {
       for (const boat of listOf(scene, false)) {
         const row = rowing.get(boat);
         if (boat.model !== "fishing-boat" || !row) continue;
+        // Alongside, they are shipped.
+        if (isVoyage(scene) && t >= BOAT_WAY[scene]!.t[1]) continue;
         const at = row.stroke ? row.at : (t / STROKE) % 1;
         // In the water drawn back past the seat, then up and forward again.
         const pulls = at < PULL;
@@ -1112,6 +1135,32 @@ export function createTales(g: TaleContext) {
     layOars(scene, t, unit);
     if (scene === "calm") layStern(t, unit);
     group.visible = scene === "calm" || scene === "walkWater" || scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension" || isVoyage(scene);
+    if (isVoyage(scene)) {
+      const leg = LEGS[scene];
+      const ship = listOf(scene, false)[0];
+      // In her own frame, as she lies on the waves.
+      const lie = (o: THREE.Object3D, along: number, up: number, across: number) => {
+        o.rotation.set(ship.tilt?.[0] ?? 0, ship.yaw, ship.tilt?.[1] ?? 0, "YXZ");
+        o.position.set(across, up, along).applyEuler(o.rotation).multiplyScalar(unit).add(ship.position);
+        o.scale.setScalar(unit);
+        o.visible = true;
+      };
+      if (scene === "mira" && t > 4) lie(ladder, LADDER.along, 0, 0);
+      // Streaming from the masthead in a wind, hanging down in a light one.
+      lie(pennant, 0.75, 17.3, 0);
+      const bearing = THREE.MathUtils.degToRad(leg.toward);
+      pennant.rotation.set(0, Math.atan2(Math.cos(bearing), Math.sin(bearing)), 0);
+      const blown = clamp01(leg.wind / 11);
+      const p = pennant.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        const q = (i % 29) / 28;
+        const beat = t * (3 + leg.wind * 0.7) - q * 9;
+        const drop = (1 - blown) * q * 2.6;
+        p.setXYZ(i, q * 5.5 * (0.35 + 0.65 * blown), -drop + (i < 29 ? 0.42 : -0.42) * (1 - 0.6 * q) + 0.2 * q * Math.sin(beat * 1.3), 0.45 * q * Math.sin(beat));
+      }
+      p.needsUpdate = true;
+      pennant.geometry.computeVertexNormals();
+    }
     if (scene === "cauda") {
       const ship = listOf(scene, false)[0];
       ropes.forEach((r, i) => {
@@ -1230,17 +1279,16 @@ export function createTales(g: TaleContext) {
       // The cargo thrown over (1:5): crates arcing into the sea and gone.
       const [x, z] = at(SHIP);
       const deck = listOf("jonahStorm", false)[0].position.y + SHIP_DRAFT * unit;
-      // It comes along the ship's side, rolls its back out of the water over
-      // the place where he sank, and goes down.
-      // (Its head is at him as he goes under.)
-      const swim = clamp01((t - (FISH - 1.15)) / 4.4);
-      greatFish.visible = swim > 0 && swim < 1;
-      if (greatFish.visible) {
-        const fx = x + mix(-13, 25, swim) * unit;
-        const fz = z + (RAIL + 0.35 + OVERBOARD) * unit;
-        greatFish.position.set(fx, seaAt(fx, fz) + (-3.9 + 3.4 * Math.sin(Math.PI * swim)) * unit, fz);
-        greatFish.rotation.set(0, 0, 0.3 * Math.cos(Math.PI * swim));
-        greatFish.scale.setScalar(unit);
+      // It comes up beside the ship with its mouth open, closes it on him, and
+      // goes over and down, its back and its tail last.
+      const swim = fishAt(t - FISH);
+      greatFish.group.visible = !!swim;
+      if (swim) {
+        const [fx, fz] = [x + (0.87 + swim.x) * unit, z + (RAIL + 0.35 + OVERBOARD) * unit];
+        greatFish.gape(swim.gape);
+        greatFish.group.rotation.set(0, 0, swim.pitch);
+        greatFish.group.position.set(fx - Math.cos(swim.pitch) * MOUTH * FISH_SIZE * unit, seaAt(fx, fz) + (swim.y - Math.sin(swim.pitch) * MOUTH * FISH_SIZE) * unit, fz);
+        greatFish.group.scale.setScalar(FISH_SIZE * unit);
       }
       cargo.forEach((c, i) => {
         const t0 = 5 + i * 0.6;
@@ -1357,10 +1405,16 @@ export function createTales(g: TaleContext) {
       });
       // He goes in; then the fish has him.
       if ((t > 12.05 && t < 12.5) || (t > FISH - 0.35 && t < FISH + 0.3)) g.emit("splash", v.set(list[1].position.x, seaAt(list[1].position.x, list[1].position.z), list[1].position.z), rate(110), 1.1 * scale, 1.8 * scale);
+      // The water it throws up as it breaks out, and as its back and its tail go under.
+      const swim = fishAt(t - FISH);
+      if (swim && t > FISH - 0.5 && t < FISH + 2.4) {
+        const [fx, fz] = [at(SHIP)[0] + (0.87 + swim.x - (t > FISH + 0.9 ? 2 + 7 * Math.random() : 3 * Math.random())) * unit, at(SHIP)[1] + (RAIL + 0.35 + OVERBOARD + (Math.random() < 0.5 ? -1.6 : 1.6)) * unit];
+        g.emit("splash", v.set(fx, seaAt(fx, fz), fz), rate(150), 0.9 * scale, 1.9 * scale);
+      }
     }
     if (isVoyage(scene) && LEGS[scene].speed) {
       const leg = LEGS[scene];
-      breakOn(list[0], 13.5, 3.5, SHIP_DRAFT, scene === "cauda" ? 1 : scene === "cnido" ? 0.7 : leg.speed * 0.09, unit, rate, scene === "cauda" ? 2.6 : 2);
+      breakOn(list[0], 13.5, 3.5, SHIP_DRAFT, scene === "cauda" || scene === "cnido" ? 1 : leg.speed * 0.09, unit, rate, scene === "cauda" || scene === "cnido" ? 2.6 : 2);
     }
     if (scene === "calm" || scene === "walkWater") {
       const k = storm(scene, t);
@@ -1564,9 +1618,10 @@ export function createTales(g: TaleContext) {
       this.clear();
       g.scene.remove(group);
       oars.dispose();
-      for (const m of [oars.geometry, ...ropes.map((r) => r.geometry), stern.geometry, pillow.geometry, bilge.geometry, stoneGeometry, boxGeometry, ...greatFish.children.map((c) => (c as THREE.Mesh).geometry), altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
+      greatFish.dispose();
+      for (const m of [oars.geometry, ...ropes.map((r) => r.geometry), stern.geometry, pillow.geometry, bilge.geometry, stoneGeometry, boxGeometry, ladder.geometry, pennant.geometry, altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
       puffMaterial.map?.dispose();
-      for (const m of [plankMaterial, bilgeMaterial, oarMaterial, ropeMaterial, fishMaterial, stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
+      for (const m of [plankMaterial, bilgeMaterial, oarMaterial, ropeMaterial, pennantMaterial, stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
     },
   };
 }

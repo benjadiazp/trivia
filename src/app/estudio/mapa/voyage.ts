@@ -11,6 +11,7 @@
 // (27:37): a few of them are drawn. Illustration: where each stands, the small
 // boat at Mira and Siracusa, how the ropes were drawn tight, the hours.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { ModelInstance } from "./models";
 
 export type VoyageScene = "mira" | "cnido" | "salmone" | "cauda" | "siracusa" | "regio";
@@ -27,8 +28,8 @@ type Leg = {
   heading: number;
   /** Metres a second. */
   speed: number;
-  /** How much of her mainsail is gathered up to its yard. */
-  furled: number;
+  /** How much of her mainsail is gathered up to its yard; or from when till when it is gathered, and from how much to how much. */
+  furled: number | [from: number, until: number, was: number, is: number];
   /** The wind and where it blows toward (a bearing). */
   wind: number;
   toward: number;
@@ -42,15 +43,17 @@ type Leg = {
 export const LEGS: Record<VoyageScene, Leg> = {
   // Off the port of Mira, at anchor.
   mira: { at: [36.2055, 29.972], heading: 285, speed: 0, furled: 1, wind: 3, toward: 120, hours: [[0, 9]] },
-  // Working up to the cape against the north-westerlies of the season.
-  cnido: { at: [36.6735, 27.374], heading: 285, speed: 1.2, furled: 0, wind: 12, toward: 135, hours: [[0, 8], [4.6, 17], [9.4, 13]], notes: [[1, 4.3, "Pasan los días con el viento en contra"]] },
+  // Working up to the cape against the north-westerlies of the season: the
+  // wind and the seas on her bow, her sail half gathered, hardly any way on.
+  cnido: { at: [36.6735, 27.374], heading: 285, speed: 0.6, furled: 0.55, wind: 15, toward: 125, sea: 15, hours: [[0, 8], [4.6, 17], [9.4, 13]], notes: [[1, 4.3, "Pasan los días con el viento en contra"]] },
   // Past the cape, southward, and round into the shelter of the island.
   salmone: { at: [35.314, 26.306], heading: 160, speed: 3, furled: 0, wind: 8, toward: 150, sea: 6, hours: [[0, 16.5]] },
   // To leeward of Cauda, driven on by the euroaquilón, a wind from the east-north-east (27:14).
   cauda: { at: [34.825, 24.0525], heading: 262, speed: 2.2, furled: 1, wind: 24, toward: 247, storm: 0.85, sea: 17, hours: [[0, 15]] },
+  // Before the houses on the mainland beside the island of Ortigia.
   siracusa: { at: [37.0905, 15.299], heading: 350, speed: 0, furled: 1, wind: 2.5, toward: 60, hours: [[0, 9.5], [4.6, 11], [9.4, 8]], notes: [[0.6, 4.3, "Primer día"], [4.9, 9.1, "Segundo día"], [9.7, 13.4, "Tercer día"]] },
-  // In from the strait, the land ahead.
-  regio: { at: [38.108, 15.6235], heading: 62, speed: 3.4, furled: 0, wind: 7, toward: 40, hours: [[0, 9.5]] },
+  // In from the strait, the town ahead; her sail comes in as she nears it.
+  regio: { at: [38.1094, 15.6335], heading: 80, speed: 3.4, furled: [8.6, 13, 0, 0.9], wind: 7, toward: 40, hours: [[0, 16]] },
 };
 /** What a table says at `t` ([from, value], in order). */
 export const since = <T>(rows: [number, T][], t: number) => rows.reduce((v, r) => (t >= r[0] ? r[1] : v), rows[0][1]);
@@ -117,12 +120,88 @@ const RIGHT = -Math.PI / 2;
 const three = (along: number, across: number, face: number, clips: (string | undefined)[] = []): Post[] =>
   NAMED.map((model, i) => ({ model, along: along + [0, -0.95, 0.95][i], across: across - Math.sign(across) * [0, 0.35, 0.3][i], face, clip: clips[i] }));
 
+/** Where her ladder hangs at Mira (metres from her middle, ahead and to her left). */
+export const LADDER = { along: 2.5, across: 3.95 };
+/** Who goes up it: from when till when, and where he stands then on her deck. */
+export const CLIMB: Record<string, [from: number, until: number, along: number, across: number] | undefined> = {
+  aristarco: [9.6, 11, 3.9, 2.3],
+  pablo: [10.3, 12.2, 2.5, 2.3],
+  lucas: [12, 13.8, 1.1, 2.3],
+};
+/** Their places at its head, with no one in them. */
+function landing(): Post[] {
+  return Object.values(CLIMB).map((c) => ({ model: "", along: c![2], across: c![3], face: 0 }));
+}
+/** The ladder: two ropes from her rail to the water and a rung every 35 cm, in the ship's own metres (its middle at the keel). */
+export function ladderGeometry() {
+  // Down her side as her planks go (GIRTHS), a hand clear of them.
+  const out = (y: number) => {
+    const half = GIRTHS[1].half;
+    let i = 0;
+    while (i < half.length - 2 && y > half[i + 1][0]) i++;
+    const [[y0, x0], [y1, x1]] = [half[i], half[i + 1]];
+    return x0 + ((x1 - x0) * Math.min(1, Math.max(0, (y - y0) / (y1 - y0)))) + 0.16;
+  };
+  const heights = Array.from({ length: 8 }, (_, i) => 1.75 + i * 0.35);
+  const side = (dz: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(heights.map((y) => new THREE.Vector3(out(y), y, dz))), 24, 0.03, 6);
+  const rung = (y: number) => new THREE.CylinderGeometry(0.035, 0.035, 0.5, 6).rotateX(Math.PI / 2).translate(out(y), y, 0);
+  return mergeGeometries([side(-0.23), side(0.23), ...heights.slice(0, -1).map((y) => rung(y + 0.12))])!;
+}
+
+/** A town along a shore: which way it lies from the ship (a bearing), how far along the water and how many rows deep. */
+type Shore = { bearing: number; houses: number; rows: number; temple?: boolean };
+export const ON_SHORE: Partial<Record<VoyageScene, Shore>> = {
+  // Greek since its founding; its temple to be seen from the sea was a landmark. Where each house stood is illustration.
+  siracusa: { bearing: 255, houses: 25, rows: 7, temple: true },
+  regio: { bearing: 80, houses: 25, rows: 7 },
+};
+const CLASSICAL = ["house-cla-m0", "house-cla-m1", "house-cla-m2"];
+const shoreModels = (s: Shore) => [...Array.from({ length: s.houses * s.rows }, (_, i) => CLASSICAL[i % 3]), ...(s.temple ? ["artemis-temple"] : [])];
+/**
+ * Where each of the shore's buildings stands: rows behind the waterline, which
+ * is looked for from the ship at every house's width. null: no room for it
+ * (a lane, or no land there).
+ */
+export function onShore(s: Shore, x0: number, z0: number, unit: number, stand: (x: number, z: number) => number) {
+  const b = THREE.MathUtils.degToRad(s.bearing);
+  const [ox, oz] = [Math.sin(b), -Math.cos(b)];
+  const at = (out: number, along: number): [number, number] => [x0 + (ox * out - oz * along) * unit, z0 + (oz * out + ox * along) * unit];
+  const spots: ({ x: number; z: number; yaw: number; size: number } | null)[] = [];
+  // Its houses look to the water.
+  const face = Math.atan2(-ox, -oz);
+  const lines = Array.from({ length: s.houses }, (_, c) => {
+    const along = (c - (s.houses - 1) / 2) * 19;
+    for (let out = 100; out < 2500; out += 8) if (stand(...at(out, along)) > 1.4 * unit) return { along, out };
+    return null;
+  });
+  for (let i = 0; i < s.houses * s.rows; i++) {
+    const [c, r] = [i % s.houses, Math.floor(i / s.houses)];
+    const line = lines[c];
+    // Lanes up from the water, gaps between, and fewer houses toward its ends and its back.
+    const edge = Math.abs(c / (s.houses - 1) - 0.5) * 2;
+    if (!line || c % 6 === 3 || hash(i, 71) < 0.08 + 0.4 * edge ** 3 + 0.05 * r) {
+      spots.push(null);
+      continue;
+    }
+    const [x, z] = at(line.out + 24 + r * 23 + (hash(i, 72) - 0.5) * 6, line.along + (hash(i, 73) - 0.5) * 5);
+    spots.push({ x, z, yaw: face + (hash(i, 74) < 0.3 ? Math.PI / 2 : 0) + (hash(i, 75) - 0.5) * 0.16, size: 0.92 + 0.25 * hash(i, 76) });
+  }
+  if (s.temple) {
+    const line = lines[Math.floor(s.houses * 0.62)];
+    const p = line && at(line.out + 24 + s.rows * 23 + 34, line.along);
+    spots.push(p ? { x: p[0], z: p[1], yaw: face, size: 0.5 } : null);
+  }
+  return spots;
+}
+
 /** The people on the ship's deck in each scene. */
 export const ABOARD: Record<VoyageScene, Post[]> = {
   // They look out for the boat that brings the prisoners.
-  mira: crowd([...HELM.map((p) => ({ ...p, clip: undefined }))], 20, (_, across) => (across > -1 ? LEFT : 0.6), 41),
+  // (Room is kept at the head of the ladder for those who come up it.)
+  mira: crowd([...HELM.map((p) => ({ ...p, clip: undefined })), ...landing()], 20, (_, across) => (across > -1 ? LEFT : 0.6), 41).filter((p) => p.model !== ""),
   // Into the wind: heads down, looking ahead.
-  cnido: crowd([...HELM, ...three(4.6, 1.9, 0.3, ["look"]), { model: "centurion", along: 2.9, across: 2.3, face: 0.2 }], 22, () => 0.1, 43),
+  // Four haul on the ropes of the yard.
+  cnido: crowd([...HELM, ...three(4.6, 1.9, 0.3, ["look"]), { model: "centurion", along: 2.9, across: 2.3, face: 0.2 }, ...[-1.6, -2.7].flatMap((along) => [1, -1].map((s): Post => ({ model: "sailor", along, across: s * 1.9, face: 0, clip: "pull" })))], 20, () => 0.1, 43),
   // The cape goes by on her right; they look at it.
   salmone: crowd([...HELM, ...three(3.4, -2.75, RIGHT, ["point", undefined, "look"]), { model: "centurion", along: 5.6, across: -2.4, face: RIGHT }], 24, (_, across) => (across < 1.5 ? RIGHT : 0.4), 47),
   // Two men a side at each rope; the travellers together aft of them.
@@ -145,12 +224,13 @@ export const ABOARD: Record<VoyageScene, Post[]> = {
 /** The small boat between the ships at Mira and from the shore at Siracusa: who is in it. */
 export const IN_BOAT: Partial<Record<VoyageScene, Post[]>> = {
   mira: [
-    { model: "pablo", along: 0.45, across: 0.42, face: 0 },
-    { model: "lucas", along: 0.45, across: -0.42, face: 0 },
-    { model: "aristarco", along: 1.5, across: 0, face: 0 },
-    { model: "centurion", along: -0.45, across: 0.4, face: 0 },
-    { model: "soldier-rome", along: -1.4, across: -0.35, face: 0 },
-    { model: "sailor", along: -2.3, across: 0.1, face: 0 },
+    // Along her, not side by side: their names lay one over another.
+    { model: "pablo", along: 1.3, across: 0.2, face: 0 },
+    { model: "lucas", along: 0.15, across: -0.2, face: 0 },
+    { model: "aristarco", along: 2.4, across: 0, face: 0 },
+    { model: "centurion", along: -0.75, across: 0.35, face: 0 },
+    { model: "soldier-rome", along: -1.6, across: -0.35, face: 0 },
+    { model: "sailor", along: -2.4, across: 0.1, face: 0 },
   ],
   siracusa: [
     { model: "sailor", along: 1.4, across: 0, face: 0 },
@@ -168,11 +248,11 @@ export const COASTER = {
 };
 /** The way of the small boat, from the ship's middle (metres ahead, to the left), and when it goes. */
 export const BOAT_WAY: Partial<Record<VoyageScene, { from: [number, number]; to: [number, number]; t: [number, number] }>> = {
-  mira: { from: [-13, 50], to: [2.5, 7.4], t: [-6, 14] },
-  siracusa: { from: [30, 70], to: [8, 11], t: [-4, 16] },
+  mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4] },
+  siracusa: { from: [40, 80], to: [17, 9], t: [-4, 16] },
 };
 
-export const voyageCast = (s: VoyageScene) => ["merchant-ship", ...ABOARD[s].map((p) => p.model), ...(IN_BOAT[s] ? ["fishing-boat", ...IN_BOAT[s]!.map((p) => p.model)] : []), ...(s === "mira" ? ["merchant-ship", ...COASTER.crew.map((p) => p.model)] : [])];
+export const voyageCast = (s: VoyageScene) => ["merchant-ship", ...ABOARD[s].map((p) => p.model), ...(IN_BOAT[s] ? ["fishing-boat", ...IN_BOAT[s]!.map((p) => p.model)] : []), ...(s === "mira" ? ["merchant-ship", ...COASTER.crew.map((p) => p.model)] : []), ...(ON_SHORE[s] ? shoreModels(ON_SHORE[s]!) : [])];
 
 /** Puts everyone aboard on her deck as she lies: `fore` and `left`, her axes in the world; `floor` the height of a point of her deck. */
 export function man(list: ModelInstance[], from: number, posts: Post[], put: (o: ModelInstance, along: number, across: number, yaw: number) => void, has: (o: ModelInstance, clip: string) => boolean, yaw: number) {

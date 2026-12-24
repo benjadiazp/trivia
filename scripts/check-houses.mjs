@@ -94,13 +94,15 @@ const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("
  * thrown, and his fall.
  */
 const { waterCuts } = await map("water.ts");
-const { VOYAGE_SCENES, deckAt } = await map("voyage.ts");
+const { CLIMB, VOYAGE_SCENES, deckAt } = await map("voyage.ts");
 const AT_SEA = new Set(["jonahStorm", "calm", "walkWater", ...VOYAGE_SCENES]);
 const wet = new Map();
 let carried = 0;
 const overboard = (part, t, list, unit) => {
   for (const o of list) {
     if (o.visible === false || !o.ride || !MODELS[o.model].anim || (part === "jonahStorm" && o.model === "jonas" && t > 8.5)) continue;
+    // On the ladder from the boat to the ship at Mira.
+    if (part === "mira" && CLIMB[o.model] && t > CLIMB[o.model][0] && t < CLIMB[o.model][1]) continue;
     carried++;
     const why = waterCuts.hulls.map((h) => {
       const [dx, dz] = [o.position.x - h.x, o.position.z - h.z];
