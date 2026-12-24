@@ -8,7 +8,7 @@ import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type Terrai
 import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { pictureTexture, normalTexture } from "./life";
 import { FINE_STEPS, fineGround, fineTile, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineHeights, type FineRegion, type TerrainMeta } from "./terrain";
-import { padTile, type Pad } from "./pads";
+import { levelledBy, padTile, type Pad } from "./pads";
 import { buildFineTileOff, fineTileMeshOff, type buildTerrainOff } from "./terrainPaint";
 import { BUDGET } from "./memory";
 import type { loadColors } from "./terrain";
@@ -88,12 +88,26 @@ export function createGroundLookup(terrain: Terrain) {
     }
     return terrain.groundY(lat, lon);
   };
+  /** groundOf as it will be once these pads are the ones standing, whatever stands now. */
+  const groundWith = (pads: Pad[]) => {
+    const levelled = new Map<FineGround, (lat: number, lon: number) => number | null>();
+    return (lat: number, lon: number) => {
+      for (const { list } of [ultraGrounds, fineGrounds])
+        for (const g of list) {
+          let at = levelled.get(g);
+          if (!at) levelled.set(g, (at = levelledBy(pads, g, terrain.project)));
+          const y = at(lat, lon);
+          if (y != null) return y;
+        }
+      return terrain.groundY(lat, lon);
+    };
+  };
   /** A tile let go: no longer the one asked first. */
   const forget = (g: FineGround) => {
     if (lastUltra === g) lastUltra = null;
     if (lastFine === g) lastFine = null;
   };
-  return { fineGrounds, ultraGrounds, groundOf, forget };
+  return { fineGrounds, ultraGrounds, groundOf, groundWith, forget };
 }
 export type GroundLookup = ReturnType<typeof createGroundLookup>;
 
@@ -445,7 +459,6 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   const padsByTown = new Map<string, Pad[]>();
   let allPads: Pad[] = [];
   let padKey = "";
-  let padVersion = 0;
   type Padded = { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[]; piece?: TerrainPiece };
   const padTiles = new Map<string, Padded>();
   const padOne = (t: Padded) => {
@@ -464,7 +477,6 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     const key = allPads.map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)},${p.y.toFixed(6)},${p.hw.toFixed(6)},${p.hd.toFixed(6)},${p.limit.toFixed(6)}`).join(";");
     if (key === padKey) return;
     padKey = key;
-    padVersion++;
     for (const t of padTiles.values()) padOne(t);
     // What else stands on the ground follows it (the towns have just been
     // built on it). Not the towns: they set the pads.
@@ -932,7 +944,6 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     padsByTown,
     /** The pads standing now (all towns'), at full relief. */
     allPads: () => allPads,
-    padsVersion: () => padVersion,
     updatePads,
     fineStream,
     ultraStream,

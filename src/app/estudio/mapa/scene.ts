@@ -767,7 +767,10 @@ export async function createMapScene(
     crowds: gpuCrowds, // [crowds hook, #13]
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    padsVersion: ground.padsVersion,
+    groundWith: (pads) => {
+      const at = grounds.groundWith(pads);
+      return (x, z) => at((z - z0) / perLat, (x - x0) / perLon);
+    },
     nearRelief: NEAR_RELIEF,
     bring: gpuModels.bring,
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,

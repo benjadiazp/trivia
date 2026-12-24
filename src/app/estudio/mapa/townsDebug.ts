@@ -60,6 +60,45 @@ export function fingerprintTowns(built: Built[], monumentMesh: THREE.Mesh | null
 }
 
 /**
+ * What of these towns stands off the ground as it is drawn now, by more than
+ * `metres`: still models, blocks (footings, yards, courts) and parts of the
+ * walls, each against the height over the ground it was built with. `groundAt`:
+ * the ground now at the relief the towns stand on. People and animals that
+ * walk are left out (`crowdFeet`). The walls get 2 m more: a tower stands on
+ * the mean of the ground under it, not on the ground at its middle (1.5 m
+ * apart at most in Jerusalén, 1000 a.E.C.).
+ */
+export function offGroundOf(built: Built[], groundAt: (x: number, z: number) => number, metres: number) {
+  const rows: { id: string; models: number; blocks: number; walls: number; worst: number; at: [number, number] }[] = [];
+  let looked = 0;
+  for (const b of built) {
+    const row = { id: b.id, models: 0, blocks: 0, walls: 0, worst: 0, at: [0, 0] as [number, number] };
+    const look = (what: "models" | "blocks" | "walls", x: number, z: number, off: number) => {
+      looked++;
+      if (Math.abs(off) <= (what === "walls" ? metres + 2 : metres)) return;
+      row[what]++;
+      if (Math.abs(off) <= Math.abs(row.worst)) return;
+      row.worst = Math.round(off * 10) / 10;
+      row.at = [x, z];
+    };
+    b.models.forEach(({ dynamic, position: p }, i) => dynamic || look("models", p.x, p.z, (p.y - b.modelOff[i] - groundAt(p.x, p.z)) / METER));
+    b.blocks.forEach((k, i) => look("blocks", k.x, k.z, (k.y - b.blockOff[i] - groundAt(k.x, k.z)) / METER));
+    if (b.wall) {
+      const { anchors, applied } = b.wall.relief;
+      const [cx, y0, cz] = b.wall.origin;
+      for (let i = 0; i < applied.length; i++) {
+        const x = cx + anchors[i * 3] * METER;
+        const z = cz + anchors[i * 3 + 1] * METER;
+        look("walls", x, z, applied[i] - ((groundAt(x, z) - y0) / METER - anchors[i * 3 + 2]));
+      }
+    }
+    if (row.models || row.blocks || row.walls) rows.push(row);
+  }
+  const sum = (what: "models" | "blocks" | "walls") => rows.reduce((n, r) => n + r[what], 0);
+  return { looked, models: sum("models"), blocks: sum("blocks"), walls: sum("walls"), towns: rows.sort((a, b) => Math.abs(b.worst) - Math.abs(a.worst)) };
+}
+
+/**
  * A town's crowd watched for `seconds` (every half second): how many walk
  * and how fast, how close they come to each other, how far their feet are
  * from the CPU's surface, how far a group keeps from its leader and how many

@@ -69,6 +69,30 @@ export function padY(pads: Pad[], x: number, z: number, base: number) {
   return sum > 0 ? base + pull / Math.max(1, sum) : base;
 }
 
+/**
+ * A tile's ground as `apply` below would level it under these pads, before it
+ * does: for what must stand on the ground its own pads are about to make.
+ * Each sample is worked out when first asked for.
+ */
+export function levelledBy(pads: Pad[], ground: FineGround, project: (lat: number, lon: number) => [number, number]) {
+  const { grid, base, latOf, lonOf, through } = ground;
+  const [minX, minZ] = project(latOf(0), lonOf(0));
+  const [maxX, maxZ] = project(latOf(grid.height - 1), lonOf(grid.width - 1));
+  const mine = pads.filter((p) => {
+    const r = reachOf(p);
+    return r.maxX >= minX && r.minX <= maxX && r.maxZ >= minZ && r.minZ <= maxZ;
+  });
+  if (!mine.length) return ground.baseAt;
+  const known = new Map<number, number>();
+  const at = (px: number, py: number) => {
+    const i = py * grid.width + px;
+    let y = known.get(i);
+    if (y === undefined) known.set(i, (y = padY(mine, ...project(latOf(py), lonOf(px)), base[i])));
+    return y;
+  };
+  return (lat: number, lon: number) => through(at, lat, lon);
+}
+
 type Rect = { x0: number; x1: number; y0: number; y1: number };
 
 /**
