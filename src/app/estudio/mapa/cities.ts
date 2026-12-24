@@ -97,6 +97,8 @@ export function onLand(cx: number, cz: number, radius: number, waterAt?: (x: num
 }
 
 // One shape per part, 1 unit in size, standing on the ground.
+/** The shapes the real-size towns are made of (townBuild.ts, townYards.ts). */
+const TOWN_SHAPES = ["box", "steps", "yard"];
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
   // The same without the underside, which nobody sees (townYards.ts; thousands).
@@ -434,6 +436,10 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
    * screen at once, as draw would have.
    */
   function* prepareSteps(all: Instance[], origin = { x: 0, z: 0 }): Generator<unknown, () => void, undefined> {
+    // The real towns' shapes there from the start, empty: a new mesh waits
+    // hidden for its pipelines (sceneWarm.ts), so Babilonia stood for half a
+    // second without its yards and steps when the year before had none in view.
+    if (opts.stone && !meshes.size) for (const part of TOWN_SHAPES) meshFor(part, 0).count = 0;
     const counts = new Map<string, number>();
     for (const i of all) counts.set(i.part, (counts.get(i.part) ?? 0) + 1);
     type Part = { n: number; matrix: Float32Array; color: Float32Array; kind: Float32Array; size: Float32Array | null; ground: Float32Array | null; sphere: THREE.Sphere };

@@ -52,6 +52,28 @@ export function createTownWalls(deps: TownWallsDeps) {
     wallMeshes.delete(b);
     b.wall?.geometry.dispose();
   };
+  /**
+   * The walls of the towns about to be shown, one a step: in the scene but
+   * drawing nothing, so that their buffers reach the GPU in the frames before
+   * the swap and not all in its own (drawWalls shows them, or lets them go).
+   */
+  function* bringWalls(next: Built[]): Generator<unknown, void, undefined> {
+    const focus = deps.focus();
+    for (const b of next) {
+      if (wallMeshes.get(b)?.parent) continue;
+      const m = wallMesh(b);
+      if (!m) continue;
+      if (focus) (m.userData.cast as ((near: boolean) => void) | undefined)?.(Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach);
+      if (drawn) {
+        m.userData.warmed = true; // sceneWarm.ts
+        m.userData.ahead = true;
+        m.count = 0;
+        for (const twin of m.children) twin.visible = false;
+        group.add(m);
+      }
+      yield "walls ahead";
+    }
+  }
   /** Merlons and small detail only near the camera's focus (by draw range: nothing to do per frame). */
   const wallDetail = () => {
     const focus = deps.focus();
@@ -76,6 +98,12 @@ export function createTownWalls(deps: TownWallsDeps) {
         group.remove(m);
         m.geometry.dispose();
       }
+    for (const m of wallMeshes.values())
+      if (m.userData.ahead) {
+        m.userData.ahead = false;
+        for (const twin of m.children) twin.visible = true;
+        m.count = 1;
+      }
     for (const b of built) {
       const m = wallMesh(b);
       if (!m || m.parent) continue;
@@ -86,9 +114,8 @@ export function createTownWalls(deps: TownWallsDeps) {
     wallDetail();
   };
   /** True when a gate's model came or went. */
-  const applyFall = () => {
+  const applyFall = (built = deps.built()) => {
     let changed = false;
-    const built = deps.built();
     for (const b of built) {
       const since = fallen.get(b.id);
       const m = wallMeshes.get(b);
@@ -111,5 +138,5 @@ export function createTownWalls(deps: TownWallsDeps) {
     }
     return changed;
   };
-  return { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, applyFall };
+  return { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall };
 }
