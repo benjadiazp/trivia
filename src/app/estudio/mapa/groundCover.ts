@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { METER } from "./units";
 import { lifeTime } from "./life";
 import { createRefill, type FrameWork } from "./frameWork";
+import { createPatchChunks, type Around } from "./patchChunks";
 
 export type GroundCoverContext = {
   /** The frame's building budget: the maps are filled in parts. */
@@ -24,6 +25,10 @@ export type GroundCoverContext = {
   round: (x: number, z: number, reach: number, shown: number) => void;
   /** The stones' and shrubs' node material (webgpu/cover.ts). */
   gpu: typeof import("./webgpu/cover").coverNodeMaterial;
+  /** Only what this camera sees is drawn. */
+  camera: THREE.PerspectiveCamera;
+  /** Shadow maps are drawn: what lies behind the camera casts into the view. */
+  casts: boolean;
 };
 
 const TEX = 96;
@@ -115,10 +120,10 @@ function shrubTexture() {
   return t;
 }
 
-/** One layer: `side`² copies over the patch, with random values per copy. */
+/** One layer: `side`² copies over the patch, with random values per copy, in chunks (patchChunks.ts). */
 function layer(geometry: THREE.BufferGeometry, side: number) {
   const g = new THREE.InstancedBufferGeometry().copy(geometry as unknown as THREE.InstancedBufferGeometry);
-  g.instanceCount = side * side;
+  g.instanceCount = 0;
   const offsets = new Float32Array(side * side * 2);
   const rands = new Float32Array(side * side * 4);
   let seed = 4242 + side;
@@ -130,9 +135,7 @@ function layer(geometry: THREE.BufferGeometry, side: number) {
       offsets[n * 2 + 1] = ((j + rnd()) / side - 0.5) * PATCH;
       for (let k = 0; k < 4; k++) rands[n * 4 + k] = rnd();
     }
-  g.setAttribute("aOffset", new THREE.InstancedBufferAttribute(offsets, 2));
-  g.setAttribute("aRand", new THREE.InstancedBufferAttribute(rands, 4));
-  return g;
+  return { geometry: g, chunks: createPatchChunks(offsets, rands, PATCH) };
 }
 
 export function createGroundCover(ctx: GroundCoverContext) {
@@ -155,18 +158,62 @@ export function createGroundCover(ctx: GroundCoverContext) {
     coverFade: { value: 1 },
     lifeTime,
   };
-  const makeMaterial = (kind: "stone" | "shrub", map?: THREE.Texture): THREE.Material => ctx.gpu(uniforms, kind, map ?? null, TEX) as unknown as THREE.Material;
+  const makeMaterial = (kind: "stone" | "shrub", of: ReturnType<typeof layer>, map?: THREE.Texture): THREE.Material => ctx.gpu(uniforms, of.chunks.copies, kind, map ?? null, TEX) as unknown as THREE.Material;
   const stoneGeo = stoneGeometry();
   const shrubGeo = shrubGeometry();
   const shrubMap = shrubTexture();
-  const stones = new THREE.Mesh(layer(stoneGeo, 190), makeMaterial("stone"));
-  const shrubs = new THREE.Mesh(layer(shrubGeo, 130), makeMaterial("shrub", shrubMap));
+  const stoneLayer = layer(stoneGeo, 190);
+  const shrubLayer = layer(shrubGeo, 130);
+  const stones = new THREE.Mesh(stoneLayer.geometry, makeMaterial("stone", stoneLayer));
+  const shrubs = new THREE.Mesh(shrubLayer.geometry, makeMaterial("shrub", shrubLayer, shrubMap));
   const group = new THREE.Group();
   for (const m of [stones, shrubs]) {
     m.frustumCulled = false;
     group.add(m);
   }
   group.visible = false;
+
+  // What the GPU's maps hold, for choosing the copies that may show: the
+  // arrays above are written over while the next maps are being filled.
+  const shown = { center: uniforms.coverTexCenter.value, span: SPAN, tex: TEX, version: 0 };
+  const shownHeights = new Float32Array(TEX * TEX);
+  const shownLand = new Uint8Array(TEX * TEX * 4);
+  /** How steep the ground is at each sample, as webgpu/cover.ts measures it. */
+  const shownSlope = new Float32Array(TEX * TEX);
+  const measureSlopes = () => {
+    const h = (i: number, j: number) => shownHeights[Math.min(TEX - 1, Math.max(0, j)) * TEX + Math.min(TEX - 1, Math.max(0, i))];
+    for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) shownSlope[j * TEX + i] = Math.hypot(h(i + 1, j) - h(i - 1, j), h(i, j + 1) - h(i, j - 1)) / ((SPAN * 2) / TEX);
+  };
+  // The most land there, the most open, the steepest, the least green and sand
+  // (each its own extreme: the GPU blends the samples before it multiplies them).
+  const ends = { land: 0, open: 0, green: 0, sand: 0, slope: 0 };
+  const extremes = (a: Around) => {
+    ends.land = ends.open = ends.slope = 0;
+    ends.green = ends.sand = 255;
+    for (let j = a.j0; j <= a.j1; j++)
+      for (let i = a.i0; i <= a.i1; i++) {
+        const n = (j * TEX + i) * 4;
+        ends.green = Math.min(ends.green, shownLand[n]);
+        ends.sand = Math.min(ends.sand, shownLand[n + 1]);
+        ends.land = Math.max(ends.land, shownLand[n + 2]);
+        ends.open = Math.max(ends.open, shownLand[n + 3]);
+        ends.slope = Math.max(ends.slope, shownSlope[n / 4]);
+      }
+    for (const k of ["land", "open", "green", "sand"] as const) ends[k] /= 255;
+  };
+  // The thickest each may lie or grow there: webgpu/cover.ts's `want` (the
+  // shrubs' as if the ground were flat).
+  const PAST = 0.64; // of the patch: everything has shrunk to nothing
+  const stoneMost = (a: Around, d: number) => {
+    if (d > PAST) return 0;
+    extremes(a);
+    return ends.land * ((1 - ends.green) * 0.25 + 0.12 + THREE.MathUtils.smoothstep(ends.slope, 0.08, 0.35) * 0.9 + 0.01) * (1 - ends.sand * 0.7) * (ends.open * 0.65 + 0.35);
+  };
+  const shrubMost = (a: Around, d: number) => {
+    if (d > PAST) return 0;
+    extremes(a);
+    return ends.land * ends.open * (1 - ends.sand) * 0.47 * (1 - THREE.MathUtils.smoothstep(d - 0.14, 0.08, 0.5));
+  };
 
   // The GPU keeps the old maps until the last step sends the new ones whole.
   function* fillSteps(cx: number, cz: number): Generator<unknown, void, undefined> {
@@ -187,6 +234,10 @@ export function createGroundCover(ctx: GroundCoverContext) {
     heightTex.needsUpdate = true;
     landTex.needsUpdate = true;
     uniforms.coverTexCenter.value.set(cx, cz);
+    shownHeights.set(heights);
+    measureSlopes();
+    shownLand.set(land);
+    shown.version++;
   }
   const refill = createRefill(ctx.work, "ground cover", fillSteps);
 
@@ -204,7 +255,12 @@ export function createGroundCover(ctx: GroundCoverContext) {
       refill.near(target.x, target.z, PATCH * 0.15);
       // After a cut the maps are another place's: nothing until these are in.
       if (!refill.covers(target.x, target.z, PATCH * 0.35)) group.visible = false;
-      else ctx.round(target.x, target.z, PATCH, fade);
+      else {
+        ctx.round(target.x, target.z, PATCH, fade);
+        const view = { center: uniforms.coverCenter.value, maps: shown, heights: shownHeights, camera: ctx.casts ? null : ctx.camera };
+        stones.visible = (stoneLayer.geometry.instanceCount = stoneLayer.chunks.pick({ ...view, most: stoneMost })) > 0;
+        shrubs.visible = (shrubLayer.geometry.instanceCount = shrubLayer.chunks.pick({ ...view, most: shrubMost })) > 0;
+      }
       return false;
     },
     /** The ground changed (finer tiles, relief): stand everything on it again. */
@@ -213,6 +269,7 @@ export function createGroundCover(ctx: GroundCoverContext) {
     },
     dispose() {
       refill.dispose();
+      for (const l of [stoneLayer, shrubLayer]) l.chunks.copies.free();
       for (const m of [stones, shrubs]) {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
