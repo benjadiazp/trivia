@@ -511,3 +511,45 @@ Heights near the camera are drawn 1.5 times the true ones; each is marked.
   9.5-10.8 / 3.0-3.3 s. All the map's towns are in at 10-12 s, as before or
   sooner. The year change's longest frame (`--hitch year`, one run each): 150 / 83
   ms. Not timed on the phone proxy.
+
+### Towns and buildings, eighth round: near by, and while they change (2026-12-24)
+
+- **One town at a time** (`towns.ts` `coming`, `showComing`): the walls, yards,
+  great buildings, streets and pads were swapped 0.35-0.45 s before the houses,
+  whose 400,000 copies take that long to be placed. Now they come in the step
+  that puts the copies on screen (`webgpu/models.ts` `set(..., shown)`), and
+  only once the files of the towns near the camera are in and their draws
+  compiled (`bring`, 5 s at most). The old town stays whole till then
+  (Jerusalén ~1.0-1.1 s, Babilonia ~2.4-2.6 s after the change). Left: the new
+  Babilonia stands on the old fields for ~0.2 s and gets its river ~0.4 s
+  later; Jerusalén's old fields also go ~0.2 s later.
+- **Its frame**: all of it at once made that frame longer (153 ms at
+  Babilonia), so the walls and great buildings are put in the scene ahead with
+  a count of 0: their buffers reach the GPU in the frames before
+  (`bringWalls`, `bringMonuments`). The streets are painted one frame later.
+  Longest frame round the swap, old / new, card at 34-60 %: Babilonia
+  138-140 / 72 and under 70 ms; Jerusalén under 70 / 80 and under 70. Phone
+  size: Babilonia 138-139 / under 70 ms.
+- **Great models with their town**: their files are asked for when the town is
+  sent to be built (`bringGreat`), its houses' when it comes back
+  (`bringTown`). Fresh page, seconds from the start of the flight, two openings
+  each, old / new: the Temple 8.5, 8.0 / 4.6, 4.9; the ziggurat 7.7, 5.9 / 4.4,
+  4.3; first houses in Babilonia 5.4, 4.9 / 4.4, 4.4 and Capernaúm 4.0, 3.8 /
+  3.3, 3.0.
+- **No far stand-in** for the platform or ziggurat of a town over 30 km away:
+  from 20 and 31 km the pictures with and without them can't be told apart (the
+  Temple's platform is some 17 pixels there, under the town's name).
+- **Trodden ground**: every house lays a ragged patch 11 m round into the
+  roads' near mask (kind 5, as the hamlets' houses), a shade off the streets.
+  The mask's quads are now in typed arrays (Babilonia has some 25,000).
+- **Fewer lanes** in the grown towns (`townPlan.ts` LANE_EVERY and the rest):
+  one every 44 and 36 m, joined at 14 m, where it was 28, 22 and 9. At 30 E.C.
+  257 km of street became 158, with 16,533 houses for 14,364; Mahanaim 26.6 m
+  of street a house became 11.3. No house in another or in a street (all four
+  years). Cutting back the loose ends instead did nothing: every end has a
+  house by it.
+- **Yard walls**: most of those standing alone were the shared courtyards',
+  whose houses are narrower than the yard. Each side is now walled wherever no
+  house stands against it, up to the house. 1.5 m tall instead of 1.9; in
+  Galilee the basalt is laid in brown mud, as the houses' walls are.
+- **Tall bases** (Rabá, Jerusalén's south slope): not touched.
