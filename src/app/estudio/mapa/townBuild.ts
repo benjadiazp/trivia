@@ -18,7 +18,7 @@ import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } 
 import { cityRiver } from "./cityRiver";
 import { COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
-import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED } from "./townStanding";
+import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor } from "./townStanding";
 import { homeBox, yardSteps, type Home } from "./townYards";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
@@ -762,7 +762,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           const [x, z] = at(lx, lz);
           const yaw = k.yaw + turn;
           const f = sampleFootprint(ground, x, z, yaw, len / 2, 0.25 * METER, 3);
-          blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 2.1 * METER, d: 0.5 * METER, yaw, color: footingColor(houseKinds[0], land), kind: KIND.footing });
+          blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 2.1 * METER, d: 0.5 * METER, yaw, color: yardColor(houseKinds[0], land), kind: KIND.footing });
         };
         const gap = 0.9 * METER;
         const len = k.half - gap;
@@ -817,7 +817,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       homes,
       ground,
       streets,
-      color: footingColor(homes[0]?.inst.model ?? "", land),
+      color: yardColor(homes[0]?.inst.model ?? "", land),
       taken: (b) => {
         const c = Math.cos(b.yaw);
         const s = Math.sin(b.yaw);

@@ -187,6 +187,15 @@ export const footingColor = (model: string, land: TownStone | null = null) =>
           : /^(antonia|palacio-|portico-|casa-|templo-|temple-)/.test(model)
             ? "#bfb193" // Judea's limestone
             : "#b89f7c"; // fieldstone
+/**
+ * The walls of its yards: as the footings, but round the Mar de Galilea the
+ * basalt laid in brown mud, as its houses' own walls (cityProfiles.ts). In the
+ * bare stone's near black they read as slabs stood on end between the houses.
+ */
+export const yardColor = (model: string, land: TownStone | null = null) => {
+  const c = footingColor(model, land);
+  return c === LAND_FOOTING.basalt ? "#857663" : c;
+};
 /** Ground samples over a footprint (half sizes hw, hd, turned by yaw): n×n points, corners and edges included. */
 export function sampleFootprint(ground: (x: number, z: number) => number, x: number, z: number, yaw: number, hw: number, hd: number, n: number) {
   let min = Infinity;
