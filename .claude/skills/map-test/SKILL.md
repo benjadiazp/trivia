@@ -145,6 +145,12 @@ snapshots after rounds 2 and N to /tmp/bench-map-heap/; then
 WebGPU render objects by what they draw, and the paths that hold samples.
 Snapshots are ~700 MB each: delete them after.
 
+`node scripts/bench-map/visits.mjs --url URL --visits 8 --route client|reload`
+leaves the map and comes back in one tab and prints what stays: workers, GPU
+devices, heap, the tab's memory and CPU, the card (`--leave-early 2500` leaves
+while it loads). Run it after adding a worker, a timer or a module-level
+cache. For a snapshot add `--params "&memoria=baja"`: a full one crashes the tab.
+
 `heap.mjs --calle` instead reads what the street allocates a second, garbage
 included, by function (build with `MAP_PROFILE=1` for the names).
 
