@@ -85,6 +85,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### People and crowds
 
+- `models.slotsCheck()` read `place` 84 to 230 just after a tap in «Calma una tormenta» in 4 of 5 openings of the water agent's build (wave 10), 0 by the next sample in all but one; never in 4 openings of the build before. Not seen by the main session on the merged build (two openings, six taps, some 60 samples, all 0), nor by the agent once it patched the check to name the copies. Open: a read taken between the page moving the boats' people and the GPU's copy, or a real slip of a frame. `stale` and every other count were always 0. 2026-12-24. S. `webgpu/models.ts` `slotsCheck`, `tales.ts`.
 - Far travellers are placed again only once they have moved half a pixel (wave 9, to make less garbage): nobody has looked at them in a narrow-angle filmed shot, where the step could show. 2026-12-24. S. `travel.ts`.
 - Grabbing (arm IK; rows in `ikOut`, not new buffers). Looking is done for the staged moments (`gaze.ts`, 2026-12-23); left of it: town people glancing at a story's traveller who passes (their places are on the GPU, so it belongs in `ikSolve`). people-and-crowds. L and M. `webgpu/models.ts`, `gaze.ts`.
 - Far cards carrying each person's own bag, bundle or staff (their clothes' colours are done; an alias's card shows its first look only). people-and-crowds. M. `impostors.ts`, `webgpu/kit.ts`, `scripts/bake-cards.mjs`.
