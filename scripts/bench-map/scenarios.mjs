@@ -21,6 +21,12 @@ export const SCENARIOS = [
     setup: `await B.go(30, "jerusalen", 0.1); await B.pose(0.004, 0.0008);`,
   },
   {
+    // A hill town: terraces, stairs and paths on every slope.
+    id: "raba-calle",
+    label: "Rabá 30 E.C., street level",
+    setup: `await B.go(30, "raba", 0.1); await B.pose(0.004, 0.0008);`,
+  },
+  {
     id: "mediterraneo",
     label: "Mediterranean overview",
     setup: `await B.go(30, "jerusalen", 60);`,
