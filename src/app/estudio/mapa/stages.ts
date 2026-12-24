@@ -459,8 +459,9 @@ export function createStages(ctx: StageContext) {
       }
     } else if (scene === "baptism") {
       // Down the bank and in, across the view; he is laid back on the water
-      // away from Juan's arm, wholly under it for a moment, and raised
-      // (bautismo: "inmersión"). The slow way down and up is what shows it.
+      // before Juan, who stands at his shoulder a step farther in (nearer, the
+      // two were one body), wholly under it for a moment, and raised (bautismo:
+      // "inmersión"). The slow way down and up is what shows it.
       const DEEP = 0.95;
       const wadeAt = (z: number) => smooth(SHORE + 0.5, SHORE - 6, z) * DEEP;
       const w = walk([[J.down, 3.4, SHORE + 5.5], [J.in, 0, 0]], t);
@@ -468,7 +469,7 @@ export function createStages(ctx: StageContext) {
       const p = t > J.on + 0.6 ? out : w;
       const back = smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t));
       put(scene, next(), p.x - back * 0.95, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.2, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
-      const juan = put(scene, next(), 0.36, 0.55, Math.PI + 0.35, DEEP);
+      const juan = put(scene, next(), 0.78, 0.62, Math.PI + 0.75, DEEP);
       // His arms out to him and leaning over him, from laying him back till he
       // stands again: bowing, they hung at his sides.
       const holds = smooth(J.under - 0.6, J.under + 0.2, t) * (1 - smooth(J.up - 0.2, J.up + 0.6, t));

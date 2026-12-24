@@ -1379,7 +1379,8 @@
         {"model": "soldier-rome", "x": 3, "z": 44, "face": 180, "clip": "idle", "to": [3.4, 7], "t": [0, 13.4]},
         {"model": "townsman", "x": 0.6, "z": 48, "face": 180, "clip": "idle", "to": [0.6, 9], "t": [0, 13.8]},
         {"model": "sailor", "x": -6, "z": 46, "face": 180, "clip": "idle", "to": [-5, 8.6], "t": [0, 14.2]},
-        {"model": "townsman", "x": 6, "z": 50, "face": 180, "clip": "idle", "to": [5.6, 10], "t": [0, 14.6]}
+        {"model": "townsman", "x": 6, "z": 50, "face": 180, "clip": "idle", "to": [5.6, 10], "t": [0, 14.6]},
+        {"model": "merchant-ship", "x": -13, "z": 78, "face": 205, "afloat": true, "aground": [0.075, 0.1, 2.6], "sail": 1}
       ]
     },
     "puteoli": {

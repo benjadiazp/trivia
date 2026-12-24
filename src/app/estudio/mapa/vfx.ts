@@ -27,7 +27,7 @@ const SPECS: Record<VfxKind, Spec> = {
   // Water thrown up where a wave strikes a hull: small, quick, and falling
   // back (the wide, slow spray read as mist lying on the lake), each card a
   // scatter of drops (as round puffs they read as smoke).
-  splash: { life: [0.45, 0.95], size: [0.35, 0.9], grow: 0.6, rise: 3.4, drag: 0.3, color: ["#cfdde2", "#ffffff"], alpha: 0.8, glow: false, frame: 3, gravity: 9.8, out: 2.2 },
+  splash: { life: [0.45, 1], size: [0.2, 0.95], grow: 0.6, rise: 3.4, drag: 0.3, color: ["#cfdde2", "#ffffff"], alpha: 0.85, glow: false, frame: 3, gravity: 9.8, out: 2.2 },
   // An eruption, seen from kilometres away (creation.ts): the ash column
   // boiling up, glowing lava thrown out of the vent, and black cinders thrown
   // out with it, hard-edged and falling back in arcs (as soft grey puffs
@@ -41,11 +41,11 @@ const SPECS: Record<VfxKind, Spec> = {
   hail: { life: [1.8, 2.4], size: [0.5, 0.9], grow: 0, rise: -36, drag: 0, color: ["#d9e2e8", "#9fb0bc"], alpha: 1, glow: false, frame: 2, gravity: 9.8, out: 0.3 },
 };
 
-/** The pictures, side by side (webgpu/vfx.ts FRAMES of them): a lumpy puff, a flame tongue, a spark, a scatter of drops. */
+/** The pictures, side by side (webgpu/vfx.ts FRAMES of them): a lumpy puff, a flame tongue, a spark, a fine scatter of drops, heavier ones. */
 function atlas() {
   const S = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = S * 4;
+  canvas.width = S * 5;
   canvas.height = S;
   const g = canvas.getContext("2d")!;
   // A puff: overlapping soft blobs.
@@ -80,14 +80,25 @@ function atlas() {
   sg.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = sg;
   g.fillRect(S * 2, 0, S, S);
-  // Water flung up: drops, most of them fine, thick near the middle, a few drawn out along the way they fly.
+  // Water flung up, in two pictures: a fine scatter, thick near the middle; and
+  // a few heavy drops far apart. (One picture alone: every burst had drops of
+  // one size. Drawn out from the middle, as they were, a burst was a flower.)
+  for (let i = 0; i < 46; i++) {
+    const a = rnd() * Math.PI * 2;
+    const far = rnd() ** 0.6 * S * 0.42;
+    const r = 1 + rnd() ** 3.5 * 7;
+    g.fillStyle = `rgba(255,255,255,${(0.95 - (far / S) * 0.9).toFixed(2)})`;
+    g.beginPath();
+    g.ellipse(S * 4.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 0.9), r, rnd() * Math.PI, 0, Math.PI * 2);
+    g.fill();
+  }
   for (let i = 0; i < 420; i++) {
     const a = rnd() * Math.PI * 2;
     const far = rnd() ** 1.3 * S * 0.44;
     const r = 0.8 + rnd() ** 6 * 3.4;
     g.fillStyle = `rgba(255,255,255,${(0.9 - (far / S) * 1.2).toFixed(2)})`;
     g.beginPath();
-    g.ellipse(S * 3.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 1.4), r, a, 0, Math.PI * 2);
+    g.ellipse(S * 3.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 0.8), r, rnd() * Math.PI, 0, Math.PI * 2);
     g.fill();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -119,7 +130,7 @@ function pool(texture: THREE.Texture, glow: boolean, gpu: Gpu) {
   return { mesh, geometry, material, center, look, color };
 }
 
-type Particle = { kind: VfxKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; spinV: number; r: number; g: number; b: number };
+type Particle = { kind: VfxKind; frame: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; spinV: number; r: number; g: number; b: number };
 
 /** `gpu`: the particles' node material (webgpu/vfx.ts). */
 export function createVfx(scene: THREE.Scene, gpu: Gpu) {
@@ -140,17 +151,22 @@ export function createVfx(scene: THREE.Scene, gpu: Gpu) {
       const r = Math.sqrt(Math.random()) * spread * METER;
       tmp.set(sp.color[0]).lerp(tmp2.set(sp.color[1]), Math.random());
       const out = (sp.out ?? (kind === "dust" || kind === "spray" ? 2.5 : kind === "spark" ? 2 : 0.4)) * METER;
+      // Water: many small bursts and a few large, the large thrown higher.
+      const water = kind === "splash";
+      const big = water ? Math.random() ** 2.2 : Math.random();
+      const throws = water ? Math.sqrt(scale) * (0.8 + 0.4 * big) : 1;
       particles.push({
         kind,
+        frame: water && Math.random() < 0.45 ? 4 : sp.frame,
         x: at.x + Math.cos(a) * r,
         y: at.y + Math.random() * spread * 0.3 * METER,
         z: at.z + Math.sin(a) * r,
         vx: Math.cos(a) * out * Math.random() + (push?.x ?? 0),
-        vy: sp.rise * METER * (0.5 + Math.random()),
+        vy: sp.rise * METER * (0.5 + Math.random()) * throws,
         vz: Math.sin(a) * out * Math.random() + (push?.z ?? 0),
         age: 0,
-        life: sp.life[0] + Math.random() * (sp.life[1] - sp.life[0]),
-        size: (sp.size[0] + Math.random() * (sp.size[1] - sp.size[0])) * METER * scale,
+        life: (sp.life[0] + Math.random() * (sp.life[1] - sp.life[0])) * throws,
+        size: (sp.size[0] + big * (sp.size[1] - sp.size[0])) * METER * scale,
         spin: Math.random() * Math.PI * 2,
         spinV: (Math.random() - 0.5) * 0.6,
         r: tmp.r,
@@ -175,7 +191,7 @@ export function createVfx(scene: THREE.Scene, gpu: Gpu) {
       // Hailstones stay solid as they fall (a fading pale dot vanishes against the sky).
       const fade = p.kind === "hail" ? Math.min(1, t * 10) * (1 - t ** 6) : Math.min(1, t * 6) * (1 - t) * (1 - t * 0.3);
       const flicker = p.kind === "fire" ? 0.75 + 0.25 * Math.sin(p.age * 40 + p.spin * 10) : 1;
-      target.look.setXYZW(n, p.size * Math.max(0.15, 1 + sp.grow * t), sp.alpha * fade * flicker, sp.frame, p.spin);
+      target.look.setXYZW(n, p.size * Math.max(0.15, 1 + sp.grow * t), sp.alpha * fade * flicker, p.frame, p.spin);
       target.color.setXYZ(n, p.r, p.g, p.b);
     }
     for (const [target, n] of [
