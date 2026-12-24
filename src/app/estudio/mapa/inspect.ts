@@ -20,6 +20,7 @@
 import * as THREE from "three";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
+import { bodyOf } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import type { Instance } from "./cities";
 import { textWidth } from "./labels";
@@ -218,7 +219,7 @@ export function createInspect(ctx: InspectContext) {
     label: nameOf(id, year, storyEvent) ?? id,
     priority: 20,
     kind: "person",
-    box: () => boxOfInstance(inst),
+    box: () => ({ ...boxOfInstance(inst), ...bodyOf(inst) }),
     inst,
     // A story's people are drawn larger from afar: named from as far.
     range: 600 * METER * Math.max(1, inst.scale),
