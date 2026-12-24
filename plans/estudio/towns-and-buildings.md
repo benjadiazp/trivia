@@ -464,3 +464,50 @@ Heights near the camera are drawn 1.5 times the true ones; each is marked.
   -539, its grid town of 30 E.C. stood in the river of -539, which came at once.
   The same before the fifth round (13.8 s), longer after it (31.8 s), 12-13 s now.
   The river now comes and goes with the town shown (`eraShown`).
+
+### Towns and buildings, seventh round: how towns arrive (2026-12-23)
+
+- **The giant boxes** in front of the camera after a cut or a flight were the
+  symbolic towns (`cities.ts`, houses ~200 m wide), shown until the real towns
+  came: with that group hidden the old build shows none. Each of their blocks
+  now goes at its own distance, 20 to 40 km from the camera
+  (`webgpu/blocks.ts`). Nothing stands there until the town is built.
+- **The towns round the camera first** (`towns.ts` `showEarly`): the nearest
+  are built first, sorted again when the camera flies away, and shown before
+  the rest of the map's. The towns' work also goes on while pipelines compile
+  (it draws nothing): held, the first town waited 6-8 s on a fresh page. A
+  near town first shown on coarse ground is replaced by the exact one later
+  (Capernaúm 326 -> 317 houses).
+- **One relief for building**: every town is built for the relief near the
+  ground. Built during a flight, Jerusalén's platforms were nearly five times
+  too tall: the view's target was lifted 157 m and came down at 33.5 s; now it
+  goes straight to the platform's 41 m.
+- **While zooming**, towns, walls, blocks and great buildings are stretched to
+  the relief drawn, and set on it again together at the end. Largest lag over
+  some 300 blocks, 15 to 200 km in 6 s: 5,108 m -> 434 m (what is left is the
+  platforms' own height).
+- **People in Roma** were cut into blocks of 15 cm: copies are now measured
+  from a point near the camera, not from the map's middle. Clean from ~5 m, so
+  Pablo's house in Roma can be filmed nearer than the 15 m chosen for this
+  (the shot is left as it was).
+- **Blocks and great buildings** are listed only for the towns within 30 km
+  of the view: a town farther than that stands without its platform or ziggurat. The same
+  settled views: Jerusalén 160 -> 131 draws, 2,604k -> 2,244k triangles;
+  Babilonia 101 -> 102 and 2,309k -> 2,005k.
+- **Nothing goes at a rebuild**: a new mesh waits hidden for its pipelines
+  (`sceneWarm.ts`), and one that replaced its like did too, so the Temple's
+  platform went for a moment at each rebuild. Those are now shown at once
+  (`userData.warmed`). Footings and yards wait
+  for half of the nearest town's house models, once a page and 20 s at most: a
+  later year whose houses aren't in yet can still show yards alone.
+- **Shaders in turn** (`sceneWarm.ts` WARM_FIRST and the rest): some 150
+  compiles wait in one line on a fresh page. Now the houses go first, then the
+  other models, the cross-fades, and what is made ready for later. Betania's
+  houses were drawn at 10.8 s, now at 6.0.
+- **Times** (first real town in place, old build / new, turn about; the card at
+  1-31 % before each run): Capernaúm 30 E.C. on a fresh page 18.6-20.0 /
+  2.8-3.0 s, its houses in the pictures at ~20 / 6 s; Jerusalén 1000 a.E.C.
+  after 30 E.C. 6.3-7.0 / 0.3-0.5 s; Babilonia 539 a.E.C. from Jerusalén
+  9.5-10.8 / 3.0-3.3 s. All the map's towns are in at 10-12 s, as before or
+  sooner. The year change's longest frame (`--hitch year`, one run each): 150 / 83
+  ms. Not timed on the phone proxy.
