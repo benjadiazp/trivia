@@ -759,10 +759,12 @@ export function createCountryside(ctx: CountrysideContext) {
       const key = `${p.id}:${work}`;
       add(crews.get(key) ?? crewFor(p, work));
     }
+    const before = crews;
     crews = next;
-    // The new crews: still or moving by how big they look now.
-    for (const c of crews.values())
-      if (c.every === 0 && c.next === 0) {
+    // The new crews: still or moving by how big they look now. Not the still
+    // ones kept: posed again with the list unchanged, nobody would write them.
+    for (const [key, c] of crews)
+      if (!before.has(key)) {
         c.px = pxOf(c);
         setFixed(c, !c.always && c.px < FIX_BELOW, t);
       }
