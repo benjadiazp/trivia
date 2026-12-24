@@ -135,6 +135,10 @@ export const LEVELS = [
   { until: 0.05, cap: 1500 }, // under ~500 m
   { until: 0.2, cap: 12000 }, // under ~2 km
 ];
+// The plants' own limits: they come in thousands (Jericó's palm groves, the
+// olives and vines round every town), and a tree's lighter levels keep its
+// look at a size where a house's or a person's would not.
+export const PLANT_LEVELS = [0.012, 0.025, 0.045];
 // Detail follows how large a thing looks: the distances above are for a
 // thing about 8 m across; a person gets full detail only much nearer, a
 // temple from much further.
