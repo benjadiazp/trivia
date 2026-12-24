@@ -5,6 +5,9 @@ import * as THREE from "three/webgpu";
 import { attribute, cameraWorldMatrix, cos, float, mix, positionGeometry, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { u, type N } from "./common";
 
+/** The pictures in the atlas, side by side (vfx.ts atlas). */
+const FRAMES = 4;
+
 /** One pool of particles (`glow`: added light, not tinted by the hour). */
 export function vfxNodeMaterial(map: THREE.Texture, glow: boolean) {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true });
@@ -22,13 +25,12 @@ export function vfxNodeMaterial(map: THREE.Texture, glow: boolean) {
   const right = (cameraWorldMatrix as N).element(0).xyz;
   const up = (cameraWorldMatrix as N).element(1).xyz;
   m.positionNode = center.add(right.mul(corner.x)).add(up.mul(corner.y));
-  // The atlas has three pictures side by side.
   if (!glow) {
     // Smoke and dust: the puff turns slowly as it rises, so no two look alike.
     const st: N = uv().sub(0.5);
     const turn: N = u.time.mul(0.15).add(look.w);
     const rot: N = vec2(st.x.mul(cos(turn)).sub(st.y.mul(sin(turn))), st.x.mul(sin(turn)).add(st.y.mul(cos(turn)))).add(0.5);
-    const picture: N = texture(map, vec2(rot.x.clamp(0.01, 0.99).add(frame).div(3), rot.y.clamp(0.01, 0.99)));
+    const picture: N = texture(map, vec2(rot.x.clamp(0.01, 0.99).add(frame).div(FRAMES), rot.y.clamp(0.01, 0.99)));
     m.colorNode = vec4(picture.rgb.mul(tint).mul(u.tint), picture.a.mul(alpha));
     return m;
   }
@@ -39,7 +41,7 @@ export function vfxNodeMaterial(map: THREE.Texture, glow: boolean) {
   const fv: N = uv();
   const seed: N = look.w.mul(7.3);
   const lick: N = sin(fv.y.mul(9).add(u.time.mul(13)).add(seed)).mul(0.06).add(sin(fv.y.mul(17).sub(u.time.mul(21)).add(seed.mul(1.7))).mul(0.025)).mul(fv.y);
-  const picture: N = texture(map, vec2(fv.x.add(lick).clamp(0.01, 0.99).add(frame).div(3), fv.y));
+  const picture: N = texture(map, vec2(fv.x.add(lick).clamp(0.01, 0.99).add(frame).div(FRAMES), fv.y));
   const flicker: N = sin(u.time.mul(23).add(seed)).mul(0.08).add(sin(u.time.mul(37).add(seed.mul(2.3))).mul(0.06)).add(1);
   const heat: N = mix(vec3(1.25, 1.1, 0.9), vec3(1, 0.75, 0.55), smoothstep(0.2, 0.9, fv.y));
   m.colorNode = vec4(picture.rgb.mul(tint).mul(heat).mul(flicker).mul(float(1.3)), picture.a.mul(alpha));

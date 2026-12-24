@@ -151,6 +151,8 @@ export const drawnSea = {
   peak: 1,
   /** The drawn water's height over its level (metres) at a world x/z now; null before its first frame. */
   heightAt: null as ((x: number, z: number) => number) | null,
+  /** The world height the still Mar de Galilea is drawn at; NaN before its first frame. */
+  galilea: NaN,
   /** Where the eye is (world x/z). */
   eye: { x: 0, z: 0 },
 };
@@ -193,7 +195,7 @@ export const leanOf = (r: HullRide): [number, number] => [-Math.atan(r.bow), Mat
  * chest-deep in the lake ("Calma una tormenta"). The FFT's crests, sharpened
  * by its sideways motion, stand about the significant height over the mean
  * (at half of it the disciples were still waist-deep at 8 s): the hulls
- * ride at 0.85 of it, heaving 0.3 of it at the waves' own period. `w`: the
+ * ride at 0.6 of it, heaving 0.2 of it at the waves' own period. `w`: the
  * weather, for when no waves are drawn.
  */
 export type HullCut = {
@@ -263,5 +265,8 @@ export function rideHeight(seconds: number, phase: number, w?: SeaWeather) {
   const est = w ? jonswap(w) : null;
   const hs = Number.isFinite(drawnSea.hs) ? drawnSea.hs : (est?.hs ?? 0);
   const peak = Number.isFinite(drawnSea.hs) ? drawnSea.peak : (est?.peak ?? 1);
-  return hs * (0.85 + 0.3 * Math.sin(seconds * peak + phase));
+  // (Its keel 65 cm down, empty as it is: at the crests' height alone, an
+  // everyday boat hung in the air over a fair day's ripples. In a storm the
+  // crests lift it out of reach, as before.)
+  return hs * (0.6 + 0.2 * Math.sin(seconds * peak + phase)) - 0.65;
 }

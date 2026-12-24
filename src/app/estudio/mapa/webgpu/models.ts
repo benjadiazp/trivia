@@ -88,7 +88,7 @@ import { OFF_MIDDLE, boneStaff } from "../staff";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 import { snowLies } from "./weather";
-import { fillSails, frondGreen, plantSway, setSail, windMove, type WindMove } from "./sway";
+import { HOISTED, SAIL_DEEP, YARD, fillSails, frondGreen, plantSway, setSail, windMove, type WindMove } from "./sway";
 import { reflectUniforms } from "./reflections";
 import { weatherNodes } from "./weather";
 import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
@@ -1772,10 +1772,11 @@ export function createGpuModels(
     const at: N = varying(positionGeometry.xy.mul(size));
     const side: N = varying(col.mul((Math.PI * 2) / COLS));
     const eye: N = varying(select(row.lessThan(0.5), float(ELEVATIONS[0]), select(row.lessThan(1.5), float(ELEVATIONS[1]), float(ELEVATIONS[2]))).mul(deg));
-    const lies: N = varying(snowLies(py.y, ground));
+    // (For the fishing boat, how far its sail is set: a card has no room for one more varying.)
+    const lies: N = varying(select(body.w.greaterThan(2.5), vertex.tilt.element(idx).z.negate(), snowLies(py.y, ground)));
     const snow: N = Fn(() => {
       const k: N = float(0).toVar();
-      If(lies.greaterThan(0.01).and(body.w.greaterThan(0.5)), () => {
+      If(lies.greaterThan(0.01).and(body.w.greaterThan(0.5)).and(body.w.lessThan(2.5)), () => {
         const fx: N = side.sin();
         const fz: N = side.cos();
         // How far the box reaches toward the camera along this column of the picture.
@@ -1788,19 +1789,27 @@ export function createGpuModels(
       return k;
     })();
     const white: N = vec3(0.86, 0.89, 0.94).mul(u.sunDirection.y.max(0).mul(0.5).add(0.62));
-    const lit: N = mix(rgb.mul(shade), white, snow.mul(0.92)).mul(u.tint);
-    m.colorNode = vec4(land ? lit.mul(land) : lit, atlas.a);
+    // The fishing boat's sail, set (sway.ts setSail): its picture was baked
+    // with the sail rolled on the lowered yard, just where the sheet's foot
+    // hangs. Drawn over it: a sheet across the boat, as wide as this side shows it.
+    const sail: N = body.w.greaterThan(2.5).and(lies.greaterThan(0.3))
+      .and(at.x.abs().lessThan(side.cos().abs().max(0.35).mul(YARD.half)))
+      .and(at.y.lessThan(float(HOISTED).sub(lift).mul(eye.cos())))
+      .and(at.y.greaterThan(float(HOISTED).sub(lift).sub(lies.mul(SAIL_DEEP)).mul(eye.cos())));
+    const pale: N = vec3(0.47, 0.41, 0.31).mul(at.x.mul(11).sin().mul(0.18).add(0.9)); // (its folds)
+    const lit: N = mix(select(sail, pale, rgb).mul(shade), white, snow.mul(0.92)).mul(u.tint);
+    m.colorNode = vec4(land ? lit.mul(land) : lit, select(sail, float(1), atlas.a));
     // A card coming in as its model's last level goes (FADE): it already
     // discards (alphaTest), so it takes its fade in its own draw.
     m.maskNode = fadeKeep(listBase);
     pageMaterials.set(page, m);
     return m;
   };
-  /** For the snow on a card: half its model's width, height and depth in metres (a house's height to its roof, under the parapet), and what it is (1 a house, 2 a plant, 0 neither). */
+  /** For the snow on a card: half its model's width, height and depth in metres (a house's height to its roof, under the parapet), and what it is (1 a house, 2 a plant, 3 a boat whose sail is set or rolled, 0 none of them). */
   const cardBody = (model: string) => {
     const [x, y, z] = MODELS[model].meters;
     const house = /^(house-(?!shell)|rahab-house)/.test(model);
-    return new THREE.Vector4(x / 2, (y / 2) * (house ? 0.8 : 1), z / 2, house ? 1 : windMove(model)?.kind === "plant" ? 2 : 0);
+    return new THREE.Vector4(x / 2, (y / 2) * (house ? 0.8 : 1), z / 2, house ? 1 : windMove(model)?.kind === "plant" ? 2 : windMove(model)?.kind === "set" ? 3 : 0);
   };
   /** A house's plain block (models.ts STAND_IN) with the facade (blocks.ts). */
   const standMaterial = () => {

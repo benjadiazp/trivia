@@ -18,7 +18,7 @@ import type { ModelInstance } from "./models";
 const none = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 none.magFilter = none.minFilter = THREE.LinearFilter;
 none.needsUpdate = true;
-/** The picture of the wakes (red: how much foam; green: how far the water is raised, metres), and where it lies: x0, z0, size (world units), on (0/1). For the water's shader. */
+/** The picture of the wakes (red: how much foam, a little of it only smoothed water; green: how far the water is raised, metres), and where it lies: x0, z0, size (world units), on (0/1). For the water's shader. */
 export const wakeUniforms = {
   wakeMap: { value: none as THREE.Texture | null },
   wakeBox: { value: new THREE.Vector4(0, 0, 1, 0) },
@@ -37,6 +37,8 @@ const MAX = 40;
 const RANGE = 0.4;
 /** How fast the strip drawn on widens for each metre the boat goes on: a little over the waves' own tan(19.5°) = 0.354. */
 const SPREAD = 0.44;
+/** Half the strip's width at the bow, in beams: room for the rings the oars leave. */
+const ROOM = 1.7;
 /**
  * Under this speed (metres a second) a boat leaves no foam: a fishing boat
  * drifting over its nets at a few decimetres a second left two white
@@ -44,6 +46,23 @@ const SPREAD = 0.44;
  * Rowing, sailing and the ships between the ports are well above it.
  */
 const STILL = 0.8;
+
+/**
+ * The oars of a rowed boat, two a side (metres, the boat's own axes): where
+ * along it the rowers sit, how far ahead of them a blade goes in (and behind
+ * them comes out), how far out from the middle.
+ */
+export const OARS = { seats: [1.5, -0.6], reach: 1.1, out: 3.1 };
+/**
+ * The boats being rowed: the seconds a stroke takes, given by who draws the
+ * oars (tales.ts), and where in the stroke they are (0 the blades go in, 1
+ * again), given back from the way the boat has gone: the blades and the rings
+ * they leave go by one clock.
+ */
+export const rowing = new WeakMap<ModelInstance, { seconds: number; stroke: number; at: number }>();
+
+/** Boats already on their way when they appear (metres a second): the wake they would have left is laid behind them, straight astern. */
+export const underWay = new WeakMap<ModelInstance, number>();
 
 type Track = { x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number; way: number; pace: number };
 
@@ -56,6 +75,8 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
   // What the shader needs at each vertex (webgpu/wakes.ts).
   const wakeAt = new THREE.BufferAttribute(new Float32Array(MAX * perBoat * 4), 4);
   const wakeOf = new THREE.BufferAttribute(new Float32Array(MAX * perBoat * 4), 4);
+  const wakeRow = new THREE.BufferAttribute(new Float32Array(MAX * perBoat), 1);
+  wakeRow.setUsage(THREE.DynamicDrawUsage);
   wakeAt.setUsage(THREE.DynamicDrawUsage);
   wakeOf.setUsage(THREE.DynamicDrawUsage);
   const index: number[] = [];
@@ -68,6 +89,7 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
   geometry.setAttribute("position", position);
   geometry.setAttribute("wakeAt", wakeAt);
   geometry.setAttribute("wakeOf", wakeOf);
+  geometry.setAttribute("wakeRow", wakeRow);
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
   const material = shade.material;
@@ -150,6 +172,7 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
       const a = position.array as Float32Array;
       const atA = wakeAt.array as Float32Array;
       const ofA = wakeOf.array as Float32Array;
+      const rowA = wakeRow.array as Float32Array;
       let n = 0;
       for (const b of near) {
         if (n >= MAX) break;
@@ -161,7 +184,20 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
           const prev = (tr.head + POINTS - 1) % POINTS;
           if (tr.count && (Math.hypot(x - tr.x[prev], z - tr.z[prev]) > 40 * METER || seconds < tr.last)) tr.count = 0;
           if (tr.count) tr.way += Math.hypot(x - tr.x[prev], z - tr.z[prev]) / METER;
-          else tr.way = tr.pace = 0;
+          else {
+            tr.way = tr.pace = 0;
+            const v = underWay.get(b);
+            if (v) {
+              for (let i = 0; i < POINTS - 1; i++) {
+                const ago = (POINTS - 1 - i) * STEP;
+                tr.x[i] = x - Math.sin(b.yaw) * v * ago * METER;
+                tr.z[i] = z - Math.cos(b.yaw) * v * ago * METER;
+                tr.t[i] = seconds - ago;
+              }
+              tr.head = tr.count = POINTS - 1;
+              tr.way = (POINTS - 1) * STEP * v;
+            }
+          }
           tr.x[tr.head] = x;
           tr.z[tr.head] = z;
           tr.t[tr.head] = seconds;
@@ -195,6 +231,12 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
         // How far the boat has come, to where it is now.
         const newest = (tr.head - 1 + POINTS) % POINTS;
         const way = tr.way + Math.hypot(x - tr.x[newest], z - tr.z[newest]) / METER;
+        // The way a stroke takes them, kept once they row: changed on the way, the rings already left would move.
+        const row = rowing.get(b);
+        if (row && tr.pace > 0) {
+          if (!row.stroke) row.stroke = Math.max(2.5, Math.min(9, tr.pace * row.seconds));
+          row.at = (way / row.stroke) % 1;
+        }
         let dist = 0;
         for (let i = 0; i < POINTS; i++) {
           const j = Math.min(i, m - 1);
@@ -214,7 +256,7 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
           const under = speed > STILL && tr.pace > 0 ? 1 : 0;
           if (under) any = true;
           // From the bow, where the fan starts: half a hull ahead of the boat's middle.
-          const half = beam * 0.6 + dist * SPREAD;
+          const half = beam * ROOM + dist * SPREAD;
           const fore = hull * 0.5 * METER;
           for (let e = 0; e < 2; e++) {
             const across = e ? half : -half;
@@ -225,20 +267,21 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
             a[v * 3 + 2] = pz[j] - cz + dz * fore - dx * across * METER;
             atA[v * 4] = dist;
             atA[v * 4 + 1] = across;
-            // (Never a large number: the grain is read at it.)
-            atA[v * 4 + 2] = (way % 4000) - dist;
+            // (Never a large number: the grain is read at it. By whole strokes, or the oars' rings would jump.)
+            atA[v * 4 + 2] = (way % (row?.stroke ? row.stroke * 400 : 4000)) - dist;
             atA[v * 4 + 3] = age;
             ofA[v * 4] = tr.pace;
             ofA[v * 4 + 1] = beam;
             ofA[v * 4 + 2] = hull;
             ofA[v * 4 + 3] = under;
+            rowA[v] = row?.stroke ?? 0;
           }
         }
         if (any) n++;
       }
       geometry.setDrawRange(0, n * (POINTS - 1) * 6);
       if (n) {
-        for (const at of [position, wakeAt, wakeOf]) {
+        for (const at of [position, wakeAt, wakeOf, wakeRow]) {
           at.clearUpdateRanges();
           at.addUpdateRange(0, n * perBoat * at.itemSize);
           at.needsUpdate = true;
