@@ -26,7 +26,7 @@
 // its shader: every person is drawn by the same shader (webgpu/models.ts), and
 // a story's first step waits for one pipeline instead of one for each kind.
 import * as THREE from "three/webgpu";
-import { Fn, If, Loop, float, fract, max, min, mix, smoothstep, storage, uint, vec3 } from "three/tsl";
+import { Fn, If, Loop, float, fract, max, min, mix, renderGroup, smoothstep, storage, uint, uniformArray, vec3 } from "three/tsl";
 import ZONES from "@/data/dress-zones.json";
 import { ALIASES, GARMENTS, LOOKS, baseOf, isGeneric, lookOf } from "../aliases";
 import { kitPick, Piece } from "./kit";
@@ -196,23 +196,23 @@ function garmentsOf(groups: number[][]): { role: number; slot: number; light: nu
   });
 }
 
-// --- The table the shader reads --------------------------------------------------------
-// One buffer for every person: the fixed looks' rows, then each model's
-// (ZONE_ROWS: its face, its cord, two rows a colour group), then the natural
-// shades and the dyes. A storage buffer, not a uniform array: three keeps a
-// copy of an array for every draw and sends it again every frame.
+// --- The tables the shader reads -------------------------------------------------------
+// The fixed looks' rows in a storage buffer. Each model's (ZONE_ROWS: its
+// face, its cord, two rows a colour group), then the natural shades and the
+// dyes, in a uniform one: a dyed pixel reads some thirty of these, and from a
+// storage buffer they made the temple's crowd 10 % of the frame dearer. One
+// for the whole render (renderGroup), or three keeps a copy for every draw.
 const ZONE_ROWS = 2 + GROUPS * 2;
-const ZONES_AT = lookRows.length;
 const zoneNames = Object.keys(zones);
-const NATURAL_AT = ZONES_AT + zoneNames.length * ZONE_ROWS;
+const NATURAL_AT = zoneNames.length * ZONE_ROWS;
 const DYES_AT = NATURAL_AT + NATURAL.length;
+const looks: N = storage(new THREE.StorageBufferAttribute(new Float32Array(lookRows.flatMap((r) => [r.x, r.y, r.z, r.w])), 4), "vec4", lookRows.length).toReadOnly();
 const table: N = (() => {
   const data = new Float32Array((DYES_AT + DYES.length) * 4);
-  lookRows.forEach((r, i) => data.set([r.x, r.y, r.z, r.w], i * 4));
   zoneNames.forEach((name, z) => {
     const { face, groups } = zones[name];
     if (groups.length > GROUPS) throw new Error(`${name}: more than ${GROUPS} colour groups`);
-    const at = (ZONES_AT + z * ZONE_ROWS) * 4;
+    const at = z * ZONE_ROWS * 4;
     // The features alone reach this far from the nose: Nehemías's cheeks are the colour of his gold hems.
     data.set([face[0], face[1], name === "nehemias" ? 0.085 : 0.055, 0], at);
     const cord = CORD[name];
@@ -227,7 +227,8 @@ const table: N = (() => {
   });
   NATURAL.forEach((c, i) => data.set(c, (NATURAL_AT + i) * 4));
   DYES.forEach((c, i) => data.set(c, (DYES_AT + i) * 4));
-  return storage(new THREE.StorageBufferAttribute(data, 4), "vec4", data.length / 4).toReadOnly();
+  const rows = Array.from({ length: data.length / 4 }, (_, i) => new THREE.Vector4().fromArray(data, i * 4));
+  return (uniformArray(rows, "vec4") as N).setGroup(renderGroup);
 })();
 /** Where a model's colour groups are in the table (-1: it has none, and is drawn as made). */
 export const zoneOf = (model: string) => zoneNames.indexOf(baseOf(model));
@@ -242,7 +243,7 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
     const result: N = vec3(rgb).toVar();
     // Nobody in clothes of their own (a named person, a beast) pays for the rest.
     If(t.lessThan(-0.5).and(zone.greaterThan(-0.5)), () => {
-      const from: N = uint(zone).mul(uint(ZONE_ROWS)).add(uint(ZONES_AT)).toVar();
+      const from: N = uint(zone).mul(uint(ZONE_ROWS)).toVar();
       const head: N = table.element(from).toVar();
       // The face: no dye there, whatever colour a lit cheek comes nearest.
       const face: N = smoothstep(head.x.sub(0.015), head.x.add(0.015), at.y).mul(smoothstep(head.y.sub(0.015), head.y.add(0.015), at.z)).toVar();
@@ -284,11 +285,12 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
       each((k) => {
         const g: N = group(k).toVar();
         const role: N = g.w;
-        const w: N = distance(g).sub(near).div(-0.004).exp().toVar();
-        // A group this far from the texel adds nothing that can be seen.
-        If(w.greaterThan(1e-5), () => {
+        const past: N = distance(g).sub(near).toVar();
+        // A group this far from the texel adds nothing that can be seen (its weight under 1e-5).
+        If(past.lessThan(0.046), () => {
+          const w: N = past.div(-0.004).exp().toVar();
           const garment: N = table.element(from.add(uint(3)).add(k.mul(uint(2)))).toVar();
-          const row: N = table.element(look.add(k)).toVar();
+          const row: N = looks.element(look.add(k)).toVar();
           // Cloth isn't painted down at the feet, nor shoes above the shins: a
           // group's colour is often in both.
           const painted: N = fixed.and(row.w.greaterThan(0).and(at.y.greaterThan(0.1)).or(row.w.lessThan(0).and(at.y.lessThan(0.5)))).toVar();
@@ -357,8 +359,8 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
         const share: N = cloth.div(sum.add(1e-6)).toVar();
         const shade: N = luma(mixed).toVar();
         for (let i = 0; i < BANDS; i++) {
-          const span: N = table.element(look.add(uint(GROUPS + i * 2))).toVar();
-          const colour: N = table.element(look.add(uint(GROUPS + i * 2 + 1))).rgb;
+          const span: N = looks.element(look.add(uint(GROUPS + i * 2))).toVar();
+          const colour: N = looks.element(look.add(uint(GROUPS + i * 2 + 1))).rgb;
           const within: N = smoothstep(span.x.sub(0.004), span.x.add(0.004), at.y).mul(float(1).sub(smoothstep(span.y.sub(0.004), span.y.add(0.004), at.y)));
           const stripe: N = span.z.greaterThan(0).select(float(fract(at.y.div(max(span.z, 0.01))).lessThan(0.5)), float(1));
           // Lit and folded as the cloth under it.
