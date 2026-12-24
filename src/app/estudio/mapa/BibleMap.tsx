@@ -168,8 +168,16 @@ export default function BibleMap() {
   const personEvents = useMemo(() => (personId ? eventsOf(personId) : []), [personId]);
 
   // Build the scene once; dispose it on leaving (the dev server remounts).
+  // The page itself can be left too, without React knowing (a reload, the
+  // address bar, another site). The browser then keeps the whole page for its
+  // Back button, workers and GPU memory included, and up to six maps of ~2 GB
+  // on the card each piled up in one tab (2026-12-24). So the map is let go as
+  // the page hides, and built again, at the same year and story, if Back
+  // brings that page to life.
+  const [opening, setOpening] = useState(0);
   useEffect(() => {
     let disposed = false;
+    const left = new AbortController();
     let scene: MapScene | null = null;
     const el = container.current;
     if (!el) return;
@@ -182,7 +190,7 @@ export default function BibleMap() {
     const unlock = () => unlockSfx();
     el.addEventListener("pointerdown", unlock);
     import("./scene")
-      .then(({ createMapScene }) => createMapScene(el, places, importance))
+      .then(({ createMapScene }) => createMapScene(el, places, importance, left.signal))
       .then((created) => {
         if (disposed) return created.dispose();
         scene = created;
@@ -200,14 +208,34 @@ export default function BibleMap() {
       })
       // createMapScene throws MapUnsupported (scene.ts) when there is no
       // adapter or the GPU never answers; anything else is the download.
-      .catch((e: unknown) => setFailed(e instanceof Error && e.name === "MapUnsupported" ? ((e as Error & { reason?: string }).reason === "timeout" ? "gpu" : "webgpu") : "load"));
-    return () => {
+      .catch((e: unknown) => !disposed && setFailed(e instanceof Error && e.name === "MapUnsupported" ? ((e as Error & { reason?: string }).reason === "timeout" ? "gpu" : "webgpu") : "load"));
+    const leave = () => {
+      if (disposed) return;
       disposed = true;
+      left.abort();
       el.removeEventListener("pointerdown", unlock);
       scene?.dispose();
+      // Not held by this effect either: React keeps the last page's own a while (300 MB of heap at home).
+      scene = null;
       sceneRef.current = null;
+      // The hooks of ?depurar would hold the whole scene just left.
+      delete (window as unknown as { mapa?: object }).mapa;
     };
-  }, []);
+    const back = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setReady(false);
+      setPictured(false);
+      setFailed(null);
+      setOpening((n) => n + 1);
+    };
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", back);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", back);
+      leave();
+    };
+  }, [opening]);
 
   // ?persona=<id> (from the genealogy): follow that person.
   useEffect(() => {

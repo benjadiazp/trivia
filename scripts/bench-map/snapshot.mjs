@@ -7,6 +7,7 @@
 //
 // Node ids are stable within a session, so "new" means in B and not in A.
 import { closeSync, openSync, readSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const CHUNK = 1 << 26;
 
@@ -417,4 +418,4 @@ async function main() {
   samples.forEach(([k, n], i) => console.log(`\n  ${k} (${dB.sizeOf(n)} bytes):\n      ${paths[i]}`));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

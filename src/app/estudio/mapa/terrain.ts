@@ -113,6 +113,13 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
   });
 };
 
+/** The map is left: its files' worker goes (the next map starts another); what was asked of it has nobody waiting. */
+export const disposeFileWorker = () => {
+  fileWorker?.terminate();
+  fileWorker = undefined;
+  asked.clear();
+};
+
 /** A height file fetched and unpacked (in the worker where there is one). */
 export async function fetchHeights(url: string, width: number) {
   const off = inWorker({ kind: "heights", url, width });

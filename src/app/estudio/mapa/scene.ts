@@ -43,7 +43,7 @@ import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { isLiving } from "./countryside"; // [people hook]
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
-import { SKY, loadColors, fetchHeights as fetchHeightsOff, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, disposeFileWorker, loadColors, fetchHeights as fetchHeightsOff, type FineRegion, type TerrainMeta } from "./terrain";
 import { createCinema } from "./cinema";
 import { releaseLoader } from "./gltf";
 import { masonryStatus, onMasonryMaps } from "./masonry";
@@ -152,13 +152,17 @@ export class MapUnsupported extends Error {
   }
 }
 
+/** The map was left while it loaded: nobody waits for it any more (BibleMap.tsx). */
+class MapLeft extends Error {}
+
 /** Lets the page breathe between two parts of the map's making. */
 const pause = (_: unknown = 0) => (void _, new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
 export async function createMapScene(
   container: HTMLDivElement,
   places: Place[],
-  importance: Map<string, number>
+  importance: Map<string, number>,
+  left?: AbortSignal
 ): Promise<MapScene> {
   // The renderer: WebGPU, with compute passes choosing the models to draw
   // and TSL materials (webgpu/). The only one since 2026-12-11 (owner): where
@@ -179,6 +183,18 @@ export async function createMapScene(
   })().catch(() => null);
   // The ground's painting worker loads while the files download.
   void startTerrainPaint();
+  // Left before there is a scene to dispose: what it started goes at once,
+  // not when the rest has been made for nothing (seconds, beside the next
+  // map's own making), and whatever still runs stops at the next `here()`.
+  const leaveEarly = () => {
+    disposeTerrainPaint();
+    disposeFileWorker();
+    void gpuReady.then((g) => g && g.module.endRenderer(g.renderer));
+  };
+  left?.addEventListener("abort", leaveEarly, { once: true });
+  const here = () => {
+    if (left?.aborted) throw new MapLeft("the map was left while it loaded");
+  };
   // Pictures drawn in code that need nothing of the map, one a task while it
   // downloads: in the scene's own making they were a third of one long task
   // (2026-12-23). If one fails here it is made there, as before.
@@ -209,9 +225,11 @@ export async function createMapScene(
   // with frames uncapped, the third WebGPU page in a row stayed on «Cargando»
   // with no canvas; the adapter or device request is the likely wait, not
   // confirmed.)
+  here();
   const gpuChoice = await Promise.race([gpuReady, new Promise<"late">((resolve) => setTimeout(() => resolve("late"), 20000))]);
+  here();
   if (gpuChoice === "late") {
-    void gpuReady.then((late) => late?.renderer.dispose());
+    void gpuReady.then((late) => late && late.module.endRenderer(late.renderer));
     throw new MapUnsupported("timeout");
   }
   if (!gpuChoice) throw new MapUnsupported("webgpu");
@@ -248,6 +266,9 @@ export async function createMapScene(
   await pause();
   const waterDepths = { wide: depthWide, detail: depthTexture(waterContext.detail, waterContext.depthAt, 1) };
   await pause();
+  // The last pause: from here on there is a scene, and its own dispose.
+  here();
+  left?.removeEventListener("abort", leaveEarly);
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
     return new THREE.Vector2(x, z);
@@ -421,7 +442,7 @@ export async function createMapScene(
   // camera moves (movedAt, set in render).
   let movedAt = 0;
   const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming || !!post?.compiling });
-  disposables.push(work, { dispose: disposeTerrainPaint });
+  disposables.push(work, { dispose: disposeTerrainPaint }, { dispose: disposeFileWorker });
   // Pipelines made before they are drawn (sceneWarm.ts).
   const warmer = createSceneWarm({
     post,
@@ -2661,12 +2682,16 @@ export async function createMapScene(
       names.removeElements();
       sky.dispose();
       releaseLoader(renderer);
-      renderer.dispose();
+      gpu.endRenderer(renderer);
       renderer.domElement.remove();
       labels.dispose();
       labelList.remove();
       names.removeListeners();
       storyNote.remove();
+      // Whoever still holds the map just left holds an empty one: React keeps
+      // the last page's closures a while, and a page put away for the Back
+      // button all of them, and any one kept the whole scene (1.5 GB).
+      for (const key of Object.keys(api)) delete (api as Partial<MapScene>)[key as keyof MapScene];
     },
   };
   return api;
