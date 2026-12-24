@@ -24,6 +24,8 @@ export type SceneWarmDeps = {
 };
 
 // The turns of the warms that wait (createSceneWarm), the lowest number first.
+/** What waits for no new shader: its pipeline is made, or being made for another (webgpu/models.ts sameAs). It takes a millisecond or two, and none of the driver. */
+export const WARM_KNOWN = -2;
 /** The people a story's step names: at Jerusalén they waited ~8 s behind the town's fifty kinds of models. */
 export const WARM_STORY = -1;
 /** A town's houses. */
@@ -44,18 +46,22 @@ export function createSceneWarm(deps: SceneWarmDeps) {
   // What the view needs now goes before what is made ready for later
   // (warmLater): the houses of a town flown to on a fresh page waited for the
   // weather, the water's mirror and the stories' hidden layers.
-  // By turn: WARM_STORY, WARM_FIRST a town's houses, WARM_CAST, WARM_NOW,
+  // By turn: WARM_KNOWN, WARM_STORY, WARM_FIRST a town's houses, WARM_CAST, WARM_NOW,
   // WARM_FADE what copies fade through (they switch at once without it),
   // WARM_LATER. A turn given as a function is asked each time one is picked:
   // a model already waiting goes ahead when a story's step needs it.
   type Turn = number | (() => number);
-  const waiting: { turn: Turn; together: boolean; start: () => void }[] = [];
+  const waiting: { turn: Turn; together: boolean; start: (counted: boolean) => void }[] = [];
   let alone = false;
   // A warm whose shaders are being written (`building`) has the renderer to
   // itself: three keeps one state for the compile under way. Those `beside`
   // wait for the GPU driver only.
   let building = false;
   let beside = 0;
+  // Those of WARM_KNOWN one after another, a few milliseconds at a go: a town
+  // brings dozens, and together they were one long frame.
+  let goSince = 0;
+  const KNOWN_MS = 4;
   const next = () => {
     if (alone || building) return;
     let first = -1;
@@ -67,13 +73,24 @@ export function createSceneWarm(deps: SceneWarmDeps) {
     if (first < 0) return;
     // (Nobody goes round the first in line: it starts as soon as those before it let it.)
     const { together } = waiting[first];
-    if (together && best < WARM_NOW ? beside >= TOGETHER : beside > 0) return;
+    const known = together && best === WARM_KNOWN;
+    if (known) {
+      // Beside however many: only those that would have the driver at work are counted.
+      const now = performance.now();
+      if (!goSince) {
+        goSince = now;
+        setTimeout(() => {
+          goSince = 0;
+          next();
+        }, 0);
+      } else if (now - goSince > KNOWN_MS) return;
+    } else if (together && best < WARM_NOW ? beside >= TOGETHER : beside > 0) return;
     const entry = waiting.splice(first, 1)[0];
     if (together) {
       building = true;
-      beside++;
+      if (!known) beside++;
     } else alone = true;
-    entry.start();
+    entry.start(!known);
   };
   /**
    * Runs `run` in its turn among the warms, one at a time. `together`: while
@@ -85,7 +102,7 @@ export function createSceneWarm(deps: SceneWarmDeps) {
    */
   const enqueue = (run: (built: () => void) => unknown, turn: Turn = WARM_NOW, together = false) =>
     new Promise<unknown>((resolve, reject) => {
-      const start = () => {
+      const start = (counted: boolean) => {
         let wrote = false;
         const built = () => {
           if (wrote || !together) return;
@@ -97,8 +114,8 @@ export function createSceneWarm(deps: SceneWarmDeps) {
           .then(() => run(built))
           .then(resolve, reject)
           .finally(() => {
-            if (together) beside--;
-            else alone = false;
+            if (!together) alone = false;
+            else if (counted) beside--;
             built();
             next();
           });

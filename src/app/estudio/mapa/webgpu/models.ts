@@ -65,7 +65,7 @@ import {
 import { modelLoader, pictureLoader } from "../gltf";
 import CARDS from "@/data/cards.json";
 import { BUDGET } from "../memory";
-import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_LATER, WARM_NOW, WARM_STORY } from "../sceneWarm";
+import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_KNOWN, WARM_LATER, WARM_NOW, WARM_STORY } from "../sceneWarm";
 
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
@@ -1589,7 +1589,21 @@ export function createGpuModels(
     for (const model of named) get(model, MODELS[model]?.anim ? 0 : L - 1);
     for (const [model, turn] of asked) if (turn === WARM_CAST) get(model, L - 1);
   };
-  const warmDraws = (meshes: THREE.Mesh[], turn?: number | (() => number)): Promise<unknown> => {
+  /**
+   * What the pipelines of these draws are told apart by: materials of the same
+   * nodes (bodyMaterial), and the same kinds of numbers for each vertex.
+   */
+  const sameAs = (meshes: THREE.Mesh[]) =>
+    meshes.map(
+      ({ geometry, material }) =>
+        `${(material as THREE.NodeMaterial).positionNode?.id}|${Object.entries(geometry.attributes)
+          .map(([name, a]) => `${name}:${a.array.constructor.name}${a.itemSize}${a.normalized}`)
+          .sort()}`
+    );
+  /** Those whose warm has begun: another like them need not wait its turn. */
+  const begun = new Set<string>();
+  const warmDraws = (meshes: THREE.Mesh[], turn: () => number, capMs = 10000): Promise<unknown> => {
+    const same = sameAs(meshes);
     const holder = new THREE.Group();
     holder.matrixWorldAutoUpdate = false;
     holder.children = meshes.map((mesh) => {
@@ -1602,6 +1616,7 @@ export function createGpuModels(
       c.matrixWorldAutoUpdate = false;
       return c;
     });
+    holder.userData.begun = () => same.forEach((k) => begun.add(k));
     const ready = () => {
       for (const mesh of meshes) {
         const d = draws[mesh.userData.draw as number];
@@ -1611,8 +1626,8 @@ export function createGpuModels(
     // A warm that never settles must not keep them hidden for good: past
     // 10 s they are drawn anyway (built in the frame, as before). The fades,
     // last in line and missed by nobody, may wait for all the others.
-    const late = new Promise((resolve) => lates.push(window.setTimeout(resolve, turn === WARM_FADE ? 40000 : 10000)));
-    return Promise.race([Promise.all([warm!(holder, undefined, turn)]), late]).catch(() => {}).finally(ready);
+    const late = new Promise((resolve) => lates.push(window.setTimeout(resolve, capMs)));
+    return Promise.race([Promise.all([warm!(holder, undefined, () => (same.every((k) => begun.has(k)) ? WARM_KNOWN : turn()))]), late]).catch(() => {}).finally(ready);
   };
   /**
    * The draws that cast a part's shadow: one per cascade this level casts
@@ -1726,7 +1741,7 @@ export function createGpuModels(
     };
     if (!FADES) {
       // No fade draws: the cull never finds this level's fade bit.
-    } else if (warm && fades.length) void warmDraws(fades, WARM_FADE).finally(fadeReady);
+    } else if (warm && fades.length) void warmDraws(fades, () => WARM_FADE, 40000).finally(fadeReady);
     else fadeReady();
     if (level === L - 1 && cardWanted.has(model)) cardFor(model, lvl.parts);
     requestRender();
