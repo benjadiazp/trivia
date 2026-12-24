@@ -69,6 +69,8 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Towns and buildings
 
+- A tower or gate is built on the mean of the ground under it but moved by the ground at its middle, so it can shift by up to about 1.5 m when its wall is stood again. `towns.offGround()` then counts a few wall parts at Jerusalén 1000 a.E.C. (nine in the towns agent's openings, none in the main session's): the same ones each time, not a lost reground. Found 2026-12-24 (towns-and-buildings, "ninth round"). S. `cityWalls.ts` `regroundWall`.
+- One "Draw with an index count of 0" warning in a tab that had been through three towns and several years; not traced, and not checked on the build before. 2026-12-24. S. Only if seen again.
 - Tall bases on the steepest ground are lower but not gone: Rabá has 570 over 2.7 m true, and on Jerusalén's south slope big houses still end in a sharp wedge downhill. Rabá, Bet-san, Samaria and Cesarea de Filipo have no yards or terraces between houses (Greek houses have their court inside). Next: a lower terrace or an earth bank at the downhill corner. 2026-12-23. M. `townBuild.ts` `footing`, `townYards.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
 - No model is a Greek soldier: Greek towns before Rome have an unarmed watchman (`greek-man`) at the gates. A model needs Meshy credits. 2026-12-23. S. `townPlan.ts` `guardOf`.
@@ -84,6 +86,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### People and crowds
 
+- Far travellers are placed again only once they have moved half a pixel (wave 9, to make less garbage): nobody has looked at them in a narrow-angle filmed shot, where the step could show. 2026-12-24. S. `travel.ts`.
 - Grabbing (arm IK; rows in `ikOut`, not new buffers). Looking is done for the staged moments (`gaze.ts`, 2026-12-23); left of it: town people glancing at a story's traveller who passes (their places are on the GPU, so it belongs in `ikSolve`). people-and-crowds. L and M. `webgpu/models.ts`, `gaze.ts`.
 - Far cards carrying each person's own bag, bundle or staff (their clothes' colours are done; an alias's card shows its first look only). people-and-crowds. M. `impostors.ts`, `webgpu/kit.ts`, `scripts/bake-cards.mjs`.
 - Staffs: the generic man, the shepherd and the elder plant theirs as they walk (`staff.ts`, 2026-12-23). Left: the kit's own staff (`?llevar=7`, farmer and fisherman, given to nobody) and the characters and aliases with a staff on a Mixamo rig (Eliseo, Noemí), which still swing it with the arm. people-and-crowds. S-M. `mixamo.ts`, `webgpu/kit.ts`.
