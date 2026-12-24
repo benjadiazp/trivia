@@ -77,7 +77,7 @@ import { CAST_LAYER, type CastBoxes } from "./shadows";
 import { facade } from "./blocks";
 import { bundleTint, cardCode, cardColours, cardDress, dressAlbedo, dressCode, dressable, kitOf, lookOfCode, zoneOf } from "./dress";
 import { kitPart, kitShown } from "./kit";
-import { wornPart } from "./garments";
+import { sewSteps } from "./garments";
 import { baseOf } from "../aliases";
 import { u } from "./common";
 import { PROCEDURAL } from "../buildings";
@@ -2086,15 +2086,23 @@ export function createGpuModels(
         if (disposed) return;
         if (texture && anim) addLegs(indexOf(model), anim, texture);
         const parts = [...body];
-        // What a generic person may carry, on the near levels (webgpu/kit.ts), or an alias wears on all of them.
-        if (texture && dressable(model)) {
-          const height = MODELS[model].meters[1];
-          const kit = baseOf(model) !== model ? wornPart(model, height, body, level) : level < L - 1 ? kitPart(height, body, false, OFF_MIDDLE[model]) : null;
+        const put = (kit: Part | null) => {
+          if (disposed) return;
           if (kit) parts.push(kit);
-        }
-        const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
-        list[level] = lvl;
-        addDraws(model, level, lvl);
+          const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
+          list[level] = lvl;
+          addDraws(model, level, lvl);
+        };
+        // What a generic person may carry, on the near levels (webgpu/kit.ts), or an alias wears on all of them.
+        if (!texture || !dressable(model)) return put(null);
+        const height = MODELS[model].meters[1];
+        if (baseOf(model) === model) return put(level < L - 1 ? kitPart(height, body, false, OFF_MIDDLE[model]) : null);
+        // Before the towns' own work: somebody is waiting to be seen.
+        const sew = function* () {
+          put(yield* sewSteps(model, height, body, level));
+        };
+        if (work) work.add(`sew ${model}`, sew(), { priority: -2, drawless: true });
+        else runAll(sew());
       },
       () => (list[level] = "failed")
     );
