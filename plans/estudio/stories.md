@@ -670,6 +670,8 @@ which makes one at a time.
 - **The temple**: who stands in a court waits until that town's great
   buildings are the ones drawn (`towns.ts` `courtsDrawn`): their heights are
   known before, while the last place's are still shown or the shader is made.
+  Nor do they stand on a court built before the ground's finer tiles came: it
+  is drawn 36 m under them, inside the hill, until its town is built again.
 - **The white ground** was two faults: the coarser map left its hole for fine
   tiles whose shader was still being made (~1 s), and camera and people were
   set on the fine heights while the coarse map was drawn, so it was seen from
@@ -687,19 +689,22 @@ Seconds from the cut to the person's first frame, first story in a fresh tab:
 
 | Step | Before, desktop | After, desktop | Before, phone size | After, phone size |
 |---|---|---|---|---|
-| Lázaro: Jesús | 9.6, 9.1 | 3.5, 3.2 | 8.5, 8.1 | 3.5, 3.4 |
-| Temple: the boy Jesús | not timed | 5.1, 5.4 | 11.1, 14.1 | 5.7, 5.1 |
-| Temple: María / José, who walk in | not seen, 14.6 / 11.3, 14.6 | 9.8, 9.8 / 10.2, 10.2 | 11.9, 14.3 / not seen | 10.8, 10.8 / not seen |
-| Zaqueo: Jesús / Zaqueo | 11.9, 12.4 / 11.3, 11.8 | 3.2, 3.7 / 3.6, 3.9 | 8.8, 9.5 / 8.6, 8.1 | 3.3, 2.8 / 3.7, 3.2 |
-| Bautismo: Jesús / Juan | 6.0, 6.6 / 6.3, 7.0 | 3.5, 3.7 / 3.5, 3.7 | 5.5, 5.5 / 5.7, 5.8 | 3.2, 2.8 / 3.2, 2.8 |
+| Lázaro: Jesús | 9.6, 9.1 | 3.2, 2.9 | 8.5, 8.1 | 3.5, 3.4 |
+| Temple: the boy Jesús | not timed | 6.3, 6.2 | 11.1, 14.1 | 6.7, 4.5 |
+| Temple: María / José, who walk in | not seen, 14.6 / 11.3, 14.6 | 9.7, 9.7 / 10.1, 10.1 | 11.9, 14.3 / not seen | 10.9, 10.7 / not seen |
+| Zaqueo: Jesús / Zaqueo | 11.9, 12.4 / 11.3, 11.8 | 2.7, 2.8 / 3.1, 3.1 | 8.8, 9.5 / 8.6, 8.1 | 3.3, 2.8 / 3.7, 3.2 |
+| Bautismo: Jesús / Juan | 6.0, 6.6 / 6.3, 7.0 | 3.0, 3.0 / 3.0, 3.0 | 5.5, 5.5 / 5.7, 5.8 | 3.2, 2.8 / 3.2, 2.8 |
 
+Desktop after: with the towns' wave 9 merged. The boy came at 5.1 and 5.4 s
+before that merge: his town now shows sooner but on coarse ground, and is built
+again on the fine one. The phone's other times are from before it.
 Phone size: 402×874 at 3×, `?memoria=baja`, CPU not slowed; in the
 first run other programs had the card at 98 %. A name stood over nobody 0.7 to
 7.0 s before on the phone, 0.0 to 0.1 s after; 0.0 s on desktop. No white
 ground in the pictures of the 8 desktop runs. Played on from the step before
 (desktop) it is better too: names over nobody for 6.6-7.1 s before in the
 temple (3 of 3) and 5.9 s at the baptism (1 of 1), 0.0 s after; the temple's
-people come with the court, at 4.0-4.6 s, and none stands on the bare hill.
+people come with the court, at 4.8-5.5 s, and none stands on the bare hill (4 of 4).
 
 Cost (PC, uncapped, against the build before): a story step playing 0, +0.1,
 -0.6 ms a frame and +16 MB of GPU memory; Jerusalén's street +0.4, -0.1 ms. It

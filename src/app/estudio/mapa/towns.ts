@@ -348,17 +348,21 @@ export function createTowns(ctx: TownContext) {
   let blocksOf = new Set<Built>();
   /** What `courtsDrawn` last looked at. */
   const courts = { mesh: null as THREE.Mesh | null, drawn: false, since: 0 };
+  /** The height each great building has in the mesh on screen (its block's own moves before the mesh does: regroundOne). */
+  let greatAt = new Map<Instance, number>();
   let blocksTask: WorkHandle | null = null;
   const focusTo = (b: Built) => (focus ? Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) : 0);
   function* blocksSteps(next: Built[], pause: () => void): Generator<unknown, () => void, undefined> {
     const of = next.filter((b) => focusTo(b) < BLOCKS_REACH);
     const all = of.flatMap((b) => b.blocks);
     const origin = { x: Math.round(focus?.x ?? 0), z: Math.round(focus?.z ?? 0) };
-    const great = yield* monumentSteps(all.filter((k) => k.monument), origin, pause);
+    const heights = new Map(all.flatMap((k) => (k.monument ? [[k, k.y] as const] : [])));
+    const great = yield* monumentSteps([...heights.keys()], origin, pause);
     const show = yield* blockLayer.prepareSteps(all.filter((k) => !k.monument), origin);
     const showGreat = bringMonuments(great, origin);
     return () => {
       blocksOf = new Set(of);
+      greatAt = heights;
       show();
       showGreat();
     };
@@ -1210,11 +1214,17 @@ export function createTowns(ctx: TownContext) {
       if (mesh !== courts.mesh) {
         // The first one, or the first after none: its pipeline may be still to make.
         if (!mesh.userData.warmed || !courts.mesh) {
-          Object.assign(courts, { drawn: false, since: performance.now() });
+          courts.drawn = false;
           (mesh.material as THREE.Material).userData.drawnFirst = () => (courts.drawn = true); // asyncPipelines.ts
         }
         courts.mesh = mesh;
+        courts.since = performance.now();
       }
+      // Built before the ground's finer tiles came, a court is drawn tens of
+      // metres under where `surfaceAt` has it by now (the Temple's, 36 m: the
+      // boy Jesus sat on a bare hill), until its town is built again: 10 s at most.
+      const old = (b: Built) => b.blocks.some((k, i) => k.monument && Math.hypot(x - k.x, z - k.z) < (k.w + k.d) / 2 && Math.abs(ctx.groundAt(k.x, k.z) + b.blockOff[i] - (greatAt.get(k) ?? Infinity) * group.scale.y) > METER);
+      if (performance.now() - courts.since < 10_000 && built.some((b) => Math.hypot(x - b.center[0], z - b.center[1]) < 3000 * METER && old(b))) return false;
       // (After 4 s it is taken for drawn, whatever asyncPipelines.ts says.)
       return courts.drawn || performance.now() - courts.since > 4000;
     },
