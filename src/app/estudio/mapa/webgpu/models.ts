@@ -1519,7 +1519,7 @@ export function createGpuModels(
     // A warm that never settles must not keep them hidden for good: past
     // 10 s they are drawn anyway (built in the frame, as before). The fades,
     // last in line and missed by nobody, may wait for all the others.
-    const late = new Promise((resolve) => setTimeout(resolve, turn === WARM_FADE ? 40000 : 10000));
+    const late = new Promise((resolve) => lates.push(window.setTimeout(resolve, turn === WARM_FADE ? 40000 : 10000)));
     return Promise.race([Promise.all([warm!(holder, undefined, turn)]), late]).catch(() => {}).finally(ready);
   };
   /**
@@ -2165,6 +2165,8 @@ export function createGpuModels(
     return upper && image?.data ? { data: image.data, bones: image.width / 3, upper } : null;
   });
   let stagingIdle = 0;
+  /** The caps of the warms (`late`), cleared on leaving: a page put away for the Back button keeps its timers, and they the scene. */
+  const lates: number[] = [];
   let placing: WorkHandle | null = null;
   const staging = new Map<THREE.StorageBufferAttribute, Float32Array | Uint32Array>();
   const stagingOf = (a: THREE.StorageBufferAttribute, cap: number) => {
@@ -3228,6 +3230,8 @@ export function createGpuModels(
     dispose() {
       disposed = true;
       clearTimeout(stagingIdle);
+      clearTimeout(trailing);
+      for (const id of lates) clearTimeout(id);
       for (const d of draws) {
         d.mesh.geometry.dispose();
       }

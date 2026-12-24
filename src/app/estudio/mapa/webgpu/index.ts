@@ -148,6 +148,9 @@ export function endRenderer(renderer: THREE.WebGPURenderer) {
   const device = (renderer.backend as unknown as { device?: GPUDevice | null }).device;
   void renderer.dispose();
   device?.destroy();
+  // post.ts puts its own in the device's place: it leads to the scene, and the
+  // device is still held by three's wait for its loss in a page put away.
+  if (device) delete (device as Partial<GPUDevice>).createRenderPipelineAsync;
   letGo(renderer);
 }
 

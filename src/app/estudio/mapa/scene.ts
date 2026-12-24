@@ -226,7 +226,9 @@ export async function createMapScene(
   // with no canvas; the adapter or device request is the likely wait, not
   // confirmed.)
   here();
-  const gpuChoice = await Promise.race([gpuReady, new Promise<"late">((resolve) => setTimeout(() => resolve("late"), 20000))]);
+  let lateTimer = 0;
+  const gpuChoice = await Promise.race([gpuReady, new Promise<"late">((resolve) => (lateTimer = window.setTimeout(() => resolve("late"), 20000)))]);
+  clearTimeout(lateTimer);
   here();
   if (gpuChoice === "late") {
     void gpuReady.then((late) => late && late.module.endRenderer(late.renderer));
@@ -2674,6 +2676,7 @@ export async function createMapScene(
       ground.dispose();
       cancelAnimationFrame(frame);
     clearTimeout(settle);
+    clearTimeout(townTimer);
       observer.disconnect();
       controls.dispose();
       clearRoutes();
