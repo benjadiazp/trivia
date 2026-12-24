@@ -50,6 +50,8 @@ export function createGroundLookup(terrain: Terrain) {
   // The ground as drawn: a loaded fine tile's own heights where there is one.
   const fineGrounds = new GroundMap();
   const ultraGrounds = new GroundMap();
+  // (`fineAhead`, `ultraAhead`: tiles made that wait to take the coarser map's
+  // place: the ground as it is about to be, for the towns' worker.)
   // The tile that answered last is asked first: a town asks thousands of
   // times in a row about the same few tiles.
   let lastUltra: FineGround | null = null;
@@ -107,7 +109,7 @@ export function createGroundLookup(terrain: Terrain) {
     if (lastUltra === g) lastUltra = null;
     if (lastFine === g) lastFine = null;
   };
-  return { fineGrounds, ultraGrounds, groundOf, groundWith, forget };
+  return { fineGrounds, ultraGrounds, fineAhead: new Map<string, FineGround>(), ultraAhead: new Map<string, FineGround>(), groundOf, groundWith, forget };
 }
 export type GroundLookup = ReturnType<typeof createGroundLookup>;
 
@@ -434,6 +436,12 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       requestRender();
     }, 120);
   };
+  // Where the camera is going (setBound), before it gets there: the tiles under
+  // it are asked for at once. On a fresh page a story's cut came some 1.5 s
+  // after it was known, its frames held while shaders were made.
+  let bound: { x: number; z: number } | null = null;
+  const BOUND_REACH = 0.4;
+  const atBound = (box: THREE.Box3) => !!bound && bound.x + BOUND_REACH > box.min.x && bound.x - BOUND_REACH < box.max.x && bound.z + BOUND_REACH > box.min.z && bound.z - BOUND_REACH < box.max.z;
   let loading = 0;
   const PARALLEL = 3;
   const RETRIES = 6;
@@ -540,7 +548,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     };
   }
   /** `over`: the coarser streamed level, whose tiles come first: the ultra's alone would stand under the detailed map, which has no hole for it. */
-  const createStream = (level: Level, opts: { load: number; unload: number; max: number; grounds: Map<string, FineGround>; under?: Level | null; over?: Level }) => {
+  const createStream = (level: Level, opts: { load: number; unload: number; max: number; grounds: Map<string, FineGround>; under?: Level | null; over?: Level; ahead: Map<string, FineGround>; underneath?: (box: THREE.Box3) => void }) => {
     const region = level.region;
     const tiles = new Map<string, FineState>();
     for (const key of Object.keys(region.tiles)) {
@@ -620,6 +628,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
           t.take();
         }
     });
+    const isAway = (state: FineState) => camera.position.distanceTo(state.center) > opts.unload && !atBound(state.box);
     const loadTile = async (key: string, state: FineState) => {
       state.status = "loading";
       loading++;
@@ -628,7 +637,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         // Painting takes a few milliseconds: one tile per turn, so the map keeps moving.
         await new Promise((resolve) => setTimeout(resolve, 0));
         // Kept unless the camera has gone far away meanwhile (a fly-over).
-        if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+        if (deps.isDisposed() || isAway(state)) {
           state.status = "idle";
           return;
         }
@@ -636,7 +645,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         // (tileCache.ts), or painted now and kept for next time.
         const cacheKey = tileKey(region.tiles[key], !!fineColors);
         const cached = await readTile(cacheKey);
-        if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+        if (deps.isDisposed() || isAway(state)) {
           state.status = "idle";
           return;
         }
@@ -646,7 +655,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         if (cached) {
           pictures = cached;
           ({ chunk, ground: own } = await fineTileMeshOff(terrain, level.name as "fine" | "ultra", region, key, heights));
-          if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+          if (deps.isDisposed() || isAway(state)) {
             state.status = "idle";
             return;
           }
@@ -654,7 +663,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
           // Painted in terrainPaint.ts's worker where it runs (several tiles
           // arriving together painted in one ~0.5 s frame on the main thread).
           const painted = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors);
-          if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+          if (deps.isDisposed() || isAway(state)) {
             state.status = "idle";
             return;
           }
@@ -706,10 +715,12 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         updateTileLod(lod);
         state.lod = lod;
         padTiles.set(`${level.name}/${key}`, padded);
+        opts.ahead.set(key, ground);
         taking.set(key, {
           since: performance.now(),
           take: () => {
             terrainGroup.add(lod);
+            opts.ahead.delete(key);
             opts.grounds.set(key, ground);
             setMask(key, true);
             groundChanged(state.box);
@@ -717,6 +728,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         });
         state.release = () => {
           taking.delete(key);
+          opts.ahead.delete(key);
           terrainGroup.remove(lod);
           occluded.delete(lod);
           tileLods.delete(lod);
@@ -755,6 +767,11 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       state.status = "idle";
       setMask(key, false);
     };
+    const ask = (key: string, state: FineState) => {
+      if (state.status === "idle" && !(state.retryAt && performance.now() < state.retryAt)) loadTile(key, state);
+    };
+    // Tiles share their outermost samples: neighbours are not over each other.
+    const EDGE = 0.01;
     return {
       stream(frustum: THREE.Frustum) {
         const near: [string, FineState, number][] = [];
@@ -763,8 +780,9 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         let held = 0;
         tiles.forEach((state, key) => {
           const d = camera.position.distanceTo(state.center);
-          state.wanted = d < opts.load && frustum.intersectsBox(state.box);
-          if (state.wanted) near.push([key, state, d]);
+          const there = atBound(state.box);
+          state.wanted = there || (d < opts.load && frustum.intersectsBox(state.box));
+          if (state.wanted) near.push([key, state, there ? 0 : d]);
           else if (state.status === "ready" && d > opts.unload) unloadTile(key, state);
           if (state.status === "ready") held++;
         });
@@ -788,8 +806,24 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         }
         for (const [key, state] of near.slice(0, opts.max)) {
           if (loading >= PARALLEL) break;
-          if (state.status === "idle" && !(state.retryAt && performance.now() < state.retryAt)) loadTile(key, state);
+          // The coarser tile under it first: this one waits for it to take its
+          // place (isOver). Asked for last, it kept Jerusalén's fine ground
+          // ready but unseen for 0.8 s.
+          if (state.status === "idle") opts.underneath?.(state.box);
+          if (loading >= PARALLEL) break;
+          ask(key, state);
         }
+      },
+      /** Asks for the tiles over a box, whatever the view (stream lets go of them later). */
+      askOver(box: THREE.Box3) {
+        tiles.forEach((state, key) => {
+          if (loading < PARALLEL && state.status === "idle" && state.box.max.x > box.min.x + EDGE && state.box.min.x < box.max.x - EDGE && state.box.max.z > box.min.z + EDGE && state.box.min.z < box.max.z - EDGE) ask(key, state);
+        });
+      },
+      /** Whether tiles over this box are on their way: asked for, not yet made. */
+      coming: (box: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
+        for (const st of tiles.values()) if (st.wanted && !st.failed && (st.status === "idle" || st.status === "loading") && st.box.max.x > box.minX && st.box.min.x < box.maxX && st.box.max.z > box.minZ && st.box.min.z < box.maxZ) return true;
+        return false;
       },
       /** The network is back: what failed for lack of it is asked for again. */
       retry() {
@@ -813,8 +847,8 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   // let go of the ones behind the camera and loaded them again as it turned.
   // 40 keeps the whole ring around the camera once seen.
   // (memory.ts: fewer and nearer on phones and tablets.)
-  const fineStream = createStream(fineLevel, { load: BUDGET.fineLoad, unload: BUDGET.fineUnload, max: BUDGET.fineTiles, grounds: deps.grounds.fineGrounds, under: ultraLevel });
-  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: BUDGET.ultraLoad, unload: BUDGET.ultraUnload, max: BUDGET.ultraTiles, grounds: deps.grounds.ultraGrounds, over: fineLevel }) : null;
+  const fineStream = createStream(fineLevel, { load: BUDGET.fineLoad, unload: BUDGET.fineUnload, max: BUDGET.fineTiles, grounds: deps.grounds.fineGrounds, ahead: deps.grounds.fineAhead, under: ultraLevel });
+  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: BUDGET.ultraLoad, unload: BUDGET.ultraUnload, max: BUDGET.ultraTiles, grounds: deps.grounds.ultraGrounds, ahead: deps.grounds.ultraAhead, over: fineLevel, underneath: (box) => fineStream.askOver(box) }) : null;
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   let streamTimer = 0;
@@ -948,6 +982,14 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     fineStream,
     ultraStream,
     requestStream,
+    /** The place the camera is on its way to (null: there, or nowhere): its tiles are asked for now and not let go. */
+    setBound(at: { x: number; z: number } | null) {
+      if (at?.x === bound?.x && at?.z === bound?.z) return;
+      bound = at;
+      if (at) stream();
+    },
+    /** Whether finer ground is on its way over a box: wanted by the view, not yet made. */
+    coming: (box: { minX: number; maxX: number; minZ: number; maxZ: number }) => fineStream.coming(box) || !!ultraStream?.coming(box),
     /** The far plane of the view in clear weather: the tiles are streamed for it. */
     setClearFar: (far: number) => {
       clearFar = far;

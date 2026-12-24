@@ -407,15 +407,19 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     update(target: THREE.Vector3, distance: number, shown: () => string | null) {
       // Babilonia stood on the river from the start (Génesis 10:10); the
       // drawn channel goes with the researched city.
-      let near = distance < 2 && Math.hypot(target.x - center[0], target.z - center[1]) < 4;
-      if (near) {
-        const era = shown();
-        near = era ? era === ERA.id : inEra();
-      }
-      group.visible = near;
-      if (!near) return;
+      const near = distance < 2 && Math.hypot(target.x - center[0], target.z - center[1]) < 4;
+      const era = near ? shown() : null;
+      const on = near && (era ? era === ERA.id : inEra());
+      // Its city is on the way: there already, drawing nothing, so that its
+      // buffers and pipelines are made by the time the city is shown (it came
+      // ~0.4 s after the houses).
+      const ahead = near && !on && inEra();
+      group.visible = on || ahead;
+      if (!group.visible) return;
       if (!meshes) build();
       const m = meshes!;
+      for (const mesh of Object.values(m)) mesh.count = on ? 1 : 0;
+      if (!on) return;
       m.water.position.y = riverState.level * METER;
       m.upstream.position.y = FULL * METER;
       m.moatWater.position.y = riverState.moat * METER;

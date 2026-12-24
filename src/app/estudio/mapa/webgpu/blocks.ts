@@ -162,13 +162,18 @@ export function blockNodeMaterial(stone = false) {
   const shade = tex.r.mul(1.25).mul(select(flat, float(1), mix(0.7, 1, smoothstep(0, METER * 1.8, p.y))));
   // A house's lower storey, dug into the hill (townYards.ts, cities.ts
   // KIND.cellar): small windows under its ceiling, a few metres apart.
+  // Under the steepest houses it is two or three storeys, each with its row
+  // (fewer on the lower ones): blank, it read as a pillar.
   const cellar = abs(k.sub(10)).lessThan(0.5).and(flat.not());
   const across = select(an.x.greaterThan(an.z), p.z, p.x);
   const bay = METER * 2.7;
-  const off = vec2(abs(fract(across.div(bay)).sub(0.5)).mul(bay), abs(s.y.sub(METER * 1.05).sub(p.y)));
+  const under: N = s.y.sub(METER * 1.05).sub(p.y).div(METER * 2.9);
+  const storey: N = max(floor(under.add(0.5)), 0);
+  const has = storey.lessThan(0.5).or(p.y.greaterThan(METER * 1.7).and(fract(floor(across.div(bay)).add(storey).mul(0.5)).lessThan(0.25)));
+  const off = vec2(abs(fract(across.div(bay)).sub(0.5)).mul(bay), abs(under.sub(storey)).mul(METER * 2.9));
   const px = max(length(fwidth(p)), 1e-6);
   const edge = max(off.x.sub(METER * 0.3), off.y.sub(METER * 0.36));
-  const pane = select(cellar, float(1).sub(smoothstep(px.negate().mul(0.5), px.mul(0.5), edge)).mul(smoothstep(METER * 0.2, METER * 0.8, px).oneMinus()), float(0));
+  const pane = select(cellar.and(has), float(1).sub(smoothstep(px.negate().mul(0.5), px.mul(0.5), edge)).mul(smoothstep(METER * 0.2, METER * 0.8, px).oneMinus()), float(0));
   // A yard's store (KIND.yard, thicker than a wall): its door to the yard and
   // a roof of trodden earth.
   const store = k.greaterThan(10.5).and(s.z.greaterThan(METER));

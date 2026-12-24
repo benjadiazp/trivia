@@ -318,6 +318,7 @@ export function createEcology(ctx: EcologyContext) {
   // the year's towns appear).
   let roadKey = "";
   let roads = roadIndex([]);
+  let roadsAhead: { key: string; index: ReturnType<typeof roadIndex> } | null = null;
   let roadLines: [number, number][][] = [];
   let roadChanges = 0;
 
@@ -401,11 +402,19 @@ export function createEcology(ctx: EcologyContext) {
     /** The ways the plants keep off; true when they changed. */
     *setRoadsSteps(key: string, lines: [number, number][][]): Generator<unknown, boolean, undefined> {
       if (key === roadKey) return false;
-      roads = yield* roadIndexSteps(lines);
+      roads = roadsAhead?.key === key ? roadsAhead.index : yield* roadIndexSteps(lines);
+      roadsAhead = null;
       roadKey = key;
       roadLines = lines;
       roadChanges++;
       return true;
+    },
+    /** The ways of towns about to be shown, looked up before setRoadsSteps is given them; gives the distance to the nearest. */
+    *roadsAheadSteps(key: string, lines: [number, number][][]): Generator<unknown, (x: number, z: number) => number, undefined> {
+      if (key === roadKey) return (x, z) => roads.distance(x, z);
+      const index = yield* roadIndexSteps(lines);
+      roadsAhead = { key, index };
+      return (x, z) => index.distance(x, z);
     },
     /** The year's roads themselves (world x, z), and a number that grows as they change. */
     roadLines: () => roadLines,

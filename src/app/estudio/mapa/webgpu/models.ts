@@ -1480,7 +1480,15 @@ export function createGpuModels(
    * too, at once: read meanwhile if there is no list to draw them from yet.
    * A thing's (a tree's) finest first: its lightest is a cloud of flat shards from near.
    */
+  // (And what a town asked for before there was a list, `bring`.)
+  const early: [string, number][] = [];
+  const loadEarly = (model: string, level: number) => {
+    if (capacity) return load(model, level);
+    early.push([model, level]);
+    if (MODELS[model] && !PROCEDURAL[model]) loadedParts(baseOf(model), level).catch(() => {});
+  };
   const loadAsked = () => {
+    if (capacity) for (const [model, level] of early.splice(0)) load(model, level);
     for (const [model, turn] of asked)
       for (const level of turn === WARM_CAST ? [L - 1] : !MODELS[model]?.anim ? [0, L - 1] : [L - 1, 0])
         if (capacity) load(model, level);
@@ -2836,19 +2844,20 @@ export function createGpuModels(
      * Asks for the files of copies about to come: each model's lightest level,
      * and the one the camera would see from here. The function returned says
      * whether all can be drawn (a file that failed isn't waited for).
+     * `eye`: where the camera will be, when it is on its way.
      */
-    bring(copies: Iterable<Pick<ModelInstance, "model" | "position" | "scale">>) {
+    bring(copies: Iterable<Pick<ModelInstance, "model" | "position" | "scale">>, eye: THREE.Vector3 = camera.position) {
       const nearest = new Map<string, number>();
       for (const { model, position, scale } of copies) {
         if (!MODELS[model]) continue;
-        const d = position.distanceTo(camera.position) / (recOf(model).factor * scale);
+        const d = position.distanceTo(eye) / (recOf(model).factor * scale);
         if (d < (nearest.get(model) ?? Infinity)) nearest.set(model, d);
       }
       for (const [model, d] of nearest) {
         sooner.add(model);
-        load(model, L - 1);
+        loadEarly(model, L - 1);
         const level = LEVELS.findIndex((l) => d < l.until * lod.value);
-        if (level >= 0) load(model, level);
+        if (level >= 0) loadEarly(model, level);
       }
       return () =>
         [...nearest.keys()].every((model) => {

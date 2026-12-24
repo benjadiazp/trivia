@@ -42,20 +42,16 @@ type YardOptions = {
   color: string;
 };
 
-export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefined> {
-  const { homes, ground } = o;
-  const out: Instance[] = [];
-  const boxes = homes.map(homeBox);
-  const grid = pointGrid([{ points: boxes.map((b) => [b.x, b.z]), width: 0 }]);
-  const streetGrid = pointGrid(o.streets);
-  /** Whether a street runs into this box. */
-  const inStreet = (b: Box) => {
+/** Whether a street runs into a box. */
+function streetsIn(streets: Street[]) {
+  const streetGrid = pointGrid(streets);
+  return (b: Box) => {
     let hit = false;
     const c = Math.cos(b.yaw);
     const s = Math.sin(b.yaw);
     streetGrid.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 5 * METER, (st, i) => {
       if (hit) return;
-      const { points, width } = o.streets[st];
+      const { points, width } = streets[st];
       const [px, pz] = points[i];
       const [qx, qz] = points[i + 1] ?? points[i];
       for (const t of [0, 0.5]) {
@@ -66,6 +62,126 @@ export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefi
     });
     return hit;
   };
+}
+
+/** A house on a slope: the lowest ground under it and the top of its base. */
+export type Based = Home & { bottom: number; top: number };
+/** The fall under a house from which walls are built along the slope beside it (m). */
+const STEEP = 2.3;
+/** One length of such a wall, and the most of them to each side of a house. */
+const LENGTH = 2.4 * METER;
+const LENGTHS = 7;
+/** Fewer in a row are not laid: one or two alone read as blocks left on the hill. */
+const LENGTHS_MIN = 3;
+
+/**
+ * The retaining walls of the steep quarters (Perspicacia «Casa»: towns on
+ * slopes were built on terraces): low ones of field stone, level along the
+ * slope from house to house, a strip of earth behind each. One passes before
+ * the lowest corner of a tall base, which a slope running across it cuts to a
+ * sharp wedge; under the tallest another meets its sides halfway up. (A
+ * terrace of its own before each base read as a box stuck to it, and a whole
+ * step round it as a tower on a pyramid.) They stop at the next house or
+ * street.
+ */
+export function* bankSteps(o: Omit<YardOptions, "color"> & { bases: Based[]; colorOf: (h: Home) => string }): Generator<string, Instance[], undefined> {
+  const { homes, ground } = o;
+  const out: Instance[] = [];
+  const boxes = homes.map(homeBox);
+  const grid = pointGrid([{ points: boxes.map((b) => [b.x, b.z]), width: 0 }]);
+  const inStreet = streetsIn(o.streets);
+  // The walls laid already, by squares of ground: none runs into another.
+  const CELL = 4 * METER;
+  const laid = new Map<string, Box[]>();
+  const cell = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+  const met = (b: Box, own: Set<Box>) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of laid.get(cell(b.x + i * CELL, b.z + j * CELL)) ?? []) if (!own.has(k) && gapBetween(b, k) < 0.3 * METER) return true;
+    return false;
+  };
+  /** The way down at a point, and how steep it is. */
+  const fall = (x: number, z: number) => {
+    const e = 2 * METER;
+    const dx = ground(x - e, z) - ground(x + e, z);
+    const dz = ground(x, z - e) - ground(x, z + e);
+    const len = Math.hypot(dx, dz) || 1e-9;
+    return { dx: dx / len, dz: dz / len, slope: len / (2 * e) };
+  };
+  for (const [n, h] of o.bases.entries()) {
+    if (n % 16 === 15) yield "banks";
+    const drop = (h.top - h.bottom) / METER;
+    if (drop < STEEP) continue;
+    const a = homeBox(h);
+    const { dx, dz } = fall(a.x, a.z);
+    const turn = Math.atan2(dx, dz) - a.yaw;
+    // The house's half sides along the slope and down it.
+    const along = Math.abs(Math.cos(turn)) * a.hw + Math.abs(Math.sin(turn)) * a.hd;
+    const down = Math.abs(Math.sin(turn)) * a.hw + Math.abs(Math.cos(turn)) * a.hd;
+    const own = new Set<Box>();
+    const color = o.colorOf(h);
+    /** The lengths of a wall `high` over the ground before it, its top level at `top`: from (x, z) to one side, on along the slope. */
+    const run = (x: number, z: number, side: number, top: number, high: number) => {
+      const row: { b: Box; low: number }[] = [];
+      for (let k = 0; k < LENGTHS; k++) {
+        let f = fall(x, z);
+        // Onto the line where the ground lies as far under its top as it stands high.
+        for (let it = 0; it < 3; it++) {
+          const off = (ground(x, z) - (top - high)) / Math.max(0.25, f.slope);
+          const by = Math.max(-2 * METER, Math.min(2 * METER, off));
+          x += f.dx * by;
+          z += f.dz * by;
+          f = fall(x, z);
+        }
+        // (No terrace on ground nearly level, nor where the line was lost.)
+        if (f.slope < 0.2 || Math.abs(ground(x, z) - (top - high)) > 0.6 * METER) break;
+        const deep = Math.max(0.8 * METER, Math.min(4 * METER, high / f.slope + 0.4 * METER));
+        const b: Box = { x: x - f.dx * (deep / 2), z: z - f.dz * (deep / 2), yaw: Math.atan2(f.dx, f.dz), hw: LENGTH * 0.62, hd: deep / 2 };
+        let free = !inStreet(b) && !o.taken(b) && !met(b, own);
+        // (It may run into the base it stands before.)
+        if (free) grid.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 12 * METER, (_, i) => (free &&= homes[i].inst === h.inst || gapBetween(b, boxes[i]) > 0.1 * METER));
+        if (free) {
+          row.push({ b, low: sampleFootprint(ground, b.x, b.z, b.yaw, b.hw, b.hd, 3).min });
+        } else if (row.length) break;
+        x += f.dz * side * LENGTH;
+        z -= f.dx * side * LENGTH;
+      }
+      return row.map((r) => ({ ...r, top }));
+    };
+    const lay = (row: { b: Box; low: number; top: number }[]) => {
+      if (row.length < LENGTHS_MIN) return;
+      for (const { b, low, top } of row) {
+        out.push({ part: "box", x: b.x, z: b.z, y: low - 0.3 * METER, w: b.hw * 2, h: top - low + 0.3 * METER, d: b.hd * 2, yaw: b.yaw, color, kind: KIND.footing });
+        own.add(b);
+        const key = cell(b.x, b.z);
+        laid.set(key, [...(laid.get(key) ?? []), b]);
+      }
+    };
+    const roll = (k: number) => hashOf(a.x, a.z, 200 + k);
+    // Before its lowest corner, from the middle out to either side.
+    const high = (1.3 + roll(1) * 0.6) * METER;
+    const out0 = down + 0.5 * METER;
+    const top = Math.min(ground(a.x + dx * out0, a.z + dz * out0) + high, h.top - 1.5 * METER);
+    const x0 = a.x + dx * out0;
+    const z0 = a.z + dz * out0;
+    const right = run(x0 + (dz * LENGTH) / 2, z0 - (dx * LENGTH) / 2, 1, top, high);
+    const left = run(x0 - (dz * LENGTH) / 2, z0 + (dx * LENGTH) / 2, -1, top, high);
+    lay([...left, ...right]);
+    // From its sides, halfway up.
+    if (drop > 4.2)
+      for (const side of [-1, 1]) {
+        const at = (along + LENGTH * 0.4) * side;
+        const tall = (1.2 + roll(3 + side) * 0.6) * METER;
+        lay(run(a.x + dz * at, a.z - dx * at, side, h.bottom + (h.top - h.bottom) * (0.5 + roll(6 + side) * 0.15), tall));
+      }
+  }
+  return out;
+}
+
+export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefined> {
+  const { homes, ground } = o;
+  const out: Instance[] = [];
+  const boxes = homes.map(homeBox);
+  const grid = pointGrid([{ points: boxes.map((b) => [b.x, b.z]), width: 0 }]);
+  const inStreet = streetsIn(o.streets);
   const done = new Set<number>();
   for (const [i, a] of boxes.entries()) {
     if (i % 64 === 63) yield "yards";

@@ -112,11 +112,20 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
    * coarse maps, the loaded tiles (their heights before pads) and the relief
    * now. Without it the towns are built on this thread.
    */
-  ground?: () => { meta: TerrainMeta; wide: Int16Array; detail: Int16Array; relief: number; ultra: Map<string, FineGround>; fine: Map<string, FineGround> };
+  ground?: () => { meta: TerrainMeta; wide: Int16Array; detail: Int16Array; relief: number; ultra: Map<string, FineGround>; fine: Map<string, FineGround>; /** Tiles made but not drawn yet: they take the coarser ground's place in a moment. */ ahead: { ultra: Map<string, FineGround>; fine: Map<string, FineGround> } };
+  /** Whether finer ground is still on its way over a box in world x, z (sceneGround.ts). */
+  groundComing?: (box: { minX: number; maxX: number; minZ: number; maxZ: number }) => boolean;
   /** The relief near the ground (scene.ts), that every town is built for whatever it is now. */
   nearRelief: number;
   /** Asks for the files of models about to come (webgpu/models.ts bring); the function returned says when they can be drawn. */
   bring?: (copies: Iterable<Pick<ModelInstance, "model" | "position" | "scale">>) => () => boolean;
+  /**
+   * Lays the fields of towns about to take earlier ones' place, out of sight
+   * (scene.ts); the function returned says whether they are in. `showFields`
+   * brings them, in the step that shows those towns.
+   */
+  fieldsAhead?: (next: Built[]) => () => boolean;
+  showFields?: (shown: Built[]) => void;
   /**
    * [crowds hook, #13] The crowds stepped on the GPU (webgpu/crowd.ts);
    * without it (`?gente=cpu`) here, as before. Needs `ground` too.
@@ -126,6 +135,8 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
 
 /** The towns' copies, the relief they stand on, and what to call once they are on screen. */
 export type OnModels = (models: ModelInstance[], relief: number, shown: () => void) => void;
+
+type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 export function createTowns(ctx: TownContext) {
   // The pads standing, as the scene keeps them (same order: the order their
@@ -216,7 +227,7 @@ export function createTowns(ctx: TownContext) {
   // Kept here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
   // The walls (townWalls.ts): one mesh for each town.
-  const { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
+  const { dispose: disposeWalls, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
   // The great buildings, each made by monuments.ts, merged into one mesh (townMonuments.ts).
   const monumentMaterial = ctx.gpu.monument();
   const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows);
@@ -266,6 +277,13 @@ export function createTowns(ctx: TownContext) {
   // How far the camera is from there, and up to where the towns round it are shown before the rest (30 km).
   let focusAway = Infinity;
   const EARLY_AWAY = 3;
+  // Where the camera is going, from the moment it is known (setBound): the
+  // towns there count as the nearest. On a fresh page a flight or a story's
+  // cut gets there 1-2 s later, and what was built meanwhile, for a camera
+  // far away (no yards), was built again on arriving.
+  let bound: { x: number; z: number } | null = null;
+  const aim = () => bound ?? focus;
+  const aimAway = () => (bound ? 0 : focusAway);
   let epoch = 0;
   const cache = new Map<string, Built>();
   const allTowns = () => {
@@ -331,6 +349,8 @@ export function createTowns(ctx: TownContext) {
    * stayed 20-34 m deep in the slopes round its great buildings. The function returned moves its models and gives back what moves its walls (seen at once). */
   function* regroundOne(b: Built, pads: Pad[], ground: (x: number, z: number) => number): Generator<unknown, () => (() => void) | null | undefined, undefined> {
     const at = epoch;
+    const box = grounded.get(b)?.box;
+    const stands = box ? tilesKey(box, false) : "";
     const under = padsUnder(b, pads);
     let full = footings.get(b);
     if (!full || full.pads !== under) {
@@ -356,6 +376,8 @@ export function createTowns(ctx: TownContext) {
       b.models.forEach((m, i) => (m.position.y = y[i] * relief + b.modelOff[i]));
       b.epoch = at;
       stoodAt.set(b, relief);
+      const g = grounded.get(b);
+      if (g) g.stands = stands;
       return moveWall;
     };
   }
@@ -371,11 +393,14 @@ export function createTowns(ctx: TownContext) {
   /** The height each great building has in the mesh on screen (its block's own moves before the mesh does: regroundOne). */
   let greatAt = new Map<Instance, number>();
   let blocksTask: WorkHandle | null = null;
-  const focusTo = (b: Built) => (focus ? Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) : 0);
+  const focusTo = (b: Built) => {
+    const at = aim();
+    return at ? Math.hypot(b.center[0] - at.x, b.center[1] - at.z) : 0;
+  };
   function* blocksSteps(next: Built[], ground: (x: number, z: number) => number, pause: () => void): Generator<unknown, () => void, undefined> {
     const of = next.filter((b) => focusTo(b) < BLOCKS_REACH);
     const all = of.flatMap((b) => b.blocks);
-    const origin = { x: Math.round(focus?.x ?? 0), z: Math.round(focus?.z ?? 0) };
+    const origin = { x: Math.round(aim()?.x ?? 0), z: Math.round(aim()?.z ?? 0) };
     const heights = new Map(all.flatMap((k) => (k.monument ? [[k, k.y] as const] : [])));
     const great = yield* monumentSteps([...heights.keys()], origin, ground, pause);
     const show = yield* blockLayer.prepareSteps(all.filter((k) => !k.monument), origin);
@@ -398,20 +423,38 @@ export function createTowns(ctx: TownContext) {
     };
     blocksTask = ctx.work.add("towns blocks", timed("towns blocks", steps()), { drawless: true, onDone: () => (blocksTask = null) });
   };
-  /** A town just built: stood on the ground as it is now if that isn't what it was built on. */
+  // The finer tiles each town was built on, and those it stands on now (their
+  // ids), with the box it asked the ground about. The same tiles are the same
+  // ground: a town built on tiles that were ready but not drawn yet (`ahead`)
+  // is right as it is once they are, and is not built again for them.
+  const grounded = new WeakMap<Built, { box: Box; built: string; stands: string }>();
+  const tilesKey = (box: Box, ahead: boolean) =>
+    tilesOver(box, ahead)
+      .map((x) => x.id)
+      .sort()
+      .join();
+  /** Whether it is built on the ground there is, or is about to be (`exact`), and stands on the one drawn now (its `epoch`). */
+  const groundsOf = (b: Built) => {
+    const g = grounded.get(b);
+    if (!g) return;
+    b.exact = tilesKey(g.box, true) === g.built;
+    if (tilesKey(g.box, false) === g.stands) b.epoch = epoch;
+    else if (b.epoch === epoch) b.epoch = -1;
+  };
+  /** A town just built, on these tiles. */
   const settleBuilt = (b: Built, t: Todo, was: { epoch: number; tiles: Set<string> }) => {
     b.key = t.key;
     b.epoch = was.epoch;
-    if (was.epoch !== epoch) note(`${b.id}: ground ${was.epoch} built on, ${epoch} now`);
     stoodAt.set(b, NEAR);
-    // Tiles came or went under it meanwhile: near the camera, built again on them.
-    if (was.epoch !== epoch && ctx.ground) {
-      const now = tilesOver(reachOf(t));
-      b.exact = now.length === was.tiles.size && now.every((x) => was.tiles.has(x.id));
+    if (ctx.ground) {
+      const built = [...was.tiles].sort().join();
+      grounded.set(b, { box: reachOf(t), built, stands: built });
+      groundsOf(b);
     }
+    if (b.epoch !== epoch || !b.exact) note(`${b.id}: ${b.exact ? "its ground not drawn yet" : "other ground now"}`);
   };
-  /** What a town about to be built stands on (settleBuilt). */
-  const groundFor = (t: Todo) => ({ epoch, tiles: new Set(ctx.ground ? tilesOver(reachOf(t)).map((x) => x.id) : []) });
+  /** What a town about to be built here stands on (settleBuilt): the ground as drawn. */
+  const groundFor = (t: Todo) => ({ epoch, tiles: new Set(ctx.ground ? tilesOver(reachOf(t), false).map((x) => x.id) : []) });
   // How far a town reaches from its centre (streets, houses, blocks, walls,
   // the roads out of its gates), for telling which ground it stands on.
   const extents = new WeakMap<Built, number>();
@@ -433,7 +476,7 @@ export function createTowns(ctx: TownContext) {
   // The towns whose smoke was last listed, and the list (hearths()).
   let hearthTowns: Built[] = [];
   let hearthList: { x: number; z: number; camp: boolean }[] = [];
-  const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
+  const isNear = (b: Built) => !!focus && focusTo(b) < REACH;
   // Phones (memory.ts): a town past WALL_REACH (15 km) is built without its
   // walls (their geometry and relief were ~175 MB for every walled town on
   // the map), and again with them once the camera is within 14 km of it (a
@@ -441,7 +484,7 @@ export function createTowns(ctx: TownContext) {
   // point the first build measured from), or when a story brings them down.
   const WALL_REACH = 1.5;
   const wallsAsked = new Set<string>();
-  const wallsWanted = (c: [number, number] | undefined, reach = WALL_REACH) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) < reach;
+  const wallsWanted = (c: [number, number] | undefined, reach = WALL_REACH) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - aim()!.x, c[1] - aim()!.z) < reach;
   const stale = (b: Built) => (isNear(b) && (!b.exact || b.noYards)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
@@ -520,8 +563,9 @@ export function createTowns(ctx: TownContext) {
   /** The yards between the houses (townYards.ts) only where they can be seen: a town built from afar gets them on the way in (stale). */
   const skipYardsOf = (t: Todo) => {
     const c = cache.get(t.id)?.center ?? realCenter.get(t.id) ?? placeCenter.get(t.id);
+    const at = aim();
     // (A margin: a built town's centre is its walls' middle, not the place's point.)
-    return !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) >= REACH * 1.15;
+    return !at || !c || Math.hypot(c[0] - at.x, c[1] - at.z) >= REACH * 1.15;
   };
 
   // --- The towns' worker -----------------------------------------------------
@@ -535,13 +579,13 @@ export function createTowns(ctx: TownContext) {
   let readyTimer = 0;
   let seq = 0;
   // The town asked of the worker (one at a time: the next is asked with its pads standing).
-  type Inflight = { seq: number; todo: Todo; epoch: number; tiles: Set<string>; at: number };
+  type Inflight = { seq: number; todo: Todo; epoch: number; tiles: Set<string>; /** Every tile there was then. */ all: Set<string>; at: number };
   let inflight: Inflight | null = null;
   // The tiles the worker holds a copy of, and the highways it was last sent.
   const workerTiles = new Set<string>();
   let workerRoads = "";
   // Answers being made into towns (frameWork tasks), whatever job they came for.
-  const unpacking = new Set<WorkHandle>();
+  const unpacking = new Map<WorkHandle, Todo>();
   // For the benchmarks: the building's last events, with the time.
   const workerLog: string[] = [];
   const note = (text: string) => {
@@ -614,15 +658,17 @@ export function createTowns(ctx: TownContext) {
     const reach = r * 3.6 + 400 * METER;
     return { minX: c[0] - reach, maxX: c[0] + reach, minZ: c[1] - reach, maxZ: c[1] + reach };
   };
+  const NONE = new Map<string, FineGround>();
   // The loaded tiles (ids level/key, groundOf's order) over a box in world x, z.
-  const tilesOver = (box: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
+  // `ahead`: with those about to be drawn too.
+  const tilesOver = (box: Box, ahead: boolean) => {
     const g = ctx.ground!();
     const [la0, lo0] = ctx.unproject(box.minX, box.minZ);
     const [la1, lo1] = ctx.unproject(box.maxX, box.maxZ);
     const lat = [Math.min(la0, la1), Math.max(la0, la1)];
     const lon = [Math.min(lo0, lo1), Math.max(lo0, lo1)];
     const out: { id: string; level: TileLevel; key: string; ground: FineGround }[] = [];
-    for (const [level, map] of [["ultra", g.ultra], ["fine", g.fine]] as const)
+    for (const [level, map] of [["ultra", g.ultra], ["ultra", ahead ? g.ahead.ultra : NONE], ["fine", g.fine], ["fine", ahead ? g.ahead.fine : NONE]] as const)
       for (const [key, ground] of map) {
         const gr = ground.grid;
         if (gr.lon[1] < lon[0] || gr.lon[0] > lon[1] || gr.lat[1] < lat[0] || gr.lat[0] > lat[1]) continue;
@@ -630,13 +676,23 @@ export function createTowns(ctx: TownContext) {
       }
     return out;
   };
+  // A little: a slow network must not leave the hill empty.
+  const GROUND_WAIT_MS = 900;
   /** Asks the worker for the job's next town, with the ground near it and the pads standing. */
   const sendNext = (j: Job) => {
     if (inflight || !worker || j !== job) return;
     // The camera went elsewhere meanwhile: the towns there first.
-    if (focus && (!j.sortedAt || Math.hypot(focus.x - j.sortedAt.x, focus.z - j.sortedAt.z) > REACH / 2)) nearestFirst(j);
-    const t = j.todo.shift();
+    const at = aim();
+    if (at && (!j.sortedAt || Math.hypot(at.x - j.sortedAt.x, at.z - j.sortedAt.z) > REACH / 2)) nearestFirst(j);
+    const t = j.todo[0];
     if (!t) return;
+    // Its fine ground is on its way: built on that, once, rather than now and again in a moment.
+    if (awayOf(t) < REACH && ctx.groundComing?.(reachOf(t)) && performance.now() - j.since < GROUND_WAIT_MS) {
+      clearTimeout(filesTimer);
+      filesTimer = window.setTimeout(() => job && continueJob(job), 30);
+      return;
+    }
+    j.todo.shift();
     bringGreat(t);
     const t0 = performance.now();
     const g = ctx.ground!();
@@ -647,21 +703,21 @@ export function createTowns(ctx: TownContext) {
     }
     // Tiles the scene has let go are dropped there too.
     const loaded = new Set<string>();
-    for (const k of g.ultra.keys()) loaded.add(`ultra/${k}`);
-    for (const k of g.fine.keys()) loaded.add(`fine/${k}`);
+    for (const map of [g.ultra, g.ahead.ultra]) for (const k of map.keys()) loaded.add(`ultra/${k}`);
+    for (const map of [g.fine, g.ahead.fine]) for (const k of map.keys()) loaded.add(`fine/${k}`);
     const gone = [...workerTiles].filter((id) => !loaded.has(id));
     if (gone.length) {
       for (const id of gone) workerTiles.delete(id);
       post({ type: "drop", ids: gone });
     }
-    const tiles = tilesOver(reachOf(t));
+    const tiles = tilesOver(reachOf(t), true);
     const add: TileData[] = [];
     for (const x of tiles)
       if (!workerTiles.has(x.id)) {
         workerTiles.add(x.id);
         add.push({ level: x.level, key: x.key, base: x.ground.base.slice() });
       }
-    inflight = { seq: ++seq, todo: t, epoch, tiles: new Set(tiles.map((x) => x.id)), at: performance.now() };
+    inflight = { seq: ++seq, todo: t, epoch, tiles: new Set(tiles.map((x) => x.id)), all: loaded, at: performance.now() };
     post(
       { type: "build", seq: inflight.seq, id: t.id, era: t.era, year: j.year, skipWall: skipWallOf(t), skipYards: skipYardsOf(t), tiles: tiles.map((x) => x.id), add, pads: [...padMirror], relief: NEAR, monuments: [...monumentCache.keys()] },
       add.map((a) => a.base.buffer as ArrayBuffer)
@@ -703,7 +759,7 @@ export function createTowns(ctx: TownContext) {
       // The ground it asked about outside the tiles it was given, where the
       // scene has one: it would differ from a town built here. Built here.
       const box = a.asked;
-      const missed = Number.isFinite(box.minX) && tilesOver(box).some((x) => !f.tiles.has(x.id));
+      const missed = Number.isFinite(box.minX) && tilesOver(box, true).some((x) => !f.tiles.has(x.id) && f.all.has(x.id));
       if (missed) {
         work.missed++;
         if (j && wanted(j, f.todo)) j.inline.push(f.todo);
@@ -727,7 +783,7 @@ export function createTowns(ctx: TownContext) {
             if (job) continueJob(job);
           },
         });
-        unpacking.add(h);
+        unpacking.set(h, f.todo);
       }
     }
     timeMain("towns answer", performance.now() - t0);
@@ -753,7 +809,9 @@ export function createTowns(ctx: TownContext) {
     }
     // (One set of towns at a time: these follow once those coming are shown.)
     if (coming || j.finishing || j.todo.length || j.inline.length || j.current || j.inlineHandle || inflight || unpacking.size || j.earlyHandle) return;
-    if (!filesIn(j, j.list.flatMap((t) => j.done.get(t.id) ?? []))) return;
+    // (Both asked for at once.)
+    const fields = fieldsIn(j, false);
+    if (!filesIn(j, j.list.flatMap((t) => j.done.get(t.id) ?? [])) || !fields) return;
     j.finishing = true;
     const steps = timed("towns", finishSteps(j));
     if (ctx.work) j.handle = ctx.work.add("towns", steps, { drawless: true });
@@ -772,12 +830,12 @@ export function createTowns(ctx: TownContext) {
   const broughtBy = new WeakMap<Built, () => boolean>();
   const FILES_WAIT_MS = 5000;
   const bringTown = (b: Built) => {
-    if (ctx.bring && isNear(b) && focusAway < EARLY_AWAY) broughtBy.set(b, ctx.bring(b.models.filter((m) => m.model.startsWith("house-") || MODELS[m.model]?.kind === "hero")));
+    if (ctx.bring && isNear(b) && aimAway() < EARLY_AWAY) broughtBy.set(b, ctx.bring(b.models.filter((m) => m.model.startsWith("house-") || MODELS[m.model]?.kind === "hero")));
   };
   /** The same for its great buildings, known before the town is built. */
   const bringGreat = (t: Todo) => {
     const c = realCenter.get(t.id);
-    if (!ctx.bring || !c || awayOf(t) >= REACH || focusAway >= EARLY_AWAY) return;
+    if (!ctx.bring || !c || awayOf(t) >= REACH || aimAway() >= EARLY_AWAY) return;
     const position = new THREE.Vector3(c[0], 0, c[1]);
     ctx.bring(t.era.buildings.flatMap((b) => (b.model && (b.from == null || year >= b.from) && (b.until == null || year < b.until) ? { model: b.model, position, scale: 1 } : [])));
   };
@@ -793,15 +851,64 @@ export function createTowns(ctx: TownContext) {
     return false;
   };
   let filesTimer = 0;
+  // Built on tiles that are ready and not drawn yet, a town would first be
+  // stood on the coarser ground and a moment later on its own: it waits for
+  // them, this long at most after its year was asked for.
+  const TILES_WAIT_MS = 3000;
+  const groundIn = (j: Job, towns: Built[]) => {
+    if (!ctx.ground) return true;
+    let waits = false;
+    for (const b of towns) {
+      if (b.epoch === epoch || !b.exact) continue;
+      groundsOf(b);
+      const g = grounded.get(b);
+      waits ||= !!g && b.exact && tilesKey(g.box, false) !== g.built;
+    }
+    if (!waits || performance.now() - j.since > TILES_WAIT_MS) return true;
+    clearTimeout(filesTimer);
+    filesTimer = window.setTimeout(() => job && continueJob(job), 30);
+    return false;
+  };
+  /** The towns on screen once those in so far are shown (`early`), or all of the job's. */
+  const nextOf = (j: Job, early: boolean) => {
+    const now = new Map(built.map((b) => [b.id, b] as const));
+    return j.list.map((x) => (early ? (soFar(j, x) ?? now.get(x.id)) : (j.done.get(x.id) ?? cache.get(x.id)))).filter((b): b is Built => !!b);
+  };
+  // A year's towns near the camera take the place of the year's before only
+  // with their fields (the old town stands on its own meanwhile): never on
+  // the last year's, nor on bare land. This long at most.
+  const FIELDS_WAIT_MS = 6000;
+  let flushing = false;
+  let fieldsFor: { key: string; since: number; in: () => boolean } | null = null;
+  const fieldsIn = (j: Job, early: boolean) => {
+    // Nothing of a town shown yet on this page: nothing is held for its fields.
+    if (flushing || !ctx.fieldsAhead || !blockGroup.visible || aimAway() > EARLY_AWAY) return true;
+    const next = nextOf(j, early);
+    const now = new Map(built.map((b) => [b.id, b.key] as const));
+    const changes = next.some((b) => awayOf(b) < REACH && now.get(b.id) !== b.key) || built.some((b) => awayOf(b) < REACH && !next.some((n) => n.id === b.id));
+    if (!changes) return true;
+    // (The far ones go on coming in meanwhile.)
+    const key = next.filter((b) => awayOf(b) < REACH).map((b) => `${b.id}|${b.key}`).join(";");
+    if (fieldsFor?.key !== key) {
+      note("fields: begun");
+      fieldsFor = { key, since: performance.now(), in: ctx.fieldsAhead(next) };
+    }
+    if (fieldsFor.in() || performance.now() - fieldsFor.since > FIELDS_WAIT_MS) return true;
+    clearTimeout(filesTimer);
+    filesTimer = window.setTimeout(() => job && continueJob(job), 30);
+    return false;
+  };
   /** How far a town's place is from where the camera looks. */
   const awayOf = (t: { id: string }) => {
     const c = realCenter.get(t.id) ?? cache.get(t.id)?.center ?? placeCenter.get(t.id);
-    return focus && c ? Math.hypot(c[0] - focus.x, c[1] - focus.z) : Infinity;
+    const at = aim();
+    return at && c ? Math.hypot(c[0] - at.x, c[1] - at.z) : Infinity;
   };
   const nearestFirst = (j: Job) => {
     const at = new Map(j.todo.map((t) => [t, awayOf(t)] as const));
     j.todo.sort((a, b) => at.get(a)! - at.get(b)!);
-    j.sortedAt = focus && { ...focus };
+    const to = aim();
+    j.sortedAt = to && { ...to };
   };
   // A near town whose ground changed while it was built is built again on the
   // new one, and shown then: at once it would be seen to change. Longer than
@@ -817,17 +924,21 @@ export function createTowns(ctx: TownContext) {
    * for the rest of the map's: until then the far ones stay as they were.
    */
   const showEarly = (j: Job) => {
-    if (!ctx.work || !focus || focusAway > EARLY_AWAY || j.earlyHandle || j.finishing || coming) return;
+    if (!ctx.work || !focus || aimAway() > EARLY_AWAY || j.earlyHandle || j.finishing || coming) return;
     // Nothing left but the finish: it shows them all.
     if (!j.todo.length && !j.inline.length && !j.current && !inflight && !unpacking.size) return;
     const around = j.list.filter((t) => awayOf(t) < REACH);
     if (!around.length) return;
     const now = around.map((t) => soFar(j, t));
     if (now.some((b) => !b) || now.every((b) => built.includes(b!))) return;
-    if (!filesIn(j, now as Built[])) return;
+    const fields = fieldsIn(j, true);
+    if (!groundIn(j, now as Built[]) || !filesIn(j, now as Built[]) || !fields) return;
     note("early: begun");
     const handle: WorkHandle = ctx.work.add("towns early", timed("towns early", showSteps(j, true)), {
       drawless: true,
+      // Before the far towns still coming from the worker, as their fields
+      // (scene.ts fieldsAhead): on a phone those held a year's town for seconds.
+      priority: -1,
       onDone: () => {
         // (The job may be a newer one by now.)
         if (job?.earlyHandle !== handle) return;
@@ -870,6 +981,11 @@ export function createTowns(ctx: TownContext) {
     // The town in the worker comes from there, if it is still wanted as it was.
     const asked = inflight && todo.find((t) => t.id === inflight!.todo.id && t.key === inflight!.todo.key);
     if (asked) todo.splice(todo.indexOf(asked), 1);
+    // Nor one whose answer is being made into copies: it was asked for twice.
+    for (const u of unpacking.values()) {
+      const i = todo.findIndex((t) => t.id === u.id && t.key === u.key);
+      if (i >= 0) todo.splice(i, 1);
+    }
     // The town half built here goes on first, if it is still wanted as it was.
     const keep = going && todo.find((t) => t.id === going.todo.id && t.key === going.todo.key);
     if (keep) todo.splice(todo.indexOf(keep), 1);
@@ -946,14 +1062,16 @@ export function createTowns(ctx: TownContext) {
     inflight = null;
     j.inline.push(...j.todo);
     j.todo = [];
-    for (const h of [...unpacking]) h.drain();
+    for (const h of [...unpacking.keys()]) h.drain();
     j.earlyHandle?.cancel();
     j.earlyHandle = null;
     if (j.inlineHandle) j.inlineHandle.drain();
     else if (j.inline.length || j.current) runAll(inlineSteps(j));
     j.inlineHandle = null;
     j.filesSince = -Infinity;
+    flushing = true;
     continueJob(j);
+    flushing = false;
     j.handle?.drain();
     showComing();
     timeMain("towns flush", performance.now() - t0);
@@ -996,8 +1114,7 @@ export function createTowns(ctx: TownContext) {
     standing = reliefNow();
     const relief = standing;
     const moves: (() => (() => void) | null | undefined)[] = [];
-    const now = new Map(built.map((b) => [b.id, b] as const));
-    const next = j.list.map((x) => (early ? (soFar(j, x) ?? now.get(x.id)) : (j.done.get(x.id) ?? cache.get(x.id)))).filter((b): b is Built => !!b);
+    const next = nextOf(j, early);
     const pads = next.flatMap((b) => b.pads);
     const ground = ctx.groundWith(pads);
     for (const b of next)
@@ -1097,6 +1214,9 @@ export function createTowns(ctx: TownContext) {
       part("walls");
       syncCrowds(next);
       part("crowds");
+      ctx.showFields?.(next);
+      fieldsFor = null;
+      part("fields");
       onShown(next.flatMap((b) => b.models));
       const end = performance.now();
       timeMain("towns swap", end - tFinish);
@@ -1195,6 +1315,11 @@ export function createTowns(ctx: TownContext) {
     standing: () => new Set(built.map((b) => b.id)),
     /** The age (its plan's id) a town is shown in now, null where none stands: the year before's until a change of year is built. */
     eraShown: (id: string) => built.find((b) => b.id === id)?.key.split("|")[1] ?? null,
+    /** Where the camera is going, once known (null: it is there, or someone took hold of it): the towns there are built first, as seen near by. */
+    setBound(at: { x: number; z: number } | null) {
+      bound = at;
+      if (at && job) nearestFirst(job);
+    },
     /** Where the camera looks (and from how far, in world units): the towns within reach are built. */
     setFocus(x: number, z: number, away = 0) {
       focus = { x, z };
@@ -1347,7 +1472,7 @@ export function createTowns(ctx: TownContext) {
       const box = reachOf({ ...t, key: "" });
       const g = ctx.ground();
       const copy = townGround(g.meta, g.wide, g.detail);
-      const tiles = tilesOver(box);
+      const tiles = tilesOver(box, false);
       copy.set({ tiles: tiles.map((x) => x.id), add: tiles.map((x) => ({ level: x.level, key: x.key, base: x.ground.base })), pads: [...padMirror], relief: g.relief });
       let ground = 0;
       let base = 0;
@@ -1460,7 +1585,8 @@ export function createTowns(ctx: TownContext) {
           for (const b of list)
             if (on(renewed, b)) {
               footings.delete(b);
-              b.exact = false;
+              if (grounded.has(b)) groundsOf(b);
+              else b.exact = false;
             }
       if (areas) {
         const touched = (b: Built) => on(areas, b);
@@ -1472,7 +1598,7 @@ export function createTowns(ctx: TownContext) {
         // the towns' blocks and streets again (~1 s).
         const keep = (b: Built) => {
           if (b.epoch !== epoch - 1) return;
-          if (!touched(b)) b.epoch = epoch;
+          if (!touched(b) || (grounded.has(b) && tilesKey(grounded.get(b)!.box, false) === grounded.get(b)!.stands)) b.epoch = epoch;
           else if (focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) > FAR) {
             b.epoch = epoch;
             late.add(b);
@@ -1502,13 +1628,14 @@ export function createTowns(ctx: TownContext) {
       clearTimeout(lateTimer);
       worker?.terminate();
       worker = null;
-      for (const h of unpacking) h.cancel();
+      for (const h of unpacking.keys()) h.cancel();
       clearTimeout(settleTimer);
       blockLayer.dispose();
       monuments.mesh()?.geometry.dispose();
       monumentMaterial.dispose();
       for (const g of monumentCache.values()) g.dispose();
       for (const b of cache.values()) dropWall(b);
+      disposeWalls();
       wallMaterial.material.dispose();
       for (const f of fallMaterials.values()) f.material.dispose();
       ctx.scene.remove(group);
