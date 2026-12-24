@@ -101,8 +101,9 @@ const hash = (i: number, s: number) => {
 const ALTAR: LatLon = [32.67, 35.087];
 const SUMMIT: LatLon = [32.676, 35.072];
 const SEA_CLOUD: LatLon = [32.71, 34.86];
-const JEZREEL: LatLon = [32.557, 35.329];
-const RUN_WAY: LatLon[] = [[32.666, 35.093], [32.655, 35.115], [32.637, 35.15], [32.612, 35.205], [32.588, 35.26], [32.567, 35.305], JEZREEL];
+// It ends before Jezreel's first houses («hasta llegar a Jezreel», 18:46): to
+// its middle, both ended inside them, and they are drawn six times life size.
+const RUN_WAY: LatLon[] = [[32.666, 35.093], [32.655, 35.115], [32.637, 35.15], [32.612, 35.205], [32.588, 35.26], [32.567, 35.305], [32.5583, 35.326]];
 // The ship some 20 km out from Jope, on the way west to Tarsis (Jonás 1:3).
 const SHIP: LatLon = [32.075, 34.56];
 // The Mar de Galilea: from near Capernaúm toward the other shore, the
