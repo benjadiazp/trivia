@@ -865,9 +865,10 @@ export function createCountryside(ctx: CountrysideContext) {
         return [{ x: p.position.x + (u * c + w * n) * METER, y: ctx.groundAt(p.position.x, p.position.z) + v * METER, z: p.position.z + (w * c - u * n) * METER, rate: s.rate, spread: s.spread, scale: s.scale }];
       });
       // A thin smoke from the ovens of the hamlets nearest the view: from a
-      // kilometre or two it is what says somebody lives there.
+      // kilometre or two it is what says somebody lives there. (Under two puffs
+      // a second it broke into single faint ones that nobody saw.)
       const ovens = homes.filter((h) => h.model === "bread-oven").sort((a, b) => Math.hypot(a.position.x - homesAt.x, a.position.z - homesAt.z) - Math.hypot(b.position.x - homesAt.x, b.position.z - homesAt.z));
-      for (const h of ovens.slice(0, 5)) smoke.push({ x: h.position.x, y: h.position.y + 1.1 * METER, z: h.position.z, rate: 0.7, spread: 0.4, scale: 2.2 });
+      for (const h of ovens.slice(0, 5)) smoke.push({ x: h.position.x, y: h.position.y + 1.1 * METER, z: h.position.z, rate: 2.2, spread: 0.4, scale: 2.2 });
       return smoke;
     },
     /**
