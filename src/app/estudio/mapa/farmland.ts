@@ -204,6 +204,27 @@ function edgeDistance(x: number, z: number, poly: [number, number][]) {
   return best;
 }
 
+/** A convex outline's sides as lines (the way in, x and z, and how far along it they lie); null if it isn't convex. */
+function sidesOf(poly: [number, number][]) {
+  const out: number[] = [];
+  let area = 0;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) area += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1];
+  const turn = area > 0 ? 1 : -1;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[j];
+    const dx = poly[i][0] - ax;
+    const dz = poly[i][1] - az;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-9) continue;
+    const nx = (-dz / len) * turn;
+    const nz = (dx / len) * turn;
+    const at = ax * nx + az * nz;
+    if (poly.some(([x, z]) => x * nx + z * nz - at < -1e-6)) return null;
+    out.push(nx, nz, at);
+  }
+  return out;
+}
+
 /** Do two boxes (centre, angle, half sizes) overlap, with a gap between them? */
 function boxesOverlap(a: Parcel, b: Parcel, gap: number) {
   const axes = [a.angle, a.angle + Math.PI / 2, b.angle, b.angle + Math.PI / 2];
@@ -246,16 +267,21 @@ export function createFarmland(ctx: FarmlandContext) {
   /** Gathers the parcels of the year's towns, some hundreds a step; those of before stay until the last. */
   function* indexSteps(): Generator<unknown, void, undefined> {
     const mine = ++gathering;
+    const got = yield* gatherSteps([...towns, ...hamlets].flatMap((t) => byTown.get(t.id)?.parcels ?? []), () => mine === gathering);
+    if (!got) return;
+    grid = got.cells;
+    all = got.list;
+    version++;
+  }
+  /** Parcels in their cells; null once `on` says they are not wanted any more. */
+  function* gatherSteps(list: Parcel[], on: () => boolean): Generator<unknown, { cells: Map<number, Parcel[]>; list: Parcel[] } | null, undefined> {
     const cells = new Map<number, Parcel[]>();
-    const list: Parcel[] = [];
-    for (const t of [...towns, ...hamlets]) {
-      const e = byTown.get(t.id);
-      if (!e) continue;
-      for (const p of e.parcels) {
-        list.push(p);
-        if (list.length % 300 === 0) {
+    let n = 0;
+    {
+      for (const p of list) {
+        if (++n % 300 === 0) {
           yield;
-          if (mine !== gathering) return;
+          if (!on()) return null;
         }
         const x0 = Math.floor((p.cx - p.r) / CELL);
         const x1 = Math.floor((p.cx + p.r) / CELL);
@@ -270,9 +296,7 @@ export function createFarmland(ctx: FarmlandContext) {
           }
       }
     }
-    grid = cells;
-    all = list;
-    version++;
+    return { cells, list };
   }
   const index = () => runAll(indexSteps());
 
@@ -305,7 +329,7 @@ export function createFarmland(ctx: FarmlandContext) {
    * ground; a parcel's id too, which its plants and workers are drawn from), a few seeds at a time: it yields now and then so the frame can go
    * on (a city has a few thousand seeds to try).
    */
-  function* layOut(t: CountryTown): Generator<void, Parcel[]> {
+  function* layOut(t: CountryTown, among = towns, roadDistance = eco.roadDistance): Generator<void, Parcel[]> {
     if (t.razed || t.open === "camp") return [];
     const out: Parcel[] = [];
     const reach = reachOf(t);
@@ -351,7 +375,7 @@ export function createFarmland(ctx: FarmlandContext) {
         const d = Math.hypot(x - t.x, z - t.z);
         if (d > far || d < t.r * 1.02) continue;
         // The towns' own fields come first (a hamlet's are cut from the same lattice).
-        if (hamlet && towns.some((o) => !o.razed && Math.hypot(x - o.x, z - o.z) < o.r + reachOf(o) + LAT)) continue;
+        if (hamlet && among.some((o) => !o.razed && Math.hypot(x - o.x, z - o.z) < o.r + reachOf(o) + LAT)) continue;
         seeds.push({ i, j, x, z, d, p: hash2(i, j, tseed & 0xffff) });
       }
     seeds.sort((a, b) => a.d - b.d);
@@ -397,7 +421,7 @@ export function createFarmland(ctx: FarmlandContext) {
       return poly;
     };
     // The towns round about (their outlines, with a box to skip them fast).
-    const others = towns
+    const others = among
       .filter((o) => o.poly && Math.hypot(o.x - t.x, o.z - t.z) < o.r + far + 0.02)
       .map((o) => {
         const xs = o.poly!.map((q) => q[0]);
@@ -411,7 +435,7 @@ export function createFarmland(ctx: FarmlandContext) {
       for (const [sx, sz, sr] of t.spots) if (Math.hypot(x - sx, z - sz) < sr) return true;
       for (const e of t.exits)
         for (const [px, pz] of e.points) if (Math.abs(px - x) < 15 * METER && Math.abs(pz - z) < 15 * METER && Math.hypot(px - x, pz - z) < e.width / 2 + 5 * METER) return true;
-      return eco.roadDistance(x, z) < 6 * METER || (hamlet && ctx.wayDistance(x, z) < 7 * METER);
+      return roadDistance(x, z) < 6 * METER || (hamlet && ctx.wayDistance(x, z) < 7 * METER);
     };
     // By time, not by seeds: a seed may be the first to read several tiles
     // of the ecology, each worked out then (four seeds took up to 21 ms).
@@ -658,12 +682,20 @@ export function createFarmland(ctx: FarmlandContext) {
     const b = Math.min(127, Math.round((ang / Math.PI) * 128)) + (p.terraced ? 128 : 0);
     // The edge fades over ~6 m inside the outline.
     const fade = 9 * METER;
+    // How far inside a convex outline (nearly every parcel's) is the least of
+    // the distances to its sides' lines: a few products a texel.
+    const sides = sidesOf(p.poly);
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
         const x = x0 + (i + 0.5) * TEXEL;
         const z = z0 + (j + 0.5) * TEXEL;
-        if (!inside(x, z, p.poly)) continue;
-        const a = Math.round(Math.min(1, edgeDistance(x, z, p.poly) / fade) * 255);
+        let within = Infinity;
+        if (sides) {
+          for (let k = 0; k < sides.length && within > 0; k += 3) within = Math.min(within, x * sides[k] + z * sides[k + 1] - sides[k + 2]);
+          if (within <= 0) continue;
+        } else if (inside(x, z, p.poly)) within = edgeDistance(x, z, p.poly);
+        else continue;
+        const a = Math.round(Math.min(1, within / fade) * 255);
         const o = (j * MASK + i) * 4;
         if (a <= buf[o + 3]) continue;
         buf[o] = r;
@@ -672,6 +704,9 @@ export function createFarmland(ctx: FarmlandContext) {
         buf[o + 3] = a;
       }
   };
+
+  /** Whether any of a parcel falls on the mask from this corner on. */
+  const onMask = (p: Parcel, x0: number, z0: number) => p.cx + p.r > x0 && p.cx - p.r < x0 + SPAN && p.cz + p.r > z0 && p.cz - p.r < z0 + SPAN;
 
   let lastUpload = 0;
   let pendingUpload = false;
@@ -696,7 +731,7 @@ export function createFarmland(ctx: FarmlandContext) {
     looked = now;
     for (const t of [...towns, ...hamlets]) {
       const e = byTown.get(t.id);
-      if (!e || active?.town.id === t.id || queue.includes(t) || Math.hypot(t.x - focus.x, t.z - focus.z) > 0.6) continue;
+      if (!e || active?.town.id === t.id || queue.includes(t) || Math.hypot(t.x - focus.x, t.z - focus.z) > NEAR) continue;
       const grain = grainOf(t);
       if (grain <= e.grain || t.razed || t.open === "camp") finer.delete(t.id);
       else if (finer.get(t.id) !== grain) finer.set(t.id, grain);
@@ -709,6 +744,34 @@ export function createFarmland(ctx: FarmlandContext) {
     }
   };
   let lastSignature = "";
+  /** Beyond this from where the camera looks, a town's fields wait until it comes. */
+  const NEAR = 0.6;
+  // The fields of towns about to take the place of those standing, laid out
+  // and drawn on a mask of their own meanwhile: they come in the step that
+  // shows the towns (showAhead). After them, a new year's town stood for
+  // seconds on the fields of the one before, then on bare land.
+  type Ahead = { near: CountryTown[]; list: CountryTown[]; year: number; laid: Map<string, { key: string; parcels: Parcel[]; grain: number }>; cells: Map<number, Parcel[]>; all: Parcel[]; mask: Uint8Array<ArrayBuffer>; x0: number; z0: number };
+  let ahead: Ahead | null = null;
+  /** The year's towns from here on: those gone let go, those without their fields yet in the queue. */
+  const take = (list: CountryTown[], y: number) => {
+    towns = list;
+    year = y;
+    const ids = new Set([...list, ...hamlets].map((t) => t.id));
+    for (const id of [...byTown.keys()]) if (!ids.has(id)) byTown.delete(id);
+    queue.splice(0, queue.length, ...queue.filter((t) => hamlets.includes(t)));
+    // A town being laid out goes on (the towns are handed over again often).
+    if (active && !hamlets.includes(active.town) && !list.some((t) => t.id === active!.town.id && t.key === active!.town.key)) active = null;
+    for (const t of list) {
+      const e = byTown.get(t.id);
+      if (active?.town.id === t.id) continue;
+      if (!e || e.key !== t.key) {
+        byTown.delete(t.id);
+        queue.push(t);
+      }
+    }
+    townsVersion++;
+    unsaid = true;
+  };
   // The longest each part has taken in one go (ms), for ?depurar.
   const timing = { step: 0, index: 0, start: 0, raster: 0, upload: 0, frame: 0 };
   const timed = <T>(part: keyof typeof timing, work: () => T): T => {
@@ -727,29 +790,72 @@ export function createFarmland(ctx: FarmlandContext) {
       // (Unless the last run was cancelled half way: what follows it is still owed.)
       if (signature === lastSignature && !unsaid) return false;
       lastSignature = signature;
-      towns = list;
-      year = y;
-      const ids = new Set([...list, ...hamlets].map((t) => t.id));
-      for (const id of [...byTown.keys()]) if (!ids.has(id)) byTown.delete(id);
-      queue.splice(0, queue.length, ...queue.filter((t) => hamlets.includes(t)));
-      // A town being laid out goes on (the towns are handed over again often).
-      if (active && !hamlets.includes(active.town) && !list.some((t) => t.id === active!.town.id && t.key === active!.town.key)) active = null;
-      for (const t of list) {
-        const e = byTown.get(t.id);
-        if (active?.town.id === t.id) continue;
-        if (!e || e.key !== t.key) {
-          byTown.delete(t.id);
-          queue.push(t);
-        }
-      }
+      take(list, y);
       eco.setSettlements(list.filter((t) => !t.razed).map((t) => ({ x: t.x, z: t.z, r: t.r, reach: t.open === "camp" ? 400 * METER : reachOf(t) })));
-      townsVersion++;
-      unsaid = true;
       // For the bench (towns.mjs --mode year): its own part, before the parcels are gathered.
       performance.measure?.("swap:farmland.setTowns", { start: t0 });
       yield "fields";
       yield* indexSteps();
       unsaid = false;
+      return true;
+    },
+    /**
+     * Lays out the fields these towns will have round `at`, and draws their
+     * mask, for showAhead. `roadDistance`: to the ways there will be.
+     */
+    *aheadSteps(list: CountryTown[], y: number, at: { x: number; z: number }, roadDistance: (x: number, z: number) => number): Generator<unknown, void, undefined> {
+      ahead = null;
+      const laid: Ahead["laid"] = new Map();
+      eco.refine();
+      const away = (t: CountryTown) => Math.hypot(t.x - at.x, t.z - at.z);
+      for (const t of list.filter((t) => away(t) <= NEAR && byTown.get(t.id)?.key !== t.key).sort((a, b) => away(a) - away(b))) {
+        const grain = grainOf(t);
+        laid.set(t.id, { key: t.key, parcels: yield* layOut(t, list, roadDistance), grain });
+        yield t.id;
+      }
+      const parcels = [...list, ...hamlets].flatMap((t) => {
+        const e = laid.get(t.id) ?? byTown.get(t.id);
+        return e && (e.key === t.key || hamlets.includes(t)) ? e.parcels : [];
+      });
+      const got = (yield* gatherSteps(parcels, () => true))!;
+      const mask = new Uint8Array(MASK * MASK * 4);
+      const x0 = Math.round((at.x - SPAN / 2) / TEXEL) * TEXEL;
+      const z0 = Math.round((at.z - SPAN / 2) / TEXEL) * TEXEL;
+      let since = performance.now();
+      for (const p of parcels) {
+        if (!onMask(p, x0, z0)) continue;
+        if (performance.now() - since > 1) {
+          yield "mask";
+          since = performance.now();
+        }
+        raster(mask, x0, z0, p);
+      }
+      ahead = { near: list.filter((t) => laid.has(t.id) || away(t) <= 0.35), list, year: y, laid, cells: got.cells, all: got.list, mask, x0, z0 };
+    },
+    /**
+     * The towns laid out ahead are on screen in this frame: their fields too.
+     * False if others were laid out. (Farther ones may have come in since:
+     * setTownsSteps, right after, is given them all.)
+     */
+    showAhead(shown: { id: string; key: string }[]) {
+      const a = ahead;
+      ahead = null;
+      if (!a) return false;
+      const keys = new Map(shown.map((t) => [t.id, t.key] as const));
+      if (a.near.some((t) => keys.get(t.id) !== t.key)) return false;
+      for (const [id, e] of a.laid) byTown.set(id, e);
+      take(a.list, a.year);
+      // (One being gathered is of the towns before.)
+      gathering++;
+      grid = a.cells;
+      all = a.all;
+      version++;
+      drawing = null;
+      front = a.mask;
+      frontBox = { x0: a.x0, z0: a.z0 };
+      frontVersion = version;
+      fieldUniforms.fieldBox.value.set(a.x0, a.z0, a.x0 + SPAN, a.z0 + SPAN);
+      upload();
       return true;
     },
     /**
@@ -783,7 +889,7 @@ export function createFarmland(ctx: FarmlandContext) {
         while (performance.now() - start < budget) {
           if (!active) {
             // Far towns wait until the camera comes (their fields wouldn't show).
-            if (!queue.length || Math.hypot(queue[0].x - focus.x, queue[0].z - focus.z) > 0.6) break;
+            if (!queue.length || Math.hypot(queue[0].x - focus.x, queue[0].z - focus.z) > NEAR) break;
             const town = queue.shift()!;
             // The land's tiles worked out before finer ground came are let go
             // first. The ground's own round does that too (scene.ts
@@ -809,7 +915,7 @@ export function createFarmland(ctx: FarmlandContext) {
           }
         }
       }
-      if (hamletsDone && !changed && active?.town.open !== "hamlet" && !queue.some((t) => t.open === "hamlet" && Math.hypot(t.x - focus.x, t.z - focus.z) <= 0.6)) changed = true;
+      if (hamletsDone && !changed && active?.town.open !== "hamlet" && !queue.some((t) => t.open === "hamlet" && Math.hypot(t.x - focus.x, t.z - focus.z) <= NEAR)) changed = true;
       if (changed) {
         hamletsDone = false;
         timed("index", index);
@@ -822,12 +928,12 @@ export function createFarmland(ctx: FarmlandContext) {
         const x0 = want || !frontBox ? Math.round((target.x - SPAN / 2) / TEXEL) * TEXEL : frontBox.x0;
         const z0 = want || !frontBox ? Math.round((target.z - SPAN / 2) / TEXEL) * TEXEL : frontBox.z0;
         timed("start", () => back.fill(0));
-        drawing = { x0, z0, queue: all.filter((p) => p.cx + p.r > x0 && p.cx - p.r < x0 + SPAN && p.cz + p.r > z0 && p.cz - p.r < z0 + SPAN), version };
+        drawing = { x0, z0, queue: all.filter((p) => onMask(p, x0, z0)), version };
       }
       if (drawing) {
         if (drawing.version !== version) {
           back.fill(0);
-          drawing = { ...drawing, queue: all.filter((p) => p.cx + p.r > drawing!.x0 && p.cx - p.r < drawing!.x0 + SPAN && p.cz + p.r > drawing!.z0 && p.cz - p.r < drawing!.z0 + SPAN), version };
+          drawing = { ...drawing, queue: all.filter((p) => onMask(p, drawing!.x0, drawing!.z0)), version };
         }
         while (drawing.queue.length && performance.now() - start < budget + 2) {
           const { x0, z0, queue: left } = drawing;
@@ -912,12 +1018,14 @@ export function createFarmland(ctx: FarmlandContext) {
       return g;
     },
     /** Still laying out towns near the camera or drawing the mask: keep the frames coming. */
-    busy: () => !!drawing || pendingUpload || !!active || queue.some((t) => Math.hypot(t.x - focus.x, t.z - focus.z) <= 0.6),
+    busy: () => !!drawing || pendingUpload || !!active || queue.some((t) => Math.hypot(t.x - focus.x, t.z - focus.z) <= NEAR),
     /** The relief changed: the terraces' heights in the shader follow it. */
     setRelief(relief: number) {
       fieldUniforms.fieldMeters.value = 1 / (Y_PER_METER * relief);
     },
     parcelAt,
+    /** Grows as the painted mask catches up with version() (for the bench). */
+    maskVersion: () => frontVersion,
     /**
      * What the mask says at a point: the crop and how fully it covers (0-1,
      * read bilinearly, so edges are soft), for the crops up close and the grass.

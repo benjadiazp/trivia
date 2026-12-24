@@ -30,6 +30,7 @@ import { createContactShadows } from "./contactShadows";
 import { currentGraphics, type Graphics } from "./graphics";
 import { METER, MODELS } from "./models";
 import { CLEARINGS } from "./tableau";
+import { countrysideOf, paintableOf } from "./townQueries";
 import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
@@ -759,6 +760,7 @@ export async function createMapScene(
   // there: a fresh page holds its frames while shaders are made, and a cut or
   // a flight shows only 1-2 s after it was asked for.
   let boundTo: { x: number; z: number; eye: THREE.Vector3; since: number } | null = null;
+  let fieldsTask: WorkHandle | null = null;
   const towns = createTowns({
     clearings: CLEARINGS,
     scene,
@@ -777,6 +779,19 @@ export async function createMapScene(
     },
     nearRelief: NEAR_RELIEF,
     bring: (copies) => gpuModels.bring(copies, boundTo?.eye),
+    // (The land is made after the towns.)
+    fieldsAhead: (next) => {
+      fieldsTask?.cancel();
+      const task = (fieldsTask = work.add("fields ahead", fieldsAheadSteps(next), { drawless: true }));
+      return () => task.done;
+    },
+    showFields: (shown) => {
+      // The hamlets' ways and the plants follow (afterTownsSteps).
+      if (!fieldsTask) return;
+      fieldsTask.cancel();
+      farmland.showAhead(shown);
+      fieldsTask = null;
+    },
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
@@ -1226,6 +1241,14 @@ export async function createMapScene(
     afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1, drawless: true });
   });
   let afterTowns: WorkHandle | null = null;
+  function* fieldsAheadSteps(next: Parameters<typeof countrysideOf>[0]): Generator<unknown, void, undefined> {
+    const towns = paintableOf(next);
+    yield "ways";
+    const ways = yield* roads.pathsAheadSteps(towns);
+    yield "ways";
+    const roadDistance = yield* ecology.roadsAheadSteps(ways.key, ways.list);
+    yield* farmland.aheadSteps(yield* countrysideOf(next), currentYear, boundTo ?? controls.target, roadDistance);
+  }
   // Kept outside the steps: a run cancelled between the roads and the plants
   // must not lose that the ways are new.
   let newWays = false;

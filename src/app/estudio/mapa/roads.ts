@@ -248,16 +248,31 @@ export function createRoads(
   // Keyed by the towns' outlines, not by every rebuild of them (a rebuild
   // on new ground keeps its outline): the plants keep off these ways, and
   // are placed again when they change.
-  const route = () => {
-    const towns = townsNow();
+  // (`ahead`: the same for towns about to be shown, kept for when they are.)
+  let routedAhead: typeof routed | null = null;
+  const waysOf = ({ key, list, towns }: typeof routed) => ({ key, list: [...list.flatMap((r) => r.runs), ...towns.flatMap((t) => t.exits.map((e) => exitWay(e.points, t)))] });
+  const route = () => runAll(routeSteps());
+  function* routeSteps(ahead?: PaintTown[]): Generator<unknown, typeof routed, undefined> {
+    const towns = ahead ?? townsNow();
     // `shown` already changes with the paving (setYear), so not the year itself:
     // moving along the timeline must not place every plant again.
     const key = `${shown}|${towns.map((t) => `${t.id}:${t.poly.length}:${t.poly[0][0].toFixed(5)}:${t.walled ? 1 : 0}`).join(",")}`;
-    if (routed.key !== key) {
-      routed = { key, towns, list: current.map((road) => ({ kind: kindOf(road, currentYear), runs: routeRoad(road.points.map(([lat, lon]) => project(lat, lon)), towns) })) };
+    if (routed.key === key) return routed;
+    if (routedAhead?.key !== key) {
+      const made: typeof routed = { key, towns, list: [] };
+      for (const road of current) {
+        made.list.push({ kind: kindOf(road, currentYear), runs: routeRoad(road.points.map(([lat, lon]) => project(lat, lon)), towns) });
+        yield "ways";
+      }
+      if (ahead) return (routedAhead = made);
+      routed = made;
+    } else {
+      if (ahead) return routedAhead;
+      routed = { ...routedAhead, towns };
     }
+    routedAhead = null;
     return routed;
-  };
+  }
   const ring = { radius: 0, texel: 0, roads: 0, streets: 0 };
   const drawRing = (cx: number, cz: number, radius: number, trodden: Trodden) => {
     if (!painter || !nearTarget || !maskMesh) return;
@@ -326,9 +341,10 @@ export function createRoads(
       return lines;
     },
     /** The ways as painted (the roads led round the towns, the ways out of the gates), and a key that changes with them: the plants keep off them. */
-    paths() {
-      const { key, list, towns } = route();
-      return { key, list: [...list.flatMap((r) => r.runs), ...towns.flatMap((t) => t.exits.map((e) => exitWay(e.points, t)))] };
+    paths: () => waysOf(route()),
+    /** As paths(), with these towns standing instead, in steps. */
+    *pathsAheadSteps(towns: PaintTown[]): Generator<unknown, ReturnType<typeof waysOf>, undefined> {
+      return waysOf(yield* routeSteps(towns));
     },
     /** The ring of the near mask follows the camera's target when it is close. `townsKey` grows as towns build (towns.ts version): the roads go round them. */
     update(target: THREE.Vector3, distance: number, townsKey = 0, trodden: Trodden = { key: "", lines: [], patches: [] }) {

@@ -120,6 +120,13 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
   /** Asks for the files of models about to come (webgpu/models.ts bring); the function returned says when they can be drawn. */
   bring?: (copies: Iterable<Pick<ModelInstance, "model" | "position" | "scale">>) => () => boolean;
   /**
+   * Lays the fields of towns about to take earlier ones' place, out of sight
+   * (scene.ts); the function returned says whether they are in. `showFields`
+   * brings them, in the step that shows those towns.
+   */
+  fieldsAhead?: (next: Built[]) => () => boolean;
+  showFields?: (shown: Built[]) => void;
+  /**
    * [crowds hook, #13] The crowds stepped on the GPU (webgpu/crowd.ts);
    * without it (`?gente=cpu`) here, as before. Needs `ground` too.
    */
@@ -802,7 +809,9 @@ export function createTowns(ctx: TownContext) {
     }
     // (One set of towns at a time: these follow once those coming are shown.)
     if (coming || j.finishing || j.todo.length || j.inline.length || j.current || j.inlineHandle || inflight || unpacking.size || j.earlyHandle) return;
-    if (!filesIn(j, j.list.flatMap((t) => j.done.get(t.id) ?? []))) return;
+    // (Both asked for at once.)
+    const fields = fieldsIn(j, false);
+    if (!filesIn(j, j.list.flatMap((t) => j.done.get(t.id) ?? [])) || !fields) return;
     j.finishing = true;
     const steps = timed("towns", finishSteps(j));
     if (ctx.work) j.handle = ctx.work.add("towns", steps, { drawless: true });
@@ -860,6 +869,35 @@ export function createTowns(ctx: TownContext) {
     filesTimer = window.setTimeout(() => job && continueJob(job), 30);
     return false;
   };
+  /** The towns on screen once those in so far are shown (`early`), or all of the job's. */
+  const nextOf = (j: Job, early: boolean) => {
+    const now = new Map(built.map((b) => [b.id, b] as const));
+    return j.list.map((x) => (early ? (soFar(j, x) ?? now.get(x.id)) : (j.done.get(x.id) ?? cache.get(x.id)))).filter((b): b is Built => !!b);
+  };
+  // A year's towns near the camera take the place of the year's before only
+  // with their fields (the old town stands on its own meanwhile): never on
+  // the last year's, nor on bare land. This long at most.
+  const FIELDS_WAIT_MS = 6000;
+  let flushing = false;
+  let fieldsFor: { key: string; since: number; in: () => boolean } | null = null;
+  const fieldsIn = (j: Job, early: boolean) => {
+    // Nothing of a town shown yet on this page: nothing is held for its fields.
+    if (flushing || !ctx.fieldsAhead || !blockGroup.visible || aimAway() > EARLY_AWAY) return true;
+    const next = nextOf(j, early);
+    const now = new Map(built.map((b) => [b.id, b.key] as const));
+    const changes = next.some((b) => awayOf(b) < REACH && now.get(b.id) !== b.key) || built.some((b) => awayOf(b) < REACH && !next.some((n) => n.id === b.id));
+    if (!changes) return true;
+    // (The far ones go on coming in meanwhile.)
+    const key = next.filter((b) => awayOf(b) < REACH).map((b) => `${b.id}|${b.key}`).join(";");
+    if (fieldsFor?.key !== key) {
+      note("fields: begun");
+      fieldsFor = { key, since: performance.now(), in: ctx.fieldsAhead(next) };
+    }
+    if (fieldsFor.in() || performance.now() - fieldsFor.since > FIELDS_WAIT_MS) return true;
+    clearTimeout(filesTimer);
+    filesTimer = window.setTimeout(() => job && continueJob(job), 30);
+    return false;
+  };
   /** How far a town's place is from where the camera looks. */
   const awayOf = (t: { id: string }) => {
     const c = realCenter.get(t.id) ?? cache.get(t.id)?.center ?? placeCenter.get(t.id);
@@ -893,7 +931,8 @@ export function createTowns(ctx: TownContext) {
     if (!around.length) return;
     const now = around.map((t) => soFar(j, t));
     if (now.some((b) => !b) || now.every((b) => built.includes(b!))) return;
-    if (!groundIn(j, now as Built[]) || !filesIn(j, now as Built[])) return;
+    const fields = fieldsIn(j, true);
+    if (!groundIn(j, now as Built[]) || !filesIn(j, now as Built[]) || !fields) return;
     note("early: begun");
     const handle: WorkHandle = ctx.work.add("towns early", timed("towns early", showSteps(j, true)), {
       drawless: true,
@@ -1027,7 +1066,9 @@ export function createTowns(ctx: TownContext) {
     else if (j.inline.length || j.current) runAll(inlineSteps(j));
     j.inlineHandle = null;
     j.filesSince = -Infinity;
+    flushing = true;
     continueJob(j);
+    flushing = false;
     j.handle?.drain();
     showComing();
     timeMain("towns flush", performance.now() - t0);
@@ -1070,8 +1111,7 @@ export function createTowns(ctx: TownContext) {
     standing = reliefNow();
     const relief = standing;
     const moves: (() => (() => void) | null | undefined)[] = [];
-    const now = new Map(built.map((b) => [b.id, b] as const));
-    const next = j.list.map((x) => (early ? (soFar(j, x) ?? now.get(x.id)) : (j.done.get(x.id) ?? cache.get(x.id)))).filter((b): b is Built => !!b);
+    const next = nextOf(j, early);
     const pads = next.flatMap((b) => b.pads);
     const ground = ctx.groundWith(pads);
     for (const b of next)
@@ -1171,6 +1211,9 @@ export function createTowns(ctx: TownContext) {
       part("walls");
       syncCrowds(next);
       part("crowds");
+      ctx.showFields?.(next);
+      fieldsFor = null;
+      part("fields");
       onShown(next.flatMap((b) => b.models));
       const end = performance.now();
       timeMain("towns swap", end - tFinish);
