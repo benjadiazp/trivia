@@ -46,7 +46,7 @@ export const paintableOf = (built: Built[]) =>
         streets: b.streets,
         exits: b.exits,
         paved: b.paved,
-        plaza: b.plaza,
+        plazas: b.plazas,
       };
     });
 
