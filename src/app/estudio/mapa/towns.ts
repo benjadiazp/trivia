@@ -873,6 +873,21 @@ export function createTowns(ctx: TownContext) {
     const kept = cache.get(t.id);
     return j.done.get(t.id) ?? (performance.now() - j.since > EARLY_WAIT_MS ? j.old.get(t.id) : undefined) ?? (kept?.key === t.key ? kept : undefined);
   };
+  // Finer ground drawn while the rest of the map's towns are still being built
+  // (15-20 s on a fresh page) left those already shown on the coarser one until
+  // the last was in: Jerusalén's houses 50 m inside its hill, its Temple in the
+  // air. They are stood on it as soon as the tiles rest: the town looked at
+  // first, those farther off a little later.
+  let epochAt = 0;
+  let restoodAt = 0;
+  const RESTAND_MS = { near: 400, far: 1500 };
+  /** Whether towns on screen stand on ground no longer the one drawn, and it is time to mend it. */
+  const sunk = () => {
+    const now = performance.now();
+    if (now - epochAt < RESTAND_MS.near || now - restoodAt < RESTAND_MS.far) return false;
+    const off = built.filter((b) => b.epoch !== epoch && focusTo(b) < FAR);
+    return off.some(isNear) || (off.length > 0 && now - epochAt > RESTAND_MS.far);
+  };
   /**
    * Shows the towns round the camera once they are all in, without waiting
    * for the rest of the map's: until then the far ones stay as they were.
@@ -884,10 +899,12 @@ export function createTowns(ctx: TownContext) {
     const around = j.list.filter((t) => awayOf(t) < REACH);
     if (!around.length) return;
     const now = around.map((t) => soFar(j, t));
-    if (now.some((b) => !b) || now.every((b) => built.includes(b!))) return;
+    const mend = sunk();
+    if (now.some((b) => !b) || (!mend && now.every((b) => built.includes(b!)))) return;
     const fields = fieldsIn(j, true);
     if (!groundIn(j, now as Built[]) || !filesIn(j, now as Built[]) || !fields) return;
-    note("early: begun");
+    note(mend ? "early: begun, ground changed under those shown" : "early: begun");
+    if (mend) restoodAt = performance.now();
     const handle: WorkHandle = ctx.work.add("towns early", timed("towns early", showSteps(j, true)), {
       drawless: true,
       // Before the far towns still coming from the worker, as their fields
@@ -1530,6 +1547,7 @@ export function createTowns(ctx: TownContext) {
      */
     reground(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[], renewed = areas) {
       epoch++;
+      epochAt = performance.now();
       const on = (list: NonNullable<typeof areas>, b: Built) => {
         const r = extentOf(b);
         return list.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);

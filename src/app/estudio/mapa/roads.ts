@@ -301,9 +301,10 @@ export function createRoads(
       return n;
     };
     /** A street, each stretch by its kind (its stairs 3 more: 6 of earth, 7 paved), narrowing to where a loose end stops: cut off at its full width it read as a painted strip. */
-    const layStreet = (st: Line, paved: boolean) => {
+    const layStreet = (st: Line, paved: boolean, least = 0.5) => {
       const { points, stairs, loose = 0 } = st;
-      const half = Math.max(0.5, st.width / 2 / texel);
+      // (`least`, in texels: a path narrower than two came out in pieces.)
+      const half = Math.max(least, st.width / 2 / texel);
       const last = points.length - 2;
       const r = radius + (half + 1) * texel;
       let n = 0;
@@ -345,7 +346,7 @@ export function createRoads(
       for (const t of towns) {
         for (const st of t.streets) count.streets += layStreet(st, t.paved);
         // (Trodden earth in a paved town too.)
-        if (texel < 4 * METER) for (const p of t.paths) layStreet(p, false);
+        if (texel < 4 * METER) for (const p of t.paths) layStreet(p, false, 1);
         // Its squares, trodden as its streets are (a stretch as short as a step, with round ends).
         for (const [x, z, r] of t.plazas) lay([[x - METER, z], [x + METER, z]], t.paved ? 4 : 3, (r * 0.85) / texel);
         for (const e of t.exits) lay(exitWay(e.points, t), 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));
