@@ -12,7 +12,7 @@ import type { TerrainMeta } from "./terrain";
 import { METER } from "./units";
 
 export type TownsAsk =
-  | { type: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; centers: Record<string, [number, number]>; crowdCap: number; vary: boolean }
+  | { type: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; centers: Record<string, [number, number]>; crowdCap: number; clearings: BuildContext["clearings"]; vary: boolean }
   | { type: "roads"; key: string; list: [number, number][][] }
   | { type: "drop"; ids: string[] }
   | { type: "build"; seq: number; id: string; era: Era; year: number; skipWall: boolean; skipYards: boolean; tiles: string[]; add: TileData[]; pads: [string, Pad[]][]; relief: number; monuments: string[] };
@@ -26,6 +26,7 @@ let ground: TownGround | null = null;
 let roads: { key: string; list: [number, number][][] } = { key: "", list: [] };
 let centers: Record<string, [number, number]> = {};
 let crowdCap = 600;
+let clearings: BuildContext["clearings"] = [];
 
 scope.onmessage = (e) => {
   const ask = e.data;
@@ -33,6 +34,7 @@ scope.onmessage = (e) => {
     ground = townGround(ask.meta, ask.wide, ask.detail);
     centers = ask.centers;
     crowdCap = ask.crowdCap;
+    clearings = ask.clearings;
     setHouseVariety(ask.vary);
     scope.postMessage({ type: "ready" });
     return;
@@ -63,6 +65,7 @@ scope.onmessage = (e) => {
       roads: () => roads,
       centerOf: (id) => centers[id],
       crowdCap,
+      clearings,
     };
     const steps = buildEraSteps(ask.id, ask.era, ask.year, ctx, ask.skipWall, ask.skipYards);
     let r = steps.next();

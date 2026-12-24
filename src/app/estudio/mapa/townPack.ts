@@ -33,7 +33,7 @@ export type BuiltData = {
   houses: [number, number][];
   streets: Street[];
   exits: Street[];
-  plaza?: [number, number, number];
+  plazas: [number, number, number][];
   network: Built["network"];
   strings: string[];
   /** Model copies: kind (into strings), x y z, yaw, scale, stretch (NaN: none), tilt (NaN: none), flags (1 dynamic, 2 varied). */
@@ -153,7 +153,7 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
       houses: b.houses,
       streets: b.streets,
       exits: b.exits,
-      plaza: b.plaza,
+      plazas: b.plazas,
       network: b.network,
       strings,
       model,
@@ -234,7 +234,7 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     pads: d.pads,
     houseGrid: pointGrid([{ points: d.houses, width: 0 }]),
     exits: d.exits,
-    plaza: d.plaza,
+    plazas: d.plazas,
     network: d.network,
     open: d.open,
     razed: d.razed,

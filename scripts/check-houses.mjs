@@ -6,6 +6,10 @@
 //   npm run check:casas -- --years 30 --all      one year, the grown towns too
 //   npm run check:casas -- --towns efeso,jerusalen --max 0
 //
+// Then every tableau, staged account and life-size step of the journeys
+// (tableaux.json, stageSpots.mjs, journeys.json) in its own year, in the towns round it: exits 1 when one of
+// its people or things is in a house, a yard wall or a great building.
+//
 // `--max N`: exits 1 when a town on a grid has more than N houses that reach
 // over 10 cm into another. Not part of check:mapa: it takes some seconds a year.
 import { existsSync, readFileSync } from "node:fs";
@@ -37,12 +41,17 @@ registerHooks({
 const map = (file) => import(pathToFileURL(fileURLToPath(new URL(`app/estudio/mapa/${file}`, SRC))).href);
 const { MODELS } = await map("models.ts");
 const { METER } = await map("units.ts");
+const { KIND } = await map("cities.ts");
 const { buildEraSteps } = await map("townBuild.ts");
 const { RUINED, TOWNS, generatedEra } = await map("townData.ts");
 const { townGround } = await map("townGround.ts");
 const { createRoads } = await map("roads.ts");
 const { townKind } = await map("townSpec.mjs");
 const { places } = await map("atlas.mjs");
+const { GROUND, SPOTS, clearingsOf, degreesOf } = await map("stageSpots.mjs");
+const json = (name) => JSON.parse(readFileSync(new URL(`data/${name}.json`, SRC), "utf8"));
+const { tableaux } = json("tableaux");
+const clearings = clearingsOf(tableaux);
 
 const meta = JSON.parse(readFileSync(new URL("../public/terrain/terrain.json", import.meta.url), "utf8"));
 const heights = (r) => {
@@ -127,31 +136,46 @@ const measure = (built) => {
 };
 
 let failed = false;
-for (const year of YEARS) {
+/** The map's ground and roads in a year, and what builds a town of that year on them (null: none stands then). */
+const yearOf = (year) => {
   const g = townGround(meta, wide, detail);
   const roads = createRoads(g.project, meta.regions.wide, meta.regions.detail);
   roads.setYear(year);
-  const ctx = { project: g.project, unproject: g.unproject, groundAt: g.groundAt, baseGroundAt: g.baseGroundAt, waterAt: g.waterAt, setPads: g.setPads, roads: () => roads.lines(), centerOf: (id) => centers[id], crowdCap: 600 };
+  const ctx = { project: g.project, unproject: g.unproject, groundAt: g.groundAt, baseGroundAt: g.baseGroundAt, waterAt: g.waterAt, setPads: g.setPads, roads: () => roads.lines(), centerOf: (id) => centers[id], crowdCap: 600, clearings };
   g.set({ tiles: [], add: [], pads: [], relief: 1 });
-  const rows = [];
-  let ms = 0;
-  for (const p of places) {
+  const eraOf = (p) => {
     const kind = { ...p, ...townKind(p.id) };
-    if ((p.kind !== "city" && kind.open !== "camp") || (ONLY.length && !ONLY.includes(p.id))) continue;
+    if (p.kind !== "city" && kind.open !== "camp") return null;
     const from = kind.years?.[0] ?? p.from;
     const until = kind.years?.[1] ?? p.until;
     const planned = TOWNS.find((t) => t.id === p.id)?.eras.find((e) => year >= e.from && year < e.until);
-    if (!planned && ((from != null && year < from) || (until != null && year >= until) || RUINED[p.id]?.some((r) => year >= r.from && year < r.until))) continue;
-    const era = planned ?? generatedEra({ id: p.id, lat: p.lat, lon: p.lon, from, until, size: 1, israel: kind.israel, open: kind.open }, year, ctx).era;
-    const grid = era.layout !== "organic";
-    if (era.razed || (!grid && !ALL)) continue;
-    const t0 = performance.now();
+    if (!planned && ((from != null && year < from) || (until != null && year >= until) || RUINED[p.id]?.some((r) => year >= r.from && year < r.until))) return null;
+    return planned ?? generatedEra({ id: p.id, lat: p.lat, lon: p.lon, from, until, size: 1, israel: kind.israel, open: kind.open }, year, ctx).era;
+  };
+  const build = (p, era) => {
     const steps = buildEraSteps(p.id, era, year, ctx, true);
     let r = steps.next();
     while (!r.done) r = steps.next();
-    ms += performance.now() - t0;
     g.setPads(p.id, []);
-    rows.push({ town: p.id, layout: grid ? "grid" : "grown", ...measure(r.value) });
+    return r.value;
+  };
+  return { g, eraOf, build };
+};
+
+for (const year of YEARS) {
+  const { eraOf, build } = yearOf(year);
+  const rows = [];
+  let ms = 0;
+  for (const p of places) {
+    if (ONLY.length && !ONLY.includes(p.id)) continue;
+    const era = eraOf(p);
+    if (!era) continue;
+    const grid = era.layout !== "organic";
+    if (era.razed || (!grid && !ALL)) continue;
+    const t0 = performance.now();
+    const built = build(p, era);
+    ms += performance.now() - t0;
+    rows.push({ town: p.id, layout: grid ? "grid" : "grown", ...measure(built) });
   }
   rows.sort((a, b) => b.houses - a.houses);
   const sum = (k, list = rows) => list.reduce((a, r) => a + r[k], 0);
@@ -165,7 +189,59 @@ for (const year of YEARS) {
   }
   if (MAX != null && rows.some((r) => r.layout === "grid" && r.over10cm > Number(MAX))) failed = true;
 }
-if (failed) {
-  console.error(`\nSome town on a grid has over ${MAX} houses inside another.`);
-  process.exit(1);
+if (failed) console.error(`\nSome town on a grid has over ${MAX} houses inside another.`);
+
+// The scenes, each with the towns whose houses could reach it.
+const scenes = [];
+for (const j of json("journeys").journeys ?? json("journeys"))
+  j.steps.forEach((s, i) => {
+    const staged = ["tableau", "stage", "tale", "gabaon", "babylon"];
+    // Filmed at life size without a stage: who stands at its place, and an altar with words on it.
+    if (s.scene?.shots && s.scene.scale === 1 && s.scene.travel === "none" && !s.scene.effects?.some((e) => staged.includes(e.type))) {
+      const p = places.find((q) => q.id === s.place);
+      scenes.push({ name: `${j.id} step ${i}`, year: s.year ?? s.around, t: { at: s.scene.at ?? [p.lat, p.lon], facing: 0 }, spots: [["its company", 0, 0]] });
+      for (const e of s.scene.effects ?? []) if (e.type === "inscription") scenes.push({ name: `${j.id} step ${i}`, year: s.year ?? s.around, t: e, spots: [["the altar", 0, 0]] });
+    }
+    for (const e of s.scene?.effects ?? []) {
+      const t = e.type === "tableau" ? tableaux[e.id] : e.type === "stage" ? SPOTS[e.scene] : null;
+      if (!t) continue;
+      // (Who stands on a town's court is on a great building.)
+      const spots = e.type === "stage" ? GROUND[e.scene].map((p) => [e.scene, ...p]) : t.cast.flatMap((c) => [[c.model, c.x, c.z], ...(c.to ? [[c.model, ...c.to]] : [])]);
+      scenes.push({ name: `${j.id} step ${i}, ${e.id ?? e.scene}`, year: s.year ?? s.around, t, spots });
+    }
+  });
+let inside = 0;
+let towns = 0;
+for (const year of new Set(scenes.map((s) => s.year))) {
+  const { g, eraOf, build } = yearOf(year);
+  const here = scenes.filter((s) => s.year === year).map((s) => ({ ...s, spots: s.spots.map(([who, x, z]) => [who, ...g.project(...degreesOf(s.t, [x, z]))]) }));
+  for (const p of places) {
+    const [px, pz] = g.project(p.lat, p.lon);
+    const near = here.filter((s) => Math.hypot(s.spots[0][1] - px, s.spots[0][2] - pz) < 4000 * METER);
+    const era = near.length && eraOf(p);
+    if (!era || era.razed) continue;
+    const built = build(p, era);
+    towns++;
+    const things = [
+      ...boxesOf(built),
+      ...built.blocks
+        .filter((k) => k.kind !== KIND.footing || k.h > 1.5 * METER)
+        .map((k) => ({ x: k.x / METER, z: k.z / METER, hw: k.w / METER / 2, hd: k.d / METER / 2, c: Math.cos(k.yaw), s: Math.sin(k.yaw), built: true })),
+    ];
+    for (const s of near)
+      for (const [who, wx, wz] of s.spots) {
+        const hit = things.find((b) => {
+          if (s.t.floor && b.built) return false;
+          const dx = wx / METER - b.x;
+          const dz = wz / METER - b.z;
+          // 0.3 m: a body's half.
+          return Math.abs(dx * b.c - dz * b.s) < b.hw + 0.3 && Math.abs(dx * b.s + dz * b.c) < b.hd + 0.3;
+        });
+        if (!hit) continue;
+        inside++;
+        console.error(`${s.name} (${year}): ${who} stands in a ${hit.built ? "wall or building" : "house"} of ${p.id}`);
+      }
+  }
 }
+console.log(`\n${scenes.length} scenes, against ${towns} towns near them: ${inside ? `${inside} of their people or things are in a house, a wall or a building` : "nobody in a house, a wall or a building"}`);
+if (failed || inside) process.exit(1);

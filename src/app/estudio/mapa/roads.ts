@@ -83,7 +83,7 @@ export type RoadPainter = {
 /** The hamlets' paths and trodden ground (x, z, radius) in the country round the view (countryside.ts); the key changes with them. */
 export type Trodden = { key: string; lines: [number, number][][]; patches: [number, number, number][] };
 type Line = { points: [number, number][]; width: number };
-export type PaintTown = RoadTown & { /** Its houses' middles. */ houses: [number, number][]; streets: Line[]; exits: Line[]; paved: boolean; /** Its market square: x, z, radius. */ plaza?: [number, number, number] };
+export type PaintTown = RoadTown & { /** Its houses' middles. */ houses: [number, number][]; streets: Line[]; exits: Line[]; paved: boolean; /** Its open squares: x, z, radius. */ plazas: [number, number, number][] };
 
 export function createRoads(
   project: (lat: number, lon: number) => [number, number],
@@ -301,11 +301,8 @@ export function createRoads(
     if (texel < 12 * METER)
       for (const t of towns) {
         for (const st of t.streets) ring.streets += lay(st.points, t.paved ? 4 : 3, Math.max(0.5, st.width / 2 / texel));
-        // The market's square, trodden as its streets are (a stretch as short as a step, with round ends).
-        if (t.plaza) {
-          const [x, z, r] = t.plaza;
-          lay([[x - METER, z], [x + METER, z]], t.paved ? 4 : 3, (r * 0.85) / texel);
-        }
+        // Its squares, trodden as its streets are (a stretch as short as a step, with round ends).
+        for (const [x, z, r] of t.plazas) lay([[x - METER, z], [x + METER, z]], t.paved ? 4 : 3, (r * 0.85) / texel);
         for (const e of t.exits) lay(exitWay(e.points, t), 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));
       }
     ringGeometry?.dispose();

@@ -39,6 +39,8 @@ export type BuildContext = {
   waterAt: (x: number, z: number) => boolean;
   /** People in one town at most (memory.ts BUDGET.crowd: the page's, a worker can't tell). */
   crowdCap: number;
+  /** Ground a town keeps open for the accounts staged in it: middle and metres round it (stageSpots.mjs clearingsOf). */
+  clearings: [lat: number, lon: number, metres: number][];
 };
 
 /** Each stretch of wall goes in its own moment, so the ring crumbles around: seconds after the start. */
@@ -219,7 +221,7 @@ export function inShape(lx: number, lz: number, shape: number[], pad = 0) {
   }
   return true;
 }
-export type Built = { /** The open square of its market (x, z, radius), in a town grown by itself. */ plaza?: [number, number, number]; paving: string; paved: boolean; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
+export type Built = { /** Its open squares (x, z, radius): the market of a town grown by itself, where an account is staged. */ plazas: [number, number, number][]; paving: string; paved: boolean; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
 
 /** Where people stand: the ground, or the top of a platform, court or step they are on. */
 export function surfaceOf(raised: Raised[], groundAt: (x: number, z: number) => number) {

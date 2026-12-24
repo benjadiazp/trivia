@@ -22,19 +22,24 @@
 // (the temple's court), so many metres over the ground at the middle: the shots
 // aim there, and nobody is shown, until the town has come. `first`: its model is
 // asked for with those of the people the step names (Zaqueo hung in the air
-// till his tree came).
+// till his tree came). `inTown` (of the tableau): they stand among a town's
+// houses, and its plan keeps so many metres round them open (townBuild.ts); 0:
+// in the town, on open ground or a court of its own.
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
 import type { Subject } from "./cinema";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
+import { clearingsOf } from "./stageSpots.mjs";
 import { METER } from "./units";
 import { floatShip } from "./water";
 
 type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
-type Tableau = { at: [number, number]; facing: number; bare: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
+type Tableau = { at: [number, number]; facing: number; bare: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
+/** The ground their towns keep open for them. */
+export const CLEARINGS = clearingsOf(TABLEAUX);
 
 type Context = {
   scene: THREE.Scene;
