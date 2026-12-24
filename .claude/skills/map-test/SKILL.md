@@ -182,6 +182,11 @@ Use the steps below (a tab of your own) to look at things, not to time them.
      `models.copiesOf(name)` gives each copy's own place in `inst.position`;
      its `pos` is measured from an origin near the camera (since 2026-12-23),
      so never read `pos` as a place on the map.
+   - A fresh tab for every timed load: close the tab and open a new one.
+     Loading the map again in the same tab keeps the old page's GPU memory
+     for a while (five loads held 7 GB of an 11 GB card on 2026-12-23, and
+     the fifth stalled 14 s), so the later loads are slower for no fault of
+     the build.
    Put the camera by hand: `controls.target.set(...)`,
    `camera.position.set(...)`, `controls.update()`; wait a few seconds for
    tiles and towns before a screenshot.
