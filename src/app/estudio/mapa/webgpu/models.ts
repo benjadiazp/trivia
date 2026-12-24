@@ -2894,8 +2894,6 @@ export function createGpuModels(
      */
     prefer(named: string[], cast: string[]) {
       asked = new Map([...cast.map((m) => [m, WARM_CAST] as const), ...named.map((m) => [m, WARM_STORY] as const)]);
-      // On a page just opened no list has come yet, and without its buffers no pipeline can be made.
-      if (!capacity) place([], []);
       loadAsked();
     },
     ahead(named: string[]) {
