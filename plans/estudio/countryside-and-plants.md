@@ -409,3 +409,12 @@ busy, so nothing was timed.
   copies; 85, 2.98 M, 3,022. The triangles follow which ground tiles are
   loaded, so compare the copies. By model, an earlier run of 1,639 copies:
   reeds 709, tamarisks 390, poplars 197, shrubs 186, date palms 139, sycamores 18.
+
+### Field edges, oven smoke, the quarry's heap (2026-12-23, wave 8)
+
+- **Field edges** went in 4 m steps because the field's kind was read from the
+  one nearest texel of the mask. It is the parcel that counts most of the four
+  blended there now, so its edge follows the same smooth line as its cover.
+- **A hamlet's oven** sends up 2.2 puffs a second, not 0.7: seen at 250 m.
+- **The quarry's heap** is gravel all over: its faces' normals are turned up,
+  since the masonry lays coursed stone on what is steep.
