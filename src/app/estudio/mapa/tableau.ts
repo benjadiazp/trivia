@@ -430,14 +430,16 @@ export function createTableaux(ctx: Context) {
   const falling = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, emissive: "#8fb0b8", emissiveIntensity: 0.25 });
   // Each made the first time a step needs it.
   const props = new Map<string, THREE.Mesh>();
-  const propOf = (name: string) => {
-    let m = props.get(name);
+  // `nth`: a scene may set out several of one (the seats at Puteoli).
+  const propOf = (name: string, nth = 0) => {
+    const key = nth ? `${name}#${nth}` : name;
+    let m = props.get(key);
     if (!m) {
       m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : cloth);
       m.scale.setScalar(METER);
       m.castShadow = m.receiveShadow = true;
       group.add(m);
-      props.set(name, m);
+      props.set(key, m);
     }
     return m;
   };
@@ -653,6 +655,7 @@ export function createTableaux(ctx: Context) {
       // How far the bright cloud has gathered: it lifts the dark round them.
       let lit = 0;
       let n = 0;
+      const used = new Map<string, number>();
       for (const c of t.cast) {
         const p = spotOf(c, s);
         const [x, z] = f.xz(p.x, p.z);
@@ -681,8 +684,10 @@ export function createTableaux(ctx: Context) {
           continue;
         }
         if (PROPS[c.model]) {
+          const nth = used.get(c.model) ?? 0;
+          used.set(c.model, nth + 1);
           if (!here) continue;
-          const prop = propOf(c.model);
+          const prop = propOf(c.model, nth);
           prop.position.set(x, under(c, x, z), z);
           prop.rotation.y = f.yaw(p.heading);
           prop.visible = true;
