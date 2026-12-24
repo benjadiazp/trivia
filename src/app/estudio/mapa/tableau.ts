@@ -33,6 +33,7 @@ import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { clearingsOf } from "./stageSpots.mjs";
 import { METER } from "./units";
+import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
 
 type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
@@ -52,6 +53,7 @@ type Context = {
   courtDrawn?: (x: number, z: number) => boolean;
   rock?: () => THREE.Material;
   brook?: () => { water: THREE.Material; bed: THREE.Material };
+  emit?: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
 };
 
 /** A brook's winding course through the points of its `path`, a point every `step` metres. */
@@ -218,12 +220,19 @@ function ledge() {
 /** The heap of stones they ate on, and its bread (Génesis 31:46; Perspicacia, «Galeed»: perhaps the shape of a table). */
 function cairn() {
   const list: number[][] = [];
+  // Broad at its foot, each course well inside the one under it, no two stones
+  // alike: with its sides upright it looked like a well from afar.
+  const rnd = (i: number) => (((Math.sin(i * 127.1) * 43758.5453) % 1) + 1) % 1;
   for (let row = 0; row < 3; row++)
-    for (let i = 0; i < 13 - row * 2; i++) {
-      const a = (i / (13 - row * 2)) * Math.PI * 2 + row;
-      const r = 1.15 - row * 0.12;
-      list.push([Math.sin(a) * r, 0.12 + row * 0.22, Math.cos(a) * r * 0.8, 0.62, 0.32, 0.46]);
+    for (let i = 0; i < 15 - row * 4; i++) {
+      const n = row * 20 + i;
+      const a = (i / (15 - row * 4)) * Math.PI * 2 + row + (rnd(n) - 0.5) * 0.3;
+      const r = 1.42 - row * 0.36 + (rnd(n + 40) - 0.5) * 0.22;
+      const k = 0.8 + rnd(n + 80) * 0.5;
+      list.push([Math.sin(a) * r, 0.08 + row * 0.2, Math.cos(a) * r * 0.82, 0.62 * k, 0.36 * k, 0.5 * k]);
     }
+  // A few that rolled off it.
+  for (let i = 0; i < 7; i++) list.push([Math.sin(i * 2.1 + 0.6) * (1.8 + rnd(i) * 0.5), 0.03, Math.cos(i * 2.1 + 0.6) * (1.6 + rnd(i + 9) * 0.4), 0.3 + rnd(i + 3) * 0.2, 0.22, 0.28]);
   for (let i = 0; i < 10; i++) list.push([Math.sin(i * 2.4) * 0.27 * Math.sqrt(i), 0.6, Math.cos(i * 2.4) * 0.22 * Math.sqrt(i), 0.62, 0.24, 0.5]);
   const food = [[-0.35, 0.1], [0.05, -0.28], [0.42, 0.15]].map(([x, z]) => loaf(x, 0.77, z, 0.15));
   return mergeGeometries([rocks(list, 2), ...food, ball([0.17, 0.06, 0.12], [0, 0.78, 0.25], "#7a3326")]);
@@ -281,6 +290,14 @@ function ravens() {
   }
   return mergeGeometries(parts);
 }
+/** Sticks thrown on a fire (Hechos 28:3): its flames are particles (at, below). */
+const sticks = () => mergeGeometries([
+  ...Array.from({ length: 16 }, (_, i) => {
+    const a = i * 2.4;
+    return tinted(new THREE.CylinderGeometry(0.018 + (i % 3) * 0.008, 0.03, 0.7 + (i % 4) * 0.12, 6).rotateX(1.05 + (i % 3) * 0.15).translate(0, 0.16 + (i % 4) * 0.05, 0.2).rotateY(a), i % 3 ? "#5b4330" : "#2b211b", i);
+  }),
+  ball([0.42, 0.05, 0.42], [0, 0.01, 0], "#3a332e"),
+]);
 /** The twelve stones from the river, set up at Guilgal (Josué 4:20): each what a man carried on his shoulder. */
 function twelveStones() {
   return mergeGeometries(Array.from({ length: 12 }, (_, i) => {
@@ -356,6 +373,7 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+bier": () => bier(true),
   "+litter": () => bier(false),
   "+meal": meal,
+  "+fire": sticks,
   "+stoneJars": stoneJars,
   "+baskets": baskets,
   "+ravens": ravens,
@@ -585,6 +603,7 @@ export function createTableaux(ctx: Context) {
   };
   const out = new THREE.Vector3();
   const seen = new THREE.Vector3();
+  let lastS = 0;
   /** Each looker's head to whom the data says, once all are placed: a person's eyes, or a thing's middle. */
   let looking = "";
   const turnHeads = (id: string, list: ModelInstance[]) => {
@@ -615,8 +634,11 @@ export function createTableaux(ctx: Context) {
     /** The models of its cast, whether there yet or not. */
     models: (id: string) => people(TABLEAUX[id]).map((c) => c.model),
     first: (id: string) => people(TABLEAUX[id]).filter((c) => c.first).map((c) => c.model),
-    at(id: string, s: number) {
+    at(id: string, s: number, live = false) {
       const t = TABLEAUX[id];
+      // Flames only while it plays: a step that is paused or sought makes none.
+      const dt = live ? THREE.MathUtils.clamp(s - lastS, 0, 0.1) : 0;
+      lastS = s;
       const f = frameOf(t, ctx.project);
       const list = listOf(id);
       const { on: stand, built } = footing(t, f);
@@ -664,6 +686,10 @@ export function createTableaux(ctx: Context) {
           prop.position.set(x, under(c, x, z), z);
           prop.rotation.y = f.yaw(p.heading);
           prop.visible = true;
+          if (c.model === "+fire") {
+            // Many small flames, no smoke: this near, its puffs show as squares.
+            if (Math.random() < dt * 40) ctx.emit?.("fire", out.copy(prop.position).setY(prop.position.y + 0.15 * METER), 1, 0.35, 0.38);
+          }
           continue;
         }
         const o = list[n++];
