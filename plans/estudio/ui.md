@@ -311,7 +311,9 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   (`?memoria=baja`) and 1180×820, in Galilea and round Jerusalén from 20, 8
   and 3 km (Jerusalén, Gólgota, Getsemaní and the Monte de los Olivos in
   view): 0 to 20 px off a dot opened the nearest place every time, 32 px off
-  opened one only where another's name or dot was within reach.
+  opened one only where another's name or dot was within reach. From 500 m a
+  finger 13 px off Jerusalén's dot opens the temple's Barrera, which stands
+  there; from 800 m and up, Jerusalén, where a mouse opens the building.
 - **A person touched in a filmed shot opens their card on a phone.** What a
   tap chooses was read when the finger lifted. The shot gives the camera back
   when the finger lands, so a tenth of a second later the person was
@@ -356,10 +358,11 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   in the 64 px squares under it (`someDot`), the lines are projected when a
   name looks for its spot, and the button is only written to
   (`LabelAnchor.setNamed`). The rules are the same. The profiler's `labels`,
-  build before and after in turns, two pairs, no other program on the card
-  over 1 %: the Mediterranean 0.64 to 0.28 and 0.59 to 0.27 ms, Jerusalén from
+  build before and after in turns, two pairs (no other program on the card,
+  but the processor 27-49 % busy, so the bench calls them noisy): the Mediterranean 0.64 to 0.28 and 0.59 to 0.27 ms, Jerusalén from
   1 km 0.15 to 0.10 and 0.14 to 0.09. The whole frame over the sea: 3.6 to 2.8
-  and 3.5 to 2.9 ms. Names shown at 24 views (three sizes): the same but for a
+  and 3.5 to 2.9 ms. A CPU profile of the same view says the same: 0.85 to
+  0.43 ms a frame in `placeLabels`. Names shown at 24 views (three sizes): the same but for a
   few lesser towns and one route in 4, and the build before differs from
   itself as much between two openings (which name wins a tight spot depends on
   where the names were on the way there).

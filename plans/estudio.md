@@ -62,7 +62,7 @@ short: details go in the topic files.
 | 44 | Fall of Babilonia | first version (narration recorded 2026-12-23); left: sounds, people models, cards | [stories](estudio/stories.md) |
 | 45 | Cleanup and performance | mostly done; open: farmland parcels in a worker, the towns' swap, writing in the world | [performance](estudio/performance.md), `plans/performance-assessment.md` |
 | 46 | Post-processing | first version; next: storm clouds, motion vectors for walkers and waves, quiet-machine bench | [post](estudio/post-processing.md) |
-| 47 | Territories by era | first version, with «¿Qué es esto?» and on in the stories told across borders (2026-12-22); left: owner review | [terrain](estudio/terrain-and-ground.md) |
+| 47 | Territories by era | first version, with «¿Qué es esto?» and on in the stories told across borders (2026-12-22); left: near Belén the card says «Judea, Samaria e Idumea», one land in the source map; owner review | [terrain](estudio/terrain-and-ground.md) |
 | 48 | Light of the land, reflections | first version; quiet-machine ablation left | [light](estudio/rendering-light.md) |
 | 49 | Clouds in the sky | done | [light](estudio/rendering-light.md) |
 | 50 | Weather | first version (one wind for rain, trees, waves and sails; dew near the ground, 2026-12-23); next: wadis running, snow on roofs from afar | [weather](estudio/weather.md) |
