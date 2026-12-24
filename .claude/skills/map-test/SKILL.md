@@ -179,6 +179,9 @@ Use the steps below (a tab of your own) to look at things, not to time them.
    - `scene.flyTo(["jerusalen"], { distance: 0.05 })` (world units: 1 = 10 km);
    - `scene.debug()`: `camera`, `controls`, `renderer`, `towns`
      (`people(id)` lists a town's crowd), `groundAt(x, z)`, `streams`.
+     `models.copiesOf(name)` gives each copy's own place in `inst.position`;
+     its `pos` is measured from an origin near the camera (since 2026-12-23),
+     so never read `pos` as a place on the map.
    Put the camera by hand: `controls.target.set(...)`,
    `camera.position.set(...)`, `controls.update()`; wait a few seconds for
    tiles and towns before a screenshot.
