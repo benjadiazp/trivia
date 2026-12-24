@@ -687,13 +687,21 @@ Seconds from the cut to the person's first frame, first story in a fresh tab:
 
 | Step | Before, desktop | After, desktop | Before, phone size | After, phone size |
 |---|---|---|---|---|
-| Lázaro: Jesús | 9.6, 9.1 | 3.5, 3.2 | 8.5 | 3.5 |
-| Temple: the boy Jesús | not timed | 5.1, 5.4 | 11.1 | 5.7 |
-| Temple: María / José, who walk in | not seen, 14.6 / 11.3, 14.6 | 9.8, 9.8 / 10.2, 10.2 | 11.9 / not seen | 10.8 / not seen |
-| Zaqueo: Jesús / Zaqueo | 11.9, 12.4 / 11.3, 11.8 | 3.2, 3.7 / 3.6, 3.9 | 8.8 / 8.6 | 3.3 / 3.7 |
-| Bautismo: Jesús / Juan | 6.0, 6.6 / 6.3, 7.0 | 3.5, 3.7 / 3.5, 3.7 | 5.5 / 5.7 | 3.2 / 3.2 |
+| Lázaro: Jesús | 9.6, 9.1 | 3.5, 3.2 | 8.5, 8.1 | 3.5, 3.4 |
+| Temple: the boy Jesús | not timed | 5.1, 5.4 | 11.1, 14.1 | 5.7, 5.1 |
+| Temple: María / José, who walk in | not seen, 14.6 / 11.3, 14.6 | 9.8, 9.8 / 10.2, 10.2 | 11.9, 14.3 / not seen | 10.8, 10.8 / not seen |
+| Zaqueo: Jesús / Zaqueo | 11.9, 12.4 / 11.3, 11.8 | 3.2, 3.7 / 3.6, 3.9 | 8.8, 9.5 / 8.6, 8.1 | 3.3, 2.8 / 3.7, 3.2 |
+| Bautismo: Jesús / Juan | 6.0, 6.6 / 6.3, 7.0 | 3.5, 3.7 / 3.5, 3.7 | 5.5, 5.5 / 5.7, 5.8 | 3.2, 2.8 / 3.2, 2.8 |
 
-Phone size: 402×874 at 3×, `?memoria=baja`, CPU not slowed, one run each, the
-card at 98 % from other programs. A name stood over nobody 1.0 to 6.9 s before
-on the phone, 0.0 to 0.1 s after; 0.0 s on desktop. No white ground in the
-pictures of the 8 desktop runs.
+Phone size: 402×874 at 3×, `?memoria=baja`, CPU not slowed; in the
+first run other programs had the card at 98 %. A name stood over nobody 0.7 to
+7.0 s before on the phone, 0.0 to 0.1 s after; 0.0 s on desktop. No white
+ground in the pictures of the 8 desktop runs. Played on from the step before
+(desktop) it is better too: names over nobody for 6.6-7.1 s before in the
+temple (3 of 3) and 5.9 s at the baptism (1 of 1), 0.0 s after; the temple's
+people come with the court, at 4.0-4.6 s, and none stands on the bare hill.
+
+Cost (PC, uncapped, against the build before): a story step playing 0, +0.1,
+-0.6 ms a frame and +16 MB of GPU memory; Jerusalén's street +0.4, -0.1 ms. It
+was +0.4 ms in the story while the names were looked for every frame: in a
+crowd somebody is always out of the picture, so the looking never ended.
