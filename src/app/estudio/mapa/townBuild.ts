@@ -511,6 +511,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const houses: [number, number][] = [];
   // The courtyards shared by two or three houses (a town grown by itself).
   const courts: Court[] = [];
+  const courtWalls: Box[] = [];
   let network: ReturnType<typeof networkStats> | null = null;
   // The gates and their way out: the walls' gate pieces, or for an open
   // town the plan's gates, outward from its middle.
@@ -815,6 +816,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           const yaw = k.yaw + turn;
           const f = sampleFootprint(ground, x, z, yaw, len / 2, 0.25 * METER, 3);
           blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 1.8 * METER, d: 0.5 * METER, yaw, color: yardColor(houseKinds[0], land), kind: KIND.footing });
+          courtWalls.push({ x, z, yaw, hw: len / 2, hd: 0.25 * METER });
         };
         // Along each side wherever no house stands against it, so that every
         // wall ends at a house or at another wall: the houses are narrower
@@ -941,9 +943,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // The paths from those doors to the street.
   const paths = feet.length
     ? yield* pathSteps({
-        feet,
+        // (Not from steps that end in a shared courtyard's wall.)
+        feet: feet.filter(([x, z]) => !courtWalls.some((k) => Math.abs((x - k.x) * Math.cos(k.yaw) - (z - k.z) * Math.sin(k.yaw)) < k.hw && Math.abs((x - k.x) * Math.sin(k.yaw) + (z - k.z) * Math.cos(k.yaw)) < k.hd)),
         streets,
-        solid: [...homes.map(homeBox), ...yardBoxes, ...banks.map((k): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 }))],
+        solid: [...homes.map(homeBox), ...yardBoxes, ...courtWalls, ...banks.map((k): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 }))],
         free: (x, z) => !inTaken(x, z, METER) && !ctx.waterAt(x, z) && !keepOut?.hits(x, z, 0, 0.7 * METER, 0.7 * METER),
       })
     : [];

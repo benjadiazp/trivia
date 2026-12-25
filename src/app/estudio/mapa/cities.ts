@@ -111,7 +111,8 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
     return g;
   },
   // A terrace's wall (townYards.ts bankSteps): leaning a little into the hill,
-  // its top uneven. No underside, no back. (Earth piled along its foot was
+  // its top uneven. No underside; a back, for from uphill one
+  // looked into those standing over the ground behind them. (Earth piled along its foot was
   // tried: a brown band with a straight lower edge, which a fresh viewer took
   // for the underside of a floating plinth.)
   bank: () => {
@@ -126,6 +127,7 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
       quad([x0, top[i], face[i]], [x1, top[i + 1], face[i + 1]], [x1, 1, -0.5], [x0, 1, -0.5]);
     }
     quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0.47], [-0.5, 1, -0.5]);
+    quad([0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, -0.5], [0.5, 1, -0.5]);
     quad([0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.47]);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));

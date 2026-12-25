@@ -1985,7 +1985,7 @@ export async function createMapScene(
   const walker = createWalk({
     dom: renderer.domElement,
     groundAt: (x, z) => Math.max(groundXZ(x, z), drawnGround(x, z).at(x, z), towns.surfaceAt(x, z), towns.terraceAt(x, z)),
-    blocked: (x, z, r, feet) => towns.blocked(x, z, r, feet),
+    blocked: (x, z, r, feet, from) => towns.blocked(x, z, r, feet, from),
   });
   let walkListener: ((on: boolean) => void) | null = null;
   let beforeWalk: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;

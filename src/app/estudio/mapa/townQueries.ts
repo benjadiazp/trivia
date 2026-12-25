@@ -69,6 +69,8 @@ export const paintableOf = (built: Built[]) =>
 const STEP_UP = 0.55 * METER;
 /** The crack between a flight of steps and the wall it goes up along: stepped over, not fallen into. */
 const GAP = 0.15 * METER;
+/** Half the crack between two terraces side by side, too narrow for a body: whoever fell in could not get out. */
+const CRACK = 0.09 * METER;
 /** What people walk on top of: a hill house's terrace, a yard's beaten floor, the steps up to them. */
 const walkedOn = (k: Instance) => k.kind === KIND.terrace || k.kind === KIND.steps;
 /** The top of one of those at a point within `r` of it, or -Infinity: steps are taken as the slope they climb (high at their -x). */
@@ -82,6 +84,12 @@ const topOf = (k: Instance, x: number, z: number, r: number) => {
   if (Math.abs(lx) > k.w / 2 + r || Math.abs(dx * s + dz * c) > k.d / 2 + r) return -Infinity;
   return k.y + k.h * (k.kind === KIND.steps ? Math.max(0, Math.min(1, 0.5 - lx / k.w)) : 1);
 };
+/** How far a body of radius `r` at a point reaches into one of those, over the ground: up to `r` with its middle outside. */
+const depthIn = (k: Instance, x: number, z: number, r: number) => {
+  const c = Math.cos(k.yaw);
+  const s = Math.sin(k.yaw);
+  return r + Math.min(k.w / 2 - Math.abs((x - k.x) * c - (z - k.z) * s), k.d / 2 - Math.abs((x - k.x) * s + (z - k.z) * c));
+};
 /**
  * For the walk alone: the terrace, yard floor or steps under a point, or
  * -Infinity. (Not among `raised`, which the crowds go through for each person
@@ -89,7 +97,7 @@ const topOf = (k: Instance, x: number, z: number, r: number) => {
  */
 export function terraceAt(built: Built[], x: number, z: number) {
   let y = -Infinity;
-  for (const b of built) if (Math.hypot(b.center[0] - x, b.center[1] - z) < 0.3) for (const k of b.blocks) if (walkedOn(k)) y = Math.max(y, topOf(k, x, z, k.kind === KIND.steps ? GAP : 0));
+  for (const b of built) if (Math.hypot(b.center[0] - x, b.center[1] - z) < 0.3) for (const k of b.blocks) if (walkedOn(k)) y = Math.max(y, topOf(k, x, z, k.kind === KIND.steps ? GAP : CRACK));
   return y;
 }
 
@@ -97,9 +105,11 @@ export function terraceAt(built: Built[], x: number, z: number) {
  * For the walk: whether a body of radius r (world units) at x, z would be
  * inside a house, a great building, a wall or a tower (a gate lets
  * people through, its sides don't). With `feet`, the height a walker stands
- * at, a terrace or its steps stop only one who would have to climb onto them.
+ * at, a terrace or its steps stop only one who would have to climb onto them;
+ * and `from`, where the walker is now: one who stepped off its edge stands with
+ * half a body in its wall, and may go along it or away, never deeper.
  */
-export function blockedIn(built: Built[], x: number, z: number, r: number, feet?: number) {
+export function blockedIn(built: Built[], x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) {
   const inBox = (cx: number, cz: number, yaw: number, hw: number, hd: number) => {
     const dx = x - cx;
     const dz = z - cz;
@@ -114,7 +124,10 @@ export function blockedIn(built: Built[], x: number, z: number, r: number, feet?
     for (const k of b.blocks) {
       if (feet !== undefined && walkedOn(k)) {
         // (Half a body's width: the steps lie along the wall they lead up.)
-        if (topOf(k, x, z, r / 2) > feet + STEP_UP) return true;
+        if (topOf(k, x, z, r / 2) > feet + STEP_UP) {
+          const now = from ? depthIn(k, from.x, from.z, r / 2) : 0;
+          if (!(now > 0 && now <= r / 2 && depthIn(k, x, z, r / 2) <= now + 1e-9)) return true;
+        }
         continue;
       }
       if (k.kind !== KIND.footing && !(k.kind === KIND.terrace && k.part === "yard") && (!k.monument || k.monument.height > 1.5)) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;

@@ -345,8 +345,9 @@ export function createRoads(
     if (texel < 12 * METER)
       for (const t of towns) {
         for (const st of t.streets) count.streets += layStreet(st, t.paved);
-        // (Trodden earth in a paved town too.)
-        if (texel < 4 * METER) for (const p of t.paths) layStreet(p, false, 1);
+        // (Trodden earth in a paved town too. Laid two texels wide at least: with
+        // coarser ones than these they came out wider than the streets.)
+        if (texel < 2 * METER) for (const p of t.paths) layStreet(p, false, 1);
         // Its squares, trodden as its streets are (a stretch as short as a step, with round ends).
         for (const [x, z, r] of t.plazas) lay([[x - METER, z], [x + METER, z]], t.paved ? 4 : 3, (r * 0.85) / texel);
         for (const e of t.exits) lay(exitWay(e.points, t), 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));

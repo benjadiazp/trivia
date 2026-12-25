@@ -239,7 +239,9 @@ export function roadMaskNodeMaterial() {
   // ground paints wheel ruts, a crown and kerbs by it.
   const across = clamp(float(1).sub(d.div(max(info.x, 0.5))), 0, 1);
   const street = cov.mul(across.mul(1 - STREET_EDGE).add(STREET_EDGE)).mul(127).add(0.5).floor();
-  const b = select(kind.greaterThan(2.5).and(patched.not()), street.add(select(kind.greaterThan(3.5), float(128), float(0))).div(255), float(0));
+  // (Its bit only where it covers half of the texel: with it a faint edge beat
+  // the earth street that ran into it, and left a notch between the two.)
+  const b = select(kind.greaterThan(2.5).and(patched.not()), street.add(select(kind.greaterThan(3.5).and(cov.greaterThanEqual(0.5)), float(128), float(0))).div(255), float(0));
   // A trodden patch: between the ruts and the crown, so neither is painted.
   m.colorNode = vec4(r, g, b, select(patched, step(0.01, patch).mul(0.7), across));
   return m;
@@ -648,17 +650,20 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // town would be one smear).
       const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
       const lanes = smoothstep(0.00018, 0.0004, px).oneMinus();
-      // (Its edge worn in and out by some decimetres: ruled straight, it read as a sticker.)
-      // (Two sines, not a noise: this is worked out over all the ground.)
-      const wear = groundN.mul(9000).toVar();
-      const frays = sin(wear.x.add(sin(wear.y.mul(0.7)).mul(2))).mul(sin(wear.y.mul(1.3).add(sin(wear.x.mul(0.6)).mul(2)))).mul(0.17).mul(lanes);
-      const sCov = smoothstep(0.12, 0.4, sm.x.add(frays)).mul(lanes).toVar();
-      const sPaved = smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004)));
-      lane.assign(vec2(sCov.mul(sPaved.oneMinus()), sCov.mul(sPaved)));
-      inLane.assign(clamp(sm.x.sub(STREET_EDGE).div(1 - STREET_EDGE), 0, 1));
-      // On a hill a street lies nearer level than the slope it crosses: lit so.
-      // (Without it an earth street could not be told from the hillside.)
-      rutTilt.addAssign(demN.xz.mul(sCov).mul(0.6));
+      // (Only where there is a street: the wear alone painted faint spots all
+      // over the open land, and opened the ways' branch below for them.)
+      If(sm.x.mul(lanes).greaterThan(0.004), () => {
+        // Its edge worn in and out by some decimetres: ruled straight, it read as a sticker.
+        const wear = groundN.mul(9000).toVar();
+        const frays = sin(wear.x.add(sin(wear.y.mul(0.7)).mul(2))).mul(sin(wear.y.mul(1.3).add(sin(wear.x.mul(0.6)).mul(2)))).mul(0.17).mul(lanes).mul(smoothstep(0, 0.2, sm.x));
+        const sCov = smoothstep(0.12, 0.4, sm.x.add(frays)).mul(lanes).toVar();
+        const sPaved = smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004)));
+        lane.assign(vec2(sCov.mul(sPaved.oneMinus()), sCov.mul(sPaved)));
+        inLane.assign(clamp(sm.x.sub(STREET_EDGE).div(1 - STREET_EDGE), 0, 1));
+        // On a hill a street lies nearer level than the slope it crosses: lit so.
+        // (Without it an earth street could not be told from the hillside.)
+        rutTilt.addAssign(demN.xz.mul(sCov).mul(0.6));
+      });
     });
     // All the ways here, for what is painted over the ground later (fields).
     const wayAll = clamp(way.x.add(way.y).add(way.z).add(lane.x).add(lane.y), 0, 1);

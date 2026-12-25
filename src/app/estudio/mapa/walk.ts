@@ -9,14 +9,17 @@ import { METER } from "./models";
 export type WalkContext = {
   dom: HTMLElement;
   groundAt: (x: number, z: number) => number;
-  /** Whether a body there would be inside something; `feet`: the height it stands at now. */
-  blocked: (x: number, z: number, r: number, feet: number) => boolean;
+  /** Whether a body there would be inside something; `feet`: the height it stands at now, `from`: where. */
+  blocked: (x: number, z: number, r: number, feet: number, from: { x: number; z: number }) => boolean;
 };
 
 const EYE = 1.62 * METER;
 const PACE = 1.4 * METER; // a walk, in world units a second
 const HURRY = 3.6 * METER;
 const BODY = 0.3 * METER;
+/** A step down one can't climb back (over what townQueries.ts lets a walker step up), and how far on there must be room from its foot. */
+const DROP = 0.5 * METER;
+const WAY_OUT = 0.5 * METER;
 
 export function createWalk(ctx: WalkContext) {
   let on = false;
@@ -108,6 +111,14 @@ export function createWalk(ctx: WalkContext) {
   ctx.dom.addEventListener("pointerup", up);
   ctx.dom.addEventListener("pointercancel", up);
 
+  /** Whether a step there drops from `feet` into a slot with no way on (between a terrace, its neighbour and a house). */
+  const pit = (x: number, z: number, feet: number) => {
+    const floor = ctx.groundAt(x, z);
+    if (feet - floor < DROP) return false;
+    for (let i = 0; i < 8; i++) if (!ctx.blocked(x + Math.cos((i * Math.PI) / 4) * WAY_OUT, z + Math.sin((i * Math.PI) / 4) * WAY_OUT, BODY, floor, { x, z })) return false;
+    return true;
+  };
+
   const dir = new THREE.Vector3();
   return {
     get on() {
@@ -160,8 +171,8 @@ export function createWalk(ctx: WalkContext) {
         const vz = ((fz * fwd + fx * side) / len) * speed;
         // Slide along what stops us, one axis at a time.
         const feet = ctx.groundAt(at.x, at.y);
-        if (!ctx.blocked(at.x + vx, at.y, BODY, feet)) at.x += vx;
-        if (!ctx.blocked(at.x, at.y + vz, BODY, feet)) at.y += vz;
+        if (!ctx.blocked(at.x + vx, at.y, BODY, feet, { x: at.x, z: at.y }) && !pit(at.x + vx, at.y, feet)) at.x += vx;
+        if (!ctx.blocked(at.x, at.y + vz, BODY, feet, { x: at.x, z: at.y }) && !pit(at.x, at.y + vz, feet)) at.y += vz;
         bob += speed / METER * (fast ? 2.4 : 3.2);
       }
       const ground = ctx.groundAt(at.x, at.y);

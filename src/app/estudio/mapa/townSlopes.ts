@@ -42,6 +42,8 @@ const PAIRED = 0.45;
 const MOVED = 3.2;
 /** Kept between a door and the street below it, for its terrace (m; townYards.ts), where there is room. */
 const DOORSTEP = 1.5;
+/** Kept open before a door when a second house is set by another's (m). */
+const DOORWAY = 1.6;
 const ROUNDS = 10;
 
 type Fit = { p: Plot; b: Box; c: number; s: number; r: number; steep: boolean; ox: number; oz: number };
@@ -248,6 +250,20 @@ export function* fitToSlopeSteps(o: {
     if (!hit) addedGrid.near(f.b.x, f.b.z, 20 * METER, (_, j) => (hit ||= !!clash(f, all[first + j])));
     return hit;
   };
+  /** The ground before a house's front, all along it. */
+  const before = (f: Fit): Fit => {
+    const b = { x: f.b.x + (f.b.hd + (DOORWAY * METER) / 2) * f.s, z: f.b.z + (f.b.hd + (DOORWAY * METER) / 2) * f.c, yaw: f.p.yaw, hw: f.b.hw, hd: (DOORWAY * METER) / 2 };
+    return { ...f, b, r: Math.hypot(b.hw, b.hd) };
+  };
+  /** Whether a house would stand before another's door, or another before its own. */
+  const atDoor = (g: Fit) => {
+    let hit = false;
+    const own = before(g);
+    const look = (q: Fit) => (hit ||= !!clash(own, q) || !!clash(g, before(q)));
+    standing.near(g.b.x, g.b.z, 22 * METER, (_, j) => look(all[j]));
+    if (!hit) addedGrid.near(g.b.x, g.b.z, 22 * METER, (_, j) => look(all[first + j]));
+    return hit;
+  };
   for (let i = 0; i < first; i++) {
     if (i % 64 === 63) yield "slopes";
     const f = all[i];
@@ -272,7 +288,7 @@ export function* fitToSlopeSteps(o: {
       p.x = f.b.x + across * f.c + along * f.s;
       p.z = f.b.z - across * f.s + along * f.c;
       const g = fitOf(p, true);
-      if (among(g) || onStreet(g, DOORSTEP * METER).by > 0 || o.blocked(p.kind, g.b)) continue;
+      if (among(g) || onStreet(g, DOORSTEP * METER).by > 0 || o.blocked(p.kind, g.b) || atDoor(g)) continue;
       all.push(g);
       added.push([g.b.x, g.b.z]);
       addedGrid.add(0, added.length - 1);

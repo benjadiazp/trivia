@@ -924,12 +924,14 @@ export function createTowns(ctx: TownContext) {
     // Nothing left but the finish: it shows them all.
     if (!j.todo.length && !j.inline.length && !j.current && !inflight && !unpacking.size) return;
     const around = j.list.filter((t) => awayOf(t) < REACH);
-    if (!around.length) return;
-    const now = around.map((t) => soFar(j, t));
     const mend = sunk();
-    if (now.some((b) => !b) || (!mend && now.every((b) => built.includes(b!)))) return;
+    // (To mend those shown, whatever is in so far does: with no town by the
+    // view's aim, or one of them still to build, the rest stood sunk until the last.)
+    if (!around.length && !mend) return;
+    const now = around.map((t) => soFar(j, t)).filter((b): b is Built => !!b);
+    if (!mend && (now.length < around.length || now.every((b) => built.includes(b)))) return;
     const fields = fieldsIn(j, true);
-    if (!groundIn(j, now as Built[]) || !filesIn(j, now as Built[]) || !fields) return;
+    if (!groundIn(j, now) || !filesIn(j, now) || !fields) return;
     note(mend ? "early: begun, ground changed under those shown" : "early: begun");
     if (mend) restoodAt = performance.now();
     const handle: WorkHandle = ctx.work.add("towns early", timed("towns early", showSteps(j, true)), {
@@ -1443,9 +1445,9 @@ export function createTowns(ctx: TownContext) {
     /**
      * For the walk: whether a body of radius r (world units) at x, z would be
      * inside a house, a great building, a wall or a tower (a gate lets
-     * people through, its sides don't); `feet`: the height it stands at.
+     * people through, its sides don't); `feet`: the height it stands at, `from`: where.
      */
-    blocked: (x: number, z: number, r: number, feet?: number) => blockedIn(built, x, z, r, feet),
+    blocked: (x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) => blockedIn(built, x, z, r, feet, from),
     /** For the walk: the top of a house's terrace or of its steps at a point, or -Infinity. */
     terraceAt: (x: number, z: number) => terraceAt(built, x, z),
     /** For the walk: the street point nearest x, z in a town close by, if any. */

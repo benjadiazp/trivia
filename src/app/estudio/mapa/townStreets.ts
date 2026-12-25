@@ -66,10 +66,12 @@ export function* pathSteps(o: { feet: XZ[]; streets: Street[]; solid: Box[]; fre
   const pathGrid = pointGrid(paths);
   const solidGrid = pointGrid([{ points: solid.map((b): XZ => [b.x, b.z]), width: 0 }]);
   const turned = solid.map((b) => [Math.cos(b.yaw), Math.sin(b.yaw)]);
+  // (As far as the longest reaches from its middle: a shared courtyard's wall is over 18 m.)
+  const reach = solid.reduce((r, b) => Math.max(r, Math.hypot(b.hw, b.hd)), 8 * METER) + METER;
   /** Whether something stands there, a little room round it. */
   const inSolid = (x: number, z: number) => {
     let hit = false;
-    solidGrid.near(x, z, 9 * METER, (_, i) => {
+    solidGrid.near(x, z, reach, (_, i) => {
       if (hit) return;
       const b = solid[i];
       const [c, s] = turned[i];
