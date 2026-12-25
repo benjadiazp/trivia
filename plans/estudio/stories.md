@@ -1216,3 +1216,58 @@ finding checked by a second agent; the near levels' sharing was found sound
 - The still-crew fix works only when a cut moves the target over 250 m
   (countryside.ts ~771: inside choose()); a closer cut can still show frozen
   workers up to 1.4 s.
+
+### The first seconds, wave 12: the leftovers, third round (2026-12-25)
+
+In Node, `readBack` and the mask code of main (5cf12da) and of the branch as
+they are, the cull ported by hand; then two openings of the new build in one
+tab (`bench/results/people12/r3-*.jpg`). Nothing was timed.
+
+- The water's mirror: its cull (`mirrored`) asks for the levels it uses even
+  when shown, and for the fade draws. Node: a boat only the mirror sees went
+  every 2 s for 0.2 s, now never. On screen only a boat the main view
+  sees too was looked at (lake, forced levels): its reflection stays. A
+  stand-in only the mirror sees still sleeps after 2 s.
+- A still map (life off): waking a sleeping draw asks for a frame. Node: a copy
+  that crossed to level 0 rested at level 1, now reaches 0 in 0.3 s.
+- Found on the way: a draw's 2 s ran on while the map rested, so the first
+  frame after a rest had no models at all until the read-back (Node: 0.07 s
+  with none, now none missing). They count time with frames now
+  (so after any frame over 0.5 s they also sleep that much later).
+- Shadows: a bit a cast list (`CAST_SHOWN`), as for the levels; meanwhile a
+  shown level casts. Node: the shadow gone 0.13 s at a change, now never. Shadow
+  maps are off by default, so this shows only with `?sombras=1|2`: looked at
+  with 2 at the temple, a teacher through four forced changes: no shadow list in use was
+  hidden, and he is in every still looked at (in the first change the log lost
+  his body, drawn by something made after it listed the draws). Main was not
+  looked at with shadows on, so the screen shows no harm, not the cure.
+- Cards: past the last level a copy goes into a card only when it is shown.
+  Till then one just past the limit (1.5 times) stays in the last level, the
+  rest keep their stand-in. Node: 1.5 s with nothing before, now none.
+- Still crews: a cut is told by the camera's own jump, at any distance (Node,
+  a cut to a kiln 68 m away: 6 copies frozen for 85 frames, now none).
+
+#### Checked by the main session on the merged build (2026-12-25)
+
+A code-only review (one reader in Node, each finding run again by a second
+agent) found the bits sound (highest used 18 of 32, never through a float), the
+mirror's flag reset, no endless asking for frames, and the crews' cut rule not
+firing on a push-in or once a frame in a flight. Three small points:
+
+- Fixed here by the main session: the sleep clock moved every draw's `seen` by a
+  whole long frame but not the jump's mark, so one frame over 0.5 s after a cut
+  left every draw the cut woke awake for 2 s; and with every frame over 0.5 s no
+  draw ever slept. Now a long frame counts for half a second and the mark moves
+  with its draws. The reader's Node run on the fixed file gives main's figures
+  again (0.26 s, 0.06 s, 0.55 s; 1 of 11 awake at the end).
+- Left: the mirror's cull keeps awake the levels of models it never draws
+  (people, animals, trees: `reflects()`), wherever a camera under 600 m looks
+  across water. A `REFLECTS` bit a model in the mask would cure it.
+- Looks (1280x720, a fresh page each): the lake step played twice, a still every
+  0.7 s and every 1.5 s: boat, sleeper, Pedro and Juan in every still from the
+  first with a boat, no errors. Jerusalén with `?sombras=2` from 6 km to 200 m
+  and back: houses, temple and walls in every still, no errors.
+- Not new, found on the way: with «Animación» off the map never rests at
+  Jerusalén or Hebrón (about 57 frames a second for 30 s with nothing moving);
+  it rests after 11 s at Capernaúm. The build before this round does the same,
+  frame for frame.
