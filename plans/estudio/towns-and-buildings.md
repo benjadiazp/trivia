@@ -900,3 +900,41 @@ agent; scratch folders `rev14-walker`, `rev14-doorpaths`):
   page, Rabá and Mahanaim from the street, 200 m and above, and a walk of six
   legs in Rabá (3.9-5.7 m a leg, ending stopped at a house's wall, eye 1.6 m
   over the ground): no page errors.
+
+### Fourteenth round: doors, steps, paths and the walker's walls (2026-12-25)
+
+Worked in Node only; nothing here was seen in a browser. Counts are of the
+towns of -1000, -539, -300 and 30 (463 town-years) unless a town is named.
+Houses, streets, people and animals are the same as before in every one.
+
+- **Doors' steps** (`townDoors.ts`, new) are laid last, when all they could
+  run into stands: along the front, else on the door's other side, else
+  steeper, else straight out, each with a clear landing. Of 13,529 doors that
+  need them 9,550 stay on their side, 1,617 are mirrored, 241 steeper, 1,081
+  straight out and 1,040 left out. Terraces' steps: 273 fewer. Roughly one
+  flight in four ran into something before; now no low end is in a wall or a house.
+- **Paths**: 9,124 to 9,443. From the steps to the path's first point 63
+  passed a courtyard's wall, 4 a yard's and 106 a house: 0 now; 109 began in
+  a house: 0. The five doors walled in without a path are still without one:
+  at three the steps are clear and the way on is built over, two (Mahanaim) have no steps.
+- **«Caminar aquí»** passes over points where the walker is blocked (45 of
+  1,213,578 street points, in seven towns); it starts at most 4.5 m further on.
+- **Shared courtyards' walls stop a walker**, not the story's camera (same
+  answers to 226,848 questions). They leave a house's doorway open. Path
+  starts he cannot get 3 m away from: 0 at Rabá (-1000 and 30), Jerusalén
+  and Mahanaim. Babilonia's gate: 141 of 147 each way, as before.
+- **Tight spots**: paths 103 to 0 (Rabá 12, Jerusalén 3 before). Streets 196
+  to 20: 176 had a yard's wall across their last stretch, which may be 15 m
+  without a point, and the yards asked only at its ends and middle. 482 pieces of yard
+  wall fewer in 111 town-years (507.8 to 505.1 km). Babilonia's are still 5, all at walls and gates.
+- **`wallBlocks`** asks only the parts in the squares beside him: 100,000
+  questions at Babilonia 1,274 ms to 16, Jerusalén 225 to 11, Rabá 107 to 12.
+  0 answers differ (300,000 points, four radii, eight towns).
+- **Build in Node**, medians of two runs of six, before and after: Jerusalén
+  842/872 and 834/914 ms, Rabá 306/322 and 343/351 (some 30 ms more),
+  Babilonia 2,351/2,343 and 2,423/2,339.
+- **The Ishtar gate** was only looked into (open-map-work.md): nothing changed.
+- Still weak: the doors without steps or path, and the doors at Rabá (-1000)
+  and Mahanaim closed in behind courtyard walls (open-map-work.md). Yards also
+  lost some plants and jars that stood on the new steps' and paths' ground
+  (26 vines, 14 olive trees, 49 jars, 8 woodpiles, a loom).
