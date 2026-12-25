@@ -187,7 +187,7 @@ export async function createMapScene(
     const adapter = await navigator.gpu.requestAdapter().catch(() => null);
     if (!adapter) return null;
     const gpuModule = await chunk;
-    const r = await gpuModule.createRenderer(graphics.stats || BUDGET.tier !== "low");
+    const r = await gpuModule.createRenderer(graphics.stats || (BUDGET.tier !== "low" && !graphics.sharpness));
     return r ? { module: gpuModule, renderer: r } : null;
   })().catch(() => null);
   // The ground's painting worker loads while the files download.
@@ -342,8 +342,9 @@ export async function createMapScene(
   // With the upscaling the canvas stays whole and the scene's share of it
   // follows the card (pictureScale.ts); without it (phones, other smoothings)
   // the canvas itself changes size, by the rule below.
-  const picture = createPictureScale(gpu.MIN_RENDER_SCALE);
+  const picture = createPictureScale(gpu.MIN_RENDER_SCALE, prof.timing);
   const passScaled = () => !!post?.upscaling && !pinnedRatio;
+  let compilingSince = 0;
   const pace = (now: number, resting: boolean) => {
     const times = prof.takeGpuTimes();
     if (prof.busy() || pinnedRatio) return;
@@ -351,9 +352,14 @@ export async function createMapScene(
     if (passScaled()) {
       // Set while the map was opening, before there was an upscaling.
       slowDevice = false;
+      // Opening, or shaders being compiled: the frames and the GPU are busy
+      // with that. (Compiled while frames go on, 4 s at most: on a full card
+      // it can take long, just when a coarser picture helps.)
+      compilingSince = post?.compiling ? compilingSince || now : 0;
+      if (!pictured || post?.warming || (compilingSince && now - compilingSince < 4000)) return picture.pause();
       for (const ms of times) picture.gpuTime(ms, now);
       picture.view(camera.position.distanceTo(controls.target), !!flight, now);
-      if (!picture.frame(now, resting)) return;
+      if (!picture.frame(now, resting, storyRunning ? lastPlayed : null)) return;
       bestRatio = FULL_RATIO * picture.scale;
       setRatio(bestRatio);
       prof.newSize();
@@ -1533,6 +1539,8 @@ export async function createMapScene(
     cancelAnimationFrame(lifeFrame);
     lifeFrame = on ? requestAnimationFrame(lifeLoop) : 0;
     birds.mesh.visible = on;
+    if (atRest) setRatio(bestRatio);
+    atRest = false;
     tick();
   };
   // The journeys' lines shown and the places each hop goes between, to move
@@ -1603,6 +1611,8 @@ export async function createMapScene(
   // Whether this frame was asked for by the one before it (the map moving):
   // only those come as fast as the device can draw, so only those are timed.
   let chained = false;
+  // «Animación» off and the map still: drawn at full sharpness, whatever the scale while it moves.
+  let atRest = false;
   const setRatio = (ratio: number) => {
     // Upsampling (webgpu/post.ts, «Reescalado» automático): the canvas stays
     // at full sharpness and the scene pass takes the lower ratio, rebuilt by
@@ -1652,6 +1662,16 @@ export async function createMapScene(
       slowFrames = now - lastFrame > 22 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
       // With the upscaling a slow card gets a coarser picture (pictureScale.ts), not half the frames.
       if (slowFrames > 8 && !passScaled()) slowDevice = true;
+    }
+    // With «Animación» off no loop runs: the frames of a moving map pace it.
+    if (!lifeOn && timed && passScaled()) {
+      picture.screenFrame(now - lastFrame);
+      if (atRest) {
+        atRest = false;
+        setRatio(bestRatio);
+        prof.newSize();
+      }
+      pace(now, false);
     }
     lastFrame = now;
     // Shots direct the camera: no flight pulls it elsewhere.
@@ -1992,6 +2012,14 @@ export async function createMapScene(
       // Once still, draw once more at full sharpness.
       settle = window.setTimeout(() => {
         lastFrame = 0;
+        // Nothing moves until the next touch, so the card has all the time it needs.
+        if (!lifeOn && passScaled() && picture.scale < 1) {
+          atRest = true;
+          setRatio(FULL_RATIO);
+          prof.newSize();
+          requestRender();
+          return;
+        }
         if (renderer.getPixelRatio() !== bestRatio) {
           setRatio(bestRatio);
           requestRender();

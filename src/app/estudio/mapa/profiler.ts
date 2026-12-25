@@ -196,6 +196,8 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
 
   return {
     on,
+    /** The GPU's times are read (takeGpuTimes). */
+    timing,
     /** The GPU's times (ms, one frame each) read since the last call, where the browser gives them. */
     takeGpuTimes() {
       const list = fresh;
@@ -221,12 +223,14 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
     /** Round the drawing itself (GPU time): every pass of the frame is timed, the timestamps read here. */
     endDraw() {
       if (!timing) return;
-      // Read them all every few frames. three's resolve gives the time of
+      // Read them all every few frames: five, as the water's mirror and the
+      // far shadows are drawn every fourth or second one, and a reading in
+      // step with them would see them always or never. three's resolve gives the time of
       // the last frame read, not the sum of the frames since the last read:
       // that is one frame's time as it is (it used to be divided by the
       // frames, reading ~4× too low).
       unresolved++;
-      if (resolving || unresolved < 4) return;
+      if (resolving || unresolved < 5) return;
       resolving = true;
       unresolved = 0;
       const of = size;
