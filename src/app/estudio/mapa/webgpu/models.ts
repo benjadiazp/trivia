@@ -1624,8 +1624,7 @@ export function createGpuModels(
         d.ready = true;
         // Shown from now: the cull puts the copies in this level's list with
         // the next frame, and a draw made more than 2 s ago was taken for an
-        // empty one till a read-back found them (the lake's boat, alone of
-        // its kind, was gone for up to half a second).
+        // empty one till a read-back found them: gone meanwhile.
         d.seen = performance.now() / 1000;
       }
     };

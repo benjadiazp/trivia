@@ -1033,15 +1033,16 @@ bench at the same size had one pair a scene, noisy: street 35.6 ms a frame, p95
 62.9, against main's 37.9 and 76.7; the feast 19.8 and 42.2 against 35.8 and
 49.3, unsettled.
 
-**A model blinked out as its level changed.** The cull puts the copies in a
-level as soon as it is ready, but a draw nobody had seen for 2 s stayed hidden
-until a read-back found them. A level's draws are awake now from the moment it
-is ready, and while a copy fades into or out of it (`models.ts`). Found by
-reading the code. One play of two steps in each build (2026-12-25): at the
-temple two townspeople blinked before and nobody after; at the lake the young
-man blinked in both. The lake boat's hull, which the review of the water stories
-saw vanish, did not vanish in either play, so that this was its cause, or that
-it is mended, is not shown.
+**A level just made ready is drawn at once.** The cull puts the copies in a
+level as soon as it is ready, but by the code a draw made more than 2 s earlier
+stayed hidden until a read-back found them. A level's draws are awake now from
+the moment it is ready, and while a copy fades into or out of it (`models.ts`).
+Found by reading, not proven by a test: the script that looked for blinks (one
+play a step and build) can't tell a new draw from a hidden one for up to a
+second. The lake boat's hull, which the review of the water stories saw vanish,
+was not caught vanishing in either build: its cause is still open.
 
-"Is this copy there and its kind drawn?": `models.seen(inst)`. It stays true
-once a kind has been on screen.
+"Is this copy there and its kind drawn?": `models.seen(inst)` (`scene.ts` asks
+it for the name tags). It stays true once a kind has been on screen, so on a
+replay it says yes before the new copy is drawn; it is a read-back late, and a
+card counts as drawn.
