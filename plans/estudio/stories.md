@@ -1317,3 +1317,75 @@ firing on a push-in or once a frame in a flight. Three small points:
   Jerusalén or Hebrón (about 57 frames a second for 30 s with nothing moving);
   it rests after 11 s at Capernaúm. The build before this round does the same,
   frame for frame.
+
+## The outside review's faults, wave 15 (2026-12-25)
+
+What the review of recorded clips found in the filmed boat, baptism and temple
+steps (open-map-work.md, "review12"). Each step was recorded warm at 1280x720,
+three plays of `main` (e5505827) and three of the fixed build. Sheets, before
+and after: the main folder's `bench/results/stories15/`.
+
+**Already gone on `main`** (the clips were older, 9742a86; three plays of
+`main` agree, and nothing was changed here):
+
+- The camera through the boat (`jesus` 10, 13 s): the shots cut hard there.
+- Jesús in the stern bench, and the foot under the hull: he stands on the
+  stern's planks from 12.9 s on.
+- The baptism: his way out is clear of plants, he is in view to the end, and
+  Juan's label is away while Jesús goes in, while the dove comes and while he
+  goes out.
+- The far ship behind Jonás's label: the label stands over it, on a stem.
+- Things that came ~2 s late. The boats of the lake, the men and
+  trees at the baptism and the ship at Cauda are there at 0.3 s (3 of 3). Only
+  Mira's ships are later: not at 0.3 s, there at 0.6 s (3 of 3, both builds).
+
+**Oars.** Marcos 4 and Hechos 27 tell of sailing, and nobody sat at the oars:
+they are not drawn on the lake in the storm, at Mira or at Siracusa (the boat's
+own shipped oars lie along the rails). The small boat comes to the ship at Mira
+under sail, furls it (1.4-3.6 s) and runs on by her way; at Siracusa she does
+the same near the end. The oars that row are left in the step where Jesús walks
+on the water, where the account has the men at them (Marcos 6:48).
+
+**Ropes in the air (Mira, the lake).** The model's ropes run up to where its
+yard hangs when it is raised, beside the mast, not to the mast. With the yard
+down nothing was there. `setSail` (`webgpu/sway.ts`) now draws the head of each
+rope in to the masthead as the yard comes down.
+
+**Rain's rings over the deck (Cauda).** The rings lie on the ground's height
+picture, which gives the still water's level over the sea; a deck in a trough
+is under that level. With the camera over water, no ring is drawn at that level
+or under it (`webgpu/weather.ts`). So there are none on the open sea either:
+the waves hid nearly all of them. Over land nothing changes.
+
+**Clothes in spikes (Cauda).** The clip `pull` bends the body low, and the long
+mantle of the robed models is pulled out by its weights. The haulers are
+sailors now, in short clothes. The mantles themselves are not mended.
+
+**The pale strip off the island (Cauda; Siracusa had it too).** Foam. The coarse
+ground is drawn from every other sample of the height data; where the skipped
+samples alone say "land", the eye sees sea, but the shore's picture
+(`webgpu/water.ts`, `runJob`) read land with the water at its foot: 2 km of
+solid foam. It now asks the drawn mesh too (`floorAt`). Worked out when the
+picture is taken, not in every frame.
+
+**The label on the boy's head (`jesus` 3).** The top of who sits was put at 0.65
+of the height; a child's head is a bigger part of it: 0.72 (`gaze.ts`).
+
+**The storm carried over a cut (Siracusa).** Found by the fresh viewer, and on
+`main` too: the sea eases to its new weather in about 2 s, so Malta's storm
+went on over the still harbour and hid the ship (2 of 3 plays). A look moved
+over 20 km in one frame, and seen close, takes that place's weather at once
+(`webgpu/water.ts`, `FAR_CUT`).
+
+What is still weak:
+
+- From the fresh viewer (stills only, one round; each seen in 3 of 3 unless it
+  says): the dove at the baptism reads as a white egg; at Mira the boat glides
+  5-8.8 s with a strong wake, sail furled and no oars; Jesús goes from lying to
+  standing at a cut (12.9 s); Pedro's label stands high over him when he bends
+  (11 s); a ship's rope crosses in front of Jonás as he is seized (9.5-11 s);
+  at 11 s in the temple Jesús' label covers the face of the teacher behind him.
+- The small boat's sail, set, has a dark triangle by the mast (`jesus` 10,
+  4-6 s): there before, looks like a tear.
+- The stretcher of the step before goes a frame before the cut into `jesus` 10.
+- In a wide shot of the rain at sea there are no rings at all.
