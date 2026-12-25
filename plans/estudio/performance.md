@@ -1313,3 +1313,38 @@ checks on the fixes; the Node models are in the scratch folders `rule-review`,
 - Not seen in a browser: the still picture at full size with «Animación» off
   at a scale under 1. At Jerusalén the map never rests with it off (an older
   row), so that part stands on the model with the real MapControls.
+
+### The map at rest, wave 14 (2026-12-25, owner's Windows PC)
+
+One headless tab, 2560x1440 at 1.5, under the bench lock. "Card" is the
+tab's share of the GPU's 3D engine (Windows' counter). Before is main
+52fe8526. The after figures were read with the wave's town work merged in.
+
+| View | «Animación» on, 60 s after the last touch: frames a second, card | Off, after a 1 s drag: last frame | Off, at rest: card |
+|---|---|---|---|
+| Wide | 28, 30 % -> 14, 10-16 % | not in 20 s -> 3.0-3.7 s | 42 % -> 0 |
+| Jerusalén 1 km | 56, 65 % (scale 0.84) -> 28, 33 % (0.83) or 41 % (1) | not in 20 s -> 1.7-2.0 s | 85 % -> 0 |
+| Capernaúm | 57, 63 % -> 29, 32 % | not in 20 s -> 1.7 s | 61 % -> 0 |
+| Street | 57, 56 % -> 28, 31-33 % | drew nothing, see below -> 1.7 s | 2 % -> 0 |
+
+- Why it never rested: the haze eases for minutes, the far plane follows it by
+  centimetres, and the smoothing took each new projection for a move of the
+  camera and began its 48 settling frames again. A place where the haze was
+  already still did rest, which is why Capernaúm once looked different.
+- In a street the drag drew no frame at all before: the controls tell of a
+  move only every 10 m.
+- The glide now ends in 0.6-0.85 s (under 0.03 px a frame is taken at once).
+  The rest is the settling, 0.8 s, so rest comes after 1.7 s, not 1. Fewer
+  settling frames were not tried: at Jerusalén and in the street the picture
+  at rest still differs from one of 300 more frames by 0.5 of 255 on average
+  (9 at the 99.9th percentile).
+- Two pictures at rest are equal to the bit at Jerusalén and in the street.
+- With the map at rest the games' moving backdrop behind it was all that still
+  drew, 2-21 % of the card.
+- «Animación» on: half the frames after 10 s without a touch, 12 a second
+  while another window has the keyboard (this last not measured). Stories,
+  films and walks are left out of it.
+- The scale's hold while shaders compile, timed on main: at most 4 s in the
+  opening (GPU 7 ms), 2.9 s flying into Jerusalén, 1.9 s in a step of
+  Babilonia 539, 0.8 s into Babilonia, 0.3 s into Rabá. No frame took over
+  14.2 ms of GPU, so the hold cost nothing and stays as it was.
