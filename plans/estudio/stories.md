@@ -1323,7 +1323,9 @@ firing on a push-in or once a frame in a flight. Three small points:
 What the review of recorded clips found in the filmed boat, baptism and temple
 steps (open-map-work.md, "review12"). Each step was recorded warm at 1280x720,
 three plays of `main` (e5505827) and three of the fixed build. Sheets, before
-and after: the main folder's `bench/results/stories15/`.
+and after: the main folder's `bench/results/stories15/` (`-after-`: before the
+fix of the storm carried over a cut; `-final-`: the last code, three plays of
+Cauda, Siracusa and the lake, one of the other boat steps).
 
 **Already gone on `main`** (the clips were older, 9742a86; three plays of
 `main` agree, and nothing was changed here):
@@ -1377,8 +1379,11 @@ everyone who sits, so the names of seated men stand about 12 cm higher.
 **The storm carried over a cut (Siracusa).** Found by the fresh viewer, and on
 `main` too: the sea eases to its new weather in about 2 s, so Malta's storm
 went on over the still harbour and hid the ship (2 of 3 plays). A look moved
-over 20 km in one frame, and seen close, takes that place's weather at once
-(`webgpu/water.ts`, `FAR_CUT`).
+over 20 km in one frame, and seen close, takes a calmer place's weather at once
+(`webgpu/water.ts`, `FAR_CUT`). A rising sea still eases: tried at once too, the
+whole gale met the first shot of Cauda and a swell hid the ship (1 of 2 plays;
+`main` lost her there in 1 of 3). That shot stands higher now (34-30 m over
+her, not 20-14): she is in view from the first frame in 3 of 3.
 
 What is still weak:
 
@@ -1393,3 +1398,15 @@ What is still weak:
 - Jesús' robe and cloak have jagged edges near by (13 s); not traced.
 - The stretcher of the step before goes a frame before the cut into `jesus` 10.
 - In a wide shot of the rain at sea there are no rings at all.
+- `jesus` 10, 13.2-13.6 s: a wave went through the stern, over the feet of the
+  three who stand there, in 1 of 6 plays of this build and 0 of 5 of `main`.
+  The waves differ from play to play; whether the change has a part in it is
+  not known.
+- Siracusa's ship is not there yet at 0.3 s, it is at 0.6 s (as on `main`).
+- `chooseJourney` and `goToStep` called in the same tick: the step is lost
+  without an error (the second call still sees the page before the journey).
+  Only scripts do that; retry until the step is on.
+
+Cost, Jerusalén 1 km at 4K, four pairs in both orders against `main`: +1.1,
+-0.7, +0.6 and -0.2 ms a frame, with the processor 65-88% busy with other work;
+the storm step (two pairs) -0.1 and -0.8 ms. No difference above that noise.
