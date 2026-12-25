@@ -427,7 +427,10 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   // dynamic resolution move the scale (scene.ts setRatio), a number holds it.
   // «Automático» only where dynamic resolution can lower the pass: on a 1×
   // screen it never goes below 1, and TAAU at 1 would only blur motion more.
-  const upscaleWanted = () => settings.aa === "traa" && settings.renderScale !== 1 && (settings.renderScale > 0 || window.devicePixelRatio > 1);
+  // (As the map was opened, like the canvas's own sharpness in scene.ts: the
+  // window may move to another screen, and the chain is not built again for it.)
+  const dense = window.devicePixelRatio > 1;
+  const upscaleWanted = () => settings.aa === "traa" && settings.renderScale !== 1 && (settings.renderScale > 0 || dense);
   let autoScale = 1;
   let passScale = 1;
   const applyScale = () => {
@@ -739,7 +742,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     },
     /** Upsampling with the scale left to dynamic resolution (renderScale 0, «Temporal»): scene.ts moves the pass, not the canvas. */
     get upscaling() {
-      return settings.renderScale === 0 && settings.aa === "traa" && window.devicePixelRatio > 1;
+      return settings.renderScale === 0 && settings.aa === "traa" && dense;
     },
     /** Dynamic resolution's share of the canvas for the scene pass (MIN_RENDER_SCALE-1), when `upscaling`. */
     setRenderScale(scale: number) {
