@@ -355,6 +355,8 @@ export type CinemaOptions = {
   limits: { minDistance: number; maxDistance: number; maxPolar: number };
   groundAt?: (x: number, z: number) => number;
   requestRender: () => void;
+  /** While true the camera given back stays where the shot left it: the view from before the story would show a world that isn't there (the Flood). */
+  stay?: () => boolean;
   /** Hears when shots start and stop directing the camera. */
   onChange?: (directing: boolean) => void;
 };
@@ -410,7 +412,7 @@ export function createCinema(o: CinemaOptions) {
     env = null;
     const from = current();
     let to: Pose;
-    if (mode === "restore" && saved) {
+    if (mode === "restore" && saved && !o.stay?.()) {
       to = makePose();
       to.position.copy(saved.position);
       to.focus.copy(saved.target);

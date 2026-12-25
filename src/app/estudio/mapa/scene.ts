@@ -1514,6 +1514,7 @@ export async function createMapScene(
   let storyRunning = false;
   let creationRunning = false;
   let lastFlood = "falsefalse";
+  let lastSea = false;
   const drawnFrom = new THREE.Vector3();
   const drawnTurn = new THREE.Quaternion();
   let inputAt = 0;
@@ -1762,6 +1763,10 @@ export async function createMapScene(
     // The Flood (flood.ts): only its own people, no plants under the water, no land under the sea.
     const nobody = pv || flood.alone;
     const floodKey = `${flood.alone}${flood.bare}`;
+    if ((flood.level !== null) !== lastSea) {
+      lastSea = !lastSea;
+      present();
+    }
     if (floodKey !== lastFlood) {
       lastFlood = floodKey;
       modelsChanged = true;
@@ -2330,7 +2335,8 @@ export async function createMapScene(
   let cinemaListener: ((directing: boolean) => void) | null = null;
   const present = () => {
     const clean = cinema.directing && !walking;
-    labels.mesh.visible = !(clean || walking);
+    // (Nor over the Flood's sea: the places are under it.)
+    labels.mesh.visible = !(clean || walking || flood.level !== null);
     names.dirty = true;
     routeGroup.visible = !clean && !walking;
     inspect.setFilmed(clean);
@@ -2356,6 +2362,7 @@ export async function createMapScene(
     limits: { minDistance: controls.minDistance, maxDistance: controls.maxDistance, maxPolar: controls.maxPolarAngle },
     groundAt: (x, z) => groundXZ(x, z),
     requestRender: () => requestRender(),
+    stay: () => flood.alone,
     onChange: (on) => {
       present();
       cinemaListener?.(on);
