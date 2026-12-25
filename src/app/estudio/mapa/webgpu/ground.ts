@@ -590,9 +590,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const laneStairs: N = float(0).toVar();
     const nearness: N = float(0).toVar();
     // Paving pictures: their place and size outside the branches (WGSL).
-    const pUV = fract(groundUV.mul(1.0)).mul(0.98).add(0.01);
     const LANE_STONES = 1.6;
-    const pUVLane = fract(groundUV.mul(LANE_STONES)).mul(0.98).add(0.01);
     const pavX: N = uvX.mul(0.98);
     const pavY: N = uvY.mul(0.98);
     If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
@@ -800,24 +798,31 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         layer(way.x.add(way.z.mul(0.8)).mul(verge), dirt, dirtT, 0.86);
         // Flags, laid in the soil's colour of the place, grey and worn smooth.
         // (A town's lanes in smaller stones than the highways' flags.)
-        const inTownLane = lane.y.greaterThan(way.y);
-        const pv: N = (texture(paving(), select(inTownLane, pUVLane, pUV)) as N).grad(select(inTownLane, pavX.mul(LANE_STONES), pavX), select(inTownLane, pavY.mul(LANE_STONES), pavY));
+        // (By a factor and kept in a variable: with select(), an if and else once
+        // compiled, the picture was read again in each branch, over all the
+        // trodden ground of a town: 2-3 ms a frame at 4K.)
+        const inTownLane = step(way.y, lane.y).mul(step(0.004, lane.y));
+        const stoneSize = mix(float(1), float(LANE_STONES), inTownLane).toVar();
+        const pv: N = ((texture(paving(), fract(groundUV.mul(stoneSize)).mul(0.98).add(0.01)) as N).grad(pavX.mul(stoneSize), pavY.mul(stoneSize)) as N).toVar();
         const flagN = pv.zw.mul(2).sub(1);
-        const flag = mix(vec3(0.33, 0.31, 0.27), vec3(0.42, 0.39, 0.33), n10.mul(0.6).add(n3.mul(0.4))).mul(mix(1, pv.x.mul(2), fd));
+        const flag: N = mix(vec3(0.33, 0.31, 0.27), vec3(0.42, 0.39, 0.33), n10.mul(0.6).add(n3.mul(0.4))).mul(mix(1, pv.x.mul(2), fd)).toVar();
         // A kerb along a paved road's edges: a row of larger stones, raised.
         const kerb = smoothstep(0.14, 0.06, a).mul(nearness);
-        const flags = mix(flag, flag.mul(1.12), kerb);
-        const flagT = { y: mix(pv.y, float(0.9), kerb.mul(0.6)), n: flagN };
+        const laid: N = mix(flag, flag.mul(1.12), kerb).toVar();
+        const laidY: N = mix(pv.y, float(0.9), kerb.mul(0.6)).toVar();
+        const laidN: N = flagN.toVar();
         // A town's paved street: its stones warmed by the earth in their
         // joints, buried in it along the walls and here and there in the middle.
-        const earthOn = smoothstep(0.5, 0.12, inLane.add(n3.sub(0.5).mul(0.7)).add(n10.sub(0.5).mul(0.5))).mul(nearness);
-        const bare = smoothstep(0.6, 0.78, n10.mul(0.55).add(n3.mul(0.45))).mul(0.6);
-        const buried = clamp(max(earthOn, bare).mul(1.15).sub(smoothstep(0.45, 0.8, pv.y).mul(0.3)), 0, 1);
-        const stones = flag.mul(vec3(1.12, 1.03, 0.9)).mul(inLane.mul(0.16).add(0.9));
+        If(inTownLane.greaterThan(0.5), () => {
+          const earthOn = smoothstep(0.5, 0.12, inLane.add(n3.sub(0.5).mul(0.7)).add(n10.sub(0.5).mul(0.5))).mul(nearness);
+          const bare = smoothstep(0.6, 0.78, n10.mul(0.55).add(n3.mul(0.45))).mul(0.6);
+          const buried = clamp(max(earthOn, bare).mul(1.15).sub(smoothstep(0.45, 0.8, pv.y).mul(0.3)), 0, 1).toVar();
+          laid.assign(mix(flag.mul(vec3(1.12, 1.03, 0.9)).mul(inLane.mul(0.16).add(0.9)), troddenC.mul(1.02), buried));
+          laidY.assign(mix(pv.y, tSoil.y.mul(0.3).add(0.3), buried));
+          laidN.assign(mix(flagN, tSoil.n.mul(0.4), buried));
+        });
         // (One layer with the highways': a second one costs every pixel of ground.)
-        const sunk: N = select(inTownLane, buried, float(0)).toVar();
-        const laid: N = select(inTownLane, mix(stones, troddenC.mul(1.02), sunk), flags);
-        layer(way.y.add(lane.y), laid, { y: mix(select(inTownLane, pv.y, flagT.y) as N, tSoil.y.mul(0.3).add(0.3), sunk), n: mix(flagN, tSoil.n.mul(0.4), sunk) }, 0.66);
+        layer(way.y.add(lane.y), laid, { y: laidY, n: laidN }, 0.66);
         // Earth streets: trodden darker than the roads, with the town's litter.
         // Its grain: the soil's pebbles pressed into it, and some litter.
         layer(lane.x, troddenC, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(mix(0.25, 0.55, reliefOn.ruts.min(1))) }, 0.9);
