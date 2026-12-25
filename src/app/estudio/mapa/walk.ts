@@ -204,7 +204,7 @@ export function createWalk(ctx: WalkContext) {
           const { x, y } = at;
           if (free(at.x + vx, at.y)) at.x += vx;
           if (free(at.x, at.y + vz)) at.y += vz;
-          // Neither: the way nearest to the one he wants, a degree and a half
+          // Neither: the way nearest to the one he wants, three degrees
           // at a time. (Between two houses not quite square to each other he
           // walked in until he touched both, and only the way along them, a
           // few degrees wide, led out again.)
