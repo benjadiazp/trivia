@@ -20,6 +20,7 @@ const BODY = 0.3 * METER;
 /** A step down one can't climb back (over what townQueries.ts lets a walker step up), and how far on there must be room from its foot. */
 const DROP = 0.5 * METER;
 const WAY_OUT = 0.5 * METER;
+const FEEL = 0.1 * METER;
 
 export function createWalk(ctx: WalkContext) {
   let on = false;
@@ -111,11 +112,32 @@ export function createWalk(ctx: WalkContext) {
   ctx.dom.addEventListener("pointerup", up);
   ctx.dom.addEventListener("pointercancel", up);
 
-  /** Whether a step there drops from `feet` into a slot with no way on (between a terrace, its neighbour and a house). */
+  /**
+   * Whether a step there drops from `feet` into a slot with no way on (between
+   * a terrace, its neighbour and a house). The way out is felt for as a walker
+   * goes, in paces of 10 cm: half a metre looked at in one leap had him over a
+   * wall he could not pass.
+   */
   const pit = (x: number, z: number, feet: number) => {
     const floor = ctx.groundAt(x, z);
     if (feet - floor < DROP) return false;
-    for (let i = 0; i < 8; i++) if (!ctx.blocked(x + Math.cos((i * Math.PI) / 4) * WAY_OUT, z + Math.sin((i * Math.PI) / 4) * WAY_OUT, BODY, floor, { x, z })) return false;
+    const seen = new Set([0]);
+    const way = [{ i: 0, j: 0, floor }];
+    for (let next = way.pop(); next; next = way.pop()) {
+      const { i, j } = next;
+      if (Math.hypot(i, j) * FEEL >= WAY_OUT) return false;
+      const from = { x: x + i * FEEL, z: z + j * FEEL };
+      const on: { i: number; j: number }[] = [];
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!seen.has((i + a) * 100 + j + b)) on.push({ i: i + a, j: j + b });
+      // (Outward first: the last one put is the next one tried.)
+      on.sort((p, q) => Math.hypot(p.i, p.j) - Math.hypot(q.i, q.j));
+      for (const p of on) {
+        const [px, pz] = [x + p.i * FEEL, z + p.j * FEEL];
+        if (ctx.blocked(px, pz, BODY, next.floor, from)) continue;
+        seen.add(p.i * 100 + p.j);
+        way.push({ ...p, floor: ctx.groundAt(px, pz) });
+      }
+    }
     return true;
   };
 
@@ -179,8 +201,22 @@ export function createWalk(ctx: WalkContext) {
           at.x += vx;
           at.y += vz;
         } else {
+          const { x, y } = at;
           if (free(at.x + vx, at.y)) at.x += vx;
           if (free(at.x, at.y + vz)) at.y += vz;
+          // Neither: the way nearest to the one he wants, a degree and a half
+          // at a time. (Between two houses not quite square to each other he
+          // walked in until he touched both, and only the way along them, a
+          // few degrees wide, led out again.)
+          if (at.x === x && at.y === y)
+            for (let k = 1; k < 58; k++) {
+              const a = Math.ceil(k / 2) * 0.052 * (k % 2 ? 1 : -1);
+              const nx = (vx * Math.cos(a) - vz * Math.sin(a)) * Math.cos(a);
+              const nz = (vx * Math.sin(a) + vz * Math.cos(a)) * Math.cos(a);
+              if (!free(x + nx, y + nz)) continue;
+              at.set(x + nx, y + nz);
+              break;
+            }
         }
         bob += speed / METER * (fast ? 2.4 : 3.2);
       }

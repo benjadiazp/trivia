@@ -1,8 +1,9 @@
 // What the rest of the map asks of the towns standing (towns.ts): the
 // farmland's countryside, the painted roads' towns and the walk's obstacles.
 import { KIND } from "./cities";
-import { METER, MODELS } from "./models";
+import { METER, MODELS, type ModelInstance } from "./models";
 import { wallBlocks } from "./cityWalls";
+import { BUILT } from "./townStanding";
 import type { Instance } from "./cities";
 import type { Built } from "./townBuild";
 
@@ -84,12 +85,103 @@ const topOf = (k: Instance, x: number, z: number, r: number) => {
   if (Math.abs(lx) > k.w / 2 + r || Math.abs(dx * s + dz * c) > k.d / 2 + r) return -Infinity;
   return k.y + k.h * (k.kind === KIND.steps ? Math.max(0, Math.min(1, 0.5 - lx / k.w)) : 1);
 };
-/** How far a body of radius `r` at a point reaches into one of those, over the ground: up to `r` with its middle outside. */
-const depthIn = (k: Instance, x: number, z: number, r: number) => {
-  const c = Math.cos(k.yaw);
-  const s = Math.sin(k.yaw);
-  return r + Math.min(k.w / 2 - Math.abs((x - k.x) * c - (z - k.z) * s), k.d / 2 - Math.abs((x - k.x) * s + (z - k.z) * c));
+
+/** Something that stops a walker, or that he walks on (`block`): a turned box, x and z its middle. `great`: a great building that is a model. */
+type Thing = { x: number; z: number; c: number; s: number; hw: number; hd: number; is: "house" | "great" | "stands" | "walkedOn"; block: Instance | null };
+type Things = { cells: Map<number, Thing[]>; great: Thing[] };
+/** The squares the things of a town are listed by, and the most of them one is listed in: past it, it is looked at every time. */
+const CELL = 12 * METER;
+const MOST_CELLS = 600;
+const cellKey = (i: number, j: number) => i * 4194304 + j;
+/** From a house's middle, the circle the story's camera keeps out of (cinema.ts), as it always did. */
+const ROUND_HOUSE = 3.4 * METER;
+/** A gate with its way through: each side takes this share of its half width, the middle stays open. */
+const GATE = /^(city-gate|ishtar-gate)$/;
+/** What a model that is not one of the town's houses is to a walker, worked out once a kind: a town has tens of thousands of copies. */
+const buildings = new Map<string, "stands" | "great" | null>();
+const buildingOf = (id: string) => {
+  let is = buildings.get(id);
+  if (is === undefined) buildings.set(id, (is = /^(city-gate|rahab-house)$/.test(id) ? "stands" : BUILT.test(id) || id.startsWith("temple-") ? "great" : null));
+  return is;
 };
+
+/**
+ * What stands in a town by the squares of ground it covers, made the first
+ * time a walker or a story's camera comes near it: every step looked through
+ * all of the town's houses and blocks before. What it holds of a block is the
+ * block itself, whose height changes with the ground's relief; nothing here
+ * moves to the side.
+ */
+const thingsOf = new WeakMap<Built, Things>();
+function thingsIn(b: Built): Things {
+  const known = thingsOf.get(b);
+  if (known) return known;
+  const cells = new Map<number, Thing[]>();
+  const great: Thing[] = [];
+  const add = (is: Thing["is"], x: number, z: number, yaw: number, hw: number, hd: number, block: Instance | null = null) => {
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    const t: Thing = { x, z, c, s, hw, hd, is, block };
+    // The box as turned (a house: its circle too), and a crack's width more.
+    const least = is === "house" ? ROUND_HOUSE : 0;
+    const rx = Math.max(least, Math.abs(c) * hw + Math.abs(s) * hd) + GAP;
+    const rz = Math.max(least, Math.abs(s) * hw + Math.abs(c) * hd) + GAP;
+    const [i0, i1] = [Math.floor((x - rx) / CELL), Math.floor((x + rx) / CELL)];
+    const [j0, j1] = [Math.floor((z - rz) / CELL), Math.floor((z + rz) / CELL)];
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > MOST_CELLS) return void great.push(t);
+    for (let i = i0; i <= i1; i++)
+      for (let j = j0; j <= j1; j++) {
+        const list = cells.get(cellKey(i, j));
+        if (list) list.push(t);
+        else cells.set(cellKey(i, j), [t]);
+      }
+  };
+  /** A model's box, as it is drawn; a gate's two sides. */
+  const addModel = (is: Thing["is"], m: ModelInstance) => {
+    const size = MODELS[m.model]?.meters ?? [10, 10, 8];
+    const { x, z } = m.position;
+    const hw = (size[0] * m.scale * (m.stretch?.[0] ?? 1) * METER) / 2;
+    const hd = (size[2] * m.scale * (m.stretch?.[2] ?? 1) * METER) / 2;
+    if (!GATE.test(m.model)) return add(is, x, z, m.yaw, hw, hd);
+    for (const side of [-0.7, 0.7]) add(is, x + Math.cos(m.yaw) * side * hw, z - Math.sin(m.yaw) * side * hw, m.yaw, hw * 0.3, hd);
+  };
+  // A house is told by its middle: what the town lists of it is only that (and a camp's tents are among them).
+  const spot = (x: number, z: number) => x * 4194304 + z;
+  const homes = new Set(b.houses.map(([x, z]) => spot(x, z)));
+  for (const m of b.models) {
+    const is = homes.size && homes.delete(spot(m.position.x, m.position.z)) ? "house" : buildingOf(m.model);
+    if (is) addModel(is, m);
+  }
+  // Not the footings and the yards' floors: low, under what stands on them (and a gate's passage).
+  for (const k of b.blocks) {
+    if (walkedOn(k)) add("walkedOn", k.x, k.z, k.yaw, k.w / 2, k.d / 2, k);
+    else if (k.kind !== KIND.footing && (!k.monument || k.monument.height > 1.5)) add("stands", k.x, k.z, k.yaw, k.w / 2, k.d / 2);
+  }
+  const made = { cells, great };
+  thingsOf.set(b, made);
+  return made;
+}
+/** Whether `hit` is true of anything of a town's that stands within `r` of a point. */
+function anyNear(b: Built, x: number, z: number, r: number, hit: (t: Thing) => boolean) {
+  const { cells, great } = thingsIn(b);
+  for (const t of great) if (hit(t)) return true;
+  const i1 = Math.floor((x + r) / CELL);
+  const j0 = Math.floor((z - r) / CELL);
+  const j1 = Math.floor((z + r) / CELL);
+  for (let i = Math.floor((x - r) / CELL); i <= i1; i++)
+    for (let j = j0; j <= j1; j++) {
+      const list = cells.get(cellKey(i, j));
+      if (list) for (const t of list) if (hit(t)) return true;
+    }
+  return false;
+}
+/** How far a body of radius `r` at a point reaches into a box, over the ground: over `r` with its middle inside, under 0 when clear. */
+const reachIn = (t: Thing, x: number, z: number, r: number) => {
+  const dx = x - t.x;
+  const dz = z - t.z;
+  return r + Math.min(t.hw - Math.abs(dx * t.c - dz * t.s), t.hd - Math.abs(dx * t.s + dz * t.c));
+};
+
 /**
  * For the walk alone: the terrace, yard floor or steps under a point, or
  * -Infinity. (Not among `raised`, which the crowds go through for each person
@@ -97,7 +189,12 @@ const depthIn = (k: Instance, x: number, z: number, r: number) => {
  */
 export function terraceAt(built: Built[], x: number, z: number) {
   let y = -Infinity;
-  for (const b of built) if (Math.hypot(b.center[0] - x, b.center[1] - z) < 0.3) for (const k of b.blocks) if (walkedOn(k)) y = Math.max(y, topOf(k, x, z, k.kind === KIND.steps ? GAP : CRACK));
+  for (const b of built)
+    if (Math.hypot(b.center[0] - x, b.center[1] - z) < 0.3)
+      anyNear(b, x, z, 0, ({ block: k }) => {
+        if (k) y = Math.max(y, topOf(k, x, z, k.kind === KIND.steps ? GAP : CRACK));
+        return false;
+      });
   return y;
 }
 
@@ -106,49 +203,33 @@ export function terraceAt(built: Built[], x: number, z: number) {
  * inside a house, a great building, a wall or a tower (a gate lets
  * people through, its sides don't). With `feet`, the height a walker stands
  * at, a terrace or its steps stop only one who would have to climb onto them;
- * and `from`, where the walker is now: one who stepped off its edge stands with
- * half a body in its wall, and may go along it or away, never deeper.
+ * and `from`, where the walker is now: one who stands with a part of his body
+ * in something (in a terrace's wall, stepped off its edge; beside a house, set
+ * down there) may go along it or away, never deeper.
+ *
+ * Without `feet` it is a story's camera that asks, how high it must fly
+ * (cinema.ts): the houses stop it by the circle its shots were set with, and
+ * the modelled great buildings not at all.
  */
 export function blockedIn(built: Built[], x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) {
-  const inBox = (cx: number, cz: number, yaw: number, hw: number, hd: number) => {
-    const dx = x - cx;
-    const dz = z - cz;
-    const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-    const lz = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-    return Math.abs(lx) < hw + r && Math.abs(lz) < hd + r;
-  };
   for (const b of built) {
     if (Math.hypot(b.center[0] - x, b.center[1] - z) > 0.3) continue;
-    for (const [hx, hz] of b.houses) if (Math.abs(hx - x) < 5 * METER && Math.abs(hz - z) < 5 * METER && Math.hypot(hx - x, hz - z) < 3.4 * METER + r) return true;
-    // Not the footings and the yards' floors: low, under what stands on them (and a gate's passage).
-    for (const k of b.blocks) {
-      if (feet !== undefined && walkedOn(k)) {
-        // (Half a body's width: the steps lie along the wall they lead up.)
-        if (topOf(k, x, z, r / 2) > feet + STEP_UP) {
-          const now = from ? depthIn(k, from.x, from.z, r / 2) : 0;
-          if (!(now > 0 && now <= r / 2 && depthIn(k, x, z, r / 2) <= now + 1e-9)) return true;
-        }
-        continue;
+    const stops = (t: Thing) => {
+      if (feet === undefined) {
+        if (t.is === "house") return Math.hypot(t.x - x, t.z - z) < ROUND_HOUSE + r;
+        return t.is !== "great" && t.block?.part !== "yard" && reachIn(t, x, z, r) > 0;
       }
-      if (k.kind !== KIND.footing && !(k.kind === KIND.terrace && k.part === "yard") && (!k.monument || k.monument.height > 1.5)) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
-    }
+      // (Half a body's width: the steps lie along the wall they lead up.)
+      if (t.block) {
+        if (topOf(t.block, x, z, r / 2) <= feet + STEP_UP) return false;
+        const now = from ? reachIn(t, from.x, from.z, r / 2) : 0;
+        return !(now > 0 && now <= r / 2 && reachIn(t, x, z, r / 2) <= now + 1e-9);
+      }
+      const deep = reachIn(t, x, z, r);
+      return deep > 0 && !(from && deep <= reachIn(t, from.x, from.z, r) + 1e-9);
+    };
+    if (anyNear(b, x, z, r, stops)) return true;
     if (b.wall && wallBlocks(b.wall.collider, x, z, r)) return true;
-    for (const m of [...b.wallModels.map((w) => w.inst), ...(b.wallHouse ? [b.wallHouse] : [])]) {
-      const p = m.position;
-      if (Math.abs(p.x - x) > 0.004 || Math.abs(p.z - z) > 0.004) continue;
-      const size = MODELS[m.model]?.meters ?? [10, 10, 8];
-      const sx = (m.stretch?.[0] ?? 1) * m.scale;
-      if (m.model === "city-gate") {
-        // The two sides of the gate, the way through between them.
-        const half = (size[0] * sx * METER) / 2;
-        const along = Math.cos(m.yaw);
-        const across = -Math.sin(m.yaw);
-        for (const side of [-1, 1])
-          if (inBox(p.x + along * side * half * 0.7, p.z + across * side * half * 0.7, m.yaw, half * 0.3, (size[2] * METER) / 2)) return true;
-        continue;
-      }
-      if (inBox(p.x, p.z, m.yaw, (size[0] * sx * METER) / 2, (size[2] * m.scale * METER) / 2)) return true;
-    }
   }
   return false;
 }
