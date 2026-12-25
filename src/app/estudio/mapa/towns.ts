@@ -1285,6 +1285,18 @@ export function createTowns(ctx: TownContext) {
     /** A built town's wall, as world x, z points (none when it isn't built). */
     outline: (id: string) => (flush(), built).find((b) => b.id === id)?.poly ?? null,
     /**
+     * The middle of the town standing at a place whose name (at world x, z) is
+     * written outside it, built or still to be built: the names stand on the
+     * place's own point, 300-400 m from Belén's houses. Null when the name is
+     * over the town, or there is none.
+     */
+    middleBeside(id: string, x: number, z: number): [number, number] | null {
+      const at = built.find((b) => b.id === id);
+      const poly = at ? at.poly : allTowns().find((t) => t.id === id)?.era.walls.map(([lat, lon]) => ctx.project(lat, lon));
+      if (!poly?.length || inside(x, z, poly)) return null;
+      return [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length];
+    },
+    /**
      * What each built town takes on the ground, for what grows round it
      * (read only): its outline, middle, the great buildings' and pools'
      * footprints (half sizes, turned by yaw) and its houses (fields are farmland.ts).

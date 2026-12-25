@@ -87,7 +87,7 @@ export function createWeatherScene(ctx: {
         lowGround = low;
       }
       const [lat, lon] = ctx.latLon(target.x, target.z);
-      const moving = updateWeather(dt, seconds, { lat, lon, elev: target.y / yPerMeter }, hour, lowGround, yPerMeter, off);
+      const moving = updateWeather(dt, seconds, { lat, lon, elev: target.y / yPerMeter }, hour, lowGround, yPerMeter, off, !live);
       const w = currentWeather();
       // The fields follow the month (barley ripe in Nisán, stubble in summer...).
       const s = monthSeason(weatherMonth());
@@ -103,7 +103,7 @@ export function createWeatherScene(ctx: {
       // Only the rain asks: whether the camera is out over water.
       const { x, z } = ctx.camera.position;
       const shown = view.update(seconds, w.rain > 0.05 && ctx.isWater(...ctx.latLon(x, z)) ? ctx.groundAt(x, z) : null);
-      if (live && (moving || shown)) ctx.requestRender();
+      if (moving || (live && shown)) ctx.requestRender();
       return moving || shown;
     },
     /**
