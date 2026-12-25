@@ -19,6 +19,9 @@
 //   sea, and all is still (Marcos 4:35-41). What the pillow was is not known
 //   (study note on 4:38: a sack of sand, the helmsman's leather seat, a
 //   fleece); the planked stern he lies on is ours, so that he can be seen.
+//   Under sail till the squall; then nobody is at the oars, which lie along
+//   her rails (the model's own): no rowing is told here, and with no man at
+//   them ours swung by themselves through the people.
 // - walkWater: before dawn, the wind against them, Jesús walks on the water;
 //   Pedro walks to him, sinks, is caught, and the wind stops when they are in
 //   the boat (Mateo 14:24-32).
@@ -148,6 +151,12 @@ function pillowGeometry() {
   g.computeVertexNormals();
   return g;
 }
+/** How far the boat has gone at `t` (metres): under sail, then with no way on but the wind's, till she lies on the calm. */
+const sailed = (t: number) => {
+  const [a, b] = [C.squall + 0.6, C.still];
+  const u = clamp01((t - a) / (b - a));
+  return 4 * t - 3.4 * ((b - a) * (u ** 3 - u ** 4 / 2) + Math.max(0, t - b));
+};
 /** The water that has come into the boat: a sheet to the planks all round, laid on every frame (bilge()). Rows along it, points across. */
 const BILGE = { rows: 60, across: 22 };
 function bilgeGeometry() {
@@ -315,10 +324,10 @@ export function createTales(g: TaleContext) {
   const bannerMeshes = banners.flatMap((b) => [b.pole, b.a, b.b]);
   // The great fish (Jonás 1:17): greatFish.ts.
   const greatFish = createGreatFish();
-  // The oars of the boats on the lake, two a side: a round loom, a flat blade
+  // The oars of the boat on the night crossing, two a side: a round loom, a flat blade
   // at its end, the whole a metre long along z (from the hand to the tip), laid
   // from hand to water every frame (layOars). One draw for all.
-  const oars = new THREE.InstancedMesh(oarGeometry(), oarMaterial, OARS.seats.length * 2 * 3);
+  const oars = new THREE.InstancedMesh(oarGeometry(), oarMaterial, OARS.seats.length * 2);
   oars.frustumCulled = false;
   oars.count = 0;
   group.add(oars);
@@ -621,11 +630,9 @@ export function createTales(g: TaleContext) {
         const keel = r.y * METER - BOAT_DRAFT * unit;
         put(boat, bx, bz, byaw, scale, keel);
         boat.tilt = leanOf(r);
-        boat.sail = 0;
-        if (!scratch) {
-          underWay.set(boat, go < 1 ? 2 : 0);
-          if (!rowing.has(boat)) rowing.set(boat, { seconds: STROKE, stroke: 0, at: 0 });
-        }
+        // Under sail, then on by her way. (Rowed, her oars moved with nobody at them.)
+        boat.sail = 1 - smooth(way.down[0], way.down[1], t);
+        if (!scratch) underWay.set(boat, go < 1 ? 2 : 0);
         hulls.push({ x: bx, z: bz, yaw: byaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: keel + 0.1 * unit, gunwale: keel + 1.1 * unit, bow: r.bow, side: r.side });
         const [bs, bc] = [Math.sin(byaw), Math.cos(byaw)];
         const first = n;
@@ -681,8 +688,8 @@ export function createTales(g: TaleContext) {
           const go = (t / TALE_LENGTH.walkWater) * 60 * unit;
           return { x: bx + Math.sin(head) * go, z: bz + Math.cos(head) * go, yaw: head + Math.sin(t * 0.8) * 0.1 * k };
         }
-        // Rowing pace; the others some way behind.
-        const p = ways.calm.at((260 + t * 4 - i * 70) * unit);
+        // The others some way behind.
+        const p = ways.calm.at((260 + sailed(t) - i * 70) * unit);
         return { x: p.x + Math.cos(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), z: p.z - Math.sin(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), yaw: p.yaw + Math.sin(t * 0.7 + i) * 0.15 * k };
       };
       const boats = scene === "calm" ? N.boatsCalm : 1;
@@ -700,14 +707,13 @@ export function createTales(g: TaleContext) {
         put(boat, b.x, b.z, b.yaw, scale, keel);
         boat.tilt = leanOf(ride);
         // "Navegaban" (Lucas 8:23): under sail until the squall comes down,
-        // then taken in, and rowed in the calm. Rowed all along against the
-        // wind of the other night (Marcos 6:48).
+        // then taken in. Rowed all along against the wind of the other night
+        // (Marcos 6:48).
         boat.sail = scene === "calm" ? 1 - smooth(C.squall + 0.6 + i * 0.4, C.squall + 2.6 + i * 0.4, t) : 0;
-        // Its oars out once the sail is down (their blades and the rings they leave go by the wake's clock).
         if (!scratch) {
-          // (Already under way as the step opens.)
+          // Already under way as the step opens.
           if (scene === "calm") underWay.set(boat, 4);
-          if (boat.sail > 0.02) rowing.delete(boat);
+          // (The blades and the rings they leave go by the wake's clock.)
           else if (!rowing.has(boat)) rowing.set(boat, { seconds: STROKE, stroke: 0, at: 0 });
         }
         // The fishing boat is ~8 m long and ~2.6 m across its hull; its floor ~0.3 m over the keel.
@@ -1073,16 +1079,14 @@ export function createTales(g: TaleContext) {
   const oarX = new THREE.Vector3();
   const oarY = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-  /** Each rowed boat's oars, over its rail and down to the water, where their stroke has them. */
+  /** The rowed boat's oars, over its rail and down to the water, where their stroke has them. */
   const layOars = (scene: TaleScene, t: number, unit: number) => {
     let n = 0;
-    const level = scene === "calm" || scene === "walkWater" ? lakeY() + LAKE_RAISE : 0;
-    if (scene === "calm" || scene === "walkWater" || (isVoyage(scene) && BOAT_WAY[scene]))
+    const level = lakeY() + LAKE_RAISE;
+    if (scene === "walkWater")
       for (const boat of listOf(scene, false)) {
         const row = rowing.get(boat);
         if (boat.model !== "fishing-boat" || !row || !isDrawn(boat)) continue;
-        // Alongside, they are shipped.
-        if (isVoyage(scene) && t >= BOAT_WAY[scene]!.t[1]) continue;
         const at = row.stroke ? row.at : (t / STROKE) % 1;
         // In the water drawn back past the seat, then up and forward again.
         const pulls = at < PULL;
