@@ -75,6 +75,9 @@ const APRON_RISE = 2;
 const LENGTH = 2.4 * METER;
 const LENGTHS = 7;
 
+/** Where a path to a door begins: `aside`, the place to begin at where a yard's wall stands before the other. */
+export type Foot = { at: [number, number]; aside?: [number, number] };
+
 /**
  * The terraces of the steep quarters: before each house that faces down its slope, a
  * strip of earth level with its floor behind a low wall of field stone, with
@@ -83,10 +86,10 @@ const LENGTHS = 7;
  * (Walls laid by themselves over the open ground, not joined to a house, read
  * as loose beams.)
  */
-export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; colorOf: (h: Home) => string; /** The steps up to a door without a terrace. */ stepsOf: (h: Fronted) => Instance | null }): Generator<string, { blocks: Instance[]; /** Where each door's way down reaches the hill. */ feet: [number, number][]; /** The level before a door, where the household's things stand: x, z, its height and the house's turn. */ sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] }, undefined> {
+export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; colorOf: (h: Home) => string; /** The steps up to a door without a terrace. */ stepsOf: (h: Fronted) => Instance | null }): Generator<string, { blocks: Instance[]; /** Where each door's way down reaches the hill; for steps along the house, also where one steps off them to the front. */ feet: Foot[]; /** The level before a door, where the household's things stand: x, z, its height and the house's turn. */ sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] }, undefined> {
   const { homes, ground } = o;
   const out: Instance[] = [];
-  const feet: [number, number][] = [];
+  const feet: Foot[] = [];
   const sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] = [];
   const boxes = homes.map(homeBox);
   const grid = pointGrid([{ points: boxes.map((b) => [b.x, b.z]), width: 0 }]);
@@ -152,7 +155,7 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
         const low = h.floor - f.min < 0.25 * METER;
         if (!low) sills.push({ inst: h.inst, x: sill[0], z: sill[1], y: h.floor, yaw: a.yaw });
         let foot = at(0, a.hd + (deep + 0.6) * METER);
-        feet.push(foot);
+        feet.push({ at: foot });
         if (low) break;
         lay(b, f.min, h.floor, color, own);
         begun.push({ h, b, own });
@@ -169,7 +172,7 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
           out.push({ part: "steps", x: sx, z: sz, y: g.min - 0.1 * METER, w: run, h: h.floor - g.min + 0.1 * METER, d: 1 * METER, yaw: st.yaw, color, kind: KIND.steps });
           keep(st, own);
           foot = at(side * (b.hw - run - 0.9 * METER), lz + 0.5 * METER);
-          feet[feet.length - 1] = foot;
+          feet[feet.length - 1] = { at: foot };
           break;
         }
         break;
@@ -182,7 +185,9 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
     const steps = level ? null : o.stepsOf(h);
     if (steps) {
       out.push(steps);
-      feet.push([steps.x + (steps.w / 2 + 0.6 * METER) * Math.cos(steps.yaw), steps.z - (steps.w / 2 + 0.6 * METER) * Math.sin(steps.yaw)]);
+      const [c, s] = [Math.cos(steps.yaw), Math.sin(steps.yaw)];
+      const at = (lx: number, lz: number): [number, number] => [steps.x + lx * c + lz * s, steps.z - lx * s + lz * c];
+      feet.push({ at: at(steps.w / 2 + 0.6 * METER, 0), aside: at(steps.w / 2 - 0.35 * METER, steps.d / 2 + 0.45 * METER) });
     }
   }
   // On along the slope, on the line where the ground lies as far under the terrace's top as at its wall.
