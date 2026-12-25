@@ -1620,7 +1620,13 @@ export function createGpuModels(
     const ready = () => {
       for (const mesh of meshes) {
         const d = draws[mesh.userData.draw as number];
-        if (d?.mesh === mesh) d.ready = true;
+        if (d?.mesh !== mesh) continue;
+        d.ready = true;
+        // Shown from now: the cull puts the copies in this level's list with
+        // the next frame, and a draw made more than 2 s ago was taken for an
+        // empty one till a read-back found them (the lake's boat, alone of
+        // its kind, was gone for up to half a second).
+        d.seen = performance.now() / 1000;
       }
     };
     // A warm that never settles must not keep them hidden for good: past
@@ -2643,6 +2649,8 @@ export function createGpuModels(
         const ud = d.mesh.userData;
         const slot = ud.level as number;
         if (slot >= VIEW_LISTS ? want[ud.model * W + WANTS + slot - VIEW_LISTS] : slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) d.seen = at;
+        // And a level some copy is fading into or out of: it is the one drawn as the fade ends.
+        else if (slot < L && (want[ud.model * W + L + 1 + slot] || drawn[ud.model * S + FADE + slot])) d.seen = at;
       }
       for (const d of draws) {
         const n = d.counter < drawn.length ? drawn[d.counter] : 0;
