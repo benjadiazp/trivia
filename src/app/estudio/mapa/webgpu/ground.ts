@@ -94,10 +94,12 @@ import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections 
  * close-up ground takes its tint from natural soil instead of the photo's
  * grey of concrete and roofs.
  */
-/** ?depurar: one part of the close-up ground off (1 the pictures, 2 the fine noise, 3 the whole close-up layer, 4 the rivers and lakes, 5 the territories' colours), to find where a look comes from. */
+/** ?depurar: one part of the close-up ground off (1 the pictures, 2 the fine noise, 3 the whole close-up layer, 4 the rivers and lakes, 5 the territories' colours, 6 the far land's lift from low), to find where a look comes from. */
 export const groundView = uniform(0);
 /** ?depurar: the close-up ground's relief by hand: x bump, y hollows' shade, z the pictures' contrast, w spare (1 = as drawn). */
 export const soilTune = uniform(new THREE.Vector4(1, 1, 1, 1));
+/** The least brightness of the far land seen from low (linear light): dark woods under a clear sky. */
+const FAR_LAND = 0.075;
 export const TOWN_ZONES = 32;
 export const townZones = uniformArray(Array.from({ length: TOWN_ZONES }, () => new THREE.Vector4(0, 0, -1, 1)), "vec4");
 /** Each zone's land as the country round it is (scene.ts): x how moist (0-1), y how sandy. */
@@ -431,6 +433,24 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // riversInto): the edge is drawn about a pixel wide at any zoom.
     const bankW = clamp(fwidth(kind.g).mul(0.75), 0.01, 0.2);
     const water = smoothstep(bankW.oneMinus().sub(0.5), bankW.add(0.5), kind.g).mul(select(groundView.equal(4), float(0), float(1)));
+    // The far land from low over the ground or the sea. The painted map's
+    // bytes are linear light read as sRGB (terrain.ts paint, scene.ts
+    // texture), so all of it is drawn darker than the photo: right for the
+    // map from above, whose look was set with it, but a hill on the horizon
+    // came out black, a flat band behind every boat, beside near ground
+    // painted at its true brightness. From low the dark is lifted to a
+    // wooded hill's, its hue the photo's own (the root undoes the second
+    // decoding); land already bright hardly changes. The shore's samples
+    // that the photo calls sea are land too where they stand over it (near
+    // ones as well: the close-up ground is not painted on them).
+    const fromLow = float(1).sub(smoothstep(0.05, 0.3, cameraPosition.y)).mul(max(smoothstep(0.0008, 0.005, px), sea)).mul(select(groundView.equal(6), float(0), float(1)));
+    If(fromLow.greaterThan(0.001), () => {
+      const hue: N = sqrt(max(photo, vec3(0.0004)));
+      const lum = dot(photo, vec3(0.3, 0.59, 0.11));
+      const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11))));
+      const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
+      color.assign(mix(color, lifted, fromLow.mul(land)));
+    });
 
     // Lit by the hour: the relief shading painted into the photo (from a
     // fixed light in the north-west) is taken out again, and the hills are

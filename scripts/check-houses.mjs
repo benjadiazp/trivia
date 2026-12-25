@@ -82,7 +82,7 @@ globalThis.document ??= {
   },
 };
 const { Scene } = await import("three");
-const { createTales } = await map("tales.ts");
+const { createTales, STERN } = await map("tales.ts");
 const { createGabaon } = await map("gabaon.ts");
 const { createBabylon } = await map("babylon.ts");
 const { createStages } = await map("stages.ts");
@@ -94,21 +94,25 @@ const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("
  * thrown, and his fall.
  */
 const { waterCuts } = await map("water.ts");
-const { VOYAGE_SCENES, deckAt } = await map("voyage.ts");
+const { CLIMB, VOYAGE_SCENES, deckAt } = await map("voyage.ts");
 const AT_SEA = new Set(["jonahStorm", "calm", "walkWater", ...VOYAGE_SCENES]);
 const wet = new Map();
 let carried = 0;
 const overboard = (part, t, list, unit) => {
   for (const o of list) {
     if (o.visible === false || !o.ride || !MODELS[o.model].anim || (part === "jonahStorm" && o.model === "jonas" && t > 8.5)) continue;
+    // On the ladder from the boat to the ship at Mira.
+    if (part === "mira" && CLIMB[o.model] && t > CLIMB[o.model][0] && t < CLIMB[o.model][1]) continue;
     carried++;
     const why = waterCuts.hulls.map((h) => {
       const [dx, dz] = [o.position.x - h.x, o.position.z - h.z];
       const along = (dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw)) / unit;
       const across = (dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw)) / unit;
       const ship = h.halfLength > h.halfWidth * 3;
+      // The storm's boat has its stern planked over, where Jesús sleeps.
+      const planks = (z) => (part === "calm" && h === waterCuts.hulls[0] && z < STERN.from ? STERN.up : 0);
       // The gunwale of a fishing boat's cut is 58 cm over its floor; a ship's is its waist deck.
-      const floor = (h.gunwale + (h.bow * along + h.side * across) * unit) / unit + (ship ? deckAt(along) - deckAt(0) : -0.58);
+      const floor = (h.gunwale + (h.bow * along + h.side * across) * unit) / unit + (ship ? deckAt(along) - deckAt(0) : -0.58) + planks(along);
       if (Math.abs(along) > h.halfLength / unit - 0.3 || Math.abs(across) > (h.halfWidth / unit) * Math.sqrt(1 - (along / (h.halfLength / unit)) ** 2 * 0.8)) return "is outside the hull";
       const off = o.position.y / unit - floor;
       return Math.abs(off) > (part === "calm" && o.model === "jesus" ? 0.3 : 0.1) ? `stands ${off.toFixed(2)} m off the deck` : null;

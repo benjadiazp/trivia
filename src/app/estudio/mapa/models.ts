@@ -75,6 +75,8 @@ export type ModelInstance = {
    */
   varied?: boolean;
   visible?: boolean;
+  /** Drawn, but its name tag would cover what is happening to it. */
+  untagged?: boolean;
   /** It moves (people, animals, boats): its place is written again every frame. */
   dynamic?: boolean;
   /**

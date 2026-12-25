@@ -721,7 +721,11 @@ export async function createMapScene(
   const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into, turn) => {
     // In the chain of warms, a few at once; frames go on meanwhile. A
     // level's fade draws (the view's), or a card bake (`into` its target).
-    const run = (built: () => void) => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never, built));
+    const run = (built: () => void) => {
+      if (disposed || !post) return undefined;
+      (object.userData.begun as (() => void) | undefined)?.();
+      return post.warm(object as never, undefined, false, (into ?? null) as never, built);
+    };
     return warmer.enqueue(run, turn, !into);
   }, !!shadows);
   const models = gpuModels;
@@ -1226,9 +1230,11 @@ export async function createMapScene(
   // The plants, travellers, field workers and hamlets come and go as the camera
   // moves, several times a second: a change of theirs alone replaces only them
   // (webgpu/models.ts setLoose), not the ~435,000 copies of 30 E.C.
+  // A story's people too: the teachers in the temple, shown once its court
+  // stands, came half a second later, after the whole city was placed again.
   let looseChanged = false;
   const pushLoose = () => {
-    const loose = primeval() ? [] : [...vegetation.instances(), ...travel.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...countryside.hamlets()].filter(peopleFilter /* [people hook] */);
+    const loose = primeval() ? [] : [...storyModels, ...vegetation.instances(), ...travel.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...countryside.hamlets()].filter(peopleFilter /* [people hook] */);
     contact?.setLoose(loose);
     wakes.setLoose(loose); // [wakes hook, row 32]
     return loose;
@@ -1237,7 +1243,7 @@ export async function createMapScene(
     const own = primeval() ? [] : townModels.filter(peopleFilter /* [people hook] */);
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...own, ...[...storyModels, ...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */)];
+      : [...own, ...[...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */)];
     models.set(list, pushLoose(), { count: own.length, relief: townRelief }, townsShown);
     setAside(list); // [wakes hook, row 32]
   };
@@ -2259,7 +2265,11 @@ export async function createMapScene(
       namesAt = 0;
       namesShown = -1;
       nameStory();
-      changeModels();
+      if (primeval()) changeModels();
+      else {
+        looseChanged = true;
+        requestRender();
+      }
     },
     sound: (name, volume) => void ambience.play(name, volume),
     cue: (name, options) => score.cue(name, options),

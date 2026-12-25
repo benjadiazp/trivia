@@ -155,7 +155,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   });
   disposables.push(farmland);
   // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
-  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera, hamlets: { unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], coarseHeight: (x, z) => (terrain.groundY((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7, land: landSmooth, inWater: (x, z) => underWater(x, z) } });
+  const countryside = createCountryside({ work: deps.work, farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera, hamlets: { unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], coarseHeight: (x, z) => (terrain.groundY((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7, land: landSmooth, inWater: (x, z) => underWater(x, z) } });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
   const terraceMaterial = gpu.masonryNodeMaterial(METER) as unknown as THREE.Material;
   let terraceMesh: THREE.Mesh | null = null;

@@ -1091,8 +1091,6 @@ export function createBabylon(ctx: BabylonContext) {
     models: (stage: BabylonStage) => listOf(stage).map((o) => o.model),
     /** A new play or seek of a step: its sounds may fire again. */
     begin(stage: BabylonStage) {
-      // A step inside the hall: at once.
-      if (stage === "feast" || stage === "writing" || stage === "taken") while (!furnish());
       current = stage;
       fired = new Set();
       lastT = 0;
@@ -1101,6 +1099,9 @@ export function createBabylon(ctx: BabylonContext) {
     at(stage: BabylonStage, t: number, playing: boolean) {
       if (current !== stage) this.begin(stage);
       group.visible = true;
+      // A step inside the hall: a table a frame while it plays (all of it in
+      // the click was one frame of 55 ms), at once for a still picture.
+      if (stage === "feast" || stage === "writing" || stage === "taken") while (!furnish() && !playing);
       setWater(stage, t);
       setSky(stage, t);
       place(stage, t);

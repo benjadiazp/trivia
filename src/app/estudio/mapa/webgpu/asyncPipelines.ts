@@ -40,6 +40,7 @@ const RETRY_AFTER = [500, 2000, 8000];
  */
 export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?: THREE.Object3D }) => boolean, ready: () => void, off = false) {
   const pipelines = (renderer as unknown as { _pipelines?: Pipelines })._pipelines;
+  watch(renderer);
   if (off || !pipelines?.updateForRender || !pipelines.getForRender) return (draw: () => void) => (draw(), true);
   const own = pipelines.updateForRender;
   const backend = renderer.backend as unknown as Backend;
@@ -67,6 +68,7 @@ export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?
   // Objects left out so far, their pipelines still to come.
   let left = 0;
   const pending: Promise<unknown>[] = [];
+  frames.add(pending);
   const patched = function (this: Pipelines, ro: unknown) {
     if (!accept(ro as { scene?: THREE.Object3D })) return own.call(this, ro);
     const pipeline = pipelines.getForRender(ro, pending);
@@ -100,23 +102,38 @@ export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?
   };
 }
 
+// Who asks for a mesh's pipeline (whenAsked), by the renderer's pipelines.
 const asked = new WeakMap<object, WeakMap<object, () => void>>();
+// The lists of the frames' own draws (asyncDraws): they ask again next frame.
+const frames = new WeakSet<object>();
 /**
- * Runs `then` once the pipelines of all the meshes in `target` have been asked
- * for by the compile (compileAsync) that starts now: from there on it only
- * waits for the driver. A frame later, so that one compile's shaders written
- * after another's don't fall in the same frame.
+ * Watches a renderer's pipelines being asked for, for two things. A compile
+ * (compileAsync) that needs a pipeline another has asked for and the driver is
+ * still making waits for it too: three gives it at once from its cache with
+ * nothing to wait for, and one kind of person, sharing the pipeline of the
+ * one before, was shown before anything could draw him. And whenAsked.
  */
-export function whenAsked(renderer: THREE.WebGPURenderer, target: THREE.Object3D, then: () => void) {
+function watch(renderer: THREE.WebGPURenderer) {
   const pipelines = (renderer as unknown as { _pipelines?: Pipelines })._pipelines;
-  if (!pipelines?.getForRender) return;
+  if (!pipelines?.getForRender) return null;
   let watched = asked.get(pipelines);
   if (!watched) {
     asked.set(pipelines, (watched = new WeakMap()));
     const own = pipelines.getForRender;
     const known = watched;
+    const making = new WeakMap<object, Promise<unknown>>();
     pipelines.getForRender = function (this: Pipelines, ro: unknown, promises: Promise<unknown>[] | null) {
+      const before = promises?.length ?? 0;
       const pipeline = own.call(this, ro, promises);
+      if (promises) {
+        const under = making.get(pipeline);
+        if (promises.length > before) {
+          const made = promises[promises.length - 1];
+          making.set(pipeline, made);
+          const over = () => making.get(pipeline) === made && making.delete(pipeline);
+          made.then(over, over);
+        } else if (under && !frames.has(promises)) promises.push(under);
+      }
       const object = (ro as { object: object }).object;
       const told = known.get(object);
       if (told) {
@@ -126,6 +143,17 @@ export function whenAsked(renderer: THREE.WebGPURenderer, target: THREE.Object3D
       return pipeline;
     };
   }
+  return watched;
+}
+/**
+ * Runs `then` once the pipelines of all the meshes in `target` have been asked
+ * for by the compile (compileAsync) that starts now: from there on it only
+ * waits for the driver. A frame later, so that one compile's shaders written
+ * after another's don't fall in the same frame.
+ */
+export function whenAsked(renderer: THREE.WebGPURenderer, target: THREE.Object3D, then: () => void) {
+  const watched = watch(renderer);
+  if (!watched) return;
   let left = 0;
   const told = () => {
     if (--left) return;
