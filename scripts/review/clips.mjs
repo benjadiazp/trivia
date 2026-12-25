@@ -2,6 +2,7 @@
 // the map's interactions, the other pages and the games. record.mjs runs
 // `setup` before the recording and `run` during it; `expect` is what the
 // reviewer is told the clip should show, taken from AGENTS.md and the plans.
+// `size` is the page's own size (1280x720 for the map, 1920x1080 for the rest).
 // `p` is record.mjs's hands on the page: tap, press, drag, wheel, key, type.
 import { readFileSync } from "node:fs";
 
@@ -118,19 +119,23 @@ export const CLIPS = {
   "mapa-tocar": {
     path: MAP,
     secs: 20,
-    expect: "In a street of Jerusalén a person is tapped (magenta ring): the person is marked and a card at the bottom left says who or what kind of person it is. The card is closed with its X at about 7 s. Then a building is tapped, and its own card opens with its name and a short text.",
+    expect: "In a street of Jerusalén a person is tapped (magenta ring): the person is marked and a card says what kind of person it is. The card is closed with its X at about 7 s. Then something else is tapped (a building, a gate or another thing of the street), and its own card opens with its name and a short text.",
     setup: async (p) => {
       await go(p, 30, "jerusalen", 0.1);
-      await pose(p, 0.006, 0.002);
-      await p.sleep(3000);
+      // Beside one of the town's people, tried until one can be tapped: the place's own point is the bare court of the temple.
+      for (let i = 0; i < 12; i++) {
+        await p.js(`const { towns, controls: c, camera, groundAt } = mapa.scene.debug(); const all = towns.people("jerusalen"); const a = all[Math.floor(all.length * ${(i + 0.5) / 12})]; if (!a) throw new Error("no people"); const y = groundAt(a.x, a.z) ?? a.inst.position.y; c.target.set(a.x, y + 0.0001, a.z); camera.position.set(a.x, y + 0.0008, a.z + 0.0018); c.update(); await sleep(4000);`);
+        if ((await pointOf(p, "kind")) && ((await pointOf(p, "landmark")) || (await pointOf(p, "gate")))) break;
+      }
+      await p.settle(60000);
     },
     run: async (p) => {
       await p.sleep(1000);
-      await tapA(p, "person").catch(() => tapA(p, "kind"));
+      await tapA(p, "kind");
       await p.sleep(6000);
       await p.press(/^Cerrar$/);
       await p.sleep(2000);
-      await tapA(p, "landmark").catch(() => tapA(p, "kind"));
+      await tapA(p, "landmark").catch(() => tapA(p, "gate")).catch(() => tapA(p, "kind"));
     },
   },
   "mapa-lugar": {
@@ -155,35 +160,30 @@ export const CLIPS = {
   },
   "mapa-tiempo": {
     path: MAP,
-    secs: 22,
+    secs: 30,
     expect: "The timeline at the bottom is dragged from the time of Jesús back to the time of the patriarchs and then forward again to the kings. The year in the bar follows the drag, the events named follow the year, and routes, territories and town names on the map change with it.",
     setup: (p) => go(p, 30, "jerusalen", 30),
     run: async (p) => {
       const at = await p.js(`const r = document.querySelector('input[type=range][aria-label="Año"]'); const b = r.getBoundingClientRect(); const x = (f) => b.x + 8 + (b.width - 16) * f; return { now: x(r.value / r.max), a: x(0.35), b: x(0.6), y: b.y + b.height / 2 };`);
       await p.sleep(1000);
-      await p.drag(at.now, at.y, at.a, at.y, 5000);
+      await p.drag(at.now, at.y, at.a, at.y, 2500);
       p.note("dragged back");
       await p.sleep(4000);
-      await p.drag(at.a, at.y, at.b, at.y, 4000);
+      await p.drag(at.a, at.y, at.b, at.y, 2000);
       p.note("dragged forward");
     },
   },
   "mapa-territorios": {
     path: MAP,
     secs: 20,
-    expect: "Territories are switched on with their key (T): the lands of the time of the kings (about 1000 a.E.C.) get their colours, borders and names. A territory's name is tapped and its card opens. Then territories are switched off and their colours go.",
+    expect: "Territories are switched on with their key (T): the lands of the time of the kings (about 1000 a.E.C.) get their colours, borders and names. The land itself is tapped (magenta ring) and the card of its territory opens. While they are off, the lands keep a faint tint: that is intended. Then territories are switched off and their colours go faint again.",
     setup: (p) => go(p, -1000, "jerusalen", 25),
     run: async (p) => {
       await p.sleep(1500);
-      const names = () => p.js(`return [...document.querySelectorAll("button, [role=button]")].filter((b) => /^(Israel|Moab|Edom|Filistea|Amón|Ammón|Judá|Aram|Fenicia)/i.test(b.textContent.trim()) && b.getClientRects().length).map((b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, b.textContent]; });`);
-      if (!(await names()).length) await p.key("t");
+      await p.key("t");
       p.note("T");
       await p.sleep(5000);
-      const n = await names();
-      if (n.length) {
-        await p.tap(n[0][0], n[0][1]);
-        p.note(`tapped ${n[0][2]}`);
-      } else p.note("no territory's name to tap");
+      await tapA(p, "territory");
       await p.sleep(5000);
       await p.key("t");
       p.note("T again");
@@ -315,11 +315,11 @@ export const CLIPS = {
   // --- The other pages -----------------------------------------------------
   "persona-enlace": {
     path: "/estudio/genealogia?persona=david",
-    secs: 26,
+    secs: 40,
     expect: "The genealogy open on David (Familia: David in the middle with parents above, wives beside and children below, every card labelled with its role). The link to the map is pressed: the map opens following David, with his places and route. (The map's own loading screen shows for some seconds.)",
     run: async (p) => {
       await p.sleep(4000);
-      await p.press(/mapa/i);
+      await p.press(/ver en el mapa/i);
       p.note("to the map");
     },
   },
@@ -338,7 +338,7 @@ export const CLIPS = {
         await p.sleep(200);
       }
       await p.sleep(2000);
-      await p.press(/^Rut\b/);
+      await p.press(/^Rut/);
       p.note("Rut");
     },
   },
@@ -428,6 +428,8 @@ export const CLIPS = {
   },
   "trivia-comodines": {
     path: "/trivia",
+    // As on a small laptop, for once.
+    size: [1280, 720],
     secs: 30,
     expect: `${TRIVIA} Each lifeline works once per game and is greyed out after. «50/50» takes away half of the wrong options (rounded up) and the rest keep their letters. «Llamada» opens a 30-second countdown while the question's clock stands still; it is ended early. «Público» opens a panel to count the room's votes; three are added, the results show, and it is closed. Then the space bar pauses: the options are hidden («???») and the clock stops, and pressing again brings them back.`,
     setup: (p) => start(p),

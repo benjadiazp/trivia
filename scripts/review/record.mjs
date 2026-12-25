@@ -34,6 +34,9 @@ if (!out || !args.length) {
 mkdirSync(out, { recursive: true });
 const journeys = JSON.parse(readFileSync(new URL("../../src/data/journeys.json", import.meta.url), "utf8"));
 
+// The clip is always 1280x720; the games and pages are laid out as on a TV.
+const sizeOf = (clip) => clip.size ?? (clip.path.startsWith("/estudio/mapa") ? [W, H] : [1920, 1080]);
+
 /** A story's step as a clip like those in clips.mjs. */
 function stepClip(name) {
   const [journey, n, how] = name.split(":");
@@ -68,6 +71,7 @@ const CAPTURE = (title) => `(async () => {
   const top = "position:fixed;z-index:2147483647;pointer-events:none;";
   const clock = document.createElement("div");
   clock.style.cssText = top + "right:8px;top:8px;background:#000;color:#fff;font:bold 34px/1.2 monospace;padding:2px 10px";
+  clock.style.zoom = innerWidth / ${W};
   clock.textContent = "0.0 s";
   // On <html>: a page may draw its body again.
   document.documentElement.append(clock);
@@ -130,10 +134,9 @@ const CAPTURE = (title) => `(async () => {
   return { width: got.width, height: got.height, frameRate: got.frameRate };
 })()`;
 
-async function record(chrome, name) {
-  const clip = CLIPS[name] ?? stepClip(name);
+async function record(chrome, name, clip) {
   const file = join(out, `${name.replaceAll(":", "-")}.mp4`);
-  const page = await openPage(chrome, W, H);
+  const page = await openPage(chrome, ...sizeOf(clip));
   const errors = [];
   page.listeners.push((m) => {
     if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description?.slice(0, 300) ?? m.params.exceptionDetails.text);
@@ -143,9 +146,13 @@ async function record(chrome, name) {
   // thrown away, and the games' records are part of what is looked at.
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "Storage.prototype.setItem = function (k, v) { this[k] = v; };" });
   const mouse = (type, x, y, more = {}) => page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, ...more });
+  // What was done, and when: for whoever checks the answers.
+  let began = null;
+  const done = [];
   const p = {
     page,
     sleep,
+    note: (what) => began && done.push(`${((Date.now() - began) / 1000).toFixed(1)} s: ${what}`),
     js: (body) => page.eval(`(async () => { const mapa = window.mapa; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); ${body}\n})()`),
     settle: async (ms = 60000) => console.log("  settled", JSON.stringify(await page.eval(`window.__settle(2500, ${ms})`))),
     async tap(x, y) {
@@ -189,15 +196,11 @@ async function record(chrome, name) {
   const r = await page.send("Runtime.evaluate", { userGesture: true, awaitPromise: true, returnByValue: true, expression: CAPTURE(clip.title) });
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   const secs = secsAsked || clip.secs;
-  const began = Date.now();
+  began = Date.now();
   await page.eval("void (window.__review.t0 = performance.now())");
   let scriptError = null;
-  // What was done, and when: for whoever checks the answers.
-  const done = [];
-  p.note = (what) => done.push(`${((Date.now() - began) / 1000).toFixed(1)} s: ${what}`);
-  const acted = Promise.resolve(clip.run(p)).catch((e) => (scriptError = String(e.message ?? e)));
-  if (clip.untilDone) await Promise.race([acted, sleep(secs * 1000)]);
-  else await sleep(secs * 1000);
+  void Promise.resolve(clip.run(p)).catch((e) => (scriptError = String(e.message ?? e)));
+  await sleep(secs * 1000);
   const n = await p.js(`const R = window.__review; R.over = true; await R.done; if (R.failed) throw new Error(R.failed); R.file = new Uint8Array(await new Blob(R.chunks).arrayBuffer()); return { bytes: R.file.length, sizes: R.sizes, keys: R.keys, missed: R.missed, held: R.held, avcC: [...R.avcC], titleAt: R.titleAt, lost: window.__deviceLost ?? null };`);
   const parts = [];
   for (let at = 0; at < n.bytes; at += 3e6)
@@ -210,21 +213,32 @@ async function record(chrome, name) {
   console.log(name, JSON.stringify({ secs: read.secs, capture: note.capture, repeated: n.missed, longestHold: note.longestHold, titleAt: n.titleAt, scriptError, lost: n.lost, errors: note.errors.length }));
 }
 
-for (const name of args) {
-  // A Chrome of its own for each: a fresh profile, and no map left from the clip before.
+/** In a Chrome of its own: a fresh profile, and no map left from the clip before. */
+async function recordAlone(name) {
+  const clip = CLIPS[name] ?? stepClip(name);
+  const [width, height] = sizeOf(clip);
   const chrome = await launchChrome({
     port,
-    // The tab that is captured is the window's inside, the emulated size or not: a window this large has 1280x720 and more in it.
-    width: W + 22,
-    height: H + 212,
+    // What is captured is the window's inside, whatever size is emulated: this leaves the page its whole size.
+    width: width + 22,
+    height: height + 212,
     // Shares the tab that asks, with no picker: nothing else can be chosen.
     extra: ["--auto-accept-this-tab-capture"],
   });
   try {
-    await record(chrome, name);
-  } catch (e) {
-    console.log(`${name}: NOT RECORDED: ${e.message}`);
+    await record(chrome, name, clip);
   } finally {
     await chrome.stop();
   }
 }
+
+for (const name of args)
+  try {
+    // A busy PC sometimes gives no picture in time: once more, then left.
+    await recordAlone(name).catch((e) => {
+      if (!/Timeout starting video source|did not open/.test(e.message)) throw e;
+      return recordAlone(name);
+    });
+  } catch (e) {
+    console.log(`${name}: NOT RECORDED: ${e.message}`);
+  }

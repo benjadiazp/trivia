@@ -1,5 +1,5 @@
 // Asks the outside reviewer (Codex, scripts/codex.mjs) about recorded clips.
-//   node scripts/review/ask.mjs --out <dir> [--mode blind|text|both] [--times 3] clip.mp4 ...
+//   node scripts/review/ask.mjs --out <dir> [--mode blind|text|both] [--times 1] [--most 20] clip.mp4 ...
 // blind: what looks wrong, and when, told nothing of the scene (the clip still
 // shows the card's own words). text: whether the clip shows what it should: the
 // step's text, or a clip's `expect`, kept beside it by record.mjs.
@@ -19,9 +19,13 @@ const args = process.argv.slice(2);
 const take = (name, fallback) => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : fallback);
 const out = take("--out", null);
 const mode = take("--mode", "both");
-const times = Number(take("--times", 3));
+const times = Number(take("--times", 1));
+// Each ask is ~165-195k tokens in, and nothing says beforehand that the plan's
+// allowance is about to end: some 55 of them once used up a window that the
+// owner's other work shares (2026-12-24). So a run has its own end.
+const most = Number(take("--most", 20));
 if (!out || !args.length) {
-  console.log("node scripts/review/ask.mjs --out <dir> [--mode blind|text|both] [--times 3] clip.mp4 ...");
+  console.log("node scripts/review/ask.mjs --out <dir> [--mode blind|text|both] [--times 1] [--most 20] clip.mp4 ...");
   process.exit(2);
 }
 
@@ -34,7 +38,8 @@ Do not judge smoothness, dropped or repeated frames, or compression: the recorde
 Do not invent faults. Some clips are fine, and "ok" with an empty list is a good answer. Report only what you saw in frames you looked at, and say how sure you are. Use only this folder; run no program that reads other files.`;
 const PROMPTS = {
   blind: `${ABOUT}
-Question: what looks wrong in this clip, and when? Wrong means a viewer would take it for a bug or a mistake: things missing, appearing or vanishing without cause, floating, sunk or passing through each other, broken shapes, surfaces or light, a camera that hides what matters, a scene that does not match its card.`,
+Question: what looks wrong in this clip, and when? Wrong means a viewer would take it for a bug or a mistake: things missing, appearing or vanishing without cause, floating, sunk or passing through each other, broken shapes, surfaces or light, a camera that hides what matters, a scene that does not match its card.
+Work in two passes. First the events: what changes, appears, vanishes or jumps, and when. Then the pictures: for every camera shot take one or two frames at 1280x720 and go over each part by itself: the sky, the farthest land and the horizon, the nearer ground, the water and its edge, every place where a body or a thing meets ground, water or another body, clothes and limbs, texts and buttons. Something that stays wrong for the whole shot is a finding just as much as something that jumps.`,
   text: `${ABOUT}
 expected.txt holds what the scene is meant to show, in Spanish. Question: does the clip show what this text says, in its order? As findings, list each thing the text says that is missing, cannot be seen, comes in the wrong order or is contradicted by the picture, and when. What the text tells only as background (a date, a reason, a spoken line) need not be seen.`,
 };
@@ -81,6 +86,10 @@ ask: for (let n = 1; n <= times; n++)
       if (existsSync(`${name}.json`)) continue;
       const text = m === "text" ? expected(clip) : null;
       if (m === "text" && !text) continue;
+      if (total.calls >= most) {
+        console.log(`stopped at --most ${most}: run it again for the rest`);
+        break ask;
+      }
       const folder = join(WORK, randomBytes(4).toString("hex"));
       mkdirSync(folder, { recursive: true });
       try {
