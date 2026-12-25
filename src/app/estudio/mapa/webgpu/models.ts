@@ -194,7 +194,8 @@ export function createGpuModels(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
   renderer: THREE.WebGPURenderer,
-  requestRender: () => void,
+  /** `quiet`: nothing has changed, only a read-back is wanted. */
+  requestRender: (quiet?: boolean) => void,
   work?: FrameWork,
   /** Compiles pipelines off the frame (scene.ts post.warm): the view's, or into a card bake's target. */
   // `turn`: sceneWarm.ts WARM_FIRST and the rest; a function is asked when a turn is picked.
@@ -2984,7 +2985,7 @@ export function createGpuModels(
       // the map comes to rest with the draws its last view needs.
       trailing = window.setTimeout(() => {
         trailing = 0;
-        requestRender();
+        requestRender(true);
       }, 250);
     }
   };

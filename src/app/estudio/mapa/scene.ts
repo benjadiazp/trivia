@@ -595,7 +595,8 @@ export async function createMapScene(
     groundY,
     frame: { x0, z0, perLat, perLon },
     isDisposed: () => disposed,
-    requestRender: () => requestRender(),
+    // (Drawn over the picture, after the smoothing.)
+    requestRender: () => requestRender(true),
     pick: (id) => pick(id),
     selectTerritory: (id) => inspect.select({ type: "territory", id }),
     territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
@@ -769,7 +770,7 @@ export async function createMapScene(
   disposables.push(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into, turn) => {
+  const gpuModels = gpu.createGpuModels(scene, camera, renderer, (quiet) => requestRender(quiet), work, (object, into, turn) => {
     // In the chain of warms, a few at once; frames go on meanwhile. A
     // level's fade draws (the view's), or a card bake (`into` its target).
     const run = (built: () => void) => {
@@ -1533,7 +1534,10 @@ export async function createMapScene(
   const onInput = (e: Event) => {
     inputAt = performance.now();
     // (On the map only, where the controls listen: a click or a wheel on a panel moves nothing.)
-    if (e.target === renderer.domElement && (e.type === "wheel" || (e.type === "pointermove" && (e as PointerEvent).buttons))) gripAt = inputAt;
+    if (e.target !== renderer.domElement || !(e.type === "wheel" || (e.type === "pointermove" && (e as PointerEvent).buttons))) return;
+    gripAt = inputAt;
+    // (The controls tell of a drag only every 10 m: in a street that is too late.)
+    if (!lifeOn) requestRender(true);
   };
   const INPUTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
   for (const type of INPUTS) window.addEventListener(type, onInput, { capture: true, passive: true });
@@ -1660,7 +1664,7 @@ export async function createMapScene(
     frame = 0;
     // Pipelines being made (post.warm): nothing is drawn until they are.
     if (post?.warming) {
-      requestRender();
+      requestRender(true);
       return;
     }
     // A warm that lets frames go on leaves its outputs set between its steps.
@@ -2020,8 +2024,9 @@ export async function createMapScene(
     pickGlow.render();
     wakes.draw(renderer); // [wakes hook, row 32]
     drawAsync(() => {
-      if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+      if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine, changed: changed && !lifeOn })) renderer.render(scene, camera);
     });
+    changed = false;
     // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
     gpuModels.afterRender(post.depth());
     // For the benchmarks' first minute (scripts/bench-map/perf): when the map was first drawn.
@@ -2031,7 +2036,7 @@ export async function createMapScene(
       onPictured();
     }
     // TRAA settling after a move (a few frames), the film look fading in.
-    if (post?.wantsFrame()) requestRender();
+    if (post?.wantsFrame()) requestRender(true);
     prof.endDraw();
     prof.end("render");
     prof.begin("labels");
@@ -2077,7 +2082,12 @@ export async function createMapScene(
       }
     }
   };
-  const requestRender = () => {
+  // Asked for by something that changes the picture. («Animación» off: the
+  // smoothing then gathers it again, as after a move of the camera.)
+  let changed = false;
+  /** One more frame. `quiet`: for something that doesn't change the scene (the names over it, the smoothing's own frames). */
+  const requestRender = (quiet = false) => {
+    if (!quiet) changed = true;
     if (!frame) frame = requestAnimationFrame(render);
   };
   // Masonry's pictures are drawn in a worker: show them when they come.
@@ -2197,7 +2207,7 @@ export async function createMapScene(
       requestRender();
     }
   };
-  controls.addEventListener("change", requestRender);
+  controls.addEventListener("change", () => requestRender());
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();

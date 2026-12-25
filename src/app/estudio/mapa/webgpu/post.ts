@@ -67,6 +67,8 @@ export type PostFrame = {
   focus: THREE.Vector3;
   /** Shots direct the camera (a story) or Cine is on: the film look. */
   filming: boolean;
+  /** Something changed under a still camera, on a map that draws only when asked: gathered again as after a move. */
+  changed?: boolean;
 };
 
 // --- The glow mask --------------------------------------------------------------
@@ -665,7 +667,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     const moved = !tmp.copy(camera.matrixWorld).equals(lastCamera) || !camera.projectionMatrix.equals(lastProj);
     lastCamera.copy(camera.matrixWorld);
     lastProj.copy(camera.projectionMatrix);
-    if (moved) settle = built?.upscale ? SETTLE_FRAMES_UP : SETTLE_FRAMES;
+    if (moved || f.changed) settle = built?.upscale ? SETTLE_FRAMES_UP : SETTLE_FRAMES;
     else if (settle > 0) settle--;
 
     // Cine.
