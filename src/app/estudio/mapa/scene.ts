@@ -2694,10 +2694,11 @@ export async function createMapScene(
       requestRender();
     },
     flyTo(placeIds, options) {
-      frameView(
-        placeIds.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p),
-        options
-      );
+      const points = placeIds.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
+      // One place: on its houses, where its name stands beside them.
+      const middle = points.length === 1 && placeIds.length === 1 && !today && !primeval() ? towns.middleBeside(placeIds[0], points[0].x, points[0].z) : null;
+      if (middle) points[0] = new THREE.Vector3(middle[0], groundXZ(...middle), middle[1]);
+      frameView(points, options);
     },
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;
