@@ -23,6 +23,9 @@ const WAY_OUT = 0.5 * METER;
 const FEEL = 0.1 * METER;
 /** A step of one frame, about. */
 const LEAST_STEP = 0.02 * METER;
+/** How far a walker shut in by a new building is moved at most before he is taken to a street, and by what paces the free place is looked for. */
+const NUDGE = 1.5 * METER;
+const NUDGE_PACE = 0.05 * METER;
 
 export function createWalk(ctx: WalkContext) {
   let on = false;
@@ -143,6 +146,18 @@ export function createWalk(ctx: WalkContext) {
     return true;
   };
 
+  /** The nearest place within NUDGE where a walker stands free, or null. */
+  const beside = (x: number, z: number): [number, number] | null => {
+    for (let i = 1; i * NUDGE_PACE <= NUDGE + 1e-9; i++)
+      for (let k = 0; k < 32; k++) {
+        const a = (k * Math.PI) / 16;
+        const px = x + Math.cos(a) * i * NUDGE_PACE;
+        const pz = z + Math.sin(a) * i * NUDGE_PACE;
+        if (!ctx.blocked(px, pz, BODY, ctx.groundAt(px, pz))) return [px, pz];
+      }
+    return null;
+  };
+
   const dir = new THREE.Vector3();
   return {
     get on() {
@@ -158,19 +173,24 @@ export function createWalk(ctx: WalkContext) {
       keys.clear();
     },
     /**
-     * The town under him was built anew (another year): where he now stands in
-     * a wall or a building, with no step free but perhaps a sliver, he is set
-     * down at the place `near` gives. True if he was moved.
+     * The towns were shown anew (another year, or ground mended under them):
+     * where he now stands in a wall or a building with no step free, he is
+     * moved to the nearest free place within a pace, or else to the one
+     * `near` gives. True if he was moved.
      */
     setDown(near: (x: number, z: number) => [number, number] | null) {
       if (!on) return false;
       const feet = ctx.groundAt(at.x, at.y);
       if (!ctx.blocked(at.x, at.y, BODY, feet)) return false;
-      for (let k = 0; k < 16; k++) {
-        const a = (k * Math.PI) / 8;
+      // Every three degrees, as he feels his way in `update`: a way out along
+      // two walls is often narrower than the 22 degrees tried before. Only a
+      // frame's step: one of 25 cm "frees" a walker shut in a city wall, whom
+      // his own small steps never get out.
+      for (let k = 0; k < 120; k++) {
+        const a = (k * Math.PI) / 60;
         if (!ctx.blocked(at.x + Math.cos(a) * LEAST_STEP, at.y + Math.sin(a) * LEAST_STEP, BODY, feet, { x: at.x, z: at.y })) return false;
       }
-      const to = near(at.x, at.y);
+      const to = beside(at.x, at.y) ?? near(at.x, at.y);
       if (!to) return false;
       at.set(...to);
       level = null;
