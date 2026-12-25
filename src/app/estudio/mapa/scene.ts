@@ -273,6 +273,7 @@ export async function createMapScene(
       // The lakes' depth isn't in the data (it records their surface).
       return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
     },
+    floorAt: (lat, lon) => (inRiftAt(lat, lon) ? 0 : Math.max(0, terrain.meshY(lat, lon) / terrain.yOf(-1))),
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
   };
@@ -1022,6 +1023,7 @@ export async function createMapScene(
     fog,
     latLon: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    isWater: (lat, lon) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon),
     gpu: gpu as unknown as Parameters<typeof createWeatherScene>[0]["gpu"],
     grass: grass.heights,
     graphics,

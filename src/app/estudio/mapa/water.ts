@@ -19,6 +19,8 @@ export type WaterContext = {
   detail: Region;
   /** Depth below the water (metres, 0 on land) at a spot. */
   depthAt: (lat: number, lon: number) => number;
+  /** How deep the sea's floor as drawn on the coarse maps lies (metres; 0 on land and in the rift). */
+  floorAt: (lat: number, lon: number) => number;
   /** A lake's level in the scene, at full relief. */
   lakeY: (meters: number) => number;
   /** The Jordan rift, where the lakes are. */
@@ -87,15 +89,25 @@ export function breezeToward(lat: number, lon: number) {
 }
 
 let storyWeather: Partial<SeaWeather> | null = null;
+let brewing = false;
 /**
  * The weather a story brings (null: back to the usual), e.g.
  * `setSeaWeather({ wind: 18, storm: 1 })` for the storm Jesús calmed on the
  * lake (Mateo 8:23-27), or `{ wind: 25, direction: …, storm: 1 }` for
  * Pablo's ship off Malta (Hechos 27). What isn't given stays as usual.
+ * `rising`: the step raises a storm of its own from nothing, so its first
+ * moments ask for a calm that is not meant (see `seaBrewing`).
  */
-export const setSeaWeather = (w: Partial<SeaWeather> | null) => {
+export const setSeaWeather = (w: Partial<SeaWeather> | null, rising = false) => {
   storyWeather = w;
+  brewing = !!w && rising;
 };
+/**
+ * Whether the story's weather is a storm still to rise. The sea then never
+ * jumps to the calm a far cut would give it: from Cauda's gale to the wreck
+ * at Malta it fell flat for a second and swelled again under the ship.
+ */
+export const seaBrewing = () => brewing;
 
 // The map's weather (weather.ts): its wind raises the waves when it is
 // stronger than the water's usual one; a storm darkens and whips them.

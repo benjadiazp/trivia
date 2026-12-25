@@ -150,6 +150,14 @@ function fallMaterial(kind: Kind) {
   return m;
 }
 
+/**
+ * With the camera over water, the height under which nothing is ground (world
+ * units); far down over land. The ground's picture gives still water over the
+ * sea, and a deck in a trough lies under that: the rings lay in the air over
+ * the planks and across the men. (Out on the water the waves cover them.)
+ */
+const overWater = { value: -1e9 };
+
 /** Rain splashing on the ground round the view's target: rings that grow and fade. */
 function splashMaterial(height: { tex: { value: THREE.Texture }; texCenter: { value: THREE.Vector2 }; span: { value: number }; fade: { value: number } }) {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
@@ -160,6 +168,7 @@ function splashMaterial(height: { tex: { value: THREE.Texture }; texCenter: { va
   const texCenter = shared(height.texCenter, new THREE.Vector2());
   const span = shared(height.span, 0);
   const fade = shared(height.fade, 0);
+  const water = shared(overWater, -1e9);
   const heightTex: N = texture(height.tex.value);
   heightTex.onRenderUpdate(() => height.tex.value);
   m.positionNode = Fn(() => {
@@ -173,7 +182,7 @@ function splashMaterial(height: { tex: { value: THREE.Texture }; texCenter: { va
     const world = camXZ.add(vec2(a.cos(), a.sin()).mul(r).mul(METER));
     const uvG = world.sub(texCenter).div(span).add(0.5);
     const ground = (texture(height.tex.value, uvG) as N).level(0).r;
-    const size = float(0.32).mul(METER).mul(step(seed.x, W.rain)).mul(step(0.01, fade));
+    const size = float(0.32).mul(METER).mul(step(seed.x, W.rain)).mul(step(0.01, fade)).mul(step(water, ground));
     return vec3(world.x.add(corner.x.sub(0.5).mul(size)), ground.add(W.yPerMeter.mul(0.02)), world.y.add(corner.y.sub(0.5).mul(size)));
   })();
   m.colorNode = Fn(() => {
@@ -311,8 +320,9 @@ export function createWeatherView(opts: {
       bolt.shape(x, top, g, z, s.seed, Math.max(2, s.distance * 0.0012) * METER, camera);
       boltAt = s.at + (s.hold ?? 0);
     },
-    /** Each frame: what is shown and how many. */
-    update(seconds: number) {
+    /** Each frame: what is shown and how many. `water`: the still water's height under the camera (world units), null over land. */
+    update(seconds: number, water: number | null = null) {
+      overWater.value = water === null ? -1e9 : water + weatherUniforms.wYPerMeter.value;
       const k = quality >= 2 ? 1 : quality === 1 ? 0.5 : 0;
       for (const { kind, mesh, n } of kinds) {
         const rate = rates[kind].value;

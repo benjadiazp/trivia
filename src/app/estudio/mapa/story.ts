@@ -970,7 +970,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const storm = step.effects.find((e) => e.type === "storm");
     if (storm) {
       const k = smooth(0, 3, t) * (1 - smooth(T - 2, T, t));
-      setSeaWeather({ wind: 6 + ((storm.wind ?? 20) - 6) * k, storm: k, ...(storm.direction !== undefined ? { direction: storm.direction } : {}) });
+      setSeaWeather({ wind: 6 + ((storm.wind ?? 20) - 6) * k, storm: k, ...(storm.direction !== undefined ? { direction: storm.direction } : {}) }, true);
     } else if (crossing) setSeaWeather({ wind: 5 + 11 * open, direction: Math.PI, storm: 0.3 * open });
     // The map's weather: the step's own, the battle's storm, a storm at sea
     // (wind, rain, lightning), the east wind that held the sea open all

@@ -18,7 +18,7 @@ type GpuWeather = {
     group: THREE.Object3D;
     setQuality(q: number): void;
     strike(s: Strike, camera: THREE.Camera, groundAt: (x: number, z: number) => number): void;
-    update(seconds: number): boolean;
+    update(seconds: number, water: number | null): boolean;
     dispose(): void;
   };
   weatherFogNode: (fog: THREE.Fog) => unknown;
@@ -32,6 +32,8 @@ export function createWeatherScene(ctx: {
   latLon: (x: number, z: number) => [number, number];
   /** The ground's world y at world x, z (with the relief). */
   groundAt: (x: number, z: number) => number;
+  /** Whether the ground there is under the sea or a lake. */
+  isWater: (lat: number, lon: number) => boolean;
   /** The falling things, the bolts and the mist (webgpu/weather.ts). */
   gpu: GpuWeather;
   /** The grass's height picture round the target (the splashes stand on it). */
@@ -98,7 +100,9 @@ export function createWeatherScene(ctx: {
       setWeatherSky({ overcast: w.overcast, haze: w.haze, flash: weatherUniforms.wFlash.value });
       setWeatherSea({ wind: w.wind, direction: w.windDir, storm: w.storm });
       setCloudWind(Math.cos(w.windDir), Math.sin(w.windDir));
-      const shown = view.update(seconds);
+      // Only the rain asks: whether the camera is out over water.
+      const { x, z } = ctx.camera.position;
+      const shown = view.update(seconds, w.rain > 0.05 && ctx.isWater(...ctx.latLon(x, z)) ? ctx.groundAt(x, z) : null);
       if (moving || (live && shown)) ctx.requestRender();
       return moving || shown;
     },

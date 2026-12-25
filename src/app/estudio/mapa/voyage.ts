@@ -213,11 +213,12 @@ export const ABOARD: Record<VoyageScene, Post[]> = {
   cnido: crowd([...HELM, ...three(4.6, 1.9, 0.3, ["look"]), { model: "centurion", along: 2.9, across: 2.3, face: 0.2 }, ...[-1.6, -2.7].flatMap((along) => [1, -1].map((s): Post => ({ model: "sailor", along, across: s * 1.9, face: 0, clip: "pull" })))], 20, () => 0.1, 43),
   // The cape goes by on her right; they look at it.
   salmone: crowd([...HELM, ...three(3.4, -2.75, RIGHT, ["point", undefined, "look"]), { model: "centurion", along: 5.6, across: -2.4, face: RIGHT }], 24, (_, across) => (across < 1.5 ? RIGHT : 0.4), 47),
-  // Two men a side at each rope; the travellers together aft of them.
+  // Two men a side at each rope, all of them sailors: a townsman's mantle was
+  // drawn out into wings as he bent to it. The travellers together aft of them.
   cauda: crowd(
     [
       ...HELM,
-      ...ROPES.flatMap(({ z }) => [1, -1].flatMap((s) => [0, 1].map((k): Post => ({ model: k ? "townsman" : "sailor", along: z + (k ? 0.42 : -0.42), across: s * (1.75 + k * 0.25), face: s * LEFT, clip: "pull" })))),
+      ...ROPES.flatMap(({ z }) => [1, -1].flatMap((s) => [0, 1].map((k): Post => ({ model: "sailor", along: z + (k ? 0.42 : -0.42), across: s * (1.75 + k * 0.25), face: s * LEFT, clip: "pull" })))),
       ...three(-6.7, 1.2, 0.25, [undefined, undefined, "pray"]),
       { model: "centurion", along: -6.4, across: -1.3, face: 0, clip: "point" },
     ],
@@ -256,9 +257,10 @@ export const COASTER = {
   crew: [[2.8, 1], [1.7, -1.2], [-1, -1.5], [-2.4, -1.2], [-3.2, 0.8], [-4.4, -0.6]].map(([along, across], i): Post => ({ model: i % 3 === 1 ? "townsman" : "sailor", along, across, face: -1.9 })),
 };
 /** The way of the small boat, from the ship's middle (metres ahead, to the left), and when it goes. */
-export const BOAT_WAY: Partial<Record<VoyageScene, { from: [number, number]; to: [number, number]; t: [number, number] }>> = {
-  mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4] },
-  siracusa: { from: [40, 80], to: [17, 9], t: [-4, 16] },
+export const BOAT_WAY: Partial<Record<VoyageScene, { from: [number, number]; to: [number, number]; t: [number, number]; down: [number, number] }>> = {
+  // Her sail is in before the shot from beside her, and she runs on by her way.
+  mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4], down: [1.4, 3.6] },
+  siracusa: { from: [40, 80], to: [17, 9], t: [-4, 16], down: [13.6, 15.4] },
 };
 
 export const voyageCast = (s: VoyageScene) => ["merchant-ship", ...ABOARD[s].map((p) => p.model), ...(IN_BOAT[s] ? ["fishing-boat", ...IN_BOAT[s]!.map((p) => p.model)] : []), ...(s === "mira" ? ["merchant-ship", ...COASTER.crew.map((p) => p.model)] : []), ...(ON_SHORE[s] ? shoreModels(ON_SHORE[s]!) : [])];

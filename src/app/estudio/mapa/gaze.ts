@@ -58,7 +58,8 @@ export function eyesOf(o: ModelInstance, out: THREE.Vector3) {
 export function bodyOf(o: ModelInstance) {
   const tall = MODELS[o.model].meters[1] * (o.stretch?.[1] ?? 1) * o.scale * METER;
   const c = o.clip?.name;
-  const k = c === "sit" ? 0.65 : c === "kneel" || c === "pray" ? 0.78 : 1;
+  // Sitting: enough for a child, whose head is a bigger part of it; a man's name stands a hand higher than it need.
+  const k = c === "sit" ? 0.72 : c === "kneel" || c === "pray" ? 0.78 : 1;
   const lean = o.tilt?.[0] ?? 0;
   if (Math.abs(lean) < 0.3) return { x: o.position.x, z: o.position.z, h: tall * k };
   const along = (Math.sin(lean) * tall) / 2;
