@@ -4,6 +4,7 @@
 import * as THREE from "three/webgpu";
 import {
   Fn,
+  If,
   abs,
   attribute,
   cameraPosition,
@@ -187,7 +188,6 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   const texA: N = mapA.sample(f).grad(gx, gy);
   // Occlusion per vertex (vertexAO.ts `aAO`), 0 where the geometry has none.
   const occ: N = Fn((builder: N) => (builder.hasGeometryAttribute("aAO") ? attribute("aAO", "float") : float(0)))();
-  const texB: N = mapB.sample(f).grad(gx, gy);
   // A great building's walls toward their foot (townMonuments.ts `aFoot`,
   // the height over the ground there, 1 where the shade has fallen to a third): less sky and more dark earth in view, and
   // the soil the rain throws up. Without it the temple mount kept one pale
@@ -222,19 +222,26 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const N0: N = normalViewGeometry;
     // Texels per pixel: the relief is gone by the time 8 texels share one.
     const texels = max(length(dx), length(dy)).mul(tile);
-    const strength = float(MASONRY_RELIEF).mul(smoothstep(1.5, 8, texels).oneMinus()).mul(opening.oneMinus());
-    const nxy: N = texB.rg.mul(2).sub(1);
+    const strength: N = float(MASONRY_RELIEF).mul(smoothstep(1.5, 8, texels).oneMinus()).mul(opening.oneMinus()).toVar();
     // The cotangent frame of the face's picture (Mikkelsen, "Bump mapping unparametrized surfaces").
-    const q0: N = dFdx(positionView);
-    const q1: N = dFdy(positionView);
-    const q1perp = cross(q1, N0);
-    const q0perp = cross(N0, q0);
-    const T: N = q1perp.mul(dx.x).add(q0perp.mul(dy.x));
-    const B: N = q1perp.mul(dx.y).add(q0perp.mul(dy.y));
-    const det = max(dot(T, T), dot(B, B));
-    const s = select(det.equal(0), float(0), det.inverseSqrt());
-    const nz = max(0.2, nxy.dot(nxy).oneMinus().max(0).sqrt());
-    const fine: N = normalize(N0.add(T.mul(s).mul(nxy.x).add(B.mul(s).mul(nxy.y)).mul(strength).div(nz)));
+    // (Assigned before the branch: derivatives are taken only there.)
+    const q0: N = vec3(0).toVar();
+    const q1: N = vec3(0).toVar();
+    q0.assign(dFdx(positionView));
+    q1.assign(dFdy(positionView));
+    const fine: N = vec3(N0).toVar();
+    // A wall over some 80 m away on a 4K screen (nearer on a smaller one) has none of it: its picture isn't read.
+    If(strength.greaterThan(0), () => {
+      const nxy: N = (mapB.sample(f) as N).grad(gx, gy).rg.mul(2).sub(1).toVar();
+      const q1perp = cross(q1, N0);
+      const q0perp = cross(N0, q0);
+      const T: N = q1perp.mul(dx.x).add(q0perp.mul(dy.x));
+      const B: N = q1perp.mul(dx.y).add(q0perp.mul(dy.y));
+      const det = max(dot(T, T), dot(B, B));
+      const s = select(det.equal(0), float(0), det.inverseSqrt());
+      const nz = max(0.2, nxy.dot(nxy).oneMinus().max(0).sqrt());
+      fine.assign(normalize(N0.add(T.mul(s).mul(nxy.x).add(B.mul(s).mul(nxy.y)).mul(strength).div(nz))));
+    });
     // The stones' own relief at any distance: the picture's brightness as a
     // height (joints dark, faces light), bumped through its screen
     // derivatives (Mikkelsen's surface gradient). The fine normals above fade
