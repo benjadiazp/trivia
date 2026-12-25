@@ -1313,3 +1313,159 @@ checks on the fixes; the Node models are in the scratch folders `rule-review`,
 - Not seen in a browser: the still picture at full size with «Animación» off
   at a scale under 1. At Jerusalén the map never rests with it off (an older
   row), so that part stands on the model with the real MapControls.
+
+### What is left of the frame at 4K, wave 14 (2026-12-25)
+
+3840x2160 held (a 2560x1440 page at ratio 1.5, `?nitidez=1.5`), uncapped, the
+card's own clocks at 1898 MHz, GTX 1080 Ti.
+
+**The trap.** Uncapped, headless Chrome runs some 43 frames (640 ms) ahead of
+the card. Whatever is hidden or shown reaches the timestamps that much later,
+so a try that reads "the next half second" gives one layer's saving to the
+next. The old prices of the blocks (3.9 ms) and the walls (2.8 ms) were probably
+read so (the first try here was): don't use them. Here each frame carries its number and is read
+by the label it was drawn under; repeated turns then agree within 0.02 ms.
+
+**Before** (main, cc3e576a). What the render passes save when a part is hidden,
+in ms. Parts hide each other (the ground is drawn last, and what a house hid it
+must then paint), so the rows don't add up, and a minus is that ground.
+
+| | Jerusalén 1 km | Rabá, street | Storm |
+|---|---|---|---|
+| Render passes, whole | 13.80 | 16.62 | 13.90 |
+| Compute (placing the models), on top | 0.59 | 0.40 | 0.59 |
+| Ground | 8.08 | 7.15 | 7.63 |
+| Towns' blocks | 0.47 | -0.70 | 0.58 |
+| Walls | 0.16 | -0.34 | 0.18 |
+| Great buildings | 0.45 | -0.03 | 0.38 |
+| Models: houses (plain) | 1.47 | 0.36 | 1.26 |
+| Models with normal maps | 0.25 | 1.28 | 0.00 |
+| Models, vertex colour | 0.03 | 0.14 | 0.03 |
+| Far cards | 0.01 | -0.01 | 0.02 |
+| Water | 0.25 | -0.03 | 0.28 |
+| Sky, clouds, plants, the rest | 0.26 | 0.01 | 0.31 |
+| All the models and the towns at once | 2.89 | -1.16 | 2.58 |
+| Left with the ground hidden | 5.72 | 9.47 | 6.27 |
+| Left with everything hidden | 1.36 | 1.35 | 1.36 |
+
+By pass: the scene 12.36 / 15.19 / 12.44, upscaling's resolve 1.04-1.06, the
+last quad (grade, names) 0.27, motion vectors 0.14, bloom about 0.25 in a
+storm's flash only, shadows none (off by default).
+
+**Four cuts, the same look** (each its own commit; Jerusalén 1 km, render
+passes, medians, repeated within 0.03 ms):
+
+| | ms after | bought |
+|---|---|---|
+| main | 13.80 | |
+| The snow's ragged edge only where snow can lie (`weather.ts` `weatherOnSurface`): 20 hashes a pixel on every wall, house and person | 13.35 | 0.45 |
+| The light's far window only where the near one ends (`gi.ts` `giPixel`, as the ground did) | 13.26 | 0.09 |
+| A block works out one of its two looks, not both (`blocks.ts`) | 13.17 | 0.09 |
+| A wall's fine relief read only where it shows (`materials.ts`) | 13.04 | 0.13 |
+
+| After, ms | Jerusalén 1 km | Rabá, street | Storm |
+|---|---|---|---|
+| Render passes, whole (before) | 13.04 (13.80) | 15.16 (16.62) | 13.18 (13.90) |
+| Compute | 0.59 | 0.40 | 0.59 |
+| Ground | 8.09 | 7.39 | 7.76 |
+| Towns' blocks | 0.33 | -0.86 | 0.41 |
+| Walls | 0.10 | -0.33 | 0.08 |
+| Great buildings | 0.21 | -0.03 | 0.09 |
+| Models: houses (plain) | 1.16 | -0.85 | 0.98 |
+| Models with normal maps | 0.20 | 0.79 | 0.01 |
+| Water | 0.26 | 0.02 | 0.29 |
+| Sky, clouds, plants, the rest | 0.26 | 0.00 | 0.31 |
+| Left with the ground hidden | 4.95 | 7.77 | 5.42 |
+
+(Rabá's view drew 222 to 242 draws from one opening to the next, its walkers.)
+
+**The aim of 12.5 ms is not met**: Jerusalén is 13.6 ms with the compute
+(14.4 before). What is left there, none of it in the towns' own shading:
+the ground 8.1 (`ground.ts`), upscaling's resolve 1.05 (three's own `TAAUNode`),
+the models' placement 0.59 (`models.ts`), and copying the picture and its depth
+into the upscaler's history, outside the timestamps: 0.3 ms a frame by the
+frame rate with both copies left out.
+
+**Tried and dropped**: skipping a lamp that is dark or behind the face
+(three's `direct`). A first version seemed to buy 0.44 ms, and had lost the
+sun: three writes a variable's first value where it is first used, here inside
+the branch, and set `directDiffuse` back to 0 after it. No error, and the
+timing looked like a win: read the generated WGSL. Put right, it cost 0.14 ms
+(testing only whether the lamp is lit: 0.1 more too). Drawing the houses
+before the blocks and walls: 0.08 ms at best, not taken.
+
+**The pictures** (1280x720, no antialiasing, `?clima=0`, «Animación» off, twelve
+views, main opened twice): main differs from itself between two openings as much
+as from this build (walkers, leaves, labels, the orchards' spots, field tiles).
+Where main's four pictures agree, this build differs by over 8 of 255 in 0 to
+0.14 % of the pixels, all of them walkers, leaves, labels or ground; at
+Jerusalén 1 km in 1.7 %, all in the orchards outside the walls, whose
+shader is the same to the byte. Babilonia's street: not one pixel. Snow on a
+town and Jerusalén at 22 h among them. No house was lit at night in either
+build, and no town's material glows (`userData.glow`): the only lit windows found
+are Belsasar's hall. The snow gate's margin is sums, not a picture: the ragged
+edge moves the line by 162.5 m at most, the gate allows 163; a town that
+straddles the line was not photographed. The "before" column is from an earlier
+sitting of the same day.
+
+**The frames "of two refreshes" are the uncapped bench's own, not the map's.**
+The final build at 3840x2160, 9 s still, then 9 s turning:
+
+| Still | Gap, median / p95 / p99 | GPU, median / p95 (passes) | Page's work, median | Queue ahead of the card |
+|---|---|---|---|---|
+| Capped, Jerusalén | 17.9 / 18.1 / 18.2 | 13.1 / 13.8 | 5.3 | 18 |
+| Capped, Rabá | 17.9 / 18.1 / 18.4 | 15.3 / 15.7 | 6.5 | 18 |
+| Capped, storm | 17.6 / 18.1 / 18.6 | 13.5 / 14.2 | 5.0 | 18 |
+| Capped, everything hidden | 17.6 / 18.1 / 18.5 | 1.6 / 2.0 | 2.6 | 4 |
+| Uncapped, Jerusalén | 14.5 / 16.0 / 31.9 | 13.0 / 13.4 | 14.1 | 611 |
+| Uncapped, Rabá | 15.9 / 32.3 / 33.1 | 14.9 / 15.4 | 15.6 | 640 |
+| Uncapped, storm | 15.2 / 32.0 / 32.8 | 13.7 / 15.5 | 14.9 | 643 |
+
+- No frame costs the card two refreshes: its p95 stays within 2 ms of the
+  median while the gap's p95 is 32. Uncapped, a gap of 32 comes with one of
+  0-2 beside it: two callbacks bunched together, the mean unchanged. The page
+  is then held up by a queue of some 40 frames (its "work" of 14-16 ms is
+  5-6 ms capped).
+- Capped, 1428 of 1429 gaps are one tick; turning, 6 of 1425 are two. The one
+  long one, still, was a 95 ms frame at Rabá, not looked into.
+- Headless Chrome's own tick is 18 ms here (56 frames a second), not 16.7:
+  the same with everything hidden, and with a 1200x700 page of 3.2 ms. Don't
+  read 56 as a frame missed.
+- Uncapped and turning there are callbacks of 80-280 ms (13-21 in 9 s); capped,
+  none at Jerusalén or Rabá and one of 114 ms in the storm. Probably the full
+  queue again; not proved.
+- Rabá's street is 15.6 ms with the compute, some 16 with the copies: on a real
+  60 Hz screen that leaves almost nothing over, so frames may be missed there.
+- For p95, run capped; uncapped is for the mean. Not checked on a real screen.
+
+#### Checked by the main session on the merged build (2026-12-25)
+
+- **Code**, two readers in Node, each generating the WGSL from main's files
+  and from the merged tree's (ground, both block materials, models, masonry,
+  with and without the probes and the sky field): no fault found. The
+  ground's shaders are byte-identical. The snow's gate is exact (the ragged
+  edge adds at most 162.5 m; 4 million samples, 0 differ), the light's far
+  window is skipped only where its weight was exactly 0 or the near one's
+  exactly 1 and every read is at level 0, a block's kind is one whole number
+  an instance and was a hard choice before, and the wall's relief fades to 0
+  before its gate (0.0007 at 7.9 texels a pixel). No derivative is left
+  inside a branch (the blocks had five), and no material gained a varying.
+  To keep in step by hand: `RAGGED` and the 60 in `weatherOnSurface` copy
+  the numbers of `snowLies` and `snowRagged`.
+- **Pictures**, fifteen views at 1280x720 on main's build, the merged one and
+  main's again (`bench/results/merge-frame14`, antialiasing off, the picture
+  stopped before each): Jerusalén from 1 km, 5 km, 300 m, the street and a
+  long low view, Rabá's street, Babilonia from 1 km and the street,
+  Jerusalén's courts of 1000 a.E.C., and under the «snow» weather (line at
+  600 m) Jerusalén three ways, Siquem and Samaria, which straddle the line,
+  and Jericó below it. In every view the merged build differs from main no
+  more than main's two openings differ from each other (the most: 1.3 % of
+  pixels over 8 of 255 at Jericó in falling snow, against 1.6 % main to
+  main). No page error in any of the three passes.
+- **Speed**, 3840x2160 held, uncapped, two pairs, main (e5505827) against the
+  merged build; the processor was full with another project's work, so the
+  runs are marked noisy, but both pairs agree: Jerusalén from 1 km 62.8 to
+  66.9 frames a second, GPU 15.0 to 14.2 ms (-0.93 and -0.72); Rabá's street
+  61 to 64.8, GPU 15.7 to 14.8 ms (-0.88 and -0.94).
+  `bench/results/2026-12-25T1127-e5505827+dirty.md`.
+- Not done: the storm was not timed, and nothing was looked at in motion.
