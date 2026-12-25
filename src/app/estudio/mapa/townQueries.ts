@@ -4,6 +4,7 @@ import { KIND } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { wallBlocks } from "./cityWalls";
 import { BUILT } from "./townStanding";
+import { isCourtWall } from "./townYards";
 import type { Instance } from "./cities";
 import type { Built } from "./townBuild";
 
@@ -86,8 +87,8 @@ const topOf = (k: Instance, x: number, z: number, r: number) => {
   return k.y + k.h * (k.kind === KIND.steps ? Math.max(0, Math.min(1, 0.5 - lx / k.w)) : 1);
 };
 
-/** Something that stops a walker, or that he walks on (`block`): a turned box, x and z its middle. `great`: a great building that is a model. */
-type Thing = { x: number; z: number; c: number; s: number; hw: number; hd: number; is: "house" | "great" | "stands" | "walkedOn"; block: Instance | null };
+/** Something that stops a walker, or that he walks on (`block`): a turned box, x and z its middle. `great`: a great building that is a model; `court`: a shared courtyard's wall. */
+type Thing = { x: number; z: number; c: number; s: number; hw: number; hd: number; is: "house" | "great" | "stands" | "court" | "walkedOn"; block: Instance | null };
 type Things = { cells: Map<number, Thing[]>; great: Thing[] };
 /** The squares the things of a town are listed by, and the most of them one is listed in: past it, it is looked at every time. */
 const CELL = 12 * METER;
@@ -166,9 +167,10 @@ function thingsIn(b: Built): Things {
     const is = homes.size && homes.delete(spot(m.position.x, m.position.z)) ? "house" : buildingOf(m.model);
     if (is) addModel(is, m);
   }
-  // Not the footings and the yards' floors: low, under what stands on them (and a gate's passage).
+  // Not the footings: low, under what stands on them (and a gate's passage). But a shared courtyard's walls are made as footings too.
   for (const k of b.blocks) {
     if (walkedOn(k)) add("walkedOn", k.x, k.z, k.yaw, k.w / 2, k.d / 2, k);
+    else if (isCourtWall(k)) add("court", k.x, k.z, k.yaw, k.w / 2, k.d / 2);
     else if (k.kind !== KIND.footing && (!k.monument || k.monument.height > 1.5)) add("stands", k.x, k.z, k.yaw, k.w / 2, k.d / 2);
   }
   const made = { cells, great };
@@ -223,7 +225,7 @@ export function terraceAt(built: Built[], x: number, z: number) {
  *
  * Without `feet` it is a story's camera that asks, how high it must fly
  * (cinema.ts): the houses stop it by the circle its shots were set with, and
- * the modelled great buildings not at all.
+ * the modelled great buildings and the shared courtyards' walls not at all.
  */
 export function blockedIn(built: Built[], x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) {
   for (const b of built) {
@@ -231,7 +233,7 @@ export function blockedIn(built: Built[], x: number, z: number, r: number, feet?
     const stops = (t: Thing) => {
       if (feet === undefined) {
         if (t.is === "house") return Math.hypot(t.x - x, t.z - z) < ROUND_HOUSE + r;
-        return t.is !== "great" && t.block?.part !== "yard" && reachIn(t, x, z, r) > 0;
+        return t.is !== "great" && t.is !== "court" && t.block?.part !== "yard" && reachIn(t, x, z, r) > 0;
       }
       // (Half a body's width: the steps lie along the wall they lead up.)
       if (t.block) {

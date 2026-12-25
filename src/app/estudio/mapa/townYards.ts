@@ -83,6 +83,11 @@ export const landingOf = (steps: Box): Box => {
   return { x: steps.x + lx * Math.cos(steps.yaw), z: steps.z - lx * Math.sin(steps.yaw), yaw: steps.yaw, hw: LANDING / 2, hd: LANDING_HALF };
 };
 
+/** How thick a shared courtyard's wall is (townBuild.ts). */
+export const COURT_THICK = 0.5 * METER;
+/** Whether a block is one of those: it is drawn as the footings are, and no house's or great building's is so narrow. */
+export const isCourtWall = (k: Instance) => k.kind === KIND.footing && k.d < COURT_THICK * 1.1;
+
 /** Where a path to a door begins (`at`), and where one steps down to it from (`from`: the low end of the steps, the terrace's edge); `aside`: another way to begin, where something stands in this one. */
 export type Foot = { from: [number, number]; at: [number, number]; aside?: Foot };
 

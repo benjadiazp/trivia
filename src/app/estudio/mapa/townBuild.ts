@@ -21,7 +21,7 @@ import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, hous
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
 import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
-import { bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
+import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
@@ -799,9 +799,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const yardWall = (lx: number, lz: number, len: number, turn = 0) => {
           const [x, z] = at(lx, lz);
           const yaw = k.yaw + turn;
-          const f = sampleFootprint(ground, x, z, yaw, len / 2, 0.25 * METER, 3);
-          blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 1.8 * METER, d: 0.5 * METER, yaw, color: yardColor(houseKinds[0], land), kind: KIND.footing });
-          courtWalls.push({ x, z, yaw, hw: len / 2, hd: 0.25 * METER });
+          const f = sampleFootprint(ground, x, z, yaw, len / 2, COURT_THICK / 2, 3);
+          blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 1.8 * METER, d: COURT_THICK, yaw, color: yardColor(houseKinds[0], land), kind: KIND.footing });
+          courtWalls.push({ x, z, yaw, hw: len / 2, hd: COURT_THICK / 2 });
         };
         // Along each side wherever no house stands against it, so that every
         // wall ends at a house or at another wall: the houses are narrower
