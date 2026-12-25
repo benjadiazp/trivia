@@ -1355,7 +1355,9 @@ rope in to the masthead as the yard comes down.
 picture, which gives the still water's level over the sea; a deck in a trough
 is under that level. With the camera over water, no ring is drawn at that level
 or under it (`webgpu/weather.ts`). So there are none on the open sea either:
-the waves hid nearly all of them. Over land nothing changes.
+the waves hid nearly all of them. Over land nothing changes (a deck seen by a
+camera over land would still take them), and the lake was not measured: its
+bed, not its surface, may be what the camera's place gives there.
 
 **Clothes in spikes (Cauda).** The clip `pull` bends the body low, and the long
 mantle of the robed models is pulled out by its weights. The haulers are
@@ -1369,7 +1371,8 @@ solid foam. It now asks the drawn mesh too (`floorAt`). Worked out when the
 picture is taken, not in every frame.
 
 **The label on the boy's head (`jesus` 3).** The top of who sits was put at 0.65
-of the height; a child's head is a bigger part of it: 0.72 (`gaze.ts`).
+of the height; a child's head is a bigger part of it: 0.72 (`gaze.ts`), for
+everyone who sits, so the names of seated men stand about 12 cm higher.
 
 **The storm carried over a cut (Siracusa).** Found by the fresh viewer, and on
 `main` too: the sea eases to its new weather in about 2 s, so Malta's storm
@@ -1387,5 +1390,6 @@ What is still weak:
   at 11 s in the temple Jesús' label covers the face of the teacher behind him.
 - The small boat's sail, set, has a dark triangle by the mast (`jesus` 10,
   4-6 s): there before, looks like a tear.
+- Jesús' robe and cloak have jagged edges near by (13 s); not traced.
 - The stretcher of the step before goes a frame before the cut into `jesus` 10.
 - In a wide shot of the rain at sea there are no rings at all.
