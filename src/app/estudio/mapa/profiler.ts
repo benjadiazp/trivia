@@ -3,8 +3,9 @@
 // time for each frame (where the browser can measure it: Chrome's timer
 // queries; Safari has none), and how long each part of the frame takes on
 // the CPU (towns, models, travellers, particles...). Averaged over half a
-// second so the numbers can be read. Off, it costs nothing: every call
-// returns at once. The GPU time comes from three's timestamp queries (render
+// second so the numbers can be read. Off, only the GPU's time is read (the
+// picture's scale follows it: pictureScale.ts), and not even that on phones.
+// The GPU time comes from three's timestamp queries (render
 // and compute passes).
 import type * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
@@ -45,7 +46,9 @@ function timeWholePass(renderer: WebGPURenderer) {
 }
 
 export function createProfiler(renderer: WebGPURenderer, container: HTMLElement, on: boolean, requestRender: () => void = () => {}) {
-  if (on) timeWholePass(renderer);
+  // Whether the renderer times the GPU at all (createRenderer's `timing`, and a browser that can).
+  const timing = !!(renderer.backend as unknown as { trackTimestamp?: boolean }).trackTimestamp;
+  if (timing) timeWholePass(renderer);
   // Draws the renderer doesn't count (the models' indirect draws).
   let extra: () => { draws: number; tris: number } = () => ({ draws: 0, tris: 0 });
   let computeSum = 0;
@@ -56,8 +59,10 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
   let lastFrame = 0;
   let gpuSum = 0;
   let gpuCount = 0;
-  // A running mean of the GPU's time, for the dynamic resolution.
-  let gpuMean: number | null = null;
+  // The GPU's times not yet taken by the dynamic resolution, and which
+  // drawing size they are of: one read for an older size is dropped.
+  let fresh: number[] = [];
+  let size = 0;
   let windowStart = performance.now();
   // The GPU breakdown: each part hidden in turn for a few dozen frames; its
   // cost is how much the GPU's time drops without it. Hidden through layers
@@ -191,8 +196,17 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
 
   return {
     on,
-    /** The GPU's recent time per frame in ms, where it can be measured (with ?depurar, in Chrome). */
-    gpuTime: () => gpuMean,
+    /** The GPU's times (ms, one frame each) read since the last call, where the browser gives them. */
+    takeGpuTimes() {
+      const list = fresh;
+      fresh = [];
+      return list;
+    },
+    /** The drawing size changed: the times still on their way are of the old one. */
+    newSize() {
+      size++;
+      fresh = [];
+    },
     /** Measuring the GPU breakdown: the drawing size must hold still. */
     busy: () => breakdown !== null,
     /** Starts timing a part of the frame. */
@@ -206,7 +220,7 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
     },
     /** Round the drawing itself (GPU time): every pass of the frame is timed, the timestamps read here. */
     endDraw() {
-      if (!on) return;
+      if (!timing) return;
       // Read them all every few frames. three's resolve gives the time of
       // the last frame read, not the sum of the frames since the last read:
       // that is one frame's time as it is (it used to be divided by the
@@ -215,13 +229,14 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
       if (resolving || unresolved < 4) return;
       resolving = true;
       unresolved = 0;
+      const of = size;
       Promise.all([renderer.resolveTimestampsAsync("render"), renderer.resolveTimestampsAsync("compute")])
         .then(([r, c]) => {
           const ms = (r ?? 0) + (c ?? 0);
           gpuSum += ms;
           computeSum += c ?? 0;
           gpuCount++;
-          gpuMean = gpuMean === null ? ms : gpuMean * 0.8 + ms * 0.2;
+          if (of === size && fresh.length < 32) fresh.push(ms);
           if (breakdown) samples.push(ms);
         })
         // The renderer went away meanwhile (the page closed).

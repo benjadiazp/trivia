@@ -105,6 +105,9 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Occlusion and performance
 
+- The picture's scale (performance.md, "The picture's scale, wave 13", 2026-12-25): in a wide view (80 km) the ground's dark facets go or come in one frame when the scale changes (seen at 1 to 0.6), because some detail is chosen by a pixel's size; fade it, or choose it by the canvas's pixels. S-M. `webgpu/ground.ts`.
+- The same: as a story step loads, the scale dips to about 0.55 for some 4 s and climbs back to 1; and the flight to Jerusalén had 21-25 % of frames over 20 ms against 12-21 % on main, not settled whether from the scale. S. `pictureScale.ts`.
+- The same: see the rule on Safari, Firefox and a Mac (no GPU time, or a coarse one) and on a 120 or 144 Hz screen: only simulated. S. owner's devices.
 - The map left and opened again keeps ~30 MB of the card a visit (110 MB at home after one, 303 after eight; `visits.mjs`, 2026-12-24). Not a scene and not a bare device's price. Next: leave out parts (models' textures, the sky cube, effects) and see which stops it. performance ("opened many times"). S-M. `webgpu/`.
 - Leaving on an iPhone or iPad: Safari keeps pages for Back too, and nobody saw whether a `BroadcastChannel` message drops them there. Reload the map 4-8 times on the device and watch whether it slows or the page is closed. S. owner's device.
 - Back to a map put away with a story open brings the story's card and step, but the camera stays on the wide view until the next step (2026-12-24). S. `BibleMap.tsx`, `story.ts`.

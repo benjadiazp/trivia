@@ -912,7 +912,8 @@ compares inside itself is to be trusted.
   events (`scratchpad/main/w13-owner.mjs`, card at 98 % from others): 0.5 four
   seconds after flying there, 0.67 from 30 s on, every offered frame drawn
   (55-57 a second): the half frame rate of a device found slow
-  (`slowDevice`, scene.ts) did not come on in two openings.
+  (`slowDevice`, scene.ts) did not come on in two openings. (That does not
+  follow: a moving map draws every frame with the flag on; see wave 13.)
 - **At the screen's full sharpness the card is short.** Sharpness held at
   1.5 (`--probe ... --params "&nitidez=1.5"`, frames held to the screen,
   the owner's game on the card): Jerusalén 1 km 26 fps, 34.9 ms of GPU; the
@@ -922,7 +923,8 @@ compares inside itself is to be trusted.
   The same view uncapped on a card with less beside it: 18.3 ms. So the scene
   pass has to cost about half of what it does for the map to hold 60 at full
   sharpness there.
-- **The rule that picks the scale is timid upward**: it steps up only while
+- **The rule that picks the scale is timid upward** (only with `?depurar`: a
+  visitor had another rule; replaced, see wave 13): it steps up only while
   the GPU's time is under 9 ms, a quarter of a pixel ratio at a time (the
   scale goes 0.5, 0.67, 0.83, 1: each step 1.4 to 1.8 times the pixels), and
   steps down when a frame takes over 20 ms. At 0.5 with 7.3 ms of GPU it had
@@ -948,3 +950,117 @@ compares inside itself is to be trusted.
 - Wave 13, started 2026-12-25: the ground's shader at half its cost
   (`webgpu/ground.ts`, and whether it runs under the houses for nothing), and
   the rule for the scale. After them: the towns' blocks and walls.
+
+### The picture's scale, wave 13 (2026-12-25)
+
+What picks the share of the canvas the scene is drawn at (`post.passScale`) on
+a screen over 1x: `pictureScale.ts`, new, called from `pace` in `scene.ts`.
+
+**What the old rule did.** Two things made it other than it read:
+
+- **A visitor never had the GPU's time.** The timestamps came only with
+  `?depurar` (`graphics.stats`), so the "up while the GPU is under 9 ms" half
+  ran in the benchmarks and never for the owner. They had the other half: up
+  0.17 every 6 s whenever frames came on time, down 0.17 when they did not.
+  The two runs of the section above that disagreed (0.5 for 40 s, 0.67 after
+  30) were probably one of each kind.
+- **It stopped 1.5 s after the last touch** (`idleGap`), so a view left still
+  kept the scale it happened to have.
+
+So the picture pumped. A visit at 2560x1440 at 1.5 (`?medir`, half-second
+readings; opening, flight to Jerusalén, drag, still, zoom to the street, drag,
+still, a story step, back to the wide view), main: 9 changes in one 8 s drag
+at Jerusalén 1 km (0.5 and 0.67 by turns), 4 in the street's 6 s.
+
+**The rule now.**
+
+- The GPU is timed for every visitor except phones (`timestamp-query`, there
+  in a Chrome opened with no flags). With no such time (Safari, Firefox) the
+  frames' own times are used as before, in smaller steps, and a step up that
+  fails makes the next one wait twice as long.
+- It aims at 75 % of a frame: 12.5 ms at 60 Hz. On a faster screen the frame is
+  the multiple of the screen's own nearest 60 a second (120 Hz: every second
+  one); a 30 Hz television is not taken for a slow card.
+- It goes to the size that fits at once. Cost is a line in the pixels with a
+  fixed part of about a quarter of the full-size cost (measured at 0.5, 0.7,
+  0.85 and 1 at Jerusalén).
+- Down when three readings in a row are 10 % over the frame (seven, about half
+  a second, once a view has been looked at for 4 s: another program's hiccup
+  is not worth a change of sharpness), or the median of fourteen or more is
+  over 90 % of it, or frames come late with the median over 82 %. Up after
+  1.5 s with sixteen readings that leave room and frames on time, at most a
+  quarter more at once; a step up taken back within 8 s doubles the wait (to
+  48 s at most), a flight forgets it.
+- It goes on while the view is still.
+
+**`slowDevice`** is never set where the scene is upscaled: a slow card gets a
+coarser picture there. The flag also forced the scale to 0.67 while moving,
+whatever the rule had chosen, and could leave it there. Elsewhere (screens at
+1x) it is lifted after 10 s, then 20, 40...: with the processor slowed 10 times
+for 6 s, it came on and was off again within 20 s. Phones: as it was. Beware of
+judging it from a drag: a moving map asks for its own frames, so every one is
+drawn with the flag on (59 of 59 a second).
+
+**What a change looks like** (34 of the canvas's own frames round a forced
+change, crops at device pixels). At Jerusalén from 1 km: no flash, no empty or
+blurred frame; the names, drawn over the picture, don't change. From 1 to 0.6
+fine detail softens by an eighth in the first frame and by a quarter over 25;
+from 0.6 to 0.85 it sharpens over as many. TAAU's history is the canvas's size,
+so it is kept. A change makes 7 textures and no pipeline. One fault, not
+mended: in a wide view (80 km) the ground's dark facets, drawn at 1, are gone
+in one frame at 0.6 (the mean light goes from 119 to 122): detail chosen by the
+size of a pixel, most likely in `ground.ts`.
+
+**Before and after.** The same visit by turns, one Chrome at a time, under the
+bench lock, card at 0-2 % before each (`n8`, `m9`, `n9`; the pair before them,
+one version of the rule earlier, agrees). Mean scale, changes of scale, frames
+a second, frames over 20 ms. The screen gave 56-60 frames a second.
+
+| Stretch | main (m9) | new (n8) | new (n9) |
+|---|---|---|---|
+| Flight to Jerusalén, 9 s | 0.54, 5, 47, 12 % | 0.82, 1, 42, 25 % | 0.81, 2, 44, 21 % |
+| Drag at 1 km, 8 s | 0.59, 9, 55, 2 % | 0.77, 0, 59, 2 % | 0.76, 0, 53, 4 % |
+| Still, 8 s | 0.50, 1, 55, 1 % | 0.77, 0, 57, 2 % | 0.76, 0, 54, 2 % |
+| Zoom to the street, 6 s | 0.50, 0, 56, 1 % | 0.77, 0, 59, 0 % | 0.78, 1, 56, 1 % |
+| Drag in the street, 6 s | 0.51, 2, 56, 0 % | 0.77, 0, 60, 0 % | 0.88, 0, 56, 0 % |
+| Still there, 6 s | 0.51, 2, 56, 0 % | 0.84, 1, 60, 0 % | 0.88, 0, 56, 0 % |
+| Story step, 17 s | 0.67, 1, 46, 17 % | 0.74, 5, 49, 17 % | 0.76, 5, 47, 17 % |
+| Back to the wide view, 5 s | 0.55, 1, 55, 1 % | 0.90, 1, 59, 1 % | 0.85, 2, 56, 1 % |
+| Drag there, 5 s | 0.50, 0, 56, 0 % | 0.87, 0, 60, 0 % | 0.85, 0, 57, 0 % |
+
+The flight is the one stretch that may be worse: 21-25 % late against 12 % here,
+but 21 % on main in the pair before. The town arriving is the processor's work;
+not settled. In the story step the scale dips to 0.55 for about 4 s as the step
+loads, then climbs to 1; main stays at 0.67.
+
+The benchmark's scenes, the map's own scale (`--display 2560x1440@1.5
+--no-profiler`, 20 s warm, one pair, processor busy with others' work):
+
+| Scene | main: fps, p95, scale | new |
+|---|---|---|
+| Jerusalén 1 km | 55.0, 18.5 ms, 0.67 | 56.4, 18.1 ms, 0.72 |
+| The street | 56.4, 18.1 ms, 0.5 | 55.8, 18.1 ms, 1 |
+| The storm | 56.3, 18.1 ms, 0.5 | 56.1, 18.1 ms, 0.78 |
+| The Mediterranean | 56.4, 18.1 ms, 1 | 56.4, 18.1 ms, 1 |
+
+**Another program on the card** (a second Chrome with the map, drawing beside
+it for 25 s). New: 0.77 to 0.6 and 0.5 as it opens, 2 changes in a 13 s drag, 48
+frames a second with 17 % late; once it is gone, 0.6 after some 10 s and 0.72 by
+the end. Main: 14 changes in that drag, 32 a second with 56 % late, and 11 more
+changes after it. One pair. With a card at 99 % from others the new rule sits
+at 0.5 and so does main; neither holds 60 there (44 a second against 51-60 in
+one pair, which the two turns' different load may explain).
+
+**What the timing costs**: 0.1 ms a frame at Jerusalén and nothing to be told
+from noise at sea (on and off by turns every 3 s in one tab, ten pairs, uncapped).
+
+**After a rest** the first 30 frames after a press took 16.5-16.8 ms each on
+both builds, wide and at the town, and the scale did not move: nothing to mend.
+
+**Phones** keep the old rule and are not timed (`BUDGET.tier === "low"`). `--phone --no-profiler`, one pair, with other programs holding 85-91 % of the card, so it only says that nothing is plainly worse: Jerusalén 1 km 31.7 fps, p95 36.5 ms on main, 34.1 and 36.4 new; the street 29.4 and 54.1, 28.1 and 54.0.
+
+Not checked: Safari, Firefox and Apple's GPUs (the rule without a GPU time was
+only simulated, and `timestamp-query` is coarse there), and a real 120 or 144 Hz
+screen (simulated). A trap met: two servers can hold one port, one on
+`127.0.0.1` and one on every address, and `localhost` reaches the other's build:
+check the page served before believing a comparison.
