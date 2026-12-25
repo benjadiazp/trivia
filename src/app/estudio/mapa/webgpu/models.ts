@@ -2423,7 +2423,8 @@ export function createGpuModels(
     // 200 bytes of buffers, and doubling at 419,431 copies (a year with a
     // few more towns) took 103 MB for room nothing used (2026-12-23). The
     // quarter is of the copies: the plants' empty slots are room already.
-    const room = n > capacity ? Math.max(MIN_CAPACITY, Math.ceil(Math.max(n, (base.length + loose.length) * 1.25) / CAPACITY_STEP) * CAPACITY_STEP) : capacity;
+    // (An empty first list too: a story with no land opened at once made buffers of no size, which WebGPU refuses.)
+    const room = n > capacity || !capacity ? Math.max(MIN_CAPACITY, Math.ceil(Math.max(n, (base.length + loose.length) * 1.25) / CAPACITY_STEP) * CAPACITY_STEP) : capacity;
     // The first list: nothing is drawn yet, written at once.
     if (!capacity) {
       build(room);
