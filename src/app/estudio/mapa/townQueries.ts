@@ -166,7 +166,13 @@ function thingsIn(b: Built): Things {
     const is = homes.size && homes.delete(spot(m.position.x, m.position.z)) ? "house" : buildingOf(m.model);
     if (is) addModel(is, m);
   }
-  // Not the footings and the yards' floors: low, under what stands on them (and a gate's passage).
+  // Not the footings: low, under what stands on them (and a gate's passage).
+  // A shared courtyard's walls are made as footings too, and stop nobody:
+  // they run before the doors of the houses round the yard, nearer than a
+  // body is wide. Made solid, 47 of Belén's 189 doors were shut off; opened
+  // for a walker only at the doors, he went in behind the wall and stuck
+  // fast between it and the house's front (33 of 462 walks at Belén, 104 of
+  // 1,188 at Capernaúm; 2026-12-25). It needs gates in the layout itself.
   for (const k of b.blocks) {
     if (walkedOn(k)) add("walkedOn", k.x, k.z, k.yaw, k.w / 2, k.d / 2, k);
     else if (k.kind !== KIND.footing && (!k.monument || k.monument.height > 1.5)) add("stands", k.x, k.z, k.yaw, k.w / 2, k.d / 2);
@@ -246,4 +252,25 @@ export function blockedIn(built: Built[], x: number, z: number, r: number, feet?
     if (b.wall && wallBlocks(b.wall.collider, x, z, r)) return true;
   }
   return false;
+}
+
+/** A walker's body (walk.ts), as he is set down in a street. */
+const BODY = 0.3 * METER;
+/**
+ * For the walk: the street point nearest x, z in a town close by, or null.
+ * Not one where a walker could not move: a few lie in the town's wall or a
+ * gate's side, mostly where a street ends at a gate.
+ */
+export function streetNear(built: Built[], x: number, z: number) {
+  let best: [number, number] | null = null;
+  let bd = 0.02;
+  for (const b of built)
+    for (const st of b.streets)
+      for (const [px, pz] of st.points) {
+        const d = Math.hypot(px - x, pz - z);
+        if (d >= bd || blockedIn(built, px, pz, BODY, Math.max(b.surfaceAt(px, pz), terraceAt(built, px, pz)))) continue;
+        bd = d;
+        best = [px, pz];
+      }
+  return best;
 }

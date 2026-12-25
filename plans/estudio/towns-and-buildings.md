@@ -900,3 +900,126 @@ agent; scratch folders `rev14-walker`, `rev14-doorpaths`):
   page, Rabá and Mahanaim from the street, 200 m and above, and a walk of six
   legs in Rabá (3.9-5.7 m a leg, ending stopped at a house's wall, eye 1.6 m
   over the ground): no page errors.
+
+### Fourteenth round: doors, steps, paths and the walker's walls (2026-12-25)
+
+Worked in Node only; nothing here was seen in a browser. Counts are of the
+towns of -1000, -539, -300 and 30 (463 town-years) unless a town is named.
+Houses, streets, people and animals are the same as on main in every one. The
+first version left too many doors bare and drew 11.6 % more blocks; the second
+cut the shared courtyards' walls at the doors, and they read as loose stubs.
+This is what stands after the third.
+
+- **Doors' steps** (`townDoors.ts`, new) are laid last, when all they could
+  run into stands: along the front, else on the door's other side, steeper,
+  narrower (0.8 m, nearer the door), straight out (3 m high at most, twice the
+  door's rise at most), then without room to step off, then only a stone
+  landing. None is steeper than 52 degrees (7 before). Of 13,531 doors that need them
+  10,521 stay on their side, 1,602 are mirrored, 185 steeper, 501 narrow, 60
+  straight, 309 have a landing, 353 are bare. 1,080 flights (doors' and
+  terraces') run through a courtyard's wall, 1,620 on main: the wall can stand
+  half a metre before the door.
+- **Doors still without a way down**: 176 stand 1.5 m or more up: 84 bare (7
+  with 3 m open before them) and 92 with a stone landing (56 with 3 m open).
+  A landing's block is up to 2.5 m high and reads as a pillar, and no walker
+  can climb it: its top is over the 0.55 m he steps up. Not solved.
+- **Terraces** try the same, and one less deep where only so its steps find room.
+  Those of main that kept their terrace and lost their steps: 2 (Mahanaim
+  -1000 and -539, Tirza 30). Terrace groups without steps 1,970 to 467. Of all
+  flights, 2,071 reach more than 0.4 m over a street's edge, where the crowd's
+  people walk through them (1,875 on main, counted the same way). Not solved.
+- **Market stalls** are listed before the terraces' steps, and no steps run
+  through one (main: 14 of terraces, 26 of doors).
+- **Shared courtyards' walls are drawn as on main**: the same pieces in 453 of
+  463 town-years. In the other 10 the way in moved to where there is room
+  behind it (20 pieces replaced by 19). No door's steps stand in a way in.
+  Courtyards nobody can enter: 3 (Hazor -1000 and -539, Laquis 30).
+- **They stop nobody, as on main** (the main session, before the merge): the
+  branch made them stop a walker except right at a door (`atDoor`), and that
+  is taken out again. See "Checked by the main session" below.
+- **Blocks**: 382,083 on main, 382,528 now; Babilonia -539 12,329 and Menfis
+  3,560, both as on main.
+- **A year changed under a walker** (`walk.ts` `setDown`, called as the new
+  towns are shown): if he stands inside something and no step is free, he is
+  set down at `streetNear`. Of 2,500 standing points, frozen before and now:
+  Belén -1000 to 30 115 and 0, Jerusalén 58 and 0. He is moved 10 m (Belén)
+  and 29 m (Jerusalén) in the median, 101 m at most. The same year built again
+  moves nobody.
+- **Doors a walker cannot stand at, and starts shut in between a wall and a
+  front**: the branch's counts were taken with the courtyards' walls stopping
+  him, which is not merged; they are not repeated here. One walk of some 350
+  at Rabá -1000 still ends shut in, on main too (another spot): he drops off a
+  terrace into a slot behind a house (open-map-work.md).
+- **Paths**: 9,124 to 9,109; none through a wall or a house (63 a courtyard's
+  wall, 4 a yard's and 106 a house before), none too tight (103 before).
+- **Streets too tight**: 196 to 20; 176 had a yard's wall across their last
+  stretch. The yards and terraces ask the street every 2 m now, and lost what stood in it.
+- **Household things** in a street: 570 on main, 0 (asked after the draws). In
+  all 254,373 of 256,216: those touching a street's edge or a flight are gone too.
+- **Steps through a market stall or a wood pile**: 82 on main, 1.
+- **«Caminar aquí»** passes over points where the walker is blocked (45 of
+  1,213,578 street points, in six towns). Babilonia's gate: 141 of 147 each way, as before.
+- **`wallBlocks`** asks only the parts in the squares beside him: 100,000
+  questions at Babilonia 1,274 ms to 16; 0 answers differ.
+- **Build in Node**, medians of two runs of six, main and now: Jerusalén
+  837/759 and 879/814 ms, Rabá 314/285 and 373/359, Babilonia 2,329/2,124 and
+  2,217/2,248.
+- **The Ishtar gate** was only looked into (open-map-work.md): nothing changed.
+
+#### Checked by the main session before the merge (2026-12-25)
+
+Three rounds. The first was sent back after its review (1,040 doors without
+steps, 44,000 more blocks). The second cut the courtyards' walls at the doors:
+my pictures of Babilonia showed loose stubs, and its review counted 4,135 of
+23,722 courtyards with a second opening. I decided the walls are drawn as on
+main. The third did that, and its review (one reader, one adversarial check,
+Node only, scripts in the session's scratch folder `r3-review`) confirmed the
+drawn claims: courtyard walls identical in 453 of 463 town-years, 20 pieces
+replaced by 19 in the other 10; stalls identical everywhere and no flight in
+one; 1,080 flights through a courtyard's wall against 1,620, none new in kind.
+
+- **Taken out by me: the walls that stop a walker.** The third round made the
+  shared courtyards' walls solid for the walker, with an opening 0.6 m to
+  each side of a door's line. The review walked the real `walk.ts` to such
+  doors and tried to leave: 33 of 462 walks at Belén 30, 104 of 1,188 at
+  Capernaúm 30, 29 of 288 at Nazaret 30, 159 of 1,620 at Rabá -1000 and 63 of
+  1,200 at Babilonia -539 ended where he could not get 1 m away (0 on main
+  and in the second round). He goes in at the door, slides along the front
+  out of the opening, and is then inside the wall with the front at his back.
+  `townQueries.ts` now lists those walls for nobody, as main does (a comment
+  there says why). The same test on the merged code: 0 of 468 walks at Belén
+  30 and 0 of 1,656 at Rabá -1000, as on main. The longer walks (six legs)
+  end shut in 0, 1, 1 and 3 times at Belén, Capernaúm, Nazaret and Rabá -1000
+  (main 0, 1, 1 and 2; the same spots but one at Rabá, by a terrace).
+  So a walker still goes through those walls, as before: the row is back in
+  open-map-work.md. What would settle it is gates in the layout, not a rule
+  in the walker's questions.
+- **What is drawn differently from main** (the review's table, 463
+  town-years): steps 23,218 to 24,367 (3,365 gone, 4,514 new, in 187
+  town-years); terraces and landings 29,413 to 29,373; yard walls 93,478 to
+  92,999 and yard floors 32,588 to 32,404 (those across a street); jars
+  197,176 to 196,475, wood piles 30,846 to 29,961, looms 28,194 to 27,937,
+  vines 1,978 to 1,952, olive trees 728 to 720 (those in a street or a
+  flight). Every other kind is identical.
+- **The set-down** (`walk.ts` `setDown`) never moves a walker who is free
+  where he stands (0 in every run of the review), and nobody is left frozen
+  after Belén, Jerusalén, Jericó and Hazor change year. It tries only 16
+  directions at 2 cm, so it also moves some who could have walked out
+  (Jerusalén -1000 to 30: 58 of the 96 moved, 30 m in the median, 107 m at
+  most). It runs at every show of the towns, not only a year change. Left as
+  it is; a row is in open-map-work.md.
+- **A walker's step costs** (100,000 steps, main and merged): Babilonia -539
+  about 1,800 and 220-290 ms, Jerusalén 30 about 600 and 260-350, Rabá -1000
+  about 420 and 435-485 (the review's figures, with the walls solid; without
+  them it asks a little less).
+- **Seen in the browser** (1920x1080, the merged build with my change, no
+  page errors): Babilonia -539's courtyards from the pose of main's picture
+  are closed yards again; Samaria 30's market has no steps in a stall;
+  Azecá -1000 and Jerusalén -300 keep their new steps. Walks of four legs
+  at Belén 30 (three starts) and Babilonia -539 move 2 to 3.6 m a leg. A
+  year changed under a walker at three spots of Belén left him where he
+  stood, free: none of my spots fell under the new wall, so the set-down
+  itself was not seen in the browser.
+- **Not done**: the build times were not measured by me (the branch's: Rabá
+  30 some 19-26 % slower to lay, Jerusalén and Babilonia level).
+
