@@ -144,6 +144,18 @@ export function fillSails(p: N, n: N, wind: N, gathered: N) {
 export const YARD = { y: 2.67, z: 0.17, half: 2.06 };
 export const HOISTED = 4.02;
 export const SAIL_DEEP = 1.85;
+/**
+ * Its ropes as modelled, foot and head (metres, the right one of a pair): the
+ * two that hold the mast from the sides, the two that hold the yard, and the one from the
+ * bow. The model's picture was cut at the top, so they lean toward the
+ * masthead and end in the air beside it; setSail draws their heads in to it.
+ */
+const ROPES: { foot: [number, number, number]; head: [number, number, number] }[] = [
+  { foot: [0.96, 2.13, -0.59], head: [0.26, 4.53, -0.14] },
+  { foot: [1.9, 2.75, 0.25], head: [0.64, 4.59, 0.44] },
+  { foot: [0.02, 2, 3.86], head: [0.02, 4.44, 1.63] },
+];
+const MASTHEAD = { y: 4.27, z: 0.17 };
 
 /**
  * The fishing boat's square sail set (`set` 0 rolled on the lowered yard … 1
@@ -157,6 +169,16 @@ export const SAIL_DEEP = 1.85;
  */
 export function setSail(p: N, n: N, set: N, wind: N) {
   const t: N = u.time;
+  // The ropes from the yard's ends to the masthead: their lower ends go up with it.
+  const rope: N = (p.y.greaterThan(2.87).and(p.z.greaterThan(0.2)).and(p.z.lessThan(0.5)).and(abs(p.x).greaterThan(0.5)) as N).toVar();
+  const drawn: N = vec3(0).toVar();
+  for (const { foot, head } of ROPES) {
+    const up: N = p.y.sub(foot[1]).div(head[1] - foot[1]).clamp(0, 1);
+    const off: N = max(abs(abs(p.x).sub(mix(float(foot[0]), float(head[0]), up))), abs(p.z.sub(mix(float(foot[2]), float(head[2]), up))));
+    const to: N = vec3(p.x.sign().mul(-head[0]), MASTHEAD.y - head[1], MASTHEAD.z - head[2]).mul(up);
+    drawn.addAssign(select(p.y.greaterThan(foot[1]).and(off.lessThan(0.17)), to, vec3(0)));
+  }
+  p.addAssign(drawn);
   const dy: N = p.y.sub(YARD.y);
   const dz: N = p.z.sub(YARD.z);
   const r: N = max(length(vec2(dy, dz)), 1e-4);
@@ -186,8 +208,6 @@ export function setSail(p: N, n: N, set: N, wind: N) {
   const raised: N = vec3(p.x, p.y.add(hoist), dz);
   const here: N = select(cloth, mix(raised, sheet, down), raised);
   const faced: N = select(cloth, mix(n, lean, down), n);
-  // The ropes from the yard's ends to the masthead: their lower ends go up with it.
-  const rope: N = p.y.greaterThan(2.87).and(p.z.greaterThan(0.2)).and(p.z.lessThan(0.5)).and(side.greaterThan(0.5));
   const f: N = p.y.sub(2.7).div(1.73).clamp(0, 1);
   const pulled: N = vec3(p.x, p.y.add(hoist.mul(f.oneMinus())), dz);
   const q: N = select(yard, here, pulled);
