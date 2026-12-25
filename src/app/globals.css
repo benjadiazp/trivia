@@ -176,6 +176,11 @@
 html:has([data-map-page]) {
   font-size: max(100%, 1.95vmin);
 }
+/* The moving backdrop is never seen behind the map, and with the map at rest
+   it was all that still drew: up to a fifth of the card's time at 4K. */
+html:has([data-map-page]) [data-stage] {
+  display: none;
+}
 
 /* Tailwind v4 dropped the pointer cursor on buttons; keep it. */
 @layer base {

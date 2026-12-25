@@ -46,7 +46,8 @@ export type InspectContext = {
   /** A tap a place name took already (scene.ts): not a choice of what stands there. */
   tapTaken?: (e: PointerEvent) => boolean;
   camera: THREE.PerspectiveCamera;
-  requestRender: () => void;
+  /** `quiet`: nothing in the scene changed (the pointer moved: what it lights asks by itself). */
+  requestRender: (quiet?: boolean) => void;
   project: (lat: number, lon: number) => [number, number];
   /** More copies to look at with the helper on (trees, travellers, boats): asked for only then. */
   extra: () => ModelInstance[][];
@@ -725,7 +726,7 @@ export function createInspect(ctx: InspectContext) {
   const onMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || e.buttons) return;
     pendingHover = [e.clientX, e.clientY];
-    ctx.requestRender();
+    ctx.requestRender(true);
   };
   const onLeave = () => {
     pendingHover = null;
@@ -988,6 +989,11 @@ export function createInspect(ctx: InspectContext) {
     // The chosen thing may have been rebuilt (a new year): follow it by key.
     if (chosen) chosen = current.find((t) => t.key === chosen!.key) ?? chosen;
     light("chosen", chosen && current.some((t) => t.key === chosen!.key) ? chosen : null);
+    // What the pointer rests on may be gone with its year (the pointer still,
+    // the year changed by a key or by Play): its glow stood on over the new
+    // town, in the shape of a building no longer there.
+    // (Among all that a pointer can land on, as pickAt has it: in a filmed shot `current` leaves the buildings out.)
+    if (hovered && hovered.kind !== "kind" && ![...townTargets, ...story, ...workTargets(), ...(helper ? helperTargets : [])].some((t) => t.key === hovered!.key)) hovered = null;
     light("hover", hovered && hovered.key !== chosen?.key ? hovered : null);
     stats.ms = performance.now() - start;
   };
