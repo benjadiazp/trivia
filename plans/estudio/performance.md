@@ -1011,7 +1011,8 @@ mended: in a wide view (80 km) the ground's dark facets, drawn at 1, are gone
 in one frame at 0.6 (the mean light goes from 119 to 122): detail chosen by the
 size of a pixel, most likely in `ground.ts`.
 
-**Before and after.** The same visit by turns, one Chrome at a time, under the
+**Before and after.** Main here is 82d61c8, and the new build is from before
+main's wave 12 was merged in. The same visit by turns, one Chrome at a time, under the
 bench lock, card at 0-2 % before each (`n8`, `m9`, `n9`; the pair before them,
 one version of the rule earlier, agrees). Mean scale, changes of scale, frames
 a second, frames over 20 ms. The screen gave 56-60 frames a second.
@@ -1034,7 +1035,8 @@ not settled. In the story step the scale dips to 0.55 for about 4 s as the step
 loads, then climbs to 1; main stays at 0.67.
 
 The benchmark's scenes, the map's own scale (`--display 2560x1440@1.5
---no-profiler`, 20 s warm, one pair, processor busy with others' work):
+--no-profiler`, 20 s warm, one pair, every run marked noisy: the processor was
+busy with others' work; the new street run had one script of 133 ms):
 
 | Scene | main: fps, p95, scale | new |
 |---|---|---|
@@ -1047,9 +1049,19 @@ The benchmark's scenes, the map's own scale (`--display 2560x1440@1.5
 it for 25 s). New: 0.77 to 0.6 and 0.5 as it opens, 2 changes in a 13 s drag, 48
 frames a second with 17 % late; once it is gone, 0.6 after some 10 s and 0.72 by
 the end. Main: 14 changes in that drag, 32 a second with 56 % late, and 11 more
-changes after it. One pair. With a card at 99 % from others the new rule sits
-at 0.5 and so does main; neither holds 60 there (44 a second against 51-60 in
-one pair, which the two turns' different load may explain).
+changes after it. One pair.
+
+**A card with nothing left** (99 %): neither build holds 60. Four early visits of
+the new one gave 38-47 frames a second with 26-42 % late in the town, two of
+main 49-60 with 0-14 %, so it was tried on purpose: a second Chrome drawing the
+town at full sharpness without a frame limit, Jerusalén 1 km, 15 s a turn, both
+at 0.5 throughout, nine turns each in three sets. Main 30.4-37.0 frames a
+second, mean 33.8; new 27.4-35.5, mean 32.7: main ahead in the first two sets,
+the new one in the third, so no difference to be told, and one of a frame a
+second not ruled out. (The screen's frames, not those drawn.) Not the timing:
+on and off by turns, ten pairs, 46.8 and 47.0 a second; and a build that never
+asks for it gave 32.6-37.9. The early visits' gap stays unexplained; other
+programs' load was not held then.
 
 **What the timing costs**: 0.1 ms a frame at Jerusalén and nothing to be told
 from noise at sea (on and off by turns every 3 s in one tab, ten pairs, uncapped).
