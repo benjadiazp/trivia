@@ -94,8 +94,8 @@ const way = (points: [number, number][]) => {
 const FAMILY = ["noe", "townswoman", "townsman", "townswoman", "townsman", "townswoman", "townsman", "townswoman"];
 /** Two of each, the male a little larger. The horse, donkey and camel of the map: only the horse comes without a load. */
 const PAIRS = ["lion", "zebra", "giraffe", "bear", "elephant", "ostrich", "horse"];
-/** Clean animals (Levítico 11:3; Deuteronomio 14:4, 5), seven of each. */
-const SEVENS = ["sheep", "goat", "deer", "ox"];
+/** Clean animals (Levítico 11:3; Deuteronomio 14:4, 5), seven of each. (Deer and oxen too were 14 more to move on a phone, and no shot came near them.) */
+const SEVENS = ["sheep", "goat"];
 const WALK = 1.25; // metres a second
 const PAIR_GAP = 7.5;
 /** The twos come from the left, the sevens from the right. */
@@ -103,7 +103,7 @@ const LEFT = way([[-70, 74], [-34, 50], [-10, 36], [0, 28], [0, RAMP.to], [0, RA
 const RIGHT = way([[96, 66], [52, 47], [24, 37], [8, 31], [0, 27]]);
 
 /** The trees round the ark, which stay where they are as the water comes: they show how far it lifts her. */
-const GROVE: [x: number, z: number, scale: number][] = [[82, 9, 1.5], [91, -7, 1.25], [77, -18, 1.4], [60, 79, 1.35], [100, 22, 1.15], [-79, 14, 1.4], [-90, -4, 1.2]];
+const GROVE: [x: number, z: number, scale: number][] = [[82, 9, 1.5], [91, -7, 1.25], [77, -18, 1.4], [66, 62, 1.1], [100, 22, 1.15], [-79, 14, 1.4], [-90, -4, 1.2]];
 /** Until here step 4 is seen from the ground's side; then the camera goes with her. */
 const RISE_CUT = 10.7;
 
@@ -166,7 +166,7 @@ const doveAt = (t: number): { at: P3; flying: boolean; leaf: boolean } | null =>
     // Down to the water, along it, and up again: nowhere to come down.
     return { at: [OPEN[0] + Math.sin(k * 0.9) * 16, OPEN[1] - 6 * Math.sin((k / 3.4) * Math.PI) + 12, OPEN[2] + k * 9], flying: true, leaf: false };
   }
-  if (t < D.back) return { at: through([[DOVE_OVER.until, WINDOW.x + 9, 13.6, 34], [D.back - 0.35, WINDOW.x + 1.2, 10.9, 14], [D.back, ...SILL]], t), flying: true, leaf: false };
+  if (t < D.back) return { at: through([[DOVE_OVER.until - 0.1, WINDOW.x + 5.5, 11.6, 14.5], [D.back - 0.3, WINDOW.x + 1.6, 10.6, 12.6], [D.back, ...SILL]], t), flying: true, leaf: false };
   if (t < D.second) return { at: SILL, flying: false, leaf: false };
   if (t < D.dusk) return { at: through([[D.second, ...SILL], [D.second + 0.7, WINDOW.x + 4.5, 10.9, 14], [D.dusk, WINDOW.x + 14, 24, 74]], t), flying: true, leaf: false };
   if (t < D.home) return { at: through([[D.dusk, WINDOW.x + 34, 20, 58], [D.dusk + 2.6, WINDOW.x + 13, 14.5, 32], [D.home - 0.5, WINDOW.x + 1.2, 10.9, 14], [D.home, ...SILL]], t), flying: true, leaf: true };
@@ -418,7 +418,7 @@ export function createFlood(ctx: FloodContext) {
     put("build", rest[4], 13.2, mid + 0.1, Math.PI - 0.3, PLATFORMS[0] + 0.06, pitching ? "work" : "pull");
     // Noé and his wife by the beam, looking over the work.
     put("build", noe, 6.6, 23.4, Math.PI - 0.35, null, t % 9 < 4.5 ? "point" : "look");
-    put("build", wife, POTS[0][0] - 1.5, POTS[0][1] + 0.3, Math.PI / 2, null, "work");
+    put("build", wife, POTS[0][0] - 1.5, POTS[0][1] + 0.3, Math.PI / 2, null, "look");
     // A woman carries to the ark and comes back for more; another hews; another at the farther pot.
     const lap = way([[10.5, 25.5], [3, 22.6]]);
     const k = (t * 0.95) % (lap.length * 2);
@@ -454,8 +454,8 @@ export function createFlood(ctx: FloodContext) {
         const o = list[n++];
         // Two, three and two abreast: all seven seen from the side.
         const [row, across] = [[0, -0.7], [0, 0.9], [1, -1.6], [1, 0.1], [1, 1.8], [2, -0.6], [2, 1]][k];
-        const wide = o.model === "ox" ? 1.5 : 1.15;
-        const long = o.model === "ox" ? 3.4 : 2.1;
+        const wide = 1.15;
+        const long = 2.1;
         const [x, z, a] = RIGHT.go(42 - i * 15 - row * long - hash(k, i + 9) * 0.5 + t * WALK * 0.92);
         const side = across * wide;
         put("animals", o, x + Math.cos(a) * side, z - Math.sin(a) * side, a + (hash(k, i) - 0.5) * 0.12);
@@ -584,7 +584,7 @@ export function createFlood(ctx: FloodContext) {
       const building = scene === "build";
       w.built.value = building ? 2.4 + 12.6 * smooth(-3, 14.5, t) : 20;
       w.roof.value = building ? smooth(9, 17, t) * 1.05 : 1.1;
-      w.pitch.value = building ? mix(-0.06, 0.94, smooth(CUES.build.pitch - 0.6, 27, t)) : 1.1;
+      w.pitch.value = building ? mix(-0.06, 0.94, smooth(CUES.build.pitch - 0.6, 24.5, t)) : 1.1;
       if (building) door.visible = t > 13;
     }
     const onLand = scene === "build" || scene === "animals" || scene === "door";
@@ -758,7 +758,7 @@ export function createFlood(ctx: FloodContext) {
     };
     if (scene === "build")
       for (const [x, z] of POTS) {
-        if (Math.random() < dt * 12) ctx.emit("fire", at(x, 0.35, z), 1, 0.6, 0.35);
+        if (Math.random() < dt * 12) ctx.emit("fire", at(x, 0.2, z), 1, 0.7, 0.2);
         if (Math.random() < dt * 2.2) ctx.emit("smoke", at(x, 1.5, z), 1, 0.4, 0.55);
       }
     if (scene === "door")

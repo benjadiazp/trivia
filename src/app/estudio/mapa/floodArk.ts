@@ -268,15 +268,17 @@ export function yardGeometry() {
 export function storesGeometry() {
   const b = new Boxes();
   const at: [number, number][] = [[-7, 16], [-8.2, 16.8], [-7.6, 18.2], [-9.4, 17.6], [-6.6, 19.4], [-9, 19.2], [-10.6, 16.4], [-10.4, 18.8]];
+  // (0.66: a basket 70 cm across and a jar to the hip, not to the chest.)
+  const S = 0.66;
   at.forEach(([x, z], i) => {
     if (i % 3 === 0) {
       // A basket heaped with grain.
-      b.take(new THREE.CylinderGeometry(0.55, 0.42, 0.6, 12).toNonIndexed().translate(x, 0.3, z), "#a17a45");
-      b.take(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.5, 1).toNonIndexed().translate(x, 0.56, z), "#d8b565");
-    } else if (i % 3 === 1) b.take(new THREE.SphereGeometry(0.5, 10, 8).scale(0.95, 0.75, 0.7).toNonIndexed().translate(x, 0.35, z), "#b7a27c");
+      b.take(new THREE.CylinderGeometry(0.55, 0.42, 0.6, 12).scale(S, S, S).toNonIndexed().translate(x, 0.3 * S, z), "#a17a45");
+      b.take(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.5, 1).scale(S, S, S).toNonIndexed().translate(x, 0.56 * S, z), "#d8b565");
+    } else if (i % 3 === 1) b.take(new THREE.SphereGeometry(0.5, 10, 8).scale(0.95, 0.75, 0.7).scale(S, S, S).toNonIndexed().translate(x, 0.35 * S, z), "#b7a27c");
     else {
-      b.take(new THREE.SphereGeometry(0.42, 12, 9).scale(1, 1.25, 1).toNonIndexed().translate(x, 0.5, z), "#9c5f3b");
-      b.take(new THREE.CylinderGeometry(0.17, 0.2, 0.25, 10).toNonIndexed().translate(x, 1.08, z), "#8c5434");
+      b.take(new THREE.SphereGeometry(0.42, 12, 9).scale(1, 1.25, 1).scale(S, S, S).toNonIndexed().translate(x, 0.5 * S, z), "#9c5f3b");
+      b.take(new THREE.CylinderGeometry(0.17, 0.2, 0.25, 10).scale(S, S, S).toNonIndexed().translate(x, 1.08 * S, z), "#8c5434");
     }
   });
   return b.make();
