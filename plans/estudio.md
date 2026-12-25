@@ -356,6 +356,7 @@ work from all of them: [`estudio/open-map-work.md`](estudio/open-map-work.md).
 | ## Quality and performance review (2026-12-13) | [estudio/bug-reports-and-reviews.md](estudio/bug-reports-and-reviews.md) |
 | ### Feet on hills: the first step of procedural animation (owner, 2026-12-17) | [estudio/people-and-crowds.md](estudio/people-and-crowds.md) |
 | ### People that don't repeat: each dressed their own way (owner, 2026-12-17) | [estudio/people-and-crowds.md](estudio/people-and-crowds.md) |
+| (new, never here) An outside reviewer for recorded clips (owner, 2026-12-24) | [estudio/outside-review.md](estudio/outside-review.md) |
 
 Code comments that name `plans/estudio.md` without a section:
 - `buildings.ts` (`FLAWED`, house-mes-m1's roof): "Nínive's noisy ground",
