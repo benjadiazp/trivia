@@ -339,6 +339,32 @@ export function createStages(ctx: StageContext) {
     m.castShadow = m.receiveShadow = false;
     return m;
   });
+  // The river is painted ground with no depth, so a body in it ended in a hard
+  // cut. Round each lies what joins the two: the dark of the body under the
+  // surface, fading out, and a broken line of water breaking on it.
+  const collarGeometry = () => {
+    const g = new THREE.PlaneGeometry(1, 1, 72, 9);
+    const p = g.getAttribute("position");
+    const c = new Float32Array(p.count * 4);
+    for (let i = 0; i < p.count; i++) {
+      const a = ((i % 73) / 72) * Math.PI * 2;
+      const r = Math.floor(i / 73) / 9;
+      p.setXYZ(i, Math.cos(a) * r, 0, Math.sin(a) * r);
+      const edge = 0.44 + 0.05 * Math.sin(a * 5 + 1) + 0.03 * Math.sin(a * 11);
+      const lap = Math.max(0, 1 - Math.abs(r - edge) / 0.12) * (0.35 + 0.65 * Math.max(0, Math.sin(a * 3 + 0.6) * Math.sin(a * 7 + 2)));
+      const deep = 0.8 * (1 - smooth(0.3, 1, r));
+      c.set([mix(0.03, 0.72, lap), mix(0.12, 0.8, lap), mix(0.15, 0.82, lap), Math.max(deep, lap * 0.75)], i * 4);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(c, 4));
+    // Seen from above.
+    g.setIndex([...g.getIndex()!.array].reverse());
+    return g;
+  };
+  const collars = [0, 1].map(() => {
+    const m = make(collarGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    m.castShadow = m.receiveShadow = false;
+    return m;
+  });
   // Torches and lamps of the crowd (Juan 18:3).
   const TORCHES = 11;
   const flameMaterial = new THREE.MeshBasicMaterial({ color: "#ffb14a", toneMapped: false });
@@ -348,7 +374,7 @@ export function createStages(ctx: StageContext) {
   const props: Record<StageScene, THREE.Object3D[]> = {
     ladder: [pillar, stairs],
     chariot: [],
-    baptism: [dove, ...wings, ...rings],
+    baptism: [dove, ...wings, ...collars, ...rings],
     lazarus: [cave, caveStone],
     gethsemane: [...poles, ...flames],
     golgotha: [...stakes, board, title.mesh, tomb, roundStone],
@@ -460,7 +486,8 @@ export function createStages(ctx: StageContext) {
     } else if (scene === "baptism") {
       // Down the bank and in, across the view; he is laid back on the water
       // before Juan, who stands at his shoulder a step farther in (nearer, the
-      // two were one body), wholly under it for a moment, and raised (bautismo:
+      // two were one body; and laid back toward him, his head went behind
+      // Juan's: it goes down where he stood, his feet moving away under him), wholly under it for a moment, and raised (bautismo:
       // "inmersión"). The slow way down and up is what shows it.
       const DEEP = 0.95;
       const wadeAt = (z: number) => smooth(SHORE + 0.5, SHORE - 6, z) * DEEP;
@@ -468,7 +495,9 @@ export function createStages(ctx: StageContext) {
       const out = walk([[J.on + 0.6, 0, 0], [J.on + 6, 3, SHORE + 5]], t);
       const p = t > J.on + 0.6 ? out : w;
       const back = smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t));
-      put(scene, next(), p.x - back * 0.95, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.2, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
+      put(scene, next(), p.x - back * 1.4, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.2, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
+      // No name over empty water while he is under it.
+      list[0].untagged = back > 0.6;
       const juan = put(scene, next(), 0.78, 0.62, Math.PI + 0.75, DEEP);
       // His arms out to him and leaning over him, from laying him back till he
       // stands again: bowing, they hung at his sides.
@@ -628,6 +657,22 @@ export function createStages(ctx: StageContext) {
       [J.in - 0.8, J.under + 0.9, J.below - 0.35, J.below + 0.35, J.rise + 0.35, J.up - 0.5, J.up + 0.4].forEach((from, i) => {
         const age = t - from;
         ring(2 + i, jesus, 0.5 + Math.max(0, age) * 0.7, age > 0 ? 0.4 * Math.max(0, 1 - age / 2.2) : 0);
+      });
+      // Round Jesús it stretches to his whole length as he is laid back, and is gone while he is under.
+      const under = smooth(0.8, 0.98, back);
+      [
+        { o: jesus, long: 1 + 1.5 * back, strength: wading * (1 - under) },
+        { o: juan, long: 1, strength: 1 },
+      ].forEach(({ o, long, strength }, i) => {
+        const m = collars[i];
+        const k = i ? 0 : back;
+        const [x, z] = [o.position.x + (bx - ax) * 0.95 * k, o.position.z + (bz - az) * 0.95 * k];
+        const breath = 1 + 0.06 * Math.sin(t * 2.3 + i * 2);
+        m.position.set(x, stand(x, z) + 0.02 * METER, z);
+        m.rotation.y = Math.atan2(-(bz - az), bx - ax);
+        m.scale.set(0.78 * long * breath * METER, METER, 0.7 * breath * METER);
+        (m.material as THREE.MeshBasicMaterial).opacity = strength;
+        m.visible = strength > 0.01;
       });
       const k = smooth(J.dove, J.on, t);
       if (k > 0 && t < J.on + 0.6) {
@@ -805,7 +850,7 @@ export function createStages(ctx: StageContext) {
       ctx.scene.remove(group);
       for (const m of all) if (m !== title.mesh) (m as THREE.Mesh).geometry.dispose();
       title.dispose();
-      for (const m of rings) (m.material as THREE.Material).dispose();
+      for (const m of [...rings, ...collars]) (m.material as THREE.Material).dispose();
       for (const m of [solid, rock, stairMaterial, wingMaterial, flameMaterial]) m.dispose();
     },
   };
