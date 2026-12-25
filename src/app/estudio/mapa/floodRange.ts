@@ -63,7 +63,7 @@ export function rangeHeight(x: number, z: number) {
 }
 
 /** The mesh: cells of 2.5 m by the ark, hundreds of metres at its rim. Colours: how steep and how high; alpha none. */
-export function rangeGeometry() {
+export function* rangeSteps(): Generator<unknown, THREE.BufferGeometry, undefined> {
   const N = 230;
   const at = (i: number) => {
     const s = (i / N) * 2 - 1;
@@ -71,7 +71,8 @@ export function rangeGeometry() {
   };
   const pos = new Float32Array((N + 1) ** 2 * 3);
   const index: number[] = [];
-  for (let j = 0; j <= N; j++)
+  for (let j = 0; j <= N; j++) {
+    if (j % 12 === 11) yield;
     for (let i = 0; i <= N; i++) {
       const [x, z] = [at(i), at(j)];
       pos.set([x, rangeHeight(x, z), z], (j * (N + 1) + i) * 3);
@@ -80,6 +81,8 @@ export function rangeGeometry() {
         index.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2);
       }
     }
+  }
+  yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setIndex(index);
@@ -88,10 +91,11 @@ export function rangeGeometry() {
 }
 
 /** Boulders on it, away from where they walk. */
-export function bouldersGeometry() {
+export function* bouldersSteps(): Generator<unknown, THREE.BufferGeometry, undefined> {
   const pos: number[] = [];
   const v = new THREE.Vector3();
   for (let n = 0; n < 190; n++) {
+    if (n % 16 === 15) yield;
     const a = hash(n, 1) * Math.PI * 2;
     const far = 30 + Math.pow(hash(n, 2), 1.8) * 420;
     const [x, z] = [Math.cos(a) * far * 1.5, Math.sin(a) * far + 10];

@@ -23,9 +23,9 @@
 // has the research and the verses.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { DOOR, PLATFORM, PLATFORMS, POTS, RAMP, WINDOW, altarGeometry, arkGeometry, doorGeometry, rampGeometry, scaffoldGeometry, shadeGeometry, storesGeometry, yardGeometry } from "./floodArk";
+import { DOOR, PLATFORM, PLATFORMS, POTS, RAMP, WINDOW, altarSteps, arkGeometry, doorGeometry, rampGeometry, scaffoldGeometry, shadeGeometry, storesGeometry, yardGeometry } from "./floodArk";
 import { ARK, DRAFT, RIDGE, frameAt, spotFor } from "./floodSpots";
-import { SHELF_OVER, RANGE_REACH, bouldersGeometry, rangeGeometry, rangeHeight } from "./floodRange";
+import { SHELF_OVER, RANGE_REACH, bouldersSteps, rangeSteps, rangeHeight } from "./floodRange";
 import { endFlood, flood } from "./floodState";
 import { CUES, type FloodScene } from "./floodTimes";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
@@ -243,17 +243,55 @@ export function createFlood(ctx: FloodContext) {
     own.push(o);
     return o;
   };
-  const hull = mesh(arkGeometry(), wood, ark);
-  const door = mesh(doorGeometry(), parts?.door ?? solid, ark);
+  // Their shapes are made when their steps want them, or in steps after the
+  // first (`furnish`): all at once they were 160-205 ms.
+  type Steps = Generator<unknown, THREE.BufferGeometry, undefined>;
+  const waiting: { mesh: THREE.Mesh; scenes: FloodScene[] | null; steps: Steps }[] = [];
+  const unmade = new THREE.BufferGeometry();
+  /** `scenes`: the steps that show it (null: all). */
+  const later = (make: () => THREE.BufferGeometry | Steps, m: THREE.Material, scenes: FloodScene[] | null, parent?: THREE.Object3D) => {
+    const o = mesh(unmade, m, parent);
+    const steps = (function* (): Steps {
+      const g = make();
+      return g instanceof THREE.BufferGeometry ? g : yield* g;
+    })();
+    waiting.push({ mesh: o, scenes, steps });
+    return o;
+  };
+  /** One step of the work left; true once there is none. */
+  const furnish = () => {
+    const next = waiting[0];
+    if (!next) return true;
+    const r = next.steps.next();
+    if (r.done) {
+      next.mesh.geometry = r.value;
+      waiting.shift();
+    }
+    return !waiting.length;
+  };
+  /** All that this scene shows, now. */
+  const ready = (scene: FloodScene) => {
+    for (let i = waiting.length - 1; i >= 0; i--) {
+      const { mesh: o, scenes, steps } = waiting[i];
+      if (scenes && !scenes.includes(scene)) continue;
+      let r = steps.next();
+      while (!r.done) r = steps.next();
+      o.geometry = r.value;
+      waiting.splice(i, 1);
+    }
+  };
+  const summit: FloodScene[] = ["ground", "dove", "rainbow"];
+  const hull = later(arkGeometry, wood, null, ark);
+  const door = later(doorGeometry, parts?.door ?? solid, null, ark);
   door.position.set(-DOOR.half, DOOR.sill, ARK.wide / 2 - 0.05);
-  const ramp = mesh(rampGeometry(), parts?.plain ?? solid);
-  const scaffold = mesh(scaffoldGeometry(), solid);
-  const yard = mesh(yardGeometry(), solid);
-  const stores = mesh(storesGeometry(), solid);
-  const range = mesh(rangeGeometry(), parts?.range ?? solid);
-  const boulders = mesh(bouldersGeometry(), parts?.range ?? solid);
+  const ramp = later(rampGeometry, parts?.plain ?? solid, ["build", "animals", "door", "rainbow"]);
+  const scaffold = later(scaffoldGeometry, solid, ["build"]);
+  const yard = later(yardGeometry, solid, ["build"]);
+  const stores = later(storesGeometry, solid, ["animals"]);
+  const range = later(rangeSteps, parts?.range ?? solid, summit);
+  const boulders = later(bouldersSteps, parts?.range ?? solid, summit);
   range.castShadow = false;
-  const altar = mesh(altarGeometry(), solid);
+  const altar = later(altarSteps, solid, ["rainbow"]);
   const shadeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
   const shade = mesh(shadeGeometry(), shadeMaterial);
   shade.castShadow = shade.receiveShadow = false;
@@ -802,9 +840,11 @@ export function createFlood(ctx: FloodContext) {
   return {
     /** Its meshes, hidden until its steps (their pipelines are made ahead: scene.ts warmLater). */
     group,
+    furnish,
     models: (scene: FloodScene) => [...cast[scene], ...groveOf(scene)].map((o) => o.model),
     begin(scene: FloodScene) {
       releaseLooks();
+      ready(scene);
       current = scene;
       ctx.sweep?.();
       fired = new Set();

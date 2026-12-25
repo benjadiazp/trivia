@@ -1536,3 +1536,24 @@ eslint, check:mapa and the build pass, and the voice dry run says 255 lines,
   journey's steps tell (`toldBy` in events.json, `isStop` in atlas.mjs; its
   text is untouched, and Ararat's card and the tick keep it); a person's
   count, route and first view use only the events with a place (Noé: 1).
+
+## Wave 16 and the Flood's fix round: checked by the main session (2026-12-25)
+
+Light merges, as agreed with the owner (checks, a build, one look; no review
+round). tsc, eslint, check:mapa, check:casas (96 scenes) and the voice dry
+run (255 of 255) pass on the result; the build passes.
+
+- **Seen in the browser** (1920x1080, steps played live, no page errors):
+  Siracusa opened after Malta's storm is clear, dry and calm at 0.5 s (rain,
+  overcast and storm 0, wind 2.5 by the step's end); Malta opened after
+  Cauda keeps its own storm (rain 0.87 at 6 s); the Flood's steps 5 and 6
+  show the sea and the ark in the first frame after the change; a wheel
+  turn during step 5 leaves the camera by the ark with no names; Malta's
+  fire glows; leaving the Flood gives Capernaúm back as before.
+- **Not seen by me**: the lake's boats at 0.2 m/s and Siracusa's furl (by
+  the agent's numbers), the rain rings on a shore strip (by reading), the
+  walker's set-down (Node figures in towns-and-buildings.md), following Noé
+  with Next (the agent's pictures), the Flood's opening cost (the agent's:
+  196-241 ms longest frame on a settled map, once 2.4 s opened 12 s after a
+  cold load).
+

@@ -429,6 +429,8 @@ export type StoryPlayer = {
   kit: () => THREE.Object3D[];
   /** Makes what the fall of Babilonia shows, in steps; gives it, to warm. */
   hall: () => Generator<unknown, THREE.Object3D, undefined>;
+  /** The same for the Flood's things (flood.ts), once one of its steps is opened. */
+  deluge: () => Generator<unknown, THREE.Object3D, undefined>;
   dispose: () => void;
 };
 
@@ -494,7 +496,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // played before that: their props were 26-48 ms of the opening.
   let stages: Stages | null = null;
   const stagesMade = () => (stages ??= createStages(ctx));
-  // The Flood (flood.ts), made as they are.
+  // The Flood (flood.ts), made when one of its steps is opened: what that step
+  // shows at once, the rest in steps after it (`deluge`, below).
   let deluge: Flood | null = null;
   const floodMade = () => (deluge ??= createFlood(ctx));
   // The steps set out in data (tableau.ts).
@@ -1107,6 +1110,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       // A step with nobody travelling keeps the view it was given; one
       // with shots is filmed by them.
       if (!direct(step, b) && (step.from || b.part)) framing(step, b);
+      // Its water and sky at once: the map draws a frame before the first
+      // tick, which showed dry land between two steps of the Flood.
+      if (b.flood) at(step, b, 0, false);
       return new Promise<void>((resolve) => {
         running = { step, start: performance.now(), resolve, duration: b.duration, build: b };
         frame = requestAnimationFrame(tick);
@@ -1157,12 +1163,18 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     aboard: () => (running?.build ?? resting?.build)?.ship === true,
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
-    kit: () => [group, gabaon.group, tales.group, stagesMade().group, floodMade().group, tableaux.group, altar.group],
+    kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, altar.group],
     *hall() {
       const b = babylonMade();
       do yield;
       while (!b.furnish());
       return b.group;
+    },
+    *deluge() {
+      const f = floodMade();
+      do yield;
+      while (!f.furnish());
+      return f.group;
     },
     dispose() {
       stop();

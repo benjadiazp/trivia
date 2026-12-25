@@ -285,10 +285,11 @@ export function storesGeometry() {
 }
 
 /** The altar Noé builds (Génesis 8:20): undressed stones, wood on it. */
-export function altarGeometry() {
+export function* altarSteps(): Generator<unknown, THREE.BufferGeometry, undefined> {
   const b = new Boxes();
   // Field stones as they came, the larger below, no two alike.
   for (let y = 0; y < 4; y++) {
+    if (y) yield;
     const [n, m, w] = [y < 2 ? 5 : 4, y < 2 ? 4 : 3, 1.3 - y * 0.07];
     for (let i = 0; i < n; i++)
       for (let k = 0; k < m; k++) {
