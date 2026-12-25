@@ -645,6 +645,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       lane.assign(vec2(sCov.mul(sPaved.oneMinus()), sCov.mul(sPaved)));
       inLane.assign(clamp(sm.x.sub(STREET_EDGE).div(1 - STREET_EDGE), 0, 1));
       laneStairs.assign(smoothstep(0.5, 0.9, sm.z.div(max(sm.x, 0.004))));
+      // On a hill a street lies nearer level than the slope it crosses: lit so.
+      // (Without it an earth street could not be told from the hillside.)
+      rutTilt.addAssign(demN.xz.mul(sCov).mul(0.6));
     });
     // All the ways here, for what is painted over the ground later (fields).
     const wayAll = clamp(way.x.add(way.y).add(way.z).add(lane.x).add(lane.y), 0, 1);
