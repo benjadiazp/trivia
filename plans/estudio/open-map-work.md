@@ -58,6 +58,9 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Terrain, ground and roads
 
+- The ground's shader costs 7.0 ms at 3840x2160 over Jerusalén (was 16.1; performance.md, "The ground's shader at 4K, wave 13", 2026-12-25). Left in it: the detail pictures 1.8, the noises 1.0, the light of the land 1.0. Noise read from a small picture would be cheaper but looks different: the owner's or a viewer's eye first. M. `webgpu/ground.ts`.
+- Low over the Mar de Galilea the far shore is drawn twice, in the view and in the water's mirror: 42 terrain draws and 29 batched, and 26 far towns' meshes (a reviewer's count, 2026-12-25; its time not measured). Leave the far towns, or the coarse terrain's detail, out of the mirror. S-M. `webgpu/reflections.ts`.
+- The far land's lift from low works out the camera's height for every pixel: a uniform a frame, tested first, would skip it from above. S, small. `webgpu/ground.ts` (`fromLow`).
 - The opening's long task (`createMapScene`) is cut in parts; the scene's own part is left (~0.3 s on the PC): the grass and ground cover (~55 ms), `depthAt` (~100 ms, in tasks of its own now). Babilonia's story hall is no longer made at opening (wave 5: when its year comes or its journey opens). A pause after the scene is made is not safe: its closures refer forward. performance (2026-12-23). M. `scene.ts`, `story.ts`, `babylon.ts`.
 - Zoomed out from Jerusalén to 200 km, some far towns rest up to ~4 km (at the relief of far, 7 times the real heights) off the ground after their tiles are let go; the same before 2026-12-23's work, and too small to see in a picture from there. S-M. `towns.ts` `late`, `terrain.ts`.
 - «lotes» terrain batches: grow the texture arrays in place, 16-bit indices per level, grow in small steps (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.

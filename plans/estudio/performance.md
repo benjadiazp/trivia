@@ -1078,3 +1078,140 @@ only simulated, and `timestamp-query` is coarse there), and a real 120 or 144 Hz
 screen (simulated). A trap met: two servers can hold one port, one on
 `127.0.0.1` and one on every address, and `localhost` reaches the other's build:
 check the page served before believing a comparison.
+
+### The ground's shader at 4K, wave 13 (2026-12-25, owner's Windows PC)
+
+The ground's paint costs less than half of what it did, and looks the same.
+
+**How it was measured.** One tab at 3840x2160 (2560x1440 at 1.5, sharpness
+held, uncapped), the shader made again without one term, or with its old
+form, all variants in turns for eight rounds. Read from the timestamps of
+every frame, not from the profiler's half second (which gave ±20 ms while
+other programs drew). Numbers are medians of 450-1,700 frames; the 10th
+percentile says the same to 0.5 ms. The first tries, with other agents'
+pages on the card, were thrown away.
+
+| GPU ms at 3840x2160 | Frame before | Frame after | Without the ground | The ground |
+| --- | --- | --- | --- | --- |
+| Jerusalén 30 E.C., 1 km | 21.5 | 12.3 | 5.4 | 16.1 to 7.0 |
+| The temple's court (`jerusalen-calle`) | 10.0 | 9.1 | 8.8 | 1.2 to 0.3 |
+| The storm, same view | 23.4 | 13.2 | 5.6 | 17.8 to 7.7 |
+| The whole land from 300 km | 9.6 | 7.1 | 5.1 | 4.5 to 2.0 |
+
+Less than half in all four. In the court most of the picture is paving, not
+ground, so the frame gains little there.
+
+**What each change buys** (Jerusalén, its old form put back alone):
+
+| Change | ms |
+| --- | --- |
+| Towns' colours: a pixel asks only the towns of its cell of a 32x32 grid (`gridZones`, bits in a uniform), not all 32 three times over | 4.6 |
+| Detail pictures: each read only where its ground lies | 1.4 |
+| Fields: a coarse level of the mask says first whether any is near | 0.5 |
+| Roads: the regions' mask and the ring read only where they show, the ring's four texels once for ways, streets and "across" | 0.3 |
+| Light of the land: the far windows only where the near ones end (`giGroundPixel`) | 0.2 |
+| Fine noise and cloud's noise: only where they show | under 0.1 each |
+| Territories: not close up | not priced alone |
+| The ground drawn after the other solid things (`GROUND_ORDER`) | about 0.1 |
+
+(They add up to about 7 of the 9.2: the compiler shares work between them.)
+
+**What is left of the ground's 7.0 ms** (made without the term): the whole
+close-up layer 4.7, of which the detail pictures 1.8; the roads and streets
+with all that is painted on them 2.1 (the near ways' materials 0.9); all the
+noise 1.0; the light of the land 1.0; the towns' colours 0.7; the fields, the
+city grey, the clouds, and hills, oasis, rivers and dunes together 0.2-0.3
+each. Inside the noise of 0.1-0.3: the ruts, the shrubs' dots, the far ways,
+the territories (not selected), the wadis; and in the storm the weather 0.4 and
+the wadis 0.5. The photo alone, with nothing painted on it, costs about 0.1. A
+next step would be the noises read from a small picture, but that changes the
+look.
+
+**The overdraw was small.** With the ground hidden behind the towns' houses
+no longer painted, the frame gained almost nothing at 1 km: the houses cover
+little of it. A depth pass first would draw 740 k triangles twice for that.
+
+**The same picture.** Main's own `ground.ts` was put beside the new one in a
+test build and swapped in one tab with its clock stopped, at 3840x2160 with
+no antialiasing over time (`&post=0`). Largest and mean difference, of 255:
+Jerusalén 7 and 0.00005; the court 1 and 0; Jericó's fields 19 and 0.0004
+(0.0001 % of the samples over 8); the south of the Mar Salado 12 and 0.0009;
+its shore 4 and 0.00003; the whole land 0; a territory selected 0. Nearly
+all that differs is the detail pictures' filter at the edge of where they are
+read; the fields' early test alone moves nothing by more than 1. Two viewers
+who did not know the work saw no difference in the eight pairs.
+Pictures: `bench/results/ground13/`.
+
+**The far land's lift from low** (its own commit, changes the picture): only
+dark land is lifted now, so Moab and the Jordan's plain keep their colour;
+the drifting cloud shadows stay on it; and `water` is worked out once, before
+the branch. Off, before and after: `bench/results/ground13/lift-sheet.jpg`.
+
+**Main against the new build** (`npm run bench:mapa --display 2560x1440@1.5
+--nitidez 1.5 --uncapped --runs 2`, main a930fbd, in turns; the card free of
+others, the processor 70-80 % busy with them, so marked noisy, but the two
+pairs agree): Jerusalén at 1 km 40.6 to 68.5 fps, 24.5 to 13.7 ms of GPU
+(+10.1 and +11.5 pair by pair); the court 62 to 86 fps, 11.5 to 10.6 ms.
+The storm 40 to 67 fps, 24.1 to 14.1 ms; the Mediterranean 108 to 128 fps,
+8.4 to 6.9 ms.
+
+**The opening is no longer**: five openings each in turns, 127 pipelines in
+the first 25 s on both, the map there after 2.8 s (medians), the slowest
+pipeline 1.26 s before and 0.83 s after. A story opened at once, the shadows
+(`?sombras=1`), `?terreno=lotes` and `?memoria=baja` drew with no error; a tap
+on the temple's court still glows and opens its card.
+
+**Phones** (`?memoria=baja`, 402x874 at 3, main's shader and the new one in
+one tab, 10th percentile; the bench's own `--phone` run would not start, the
+processor being at 100 %): the whole land 1.37 to 1.13 ms. Jerusalén, each
+taken twice: 2.9 and 3.3 before, 2.1 and 2.2 after. An earlier, shorter try
+at Jerusalén gave the opposite (3.4 against 4.4), with the card full and the
+map changing its own drawing size between readings, so this is "no worse", not
+a measured gain. That tab, which made the shader again dozens of times, once
+logged a pipeline refused for want of a depth format; eight openings at phone
+size, four of each build, had none.
+
+#### Checked by the main session on the merged build (2026-12-25)
+
+Merged on top of the hill towns' streets (one conflict in `ground.ts`: the
+branch's single read of the ring's mask kept). A code-only review (three
+readers in Node, each finding run again by a second agent):
+
+- The towns' grid: no fault. Run on the real town lists of three years with the
+  view on every town in turn: 0 of 115,392 (town, cell) pairs missing at
+  30 E.C., and old against new at 1.9 M points on and beside the cell borders:
+  a difference of exactly 0.
+- Fixed here by the main session: the detail pictures' gradients (`uvX`, `uvY`)
+  were declared before the branches but three writes a variable out where it is
+  first used, so `dpdx`/`dpdy` of the ground's UV sat five times inside the
+  pictures' own branches (a wrong mip along the edge of rock, sand and litter).
+  They are assigned now: in the generated WGSL the pair stands once, at the top
+  of `main()`, and none is left in those branches.
+- Fixed here: the litter picture was skipped where the far shrub dots still
+  wear its relief (dry land, camera over 300 m from its target).
+- Left, older than the branch: the far land's lift is applied before the photo's
+  painted relief is divided out, so dark far hills come out brighter on their
+  south-east slopes (1.26-1.43 times, the same on main).
+- Pictures (1280x720, no antialiasing, no weather, «Animación» off, main
+  7f5eefbb against the merged build, the same eleven views;
+  `bench/results/merge-ground13`, `diff-*.jpg` is the difference times 8): two
+  shots of one build are identical to the byte; between builds 0.3-1.3 % of the
+  pixels differ by over 8 of 255 at Jerusalén, Rabá, Jericó and Babilonia (the
+  profiler's own figures are 0.2-0.3 % of that), in the fields' pattern at
+  Jericó and the far band; more at Cnido and Moab from low, where the lift was
+  meant to change. Nothing a pair of stills shows side by side.
+- Timed: `bench:mapa --url main --against merged`, 3840x2160 held
+  (`--display 2560x1440@1.5 --nitidez 1.5`), uncapped, two pairs in turns, the
+  card free and the CPU 65-95 % busy (all marked noisy). Frames a second, mean
+  frame in ms, main then merged:
+
+  | Place | main | merged |
+  |---|---|---|
+  | Jerusalén 1 km | 46.9 and 47.0, 21.3 | 62.9 and 63.4, 15.9 |
+  | Rabá, street | 42.2 and 41.9, 23.8 | 61.3 and 59.4, 16.6 |
+  | Storm | 46.4, 21.6 | 61.0, 16.4 |
+  | Mediterráneo | 115.3 and 115.2, 8.7 | 121.2 and 120.4, 8.3 |
+  | A story step | 88.1, 11.4 | 146.5, 6.8 |
+
+  The merged build's p95 stays near 32 ms at Jerusalén, Rabá and the storm with
+  a mean of 16: frames of one and of two refreshes, not looked into.
