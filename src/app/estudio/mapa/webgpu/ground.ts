@@ -489,12 +489,13 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     If(u.cloudShade.greaterThan(0), () => {
       cloud.assign(smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4)))));
     });
-    color.mulAssign(float(1).sub(cloud.mul(0.16).mul(u.cloudShade)));
+    const cloudLight: N = float(1).sub(cloud.mul(0.16).mul(u.cloudShade)).toVar();
+    color.mulAssign(cloudLight);
     const sea = smoothstep(0.07, 0.1, kind.r);
     // The rivers' G is a distance to the bank, a half on it (terrain.ts
     // riversInto): the edge is drawn about a pixel wide at any zoom.
     const bankW = clamp(fwidth(kind.g).mul(0.75), 0.01, 0.2);
-    const water = smoothstep(bankW.oneMinus().sub(0.5), bankW.add(0.5), kind.g).mul(select(groundView.equal(4), float(0), float(1)));
+    const water = smoothstep(bankW.oneMinus().sub(0.5), bankW.add(0.5), kind.g).mul(select(groundView.equal(4), float(0), float(1))).toVar();
     // The far land from low over the ground or the sea. The painted map's
     // bytes are linear light read as sRGB (terrain.ts paint, scene.ts
     // texture), so all of it is drawn darker than the photo: right for the
@@ -502,16 +503,18 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // came out black, a flat band behind every boat, beside near ground
     // painted at its true brightness. From low the dark is lifted to a
     // wooded hill's, its hue the photo's own (the root undoes the second
-    // decoding); land already bright hardly changes. The shore's samples
+    // decoding). Only the dark: the root also pales a colour, and the bright
+    // plains and Moab, which need no lift, came out greyer. The shore's samples
     // that the photo calls sea are land too where they stand over it (near
     // ones as well: the close-up ground is not painted on them).
     const fromLow = float(1).sub(smoothstep(0.05, 0.3, cameraPosition.y)).mul(max(smoothstep(0.0008, 0.005, px), sea)).mul(select(groundView.equal(6), float(0), float(1)));
     If(fromLow.greaterThan(0.001), () => {
       const hue: N = sqrt(max(photo, vec3(0.0004)));
       const lum = dot(photo, vec3(0.3, 0.59, 0.11));
-      const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11))));
+      const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
+      const dark = smoothstep(0.05, 0.15, lum).oneMinus();
       const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
-      color.assign(mix(color, lifted, fromLow.mul(land)));
+      color.assign(mix(color, lifted, fromLow.mul(land).mul(dark)));
     });
 
     // Lit by the hour: the relief shading painted into the photo (from a
