@@ -829,6 +829,12 @@ crowd somebody is always out of the picture, so the looking never ended.
   coast floats over shallow ground painted as sand: keep her further out.
 - **Jonás's fish** (`greatFish.ts`): made in code, with jaws that open, an eye, a
   gill and fins. Jonás 1:17 says only "un gran pez".
+- **Cost** at 2560x1440 by 1.5 (the owner's game and other agents running, so
+  pairs only). The far land's lift, on and off in one page at full sharpness,
+  GPU ms: Cauda +0.1 of 12.3, Mira +0.5 of 14.5, Regio and the storm over
+  Jerusalén nothing measurable. The map's own scale (0.667) is the same before
+  and after, and so is the GPU time: the lake storm 10.5-10.8 ms before,
+  10.3-10.5 after; Cauda 8.9 before (and one disturbed 15.5), 9.0-9.2 after.
 
 ## The first seconds, wave 11 (2026-12-24)
 
