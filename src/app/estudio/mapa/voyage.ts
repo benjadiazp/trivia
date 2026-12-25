@@ -260,7 +260,8 @@ export const COASTER = {
 export const BOAT_WAY: Partial<Record<VoyageScene, { from: [number, number]; to: [number, number]; t: [number, number]; down: [number, number] }>> = {
   // Her sail is in before the shot from beside her, and she runs on by her way.
   mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4], down: [1.4, 3.6] },
-  siracusa: { from: [40, 80], to: [17, 9], t: [-4, 16], down: [13.6, 15.4] },
+  // Alongside, her sail in, as the step ends (14 s: storyTimes.ts): what comes later never plays.
+  siracusa: { from: [40, 80], to: [17, 9], t: [-4, 14], down: [11.4, 13.4] },
 };
 
 export const voyageCast = (s: VoyageScene) => ["merchant-ship", ...ABOARD[s].map((p) => p.model), ...(IN_BOAT[s] ? ["fishing-boat", ...IN_BOAT[s]!.map((p) => p.model)] : []), ...(s === "mira" ? ["merchant-ship", ...COASTER.crew.map((p) => p.model)] : []), ...(ON_SHORE[s] ? shoreModels(ON_SHORE[s]!) : [])];

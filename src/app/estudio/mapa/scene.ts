@@ -1024,7 +1024,7 @@ export async function createMapScene(
     fog,
     latLon: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    isWater: (lat, lon) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon),
+    surfaceAt,
     gpu: gpu as unknown as Parameters<typeof createWeatherScene>[0]["gpu"],
     grass: grass.heights,
     graphics,

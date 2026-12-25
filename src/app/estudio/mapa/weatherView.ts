@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { setCloudWind } from "./life";
 import { setWeatherSky } from "./sky";
-import { setWeatherSea } from "./water";
+import { justCutFar, setWeatherSea, watchCuts } from "./water";
 import { fieldUniforms } from "./farmland";
 import { METER } from "./units";
 import type { Levels, StorySound } from "./ambience";
@@ -32,8 +32,8 @@ export function createWeatherScene(ctx: {
   latLon: (x: number, z: number) => [number, number];
   /** The ground's world y at world x, z (with the relief). */
   groundAt: (x: number, z: number) => number;
-  /** Whether the ground there is under the sea or a lake. */
-  isWater: (lat: number, lon: number) => boolean;
+  /** The still height of the sea or lake at world x, z (null: land, as the coarse map has it). */
+  surfaceAt: (x: number, z: number) => number | null;
   /** The falling things, the bolts and the mist (webgpu/weather.ts). */
   gpu: GpuWeather;
   /** The grass's height picture round the target (the splashes stand on it). */
@@ -87,7 +87,8 @@ export function createWeatherScene(ctx: {
         lowGround = low;
       }
       const [lat, lon] = ctx.latLon(target.x, target.z);
-      const moving = updateWeather(dt, seconds, { lat, lon, elev: target.y / yPerMeter }, hour, lowGround, yPerMeter, off, !live);
+      watchCuts(target, ctx.camera.position.distanceTo(target));
+      const moving = updateWeather(dt, seconds, { lat, lon, elev: target.y / yPerMeter }, hour, lowGround, yPerMeter, off, !live, justCutFar());
       const w = currentWeather();
       // The fields follow the month (barley ripe in Nisán, stubble in summer...).
       const s = monthSeason(weatherMonth());
@@ -100,9 +101,13 @@ export function createWeatherScene(ctx: {
       setWeatherSky({ overcast: w.overcast, haze: w.haze, flash: weatherUniforms.wFlash.value });
       setWeatherSea({ wind: w.wind, direction: w.windDir, storm: w.storm });
       setCloudWind(Math.cos(w.windDir), Math.sin(w.windDir));
-      // Only the rain asks: whether the camera is out over water.
+      // Only the rain asks: whether the camera is out over water. The ground
+      // as drawn must lie under it too: along a shore the coarse map has sea
+      // where the fine tiles draw dry land, and there the rings were all lost.
       const { x, z } = ctx.camera.position;
-      const shown = view.update(seconds, w.rain > 0.05 && ctx.isWater(...ctx.latLon(x, z)) ? ctx.groundAt(x, z) : null);
+      const surface = w.rain > 0.05 ? ctx.surfaceAt(x, z) : null;
+      const bed = surface === null ? 0 : ctx.groundAt(x, z);
+      const shown = view.update(seconds, surface !== null && bed <= surface ? bed : null);
       if (moving || (live && shown)) ctx.requestRender();
       return moving || shown;
     },

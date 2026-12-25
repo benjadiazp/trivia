@@ -1473,12 +1473,15 @@ recorded. Two of its points I fixed in the merge, the rest are rows.
   4.5 s the ropes run to the masthead and no oar swings; at Mira at 5 s the
   ropes meet at the masthead and the boat has neither sail nor oars out.
   Not looked at by me: Cauda's deck for rings, the names over the seated.
-- **Left, as rows in open-map-work.md**: rain, grey sky and the gale's sound
-  still fade over 3-5 s on Siracusa's calm harbour; a low camera on a thin
-  strip of shore that the coarse data calls sea loses its rain rings; the
-  small boat at Siracusa never finishes furling (the step ends at 14 s, the
-  furl at 15.4 s); on the lake the three boats drift on at 0.6 m/s after the
-  sails come in, with no oars; Mira's glide runs 3.6-9.4 s by the code.
+- **Left, as a row in open-map-work.md**: Mira's glide runs 3.6-9.4 s by the
+  code.
+- **Done later (2026-12-25)**: the rain, clouds, storm and wind of the place
+  left are over at once after a far cut, by the sea's own signal (`water.ts`
+  `watchCuts`, `justCutFar`; Malta to Siracusa: rain 0.89 to 0 and wind 23.8
+  to 2.5 m/s by 60 ms); the rain's rings are hidden only where the drawn
+  ground too lies under the water; Siracusa's small boat has her sail in at
+  13.4 s and lies alongside at 14; the lake's boats slow from 0.6 to 0.2 m/s
+  on the calm.
 
 ## The Flood: checked by the main session before the merge (2026-12-25)
 
@@ -1528,4 +1531,8 @@ eslint, check:mapa and the build pass, and the voice dry run says 255 lines,
   letter), but one about 7 % faster (most likely step 2, 19.3 s for 20.7),
   and each at least 2 s shorter than its scene. So no cue was moved. Nobody
   has listened to them.
-
+- **Outside its story** (2026-12-25): the timeline, event by event, no longer
+  stops at a step without a place, nor at «El arca se detiene», which the
+  journey's steps tell (`toldBy` in events.json, `isStop` in atlas.mjs; its
+  text is untouched, and Ararat's card and the tick keep it); a person's
+  count, route and first view use only the events with a place (Noé: 1).
