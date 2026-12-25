@@ -511,6 +511,9 @@ export function dewBeads(rgb: N, at: N, own: N, much: N): { color: N; shine: N }
   return { color: both.rgb, shine: u.sunColor.mul(both.w).mul(W.dew).mul(1.5) };
 }
 
+/** The most snowRagged adds to a height (half of its three sizes' metres, 170, 95 and 60, and a little). */
+const RAGGED = 163;
+
 /** How much snow lies on what is open to the sky at a height (world y) and a place: the ground's own line and ragged edge. */
 export const snowLies = (y: N, place: N): N => smoothstep(W.snowLine.sub(60), W.snowLine.add(120), y.div(W.yPerMeter).add(snowRagged(place)));
 
@@ -527,7 +530,16 @@ export const weatherOnSurface = (up: N, roofs = false) => {
   // The same ragged edge as the ground's, so a roof whitens with the
   // hillside around it: without it, at a snow line near the town's own
   // height the ground went full white while the roofs stayed half bare.
-  const snow = lies.mul(snowLies(positionWorld.y, positionWorld.xz));
+  // Worked out only on what faces up, and only where the line can reach:
+  // the ragged edge is twenty hashes a pixel, paid by every wall and house in
+  // every weather, and moves the height by at most RAGGED metres.
+  const snow: N = Fn(() => {
+    const k: N = float(0).toVar();
+    If(lies.greaterThan(0).and(positionWorld.y.div(W.yPerMeter).add(RAGGED).greaterThan(W.snowLine.sub(60))), () => {
+      k.assign(lies.mul(snowLies(positionWorld.y, positionWorld.xz)));
+    });
+    return k;
+  })();
   return { wet, snow };
 };
 

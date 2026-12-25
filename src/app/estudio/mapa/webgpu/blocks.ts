@@ -13,12 +13,15 @@ import type { N } from "./common";
 /**
  * The facade's colour: `c` the block's own colour, `p` the point on the
  * block in world units from its foot (unscaled box × size), `n` the box's
- * normal, `size` the block's size, `kind` cities.ts KIND.
+ * normal, `size` the block's size, `kind` cities.ts KIND. `pixel`: how much
+ * of `p` a pixel spans, worked out before any branch by who calls this inside one.
  */
-export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
+export const facade = Fn(([c0, p, n, size, kind, pixel]: [N, N, N, N, N, N?]) => {
   const c: N = vec3(c0).toVar();
-  // Derivatives before any branch (WGSL takes them only there).
-  const px = max(length(fwidth(p)), 1e-6);
+  // Derivatives before any branch (WGSL takes them only there): assigned here,
+  // or three writes them out where they are first used, inside one.
+  const px: N = float(0).toVar();
+  px.assign(pixel ?? max(length(fwidth(p)), 1e-6));
   If(kind.greaterThan(0.5), () => {
     const h = size.y;
     const top = n.y.greaterThan(0.5);
@@ -166,51 +169,73 @@ export function blockNodeMaterial(stone = false) {
   const dressed = own.r.greaterThan(0.3).and(own.r.sub(own.b).div(own.r).lessThan(0.36));
   const brick = own.r.sub(own.b).div(own.r).greaterThan(0.62);
   const cell = select(flat, cellOf(MASONRY_INDEX.earth), select(dressed, cellOf(MASONRY_INDEX.ashlar), select(brick, cellOf(MASONRY_INDEX.mudbrick), cellOf(MASONRY_INDEX.fieldstone))));
-  // (The gradients of the unwrapped position: no seam where the tile repeats.)
-  const tex: N = (map.sample(fract(at).mul(0.98).add(0.01).add(cell).mul(scale)) as N).grad(dFdx(face).mul(0.98).mul(scale), dFdy(face).mul(0.98).mul(scale));
-  // Rough stone, darker than the houses' dressed walls; darkest at its foot,
-  // against the earth.
-  // (Not a yard's floor, all of it at its slab's top.)
-  // (Its joints and hollows by the picture's occlusion: without it the
-  // courses washed out some metres away.)
-  const hollow = select(flat, float(1), tex.b.mul(tex.b));
-  const shade = tex.r.mul(1.35).mul(hollow).mul(select(flat, float(1), mix(0.7, 1, smoothstep(0, METER * 1.8, p.y))));
-  // A house's lower storey, dug into the hill (townYards.ts, cities.ts
-  // KIND.cellar): small windows under its ceiling, a few metres apart.
-  // Under the steepest houses it is two or three storeys, each with its row
-  // (fewer on the lower ones): blank, it read as a pillar.
-  const cellar = abs(k.sub(10)).lessThan(0.5).and(flat.not());
-  const across = select(an.x.greaterThan(an.z), p.z, p.x);
-  const bay = METER * 2.7;
-  const under: N = s.y.sub(METER * 1.05).sub(p.y).div(METER * 2.9);
-  const storey: N = max(floor(under.add(0.5)), 0);
-  const has = storey.lessThan(0.5).or(p.y.greaterThan(METER * 1.7).and(fract(floor(across.div(bay)).add(storey).mul(0.5)).lessThan(0.25)));
-  const off = vec2(abs(fract(across.div(bay)).sub(0.5)).mul(bay), abs(under.sub(storey)).mul(METER * 2.9));
-  const px = max(length(fwidth(p)), 1e-6);
-  const edge = max(off.x.sub(METER * 0.3), off.y.sub(METER * 0.36));
-  const pane = select(cellar.and(has), float(1).sub(smoothstep(px.negate().mul(0.5), px.mul(0.5), edge)).mul(smoothstep(METER * 0.2, METER * 0.8, px).oneMinus()), float(0));
-  // A yard's store (KIND.yard, thicker than a wall): its door to the yard and
-  // a roof of trodden earth.
-  const store = abs(k.sub(11)).lessThan(0.5).and(s.z.greaterThan(METER));
-  // A terrace (KIND.terrace): trodden earth behind the top of its wall.
-  // (And the rim of a house's footing, which read as a grey slab laid on it.)
-  const soil = abs(k.sub(8)).lessThan(0.5).and(flat).or(k.greaterThan(11.5).and(flat).and(p.z.lessThan(s.z.mul(0.5).sub(METER * 0.35))));
-  const doorway = store.and(n.z.greaterThan(0.5)).and(abs(p.x).lessThan(METER * 0.5)).and(p.y.lessThan(s.y.sub(METER * 0.65)));
-  // Its door of planks under a stone lintel, and the ends of the roof's beams
-  // over it. (A plain dark hole read as an unfinished shed.)
-  const nearBy = smoothstep(METER * 0.05, METER * 0.3, px).oneMinus();
-  const plank = fract(p.x.div(METER * 0.24));
-  const wood = vec3(0.17, 0.1, 0.055).mul(mix(float(1), smoothstep(0.0, 0.12, min(plank, plank.oneMinus())).mul(0.55).add(0.45), nearBy)).mul(smoothstep(METER * 0.02, METER * 0.07, abs(p.y.sub(s.y.mul(0.45)))).mul(0.3).add(0.7));
-  const lintel = store.and(n.z.greaterThan(0.5)).and(abs(p.x).lessThan(METER * 0.75)).and(p.y.greaterThan(s.y.sub(METER * 0.65))).and(p.y.lessThan(s.y.sub(METER * 0.42)));
-  const beam = length(vec2(fract(across.div(METER * 0.75)).sub(0.5).mul(METER * 0.75), p.y.sub(s.y.sub(METER * 0.24))));
-  const beams = select(store.and(flat.not()), smoothstep(METER * 0.06, METER * 0.09, beam).oneMinus(), float(0));
-  const stoneShade = vec3(shade)
-    .mul(select(k.greaterThan(9.5), float(1.18), float(1)))
-    .mul(select(store.and(flat), vec3(0.86, 0.72, 0.58), vec3(1)))
-    .mul(select(soil, color(EARTH).div(own), vec3(1)))
-    .mul(select(lintel, float(1.3), float(1)))
-    .mul(mix(1, 0.12, pane));
-  const built = mix(mix(stoneShade, wood.div(own).mul(1.6), beams), wood.div(own), select(doorway, float(1), float(0)));
-  m.colorNode = vec4(mix(facade(own, p, n, s, k).div(own), built, step(7.5, k)), 1);
+  /** A footing, a yard's wall or a terrace (KIND from footing on), a part of the colour at a time. */
+  const built = (dx: N, dy: N, px: N) => {
+    // (The gradients of the unwrapped position: no seam where the tile repeats.)
+    const tex: N = (map.sample(fract(at).mul(0.98).add(0.01).add(cell).mul(scale)) as N).grad(dx.mul(0.98).mul(scale), dy.mul(0.98).mul(scale)).toVar();
+    // Rough stone, darker than the houses' dressed walls; darkest at its foot,
+    // against the earth.
+    // (Not a yard's floor, all of it at its slab's top.)
+    // (Its joints and hollows by the picture's occlusion: without it the
+    // courses washed out some metres away.)
+    const hollow = select(flat, float(1), tex.b.mul(tex.b));
+    const shade = tex.r.mul(1.35).mul(hollow).mul(select(flat, float(1), mix(0.7, 1, smoothstep(0, METER * 1.8, p.y))));
+    // A terrace (KIND.terrace): trodden earth behind the top of its wall.
+    // (And the rim of a house's footing, which read as a grey slab laid on it.)
+    const soil = abs(k.sub(8)).lessThan(0.5).and(flat).or(k.greaterThan(11.5).and(flat).and(p.z.lessThan(s.z.mul(0.5).sub(METER * 0.35))));
+    const c: N = vec3(shade)
+      .mul(select(k.greaterThan(9.5), float(1.18), float(1)))
+      .mul(select(soil, color(EARTH).div(own), vec3(1)))
+      .toVar();
+    const across = select(an.x.greaterThan(an.z), p.z, p.x);
+    // A house's lower storey, dug into the hill (townYards.ts, cities.ts
+    // KIND.cellar): small windows under its ceiling, a few metres apart.
+    // Under the steepest houses it is two or three storeys, each with its row
+    // (fewer on the lower ones): blank, it read as a pillar.
+    If(abs(k.sub(10)).lessThan(0.5).and(flat.not()).and(px.lessThan(METER * 0.8)), () => {
+      const bay = METER * 2.7;
+      const under: N = s.y.sub(METER * 1.05).sub(p.y).div(METER * 2.9);
+      const storey: N = max(floor(under.add(0.5)), 0);
+      const has = storey.lessThan(0.5).or(p.y.greaterThan(METER * 1.7).and(fract(floor(across.div(bay)).add(storey).mul(0.5)).lessThan(0.25)));
+      const off = vec2(abs(fract(across.div(bay)).sub(0.5)).mul(bay), abs(under.sub(storey)).mul(METER * 2.9));
+      const edge = max(off.x.sub(METER * 0.3), off.y.sub(METER * 0.36));
+      const pane = select(has, float(1).sub(smoothstep(px.negate().mul(0.5), px.mul(0.5), edge)).mul(smoothstep(METER * 0.2, METER * 0.8, px).oneMinus()), float(0));
+      c.mulAssign(mix(1, 0.12, pane));
+    });
+    // A yard's store (KIND.yard, thicker than a wall): its door to the yard and
+    // a roof of trodden earth.
+    If(abs(k.sub(11)).lessThan(0.5).and(s.z.greaterThan(METER)), () => {
+      const doorway = n.z.greaterThan(0.5).and(abs(p.x).lessThan(METER * 0.5)).and(p.y.lessThan(s.y.sub(METER * 0.65)));
+      // Its door of planks under a stone lintel, and the ends of the roof's beams
+      // over it. (A plain dark hole read as an unfinished shed.)
+      const nearBy = smoothstep(METER * 0.05, METER * 0.3, px).oneMinus();
+      const plank = fract(p.x.div(METER * 0.24));
+      const wood: N = vec3(0.17, 0.1, 0.055).mul(mix(float(1), smoothstep(0.0, 0.12, min(plank, plank.oneMinus())).mul(0.55).add(0.45), nearBy)).mul(smoothstep(METER * 0.02, METER * 0.07, abs(p.y.sub(s.y.mul(0.45)))).mul(0.3).add(0.7)).div(own).toVar();
+      const lintel = n.z.greaterThan(0.5).and(abs(p.x).lessThan(METER * 0.75)).and(p.y.greaterThan(s.y.sub(METER * 0.65))).and(p.y.lessThan(s.y.sub(METER * 0.42)));
+      const beam = length(vec2(fract(across.div(METER * 0.75)).sub(0.5).mul(METER * 0.75), p.y.sub(s.y.sub(METER * 0.24))));
+      const beams = select(flat.not(), smoothstep(METER * 0.06, METER * 0.09, beam).oneMinus(), float(0));
+      c.mulAssign(select(flat, vec3(0.86, 0.72, 0.58), vec3(1)).mul(select(lintel, float(1.3), float(1))));
+      c.assign(mix(mix(c, wood.mul(1.6), beams), wood, select(doorway, float(1), float(0))));
+    });
+    return c;
+  };
+  m.colorNode = Fn(() => {
+    // The derivatives before the branches (WGSL takes them only there).
+    const dx: N = vec2(0).toVar();
+    const dy: N = vec2(0).toVar();
+    const px: N = float(0).toVar();
+    dx.assign(dFdx(face));
+    dy.assign(dFdy(face));
+    px.assign(max(length(fwidth(p)), 1e-6));
+    const c: N = vec3(1).toVar();
+    // One of the two, not both and then a choice: nearly every block of a
+    // real town is of the second kind.
+    If(k.lessThan(7.5), () => {
+      c.assign(facade(own, p, n, s, k, px).div(own));
+    }).Else(() => {
+      c.assign(built(dx, dy, px));
+    });
+    return vec4(c, 1);
+  })();
   return withGi(m);
 }
