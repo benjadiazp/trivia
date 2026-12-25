@@ -16,7 +16,7 @@ import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds,
 import { cloudClimate, createSky, puffTexture } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { createWadis } from "./wadis";
-import { currentWeather, sailSet, setWeatherYear } from "./weather";
+import { currentWeather, sailSet, setWeatherYear, subscribeWeather } from "./weather";
 import { createDebris } from "./debris";
 import { groundDetailUniforms } from "./groundDetail";
 import { createVfx } from "./vfx";
@@ -596,7 +596,8 @@ export async function createMapScene(
     groundY,
     frame: { x0, z0, perLat, perLon },
     isDisposed: () => disposed,
-    requestRender: () => requestRender(),
+    // (Drawn over the picture, after the smoothing.)
+    requestRender: () => requestRender(true),
     pick: (id) => pick(id),
     selectTerritory: (id) => inspect.select({ type: "territory", id }),
     territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
@@ -770,7 +771,7 @@ export async function createMapScene(
   disposables.push(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into, turn) => {
+  const gpuModels = gpu.createGpuModels(scene, camera, renderer, (quiet) => requestRender(quiet), work, (object, into, turn) => {
     // In the chain of warms, a few at once; frames go on meanwhile. A
     // level's fade draws (the view's), or a card bake (`into` its target).
     const run = (built: () => void) => {
@@ -1204,7 +1205,7 @@ export async function createMapScene(
     makeRoom: names.makeRoom,
     settling: () => towns.busy() || (!!afterTowns && !afterTowns.done),
     camera,
-    requestRender: () => requestRender(),
+    requestRender: (quiet) => requestRender(quiet),
     project: terrain.project,
     extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances(), countryside.hamlets()],
     viewDistance: () => camera.position.distanceTo(controls.target),
@@ -1536,8 +1537,13 @@ export async function createMapScene(
   // wheel, a pointer with a button or a finger down).
   const onInput = (e: Event) => {
     inputAt = performance.now();
+    // A walker moves only in a frame, and his keys go to the window: at rest nothing drew one.
+    if (walking && !lifeOn && (e.type === "keydown" || e.type === "pointerdown")) requestRender(true);
     // (On the map only, where the controls listen: a click or a wheel on a panel moves nothing.)
-    if (e.target === renderer.domElement && (e.type === "wheel" || (e.type === "pointermove" && (e as PointerEvent).buttons))) gripAt = inputAt;
+    if (e.target !== renderer.domElement || !(e.type === "wheel" || (e.type === "pointermove" && (e as PointerEvent).buttons))) return;
+    gripAt = inputAt;
+    // (The controls tell of a drag only every 10 m: in a street that is too late.)
+    if (!lifeOn) requestRender(true);
   };
   const INPUTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
   for (const type of INPUTS) window.addEventListener(type, onInput, { capture: true, passive: true });
@@ -1568,6 +1574,8 @@ export async function createMapScene(
       prof.newSize();
     }
     tick();
+    // The picture left standing is the still one, at full sharpness.
+    if (!on) settleSoon();
   };
   // The journeys' lines shown and the places each hop goes between, to move
   // them with the ground without making them again (standRoutes).
@@ -1664,7 +1672,7 @@ export async function createMapScene(
     frame = 0;
     // Pipelines being made (post.warm): nothing is drawn until they are.
     if (post?.warming) {
-      requestRender();
+      requestRender(true);
       return;
     }
     // A warm that lets frames go on leaves its outputs set between its steps.
@@ -1698,7 +1706,9 @@ export async function createMapScene(
     // frame before this one. (Soon after an input only: the last of the
     // controls' glide also moves the camera, in a map that has come to rest.)
     const dragged = !lifeOn && movedAt === now && lastFrame > 0 && now - lastFrame < 200 && now - gripAt < 500 && passScaled();
-    if (!lifeOn && (timed || dragged) && passScaled()) {
+    // A story's or a creative day's people move under a still camera too.
+    const playing = !lifeOn && (storyRunning || creationRunning) && lastFrame > 0 && now - lastFrame < 200 && passScaled();
+    if (!lifeOn && (timed || dragged || playing) && passScaled()) {
       if (lastFrame) picture.screenFrame(now - lastFrame);
       if (atRest) {
         atRest = false;
@@ -1725,7 +1735,7 @@ export async function createMapScene(
     // and close shots, and their aim would undo its roll).
     const cineMoved = cinema.update(now);
     controls.enabled = !walking && !cinema.owns;
-    const moving = cinema.owns ? cineMoved : walking ? walkMoving : controls.update();
+    const moving = cinema.owns ? cineMoved : walking ? walkMoving : glide();
     if (moving || flight || cinema.directing) movedAt = now;
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
@@ -1924,8 +1934,12 @@ export async function createMapScene(
     // Nothing is drawn past the point where the fog is complete: it would
     // only be sky colour. The far plane follows the fog, and the terrain
     // chunks and models beyond it are skipped.
+    // (Moved by half a per cent at least, well inside those two: the haze
+    // eases for about a minute until its last digit, and each new far plane,
+    // centimetres off the last, counted as a move of the camera: the map did
+    // not come to rest.)
     const far = fog.far * 1.02;
-    if (camera.near !== near || camera.far !== far) {
+    if (camera.near !== near || Math.abs(far / camera.far - 1) > 0.005) {
       camera.near = near;
       camera.far = far;
       camera.updateProjectionMatrix();
@@ -2030,8 +2044,9 @@ export async function createMapScene(
     pickGlow.render();
     wakes.draw(renderer); // [wakes hook, row 32]
     drawAsync(() => {
-      if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+      if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine, changed: changed && !lifeOn })) renderer.render(scene, camera);
     });
+    changed = false;
     // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
     gpuModels.afterRender(post.depth());
     // For the benchmarks' first minute (scripts/bench-map/perf): when the map was first drawn.
@@ -2041,7 +2056,7 @@ export async function createMapScene(
       onPictured();
     }
     // TRAA settling after a move (a few frames), the film look fading in.
-    if (post?.wantsFrame()) requestRender();
+    if (post?.wantsFrame()) requestRender(true);
     prof.endDraw();
     prof.end("render");
     prof.begin("labels");
@@ -2052,46 +2067,59 @@ export async function createMapScene(
     prof.end("inspect");
     prof.frame();
     requestStream();
-    if (flight || moving || dragged) {
+    if (flight || moving || dragged || playing) {
       if (slowDevice && !pinnedRatio && !passScaled()) setRatio(MOVING_RATIO);
-      clearTimeout(settle);
-      // Once still, draw once more at full sharpness.
-      const settled = () => {
-        const paced = !lifeOn && passScaled();
-        // Not between two moves of one drag, which a full card spreads out:
-        // its frames are still being timed. Nor before a frame already asked
-        // for, which would leave the rest again with no timer after it.
-        if (paced && (chained || performance.now() - inputAt < 600)) {
-          settle = window.setTimeout(settled, 200);
-          return;
-        }
-        lastFrame = 0;
-        // Nothing moves until the next touch, so the card has all the time it needs.
-        if (paced && picture.scale < 1) {
-          atRest = true;
-          setRatio(FULL_RATIO);
-          prof.newSize();
-          requestRender();
-          return;
-        }
-        if (renderer.getPixelRatio() !== bestRatio) {
-          setRatio(bestRatio);
-          requestRender();
-        }
-      };
-      settle = window.setTimeout(settled, 180);
-      // (A dragged frame has nothing more to draw until the pointer moves again.)
+      settleSoon();
+      // (A dragged frame has nothing more to draw until the pointer moves again, and a story asks for its own.)
       if (flight || moving) {
         requestRender();
         chained = true;
       }
     }
   };
-  const requestRender = () => {
+  // Asked for by something that changes the picture. («Animación» off: the
+  // smoothing then gathers it again, as after a move of the camera.)
+  let changed = false;
+  /** One more frame. `quiet`: for something that doesn't change the scene (the names over it, the smoothing's own frames). */
+  const requestRender = (quiet = false) => {
+    if (!quiet) changed = true;
     if (!frame) frame = requestAnimationFrame(render);
+  };
+  // Once still, draw once more at full sharpness.
+  const settled = () => {
+    const paced = !lifeOn && passScaled();
+    const now = performance.now();
+    // Not between two moves of one drag, which a full card spreads out:
+    // its frames are still being timed. Nor before a frame already asked
+    // for, which would leave the rest again with no timer after it. Nor
+    // while a story's people move, whatever the camera does.
+    if (paced && (chained || now - inputAt < 600 || ((storyRunning || creationRunning) && now - lastDrawn < 250))) {
+      settle = window.setTimeout(settled, 200);
+      return;
+    }
+    lastFrame = 0;
+    // Nothing moves until the next touch, so the card has all the time it needs.
+    if (paced && picture.scale < 1) {
+      atRest = true;
+      setRatio(FULL_RATIO);
+      prof.newSize();
+      requestRender();
+      return;
+    }
+    if (renderer.getPixelRatio() !== bestRatio) {
+      setRatio(bestRatio);
+      requestRender();
+    }
+  };
+  const settleSoon = () => {
+    clearTimeout(settle);
+    settle = window.setTimeout(settled, 180);
   };
   // Masonry's pictures are drawn in a worker: show them when they come.
   onMasonryMaps(() => requestRender());
+  // A weather or a month chosen in the panel is read in a frame: a map at
+  // rest («Animación» off) drew none, and kept the old sky until touched.
+  disposables.push({ dispose: subscribeWeather(() => requestRender()) });
   // The camera on the land: the point it turns about sits on the ground
   // under the middle of the view (not inside a mountain, where orbiting
   // would swing the camera through the hills), and the camera itself never
@@ -2158,6 +2186,45 @@ export async function createMapScene(
   // temple sat inside the mount, whose walls are seen only from outside,
   // and the city showed through them.
   const standXZ = (x: number, z: number) => Math.max(groundXZ(x, z), towns.surfaceAt(x, z));
+  /**
+   * The controls' step of a frame; true while the view moves. Their own answer
+   * is by distance (under 10 m they say it stands still, however near the eye) and their glide never quite ends: for 5-7 s it moved the camera by
+   * less than anyone sees, and every move drew the map anew. Here by the
+   * screen: once a frame's step is under GLIDE_END pixels, the rest of the
+   * glide (some seven such steps) is taken at once, and the camera is still.
+   */
+  const GLIDE_END = 0.03;
+  const beforeStep = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), turn: new THREE.Quaternion() };
+  const glide = () => {
+    const { eye, aim, turn } = beforeStep;
+    eye.copy(camera.position);
+    aim.copy(controls.target);
+    turn.copy(camera.quaternion);
+    const said = controls.update();
+    const panned = aim.distanceTo(controls.target);
+    // The eye about its target: turned or nearer.
+    const turned = Math.hypot(camera.position.x - controls.target.x - eye.x + aim.x, camera.position.y - controls.target.y - eye.y + aim.y, camera.position.z - controls.target.z - eye.z + aim.z);
+    const focal = (container.clientHeight * FULL_RATIO) / (2 * Math.tan(toRad(camera.fov / 2)));
+    // And the view's own turn: a flight has moved the eye and its target
+    // before this, so the controls then only aim the camera, and from straight
+    // above a turn of the map hardly moves the eye. (Without it the aim was
+    // put back each frame: a flight landed looking where it had looked before.)
+    const q = camera.quaternion;
+    const spun = 2 * Math.hypot(q.x - turn.x, q.y - turn.y, q.z - turn.z, q.w - turn.w) * focal;
+    const pixels = Math.max(((panned + turned) / camera.position.distanceTo(controls.target)) * focal, spun);
+    if (pixels >= GLIDE_END) return true;
+    if (pixels > 1e-5) {
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
+    } else {
+      // Only the rounding of the controls' angles: not a move.
+      camera.position.copy(eye);
+      controls.target.copy(aim);
+      camera.quaternion.copy(turn);
+    }
+    return said;
+  };
   const keepToGround = () => {
     if (flight || walking || cinema.owns) return;
     const t = controls.target;
@@ -2176,7 +2243,7 @@ export async function createMapScene(
       requestRender();
     }
   };
-  controls.addEventListener("change", requestRender);
+  controls.addEventListener("change", () => requestRender());
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
@@ -2650,10 +2717,11 @@ export async function createMapScene(
       requestRender();
     },
     flyTo(placeIds, options) {
-      frameView(
-        placeIds.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p),
-        options
-      );
+      const points = placeIds.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
+      // One place: on its houses, where its name stands beside them.
+      const middle = points.length === 1 && placeIds.length === 1 && !today && !primeval() ? towns.middleBeside(placeIds[0], points[0].x, points[0].z) : null;
+      if (middle) points[0] = new THREE.Vector3(middle[0], groundXZ(...middle), middle[1]);
+      frameView(points, options);
     },
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;

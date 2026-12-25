@@ -1469,3 +1469,94 @@ The final build at 3840x2160, 9 s still, then 9 s turning:
   61 to 64.8, GPU 15.7 to 14.8 ms (-0.88 and -0.94).
   `bench/results/2026-12-25T1127-e5505827+dirty.md`.
 - Not done: the storm was not timed, and nothing was looked at in motion.
+
+### The map at rest, wave 14 (2026-12-25, owner's Windows PC)
+
+One headless tab, 2560x1440 at 1.5, under the bench lock. "Card" is the
+tab's share of the GPU's 3D engine (Windows' counter). Before is main
+52fe8526. The after figures were read with the wave's town work merged in.
+
+| View | «Animación» on, 60 s after the last touch, with the withdrawn half rate: frames a second, card | Off, after a 1 s drag: last frame | Off, at rest: card |
+|---|---|---|---|
+| Wide | 28, 30 % -> 14, 10-16 % | not in 20 s -> 3.0-3.7 s | 42 % -> 0 |
+| Jerusalén 1 km | 56, 65 % (scale 0.84) -> 28, 33 % (0.83) or 41 % (1) | not in 20 s -> 1.7-2.0 s | 85 % -> 0 |
+| Capernaúm | 57, 63 % -> 29, 32 % | not in 20 s -> 1.7 s | 61 % -> 0 |
+| Street | 57, 56 % -> 28, 31-33 % | drew nothing, see below -> 1.7 s | 2 % -> 0 |
+
+- Why it never rested: the haze eases for minutes, the far plane follows it by
+  centimetres, and the smoothing took each new projection for a move of the
+  camera and began its 48 settling frames again. A place where the haze was
+  already still did rest, which is why Capernaúm once looked different.
+- In a street the drag drew no frame at all before: the controls tell of a
+  move only every 10 m.
+- The glide now ends in 0.6-0.85 s (under 0.03 px a frame is taken at once).
+  The rest is the settling, 0.8 s, so rest comes after 1.7 s, not 1. Fewer
+  settling frames were not tried: at Jerusalén and in the street the picture
+  at rest still differs from one of 300 more frames by 0.5 of 255 on average
+  (9 at the 99.9th percentile).
+- Two pictures at rest are equal to the bit at Jerusalén and in the street.
+- With the map at rest the games' moving backdrop behind it was all that still
+  drew, 2-21 % of the card.
+- «Animación» on: the branch drew half the frames after 10 s without a touch
+  (and 12 a second while another window had the keyboard); the table's first
+  column is that rule's result. **Withdrawn by the main session before the
+  merge** (commits 45c22b9b and b14bdde5 are not in main): the owner shows the
+  map on a TV to a group, where an untouched map is the one being watched, and
+  people walking at 30 frames a second would be the visible cost. An untouched
+  map keeps 56-57 frames a second (25 s watched at Jerusalén, merged build).
+- The scale's hold while shaders compile, timed on main: at most 4 s in the
+  opening (GPU 7 ms), 2.9 s flying into Jerusalén, 1.9 s in a step of
+  Babilonia 539, 0.8 s into Babilonia, 0.3 s into Rabá. Batches follow one
+  another, so the one drop came 6.6 s after the flight to Jerusalén began.
+  No frame took over 14.2 ms of GPU, which fits a 60 Hz frame: no reason to
+  shorten the hold here. A slower card may give one.
+- A scale of 1 at Jerusalén is the rule's own: it drops when the middle
+  reading passes 15 ms, and that run read 13.9-14.2.
+- Against main in one pair each (2560x1440 at 1.5, busy processor, so marked
+  noisy; main e5505827): `jerusalen-1km` and `historia` 17.7 ms a frame and
+  18.1 at p95 on both, GPU 11.7 against 11.5 ms and 5.5 against 5.4;
+  `arrastre` the longest task 51 against 110 ms.
+
+#### Checked by the main session on the merged build (2026-12-25)
+
+- **Left out of the merge:** the half frame rate for a map left alone (above).
+- tsc, eslint, `check:mapa` and the build pass. One headless tab at 2560x1440
+  at 1.5, under the bench lock, no page errors in either run.
+- «Animación» off at Jerusalén 1 km: rest 8.6 s after switching it off, then
+  no frame in 8 s. A 1 s drag: last frame 2.45 s after it began. Four wheel
+  steps: 1.96 s. Year to 1000 a.E.C.: frames for 10.1 s, the new town all
+  there, then rest. A flight to Capernaúm: rest at 7.3 s. Leaving a story:
+  rest after 2.4 s.
+- A code review (three readers, each with a verifier) found six things that
+  held; all fixed before the merge and seen in the browser after:
+  - **The glide undid a flight's aim** (it measured only the eye's move, so
+    the controls' turn of the view was put back each frame: «Ver todo el
+    mapa» from a low view landed 50 degrees off, in Node). The turn is now
+    counted. In the browser, flights from a low pose to 450 km and back land
+    0.00 degrees off, with «Animación» on and off.
+  - A weather or month chosen in the panel asked for no frame at rest: the
+    scene now listens to the weather. «Tormenta» chosen at rest: frames for
+    2.2 s, rain 1.00 in the picture.
+  - The walk's keys did not wake a resting map: W held 4 s now walks 5.8 m
+    at 55-58 frames a second, and no frame is drawn with no key down.
+  - The stream beds' 1.5 s wait after new ground had no timer (not seen in
+    the browser; by reading).
+  - A pointer move was a loud request (0.8 s of settling frames each): now
+    quiet. A 3 s sweep over empty ground draws 14-17 frames a second and
+    stops with the pointer.
+  - These notes described the half rate as live.
+- Found by the look, older than the branch, fixed: **a hover's glow outlived
+  its building.** With the pointer still on Herod's temple mount and the year
+  set to 1000 a.E.C., the mount's orange outline stayed over David's city.
+  `inspect.ts` now drops a hovered thing that is no longer among what a
+  pointer can land on. Seen: glow at 30 E.C., none after the year change.
+- A story step with «Animación» off (`jesus` 10, Naín): frames throughout
+  (22-57 a second while it arrived, then 51-57), the people in place.
+- Not done: nothing was timed on the card at rest by me (the agent's figures
+  above stand unchecked); the stream beds' timer was not seen; a flight was
+  not measured before the aim fix in the browser, only after.
+- Known and left: before Adán the map never rests with «Animación» off (a
+  creative day asks for a frame every frame; older). The bench pose
+  `belen-30` now stands about 210 m from where its older results were taken
+  (a flight to one place lands on the houses): not comparable across this
+  merge.

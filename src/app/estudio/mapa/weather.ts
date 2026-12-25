@@ -433,7 +433,7 @@ const wind2 = new THREE.Vector2();
  * mist; `yPerMeter`; `off`: before Adán (creation.ts has its own sky).
  * Returns true while something moves (rain, snow, lightning, easing).
  */
-export function updateWeather(dt: number, seconds: number, place: Place, hour: number, lowGround: number, yPerMeter: number, off = false): boolean {
+export function updateWeather(dt: number, seconds: number, place: Place, hour: number, lowGround: number, yPerMeter: number, off = false, still = false): boolean {
   // A new day when the clock passes midnight.
   if (hour < lastHour - 12) dayOfMonth = (dayOfMonth + 1) % 30;
   else if (hour > lastHour + 12) dayOfMonth = (dayOfMonth + 29) % 30;
@@ -444,21 +444,30 @@ export function updateWeather(dt: number, seconds: number, place: Place, hour: n
     if (!enabled || off) target = { ...FAIR, temp: target.temp, snowLine: off ? 9000 : target.snowLine, wet: 0, run: 0 };
   }
   // Eased over a couple of seconds (a change of the choice fades in).
-  const k = 1 - Math.exp(-dt / 1.6);
+  // `still` («Animación» off): in a moment and then exactly there, so the map
+  // can come to rest; no lightning of its own outside a story.
+  const k = 1 - Math.exp(-dt / (still ? 0.15 : 1.6));
   let moving = false;
+  // How near counts as there: a last hundredth, or 5 m of snow line, is not seen.
+  const near = still ? 5 : 1;
   for (const key of ["cover", "overcast", "rain", "snow", "hail", "storm", "wind", "fog", "haze", "dust", "snowLine", "temp", "dew", "wet"] as const) {
     const d = target[key] - now[key];
-    if (Math.abs(d) > (key === "snowLine" ? 1 : key === "wind" || key === "temp" ? 0.05 : 0.002)) moving = true;
+    if (Math.abs(d) > near * (key === "snowLine" ? 1 : key === "wind" || key === "temp" ? 0.05 : 0.002)) moving = true;
+    else if (still) {
+      now[key] = target[key];
+      continue;
+    }
     now[key] += d * k;
   }
   // The stream beds fill in half a minute of rain and take some minutes to
   // dry (hours, in truth). In a story, or with the weather off, at once: a
   // step's fair weather must not find a stream in the way.
-  const wait = story || !enabled || off ? 1.6 : target.run > now.run ? 10 : 70;
+  const wait = still ? 0.15 : story || !enabled || off ? 1.6 : target.run > now.run ? 10 : 70;
   now.run += (target.run - now.run) * (1 - Math.exp(-dt / wait));
   // The wind's direction turns the short way round.
   const dd = Math.atan2(Math.sin(target.windDir - now.windDir), Math.cos(target.windDir - now.windDir));
   now.windDir += dd * k;
+  if (still && (Math.abs(dd) > 0.01 || Math.abs(target.run - now.run) > 0.005)) moving = true;
   const cell = story?.cell;
   now.cell.set(cell?.x ?? 0, cell?.z ?? 0, cell?.r ?? 0, cell ? 1 : 0);
 
@@ -468,7 +477,7 @@ export function updateWeather(dt: number, seconds: number, place: Place, hour: n
   if (bin !== lastStrikeBin) {
     lastStrikeBin = bin;
     const rate = now.storm * 0.22;
-    if (forced !== null || (rate > 0.02 && hash3(bin, 7, yearSeed) < rate)) {
+    if (forced !== null || (rate > 0.02 && (!still || story) && hash3(bin, 7, yearSeed) < rate)) {
       const a = hash3(bin, 11, 3) * Math.PI * 2;
       const km = forced ?? 1.5 + hash3(bin, 13, 5) ** 1.5 * 12;
       const s: Strike = { at: seconds, x: Math.cos(a) * km * 1000, z: Math.sin(a) * km * 1000, distance: km * 1000, seed: hash3(bin, 17, 9), hold: forced !== null ? forcedHold : 0 };
@@ -510,6 +519,7 @@ export function updateWeather(dt: number, seconds: number, place: Place, hour: n
     now.label = label;
     notify();
   }
+  if (still) return moving || strikes.length > 0;
   return moving || flash > 0 || now.rain + now.snow + now.hail + now.dust > 0.01 || now.storm > 0.02;
 }
 
