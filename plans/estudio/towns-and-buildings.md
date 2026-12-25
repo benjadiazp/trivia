@@ -727,8 +727,9 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
   first. Rabá: `house-cla-m1` 1,566 of 2,296 before, 856 of 2,482 after, the
   rest of five other kinds. Wider plaster and roof tints for all classical towns.
 - **Streets** (`townStreets.ts`, new): loose ends cut back to the last house or
-  crossing and drawn narrowing; stairs where they climb over 0.2; worn edges,
-  smaller stones, earth over the flags. Paths 1.3 m wide from the foot of the
+  crossing and drawn narrowing; worn edges, smaller stones, earth over the
+  flags. Steps painted where they climb were tried and taken out: about 2 of the
+  3 ms the new streets cost at 4K, and a viewer took them for paint. Paths 1.3 m wide from the foot of the
   doors' steps to the street, where one can be reached within 26 m.
 - **Terraces**: a shape of their own (`bank`, `cities.ts`): leaning wall, uneven
   top. Earth piled at the foot was tried and taken out: a viewer took it
@@ -742,7 +743,20 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
 - **Towns under or over the ground** (`towns.ts` `sunk`): a town shown early
   on coarse ground was not stood on the finer tiles until all ~150 towns were
   built (15-25 s): up to 14,890 models off, Rabá 80 m under or 400 m over. Now
-  mended 0.4 s after the tiles rest near the camera, 1.5 s farther off.
+  mended 0.4 s after the tiles rest near the camera, 1.5 s farther off, on a
+  timer of its own: asked only as a town came from the worker, it waited 8 s
+  behind Jerusalén on a busy PC. Left: towns 3 km and more from Betel are off
+  for 3-4 s.
+- **First houses** (`showBlocks`): a town shows once half of its *houses* can be
+  drawn, not half of its kinds, and its commonest kinds are asked for first. With
+  six kinds for three Rabá came 0.7 s later in five pairs of five.
+  After: medians of five in turns, busy PC, main and this: Rabá 4.05 and 3.99 s,
+  Jerusalén 4.13 and 4.11 s.
+- **Cost at 4K** (3840x2160, scale held at 1.5, main and this in turns, PC busy,
+  GPU ms). First build, in a quiet hour: Rabá from close 21.4 to 24.5, Jerusalén 22.0 to 24.2.
+  Final, lowest of two runs each beside main's: Rabá from close 21.2 to 22.1, Rabá wider
+  23.2 to 23.3, Jerusalén 21.8 on this against 21.5-21.8 of main's quiet runs.
+  So Rabá from close may still cost some 4 %; the noise is larger than that.
 - **The worker under `npm run dev`** (`bundledWorker.ts`): there every chunk takes
   its name from the list in turn, and our start dropped the first. 152 towns
   now come from it, none built on the page.
@@ -752,6 +766,8 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
 - **Fresh viewer**, pictures only, before the last changes: Rabá "partly, closer
   to no" (floating plinths with "brown undersides", emptiness, "the same three-storey,
   red-tiled block everywhere"), Jerusalén "partly" ("far too sparse", terraces and
-  stairs "look attached to the slope", copy-paste houses). After it: the brown
-  band out, treads lighter, a path stairs all along or not at all. Not shown to
-  a viewer again.
+  stairs "look attached to the slope", copy-paste houses). With the brown band
+  out, a second one: Rabá "no" ("isolated houses on separate plinths, with empty dirt
+  between", the red-roofed block "wrong for the period", "stairs, painted steps and
+  streets that connect to nothing"), Jerusalén "partly; good from afar, weak close up"
+  (on pictures framed wrongly). The painted steps went after it; no third viewer.
