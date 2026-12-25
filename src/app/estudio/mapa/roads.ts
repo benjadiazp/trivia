@@ -30,7 +30,9 @@
 // 0-127 with 128 added where paved; green = tracks' coverage. Where lines
 // overlap the larger value stays (max blending), so a paved road crossing
 // another stays paved. The ring's alpha holds where across the nearest
-// way a point is (1 on its middle line): ruts, crowns and kerbs. Being packed, the mask is read texel by texel (four
+// way a point is (1 on its middle line): ruts, crowns and kerbs. Blue, the
+// towns' streets: how near their middle a point is, 0-127 (over 76 anywhere
+// on one), 128 more where paved. Being packed, the mask is read texel by texel (four
 // reads) and blended in the shader.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
@@ -84,8 +86,8 @@ export type RoadPainter = {
 
 /** The hamlets' paths and trodden ground (x, z, radius) in the country round the view (countryside.ts); the key changes with them. */
 export type Trodden = { key: string; lines: [number, number][][]; patches: [number, number, number][] };
-type Line = { points: [number, number][]; width: number };
-export type PaintTown = RoadTown & { /** Its houses' middles. */ houses: [number, number][]; streets: Line[]; exits: Line[]; paved: boolean; /** Its open squares: x, z, radius. */ plazas: [number, number, number][] };
+type Line = { points: [number, number][]; width: number; loose?: number };
+export type PaintTown = RoadTown & { /** Its houses' middles. */ houses: [number, number][]; streets: Line[]; /** The paths from the doors of its steep quarters (townStreets.ts). */ paths: Line[]; exits: Line[]; paved: boolean; /** Its open squares: x, z, radius. */ plazas: [number, number, number][] };
 
 export function createRoads(
   project: (lat: number, lon: number) => [number, number],
@@ -298,6 +300,24 @@ export function createRoads(
       }
       return n;
     };
+    /** A street, narrowing to where a loose end stops: cut off at its full width it read as a painted strip. */
+    const layStreet = (st: Line, paved: boolean, least = 0.5) => {
+      const { points, loose = 0 } = st;
+      // (`least`, in texels: a path narrower than two came out in pieces.)
+      const half = Math.max(least, st.width / 2 / texel);
+      const last = points.length - 2;
+      const r = radius + (half + 1) * texel;
+      let n = 0;
+      for (let k = 0; k <= last; k++) {
+        const [ax, az] = points[k];
+        const [bx, bz] = points[k + 1];
+        if (Math.min(ax, bx) > cx + r || Math.max(ax, bx) < cx - r || Math.min(az, bz) > cz + r || Math.max(az, bz) < cz - r) continue;
+        const left = Math.min(loose & 1 ? k : 9, loose & 2 ? last - k : 9);
+        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), left > 2 ? half : Math.max(0.4, half * (0.35 + left * 0.22)), paved && left > 2 ? 4 : 3, rect);
+        n++;
+      }
+      return n;
+    };
     const { list, towns } = yield* routeSteps();
     const count = { radius, texel, roads: 0, streets: 0 };
     for (const { kind, runs } of list) {
@@ -324,7 +344,10 @@ export function createRoads(
     // has faded the streets out (webgpu/ground.ts `lanes`).
     if (texel < 12 * METER)
       for (const t of towns) {
-        for (const st of t.streets) count.streets += lay(st.points, t.paved ? 4 : 3, Math.max(0.5, st.width / 2 / texel));
+        for (const st of t.streets) count.streets += layStreet(st, t.paved);
+        // (Trodden earth in a paved town too. Laid two texels wide at least: with
+        // coarser ones than these they came out wider than the streets.)
+        if (texel < 2 * METER) for (const p of t.paths) layStreet(p, false, 1);
         // Its squares, trodden as its streets are (a stretch as short as a step, with round ends).
         for (const [x, z, r] of t.plazas) lay([[x - METER, z], [x + METER, z]], t.paved ? 4 : 3, (r * 0.85) / texel);
         for (const e of t.exits) lay(exitWay(e.points, t), 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));

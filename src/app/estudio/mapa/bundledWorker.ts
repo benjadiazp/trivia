@@ -35,7 +35,11 @@ export function bundledWorker(make: () => void): Worker {
     const origin = ${JSON.stringify(location.origin)};
     const t = Array.isArray(i[0]) ? i[0] : [];
     const n = (k) => (typeof i[k] === "string" ? i[k] : "");
-    const a = t.length > 0 ? t.shift() : undefined;
+    // Built for release, the first chunk is the runtime, which knows its own
+    // name and goes last. Under \`npm run dev\` every chunk takes its name from
+    // the list, in turn: with the first left out each took the next one's and
+    // the last had none ("reading 'replace'" of undefined).
+    const a = ${process.env.NODE_ENV === "production"} && t.length > 0 ? t.shift() : undefined;
     // The page's modules may ask window (memory.ts reads window.screen):
     // \`typeof window\` checks are compiled away in the page's bundle.
     self.window = self;

@@ -10,7 +10,7 @@ import { housesOf, type HouseStyle } from "./buildings";
 import type { CityProfile } from "./cityProfiles";
 import type { Crowd } from "./crowd";
 import type { Pad } from "./pads";
-import type { networkStats, pointGrid } from "./streets";
+import type { networkStats, pointGrid, Street } from "./streets";
 import type { CityWall } from "./cityWalls";
 import { generatedPlan } from "./townPlan";
 import type { CityRiverPlan } from "./cityRiver";
@@ -121,6 +121,18 @@ export function housesFor(era: Era, year: number, profile: CityProfile): string[
   return housesOf(style);
 }
 
+/**
+ * The houses of the land itself in a Greek or Roman town of Canaan, Siria or
+ * the other side of the Jordán: Rabá was Ammón's city long before it was
+ * called Filadelfia. (That its people went on building flat-roofed houses of
+ * their own beside the Greek ones is a guess, from what they built before and
+ * what the country round it built then; no source read says it of Rabá.)
+ */
+export function localHousesFor(era: Era, at: LatLon | undefined): string[] | undefined {
+  if (era.look?.style !== "classical" || !at || at[1] < 34 || at[0] > 37) return undefined;
+  return housesOf("judean");
+}
+
 /** A town for a place with no researched plan, in a year (townPlan.ts). */
 export function generatedEra(p: TownPlace, year: number, ctx: BuildContext): { era: Era; center: [number, number]; radius: number } {
   const plan = generatedPlan(p, year, ctx);
@@ -178,7 +190,7 @@ export const distToSegment = (x: number, z: number, [x0, z0]: [number, number], 
 export const yawOfBearing = (deg: number) => Math.PI - (deg * Math.PI) / 180;
 
 /** One town in one era: its model copies and its blocks (built on the current ground). */
-export type Street = { points: [number, number][]; width: number };
+export type { Street };
 export type Walker = {
   inst: ModelInstance;
   heading: number;
@@ -219,7 +231,7 @@ export function inShape(lx: number, lz: number, shape: number[], pad = 0) {
   }
   return true;
 }
-export type Built = { /** Its open squares (x, z, radius): the market of a town grown by itself, where an account is staged. */ plazas: [number, number, number][]; paving: string; paved: boolean; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
+export type Built = { /** Its open squares (x, z, radius): the market of a town grown by itself, where an account is staged. */ plazas: [number, number, number][]; paving: string; paved: boolean; /** The paths worn from the doors of its steep quarters to the streets (townStreets.ts): only painted. */ paths: Street[]; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
 
 /** Where people stand: the ground, or the top of a platform, court or step they are on. */
 export function surfaceOf(raised: Raised[], groundAt: (x: number, z: number) => number) {

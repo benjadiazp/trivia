@@ -8,48 +8,13 @@
 //
 // No worker (?plantas=principal, no photo, it failed or is slow to start):
 // vegetation.ts plants on the main thread as before.
+import { bundledWorker } from "./bundledWorker";
 import type { Ecology, EcoTile } from "./ecology";
 import { farPoints, tilesRead, unpackCandidates, type Candidate } from "./plantScatter";
 import type { PlantsAnswer, PlantsAsk, TileAsk } from "./plants.worker";
 
-/**
- * The worker, started from a Blob over the bundler's chunk list, as towns.ts
- * starts the towns' (its comment says why: the bundler's shared entry ran the
- * wrong worker), with the same `window` and `screen` shims.
- */
-function plantsWorker(): Worker {
-  let asked = "";
-  const Real = globalThis.Worker;
-  class Keep {
-    constructor(url: string | URL) {
-      asked = String(url);
-    }
-  }
-  (globalThis as { Worker: unknown }).Worker = Keep;
-  try {
-    new Worker(new URL("./plants.worker.ts", import.meta.url), { type: "module" });
-  } finally {
-    (globalThis as { Worker: unknown }).Worker = Real;
-  }
-  const at = asked.indexOf("#params=");
-  if (at < 0) return new Real(asked, { type: "module" });
-  const params = decodeURIComponent(asked.slice(at + 8));
-  const program = `(() => {
-    const i = ${params};
-    const origin = ${JSON.stringify(location.origin)};
-    const t = Array.isArray(i[0]) ? i[0] : [];
-    const n = (k) => (typeof i[k] === "string" ? i[k] : "");
-    const a = t.length > 0 ? t.shift() : undefined;
-    self.window = self;
-    self.screen = ${JSON.stringify({ width: screen.width, height: screen.height })};
-    Object.assign(self, { TURBOPACK_NEXT_CHUNK_URLS: t, TURBOPACK_ASSET_SUFFIX: n(1), TURBOPACK_CHUNK_BASE_PATH: n(2), NEXT_DEPLOYMENT_ID: n(3), NEXT_CLIENT_ASSET_SUFFIX: n(4) });
-    const urls = t.map((u) => new URL(u, origin).toString());
-    t.reverse();
-    if (a) urls.push(new URL(a, origin).toString());
-    importScripts(...urls);
-  })();`;
-  return new Real(URL.createObjectURL(new Blob([program], { type: "text/javascript" })));
-}
+/** The worker, started from a Blob (bundledWorker.ts says why). */
+const plantsWorker = () => bundledWorker(() => new Worker(new URL("./plants.worker.ts", import.meta.url), { type: "module" }));
 
 // Asks in flight at once: enough to keep the worker busy, few enough that a
 // camera that moves on doesn't leave a long queue of tiles no longer wanted.
