@@ -32,6 +32,12 @@ export const STORY_SUBJECTS = [
   "@company", // the middle of those travelling
   "@leader", // the head of the company (the first person the step names)
   "@rear", // the last of them
+  "@flood", // the ark of Noé, her middle at the ground or the water (flood.ts; the next five too)
+  "@floodDoor", // her door
+  "@floodWindow", // her window
+  "@floodDove", // the dove
+  "@floodSevens", // the clean animals, by sevens
+  "@floodAltar", // Noé's altar
   "@inscription", // the altar with words on it (inscription.ts)
   "@army", // the pursuers' lead chariots
   "@pillar", // the pillar of fire

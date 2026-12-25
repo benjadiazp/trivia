@@ -54,6 +54,7 @@ import { createFrameWork, type WorkHandle } from "./frameWork";
 import { groundPatchSteps } from "./crowdGround";
 import { TERRAIN_JSON, preloaded } from "./preload";
 import type { Creation } from "./creation";
+import { flood } from "./floodState";
 import { creationStage } from "../years.mjs";
 import { createGroundLookup, createSceneTerrain } from "./sceneGround";
 import { createSceneLabels } from "./sceneLabels";
@@ -1285,15 +1286,17 @@ export async function createMapScene(
   // stands, came half a second later, after the whole city was placed again.
   let looseChanged = false;
   const pushLoose = () => {
-    const loose = primeval() ? [] : [...storyModels, ...vegetation.instances(), ...travel.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...countryside.hamlets()].filter(peopleFilter /* [people hook] */);
+    const loose = primeval() ? [] : flood.alone ? [...storyModels, ...(flood.bare ? [] : vegetation.instances())] : [...storyModels, ...vegetation.instances(), ...travel.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...countryside.hamlets()].filter(peopleFilter /* [people hook] */);
     contact?.setLoose(loose);
     wakes.setLoose(loose); // [wakes hook, row 32]
     return loose;
   };
   const pushModels = () => {
-    const own = primeval() ? [] : townModels.filter(peopleFilter /* [people hook] */);
+    const own = primeval() || flood.alone ? [] : townModels.filter(peopleFilter /* [people hook] */);
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
+      : flood.alone
+      ? []
       : [...own, ...[...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */)];
     models.set(list, pushLoose(), { count: own.length, relief: townRelief }, townsShown);
     setAside(list); // [wakes hook, row 32]
@@ -1505,6 +1508,7 @@ export async function createMapScene(
   let lastDrawn = 0;
   let storyRunning = false;
   let creationRunning = false;
+  let lastFlood = "falsefalse";
   const drawnFrom = new THREE.Vector3();
   const drawnTurn = new THREE.Quaternion();
   let inputAt = 0;
@@ -1741,15 +1745,23 @@ export async function createMapScene(
     // from the third day, birds from the fifth.
     const pv = primeval();
     const world = creation?.look;
-    birds.mesh.visible = lifeOn && (!pv || !!world?.birds);
+    // The Flood (flood.ts): only its own people, no plants under the water, no land under the sea.
+    const nobody = pv || flood.alone;
+    const floodKey = `${flood.alone}${flood.bare}`;
+    if (floodKey !== lastFlood) {
+      lastFlood = floodKey;
+      modelsChanged = true;
+    }
+    terrainGroup.visible = !flood.over;
+    birds.mesh.visible = lifeOn && !flood.alone && (!pv || !!world?.birds);
     if (birds.mesh.visible) birds.update(distance);
     // From very high up the towns are specks that would only flicker.
-    cities.group.visible = distance < 140 && !today && !pv;
+    cities.group.visible = distance < 140 && !today && !nobody;
     // The real-size towns, at every distance, in place of the old symbols.
     // There, or taken elsewhere by whoever steers.
     if (boundTo && ((Math.hypot(controls.target.x - boundTo.x, controls.target.z - boundTo.z) < 0.02 && distance < 3) || (!flight && !cinema.directing) || performance.now() - boundTo.since > 8000)) setBound(null);
     towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
-    towns.setShown(!today && !pv);
+    towns.setShown(!today && !nobody);
     towns.showBlocks(gpuModels.ready);
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
@@ -1764,14 +1776,14 @@ export async function createMapScene(
     lastTick = seconds;
     prof.begin("vegetation");
     // The farmland first (its parcels keep the wild trees out).
-    if (farmland.update(controls.target, !pv && !today && distance < 3)) vegetation.reset();
-    if (!pv && vegetation.update(controls.target, distance < 0.8)) looseChanged = true;
-    if (terraceWalls(controls.target, pv ? Infinity : distance)) requestRender();
+    if (farmland.update(controls.target, !nobody && !today && distance < 3)) vegetation.reset();
+    if (!pv && !flood.bare && vegetation.update(controls.target, distance < 0.8)) looseChanged = true;
+    if (terraceWalls(controls.target, nobody ? Infinity : distance)) requestRender();
     // Planting and laying out go on a little each frame until done.
     if (farmland.busy() || vegetation.busy()) requestRender();
     prof.end("vegetation");
     listen(distance, seconds);
-    const plants = !pv || !!world?.plants;
+    const plants = !flood.bare && (!pv || !!world?.plants);
     // Hidden before the plants; otherwise each layer shows itself by distance in its update.
     if (!plants) flora.mesh.visible = grass.mesh.visible = cover.group.visible = false;
     prof.begin("flora");
@@ -1789,18 +1801,18 @@ export async function createMapScene(
     if (plants && grass.update(controls.target, distance)) requestRender();
     if (plants && cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
-    if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
+    if (lifeOn && distance < 3 && !nobody) moveBoats(performance.now() / 1000);
     if (lifeOn && !pv) story.afloat();
     // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
-    if (wakes.update(camera.position, controls.target, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
+    if (wakes.update(camera.position, controls.target, lifeOn && !nobody && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance, () => towns.eraShown("babilonia"));
     prof.begin("travel");
-    if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) looseChanged = true;
+    if (lifeOn && !nobody && travel.update(controls.target, distance, performance.now() / 1000)) looseChanged = true;
     prof.end("travel");
     // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
     prof.begin("countryside");
-    if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) looseChanged = true;
-    if (countryside.updateHamlets(controls.target, pv || today ? Infinity : distance)) looseChanged = true;
+    if (countryside.update(controls.target, lifeOn && !nobody && !today ? distance : Infinity, performance.now() / 1000)) looseChanged = true;
+    if (countryside.updateHamlets(controls.target, nobody || today ? Infinity : distance)) looseChanged = true;
     if (lifeOn && countryside.instances().length) requestRender();
     prof.end("countryside");
     prof.begin("creation");
@@ -1813,7 +1825,7 @@ export async function createMapScene(
     prof.end("creation");
     prof.begin("camp");
     // Elim's palms and pools stand in every year, but not before Adán.
-    camp.setShown(!today && !pv);
+    camp.setShown(!today && !nobody);
     const campNow = performance.now() / 1000;
     if (camp.update(controls.target, sky.hour, lifeOn && !today, campNow - lastCamp)) requestRender();
     lastCamp = campNow;
@@ -1826,7 +1838,7 @@ export async function createMapScene(
       cover.reground();
       flora.reground();
     }
-    if (lifeOn && distance < 0.3 && !today && !pv) lightHearths();
+    if (lifeOn && distance < 0.3 && !today && !nobody) lightHearths();
     else if (hearthKey) {
       for (const stop of hearthStops) stop();
       hearthStops = [];
@@ -1977,6 +1989,7 @@ export async function createMapScene(
     gi?.update(controls.target, relief); // [gi hook, row 48]
     prof.end("sky");
     water.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
+    flood.frame?.(camera);
     prof.begin("render");
     contact?.update(camera.position);
     // (package 2) The batched terrain pieces choose their levels of detail.
@@ -2083,7 +2096,8 @@ export async function createMapScene(
   // would swing the camera through the hills), and the camera itself never
   // goes below the ground. A sudden step is eased over a few frames.
   // While the deep of the first days stands over the land, the view rides on its water.
-  const groundXZ = (x: number, z: number) => Math.max(groundY((z - z0) / perLat, (x - x0) / perLon), creation?.floor() ?? -Infinity);
+  // (So with the Flood's.)
+  const groundXZ = (x: number, z: number) => Math.max(groundY((z - z0) / perLat, (x - x0) / perLon), creation?.floor() ?? -Infinity, flood.level ?? -Infinity);
   let lastWalk = 0;
   // Walking stands on the highest of: the ground's samples, the ground as it
   // is drawn there (a chunk can stand above its samples), and a town's
@@ -2323,6 +2337,7 @@ export async function createMapScene(
       aspect: camera.aspect,
       groundAt: (x, z) => groundXZ(x, z),
       waterLevel: (x, z) => {
+        if (flood.level !== null) return flood.level + Math.max(0, drawnSea.heightAt?.(x, z) ?? 0) * METER;
         const lat = (z - z0) / perLat;
         const lon = (x - x0) / perLon;
         return !inRiftAt(lat, lon) && terrain.waterAt(terrain.heightAt(lat, lon), lat, lon) ? Math.max(0, drawnSea.heightAt?.(x, z) ?? 0) * METER : null;
@@ -2399,6 +2414,7 @@ export async function createMapScene(
     inRiver: (lat, lon) => land.inRiver(lat, lon),
     rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },
+    floodParts: () => gpu.floodParts(water.waves),
     strikeCamp: (k) => camp.strike(k),
     note: (text) => {
       storyNote.textContent = text ?? "";
@@ -2711,7 +2727,7 @@ export async function createMapScene(
     frameAt(lat, lon, distance, shiftX, pitch = 0.42) {
       const [x, z] = terrain.project(lat, lon);
       // Low over the land, so the sky of each day is seen too.
-      frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity), z)], { distance, shiftX, pitch });
+      frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity, flood.level ?? -Infinity), z)], { distance, shiftX, pitch });
     },
     prefetchStory(step) {
       prefetch?.cancel();
