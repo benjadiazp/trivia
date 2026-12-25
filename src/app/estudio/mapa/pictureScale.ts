@@ -215,6 +215,6 @@ export function createPictureScale(min: number, timed: boolean) {
       trial = null;
       held = 0;
     },
-    debug: () => ({ scale, gpu: gpu.length ? median(gpu) : null, frame: period(), aim: period() * AIM, patience, readings: gpu.length }),
+    debug: () => ({ scale, gpu: gpu.length ? median(gpu) : null, frame: period(), aim: period() * AIM, patience, readings: gpu.length, filming: !!film }),
   };
 }

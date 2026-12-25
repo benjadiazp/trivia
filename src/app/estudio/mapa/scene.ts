@@ -345,6 +345,7 @@ export async function createMapScene(
   const picture = createPictureScale(gpu.MIN_RENDER_SCALE, prof.timing);
   const passScaled = () => !!post?.upscaling && !pinnedRatio;
   let compilingSince = 0;
+  let compiledAt = 0;
   const pace = (now: number, resting: boolean) => {
     const times = prof.takeGpuTimes();
     if (prof.busy() || pinnedRatio) return;
@@ -353,10 +354,14 @@ export async function createMapScene(
       // Set while the map was opening, before there was an upscaling.
       slowDevice = false;
       // Opening, or shaders being compiled: the frames and the GPU are busy
-      // with that. (Compiled while frames go on, 4 s at most: on a full card
-      // it can take long, just when a coarser picture helps.)
-      compilingSince = post?.compiling ? compilingSince || now : 0;
-      if (!pictured || post?.warming || (compilingSince && now - compilingSince < 4000)) return picture.pause();
+      // with that. (Compiled while frames go on, 4 s at most, one batch after
+      // another counted together: on a full card it can take long, just when
+      // a coarser picture helps.)
+      if (post?.compiling) {
+        compilingSince ||= now;
+        compiledAt = now;
+      } else if (now - compiledAt > 2000) compilingSince = 0;
+      if (!pictured || post?.warming || (post?.compiling && now - compilingSince < 4000)) return picture.pause();
       for (const ms of times) picture.gpuTime(ms, now);
       picture.view(camera.position.distanceTo(controls.target), !!flight, now);
       if (!picture.frame(now, resting, storyRunning ? lastPlayed : null)) return;
