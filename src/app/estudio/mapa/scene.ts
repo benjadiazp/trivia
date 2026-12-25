@@ -273,6 +273,7 @@ export async function createMapScene(
       // The lakes' depth isn't in the data (it records their surface).
       return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
     },
+    floorAt: (lat, lon) => (inRiftAt(lat, lon) ? 0 : Math.max(0, terrain.meshY(lat, lon) / terrain.yOf(-1))),
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
   };

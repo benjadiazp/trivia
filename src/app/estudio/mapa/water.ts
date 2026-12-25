@@ -19,6 +19,8 @@ export type WaterContext = {
   detail: Region;
   /** Depth below the water (metres, 0 on land) at a spot. */
   depthAt: (lat: number, lon: number) => number;
+  /** How deep the sea's floor as drawn on the coarse maps lies (metres; 0 on land and in the rift). */
+  floorAt: (lat: number, lon: number) => number;
   /** A lake's level in the scene, at full relief. */
   lakeY: (meters: number) => number;
   /** The Jordan rift, where the lakes are. */

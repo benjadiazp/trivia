@@ -311,7 +311,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
         // (terrain.ts): there the elevation data says how deep the sea is.
         if (Math.abs(d) < 0.05 && j.body.level === null && latLonOf) {
           const [lat, lon] = latLonOf(x, z);
-          d = ctx.depthAt(lat, lon) || d;
+          // The ground is drawn from every other sample of that data: land one
+          // of the others alone has (by Cauda, 2 km of it) is sea to the eye,
+          // and as land it was a flat white sheet of foam on the water.
+          d = ctx.depthAt(lat, lon) || ctx.floorAt(lat, lon) || d;
         }
         j.depth[j.row * NEAR + i] = d;
       }
