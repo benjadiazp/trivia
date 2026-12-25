@@ -959,6 +959,12 @@ This is what stands after the third.
   stay shut: two share a yard of 70 m2, two open into pockets of 5 and 10 m2,
   one stands behind a terrace and a yard's wall, one is in 807 m2 of yards
   that reach no street.
+- **Shut in between a wall and a front**: put 0.1 m from a house's front, at any
+  place along it, a walker cannot get 3 m away from (main, second round, now)
+  0, 13, 31 of 500 at Babilonia -539, 8, 14, 18 of 500 at Rabá -1000, 1, 5, 12 of 189 at
+  Belén 30. On the door's own line none of 700 at Babilonia. No walker comes that near a front
+  by walking. Walks of 20 s that end shut in: one of some 350 at Rabá -1000, on main too (another
+  spot): he drops off a terrace into a slot behind a house (open-map-work.md).
 - **Paths**: 9,124 to 9,109; none through a wall or a house (63 a courtyard's
   wall, 4 a yard's and 106 a house before), none too tight (103 before).
 - **Streets too tight**: 196 to 20; 176 had a yard's wall across their last
