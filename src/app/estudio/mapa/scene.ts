@@ -1408,6 +1408,7 @@ export async function createMapScene(
   let currentYear = NaN;
   let waysOf = 0;
   let hallTask: WorkHandle | null = null;
+  let floodTask: WorkHandle | null = null;
   let lastZones = "";
   let lastTick = performance.now() / 1000;
   let lastCreation = lastTick;
@@ -2751,6 +2752,17 @@ export async function createMapScene(
         setBound(first.position.distanceTo(first.focus) < 3 ? first.focus : null, first.position);
       }
       storyRunning = true;
+      // The rest of the Flood's things, in steps, once one of its steps is opened.
+      if (!floodTask && step.effects.some((e) => e.type === "flood"))
+        floodTask = work.add(
+          "flood",
+          (function* () {
+            const made = yield* story.deluge();
+            // Hidden till their steps: warmed without holding the frames.
+            void warm(made, true, false);
+          })(),
+          { idle: true }
+        );
       void done.finally(() => {
         if (lastPlayed === step) storyRunning = false;
       });
