@@ -944,8 +944,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const paths = feet.length
     ? yield* pathSteps({
         // (Not from steps that end in a shared courtyard's wall.)
-        feet: feet.filter(([x, z]) => !courtWalls.some((k) => Math.abs((x - k.x) * Math.cos(k.yaw) - (z - k.z) * Math.sin(k.yaw)) < k.hw && Math.abs((x - k.x) * Math.sin(k.yaw) + (z - k.z) * Math.cos(k.yaw)) < k.hd)),
+        feet: feet.filter(({ at: [x, z] }) => !courtWalls.some((k) => Math.abs((x - k.x) * Math.cos(k.yaw) - (z - k.z) * Math.sin(k.yaw)) < k.hw && Math.abs((x - k.x) * Math.sin(k.yaw) + (z - k.z) * Math.cos(k.yaw)) < k.hd)),
         streets,
+        walls: [...yardWalls.map((k): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 })), ...courtWalls],
         solid: [...homes.map(homeBox), ...yardBoxes, ...courtWalls, ...banks.map((k): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 }))],
         free: (x, z) => !inTaken(x, z, METER) && !ctx.waterAt(x, z) && !keepOut?.hits(x, z, 0, 0.7 * METER, 0.7 * METER),
       })
