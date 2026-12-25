@@ -1521,4 +1521,11 @@ eslint, check:mapa and the build pass, and the voice dry run says 255 lines,
   3.7 s; only Noé can be tapped or has a name; check:mapa does not compare a
   scene's length with its narration; the rain's rods are thinner than the
   position's precision; the cues against the real clips once recorded.
+- **Recorded** (2026-12-25, with the owner's yes): the eight clips, 8 of 8,
+  about 2,162 credits by the dry run; 255 lines, 255 recorded. They run
+  17.6, 18.3, 19.1, 19.3, 20.8, 21.2, 22.5 and 23.7 s: by their order of
+  length, each within about 2 % of what its cues assumed (0.0762 s a
+  letter), but one about 7 % faster (most likely step 2, 19.3 s for 20.7),
+  and each at least 2 s shorter than its scene. So no cue was moved. Nobody
+  has listened to them.
 
