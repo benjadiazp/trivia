@@ -151,11 +151,18 @@ function pillowGeometry() {
   g.computeVertexNormals();
   return g;
 }
-/** How far the boat has gone at `t` (metres): under sail, then with no way on but the wind's, till she lies on the calm. */
+/** How soon the calm takes what way she has left (seconds). */
+const LOSES_WAY = 1.2;
+/**
+ * How far the boat has gone at `t` (metres): under sail (4 m/s), then with no
+ * way on but the wind's (0.6), and on the calm hardly at all (0.2): she has
+ * neither sail nor oars out.
+ */
 const sailed = (t: number) => {
   const [a, b] = [C.squall + 0.6, C.still];
   const u = clamp01((t - a) / (b - a));
-  return 4 * t - 3.4 * ((b - a) * (u ** 3 - u ** 4 / 2) + Math.max(0, t - b));
+  const lost = (s: number) => s - LOSES_WAY * (1 - Math.exp(-s / LOSES_WAY));
+  return 4 * t - 3.4 * ((b - a) * (u ** 3 - u ** 4 / 2) + Math.max(0, t - b)) - 0.4 * lost(Math.max(0, t - b));
 };
 /** The water that has come into the boat: a sheet to the planks all round, laid on every frame (bilge()). Rows along it, points across. */
 const BILGE = { rows: 60, across: 22 };
