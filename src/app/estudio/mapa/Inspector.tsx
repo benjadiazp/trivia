@@ -313,7 +313,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                   {card.events.map((e) => (
                     <li key={e.id} className="rounded-2xl px-3 py-1.5 bg-violet-50">
                       <span className={`block ${cardSmall} font-bold text-violet-600`}>
-                        {whenText(e)} · {placeById.get(e.place)?.name}
+                        {[whenText(e), placeById.get(e.place)?.name].filter(Boolean).join(" · ")}
                       </span>
                       <span className="block font-display font-bold text-ink">{e.title}</span>
                     </li>

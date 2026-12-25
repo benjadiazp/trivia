@@ -331,7 +331,8 @@ export default function BibleMap() {
       return {
         id: j.id,
         color: j.color,
-        points: steps.map((s) => s.place),
+        // (The ark was built nobody knows where: a step with no place.)
+        points: steps.map((s) => s.place).filter(Boolean),
         visibleSegments: j.id === journeyId ? step : Math.max(0, reached(steps)),
         emphasis: j.id === journeyId,
         // Whose line it is, outside a story (sceneLabels.ts), the latest first.
@@ -869,6 +870,7 @@ export default function BibleMap() {
           .map((e) => {
             if (isCreation(e.when)) return e.title;
             const where = placeById.get(e.place)?.name ?? "";
+            if (!where) return e.title;
             // Between two years: said here too, or the big year beside it would pass for its date.
             if (e.span) return `${e.title} (${where}, ${whenText(e)})`;
             return where.startsWith(e.title) || e.title.startsWith(where) ? where : `${e.title} (${where})`;

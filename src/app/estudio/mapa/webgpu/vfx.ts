@@ -45,6 +45,9 @@ export function vfxNodeMaterial(map: THREE.Texture, glow: boolean) {
   const flicker: N = sin(u.time.mul(23).add(seed)).mul(0.08).add(sin(u.time.mul(37).add(seed.mul(2.3))).mul(0.06)).add(1);
   const heat: N = mix(vec3(1.25, 1.1, 0.9), vec3(1, 0.75, 0.55), smoothstep(0.2, 0.9, fv.y));
   m.colorNode = vec4(picture.rgb.mul(tint).mul(heat).mul(flicker).mul(float(1.3)), picture.a.mul(alpha));
+  // The flame glows, not its card: the mask covered the whole square, and the
+  // smoke or sky behind its corners shone as bright tiles (webgpu/post.ts).
+  m.userData.glowNode = smoothstep(0.02, 0.4, picture.a.mul(alpha));
   return m;
 }
 

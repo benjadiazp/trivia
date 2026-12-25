@@ -97,7 +97,9 @@ export const STORIES: Story[] = journeys.map((j) => {
   const last = steps[steps.length - 1];
   const period = [...PERIODS].reverse().find((p) => first.when >= p.from)!.id;
   const name = (id: string) => placeById.get(id)?.name ?? "";
-  const route = first.place === last.place || first.when < ADAN_YEAR ? "" : `${name(first.place)} → ${name(last.place)}`;
+  // (A step without a place, as the Flood's first five: no arrow from nowhere, only the place there is.)
+  const ends = [name(first.place), name(last.place)].filter(Boolean);
+  const route = first.place === last.place || first.when < ADAN_YEAR ? "" : ends.join(" → ");
   const span = years(first.when, last.when);
   const seconds = (narrated: boolean) => steps.reduce((sum, e, i) => sum + stepSeconds(storyStep(j, i), e, narrated), 0);
   const text = fold([j.title, ...steps.flatMap((s) => [s.title, name(s.place)])].join(" "));

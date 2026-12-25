@@ -14,7 +14,9 @@ for (const j of journeys) {
   lines.push("", `## ${j.title}`, "");
   events.filter((e) => e.journey === j.id).sort((a, b) => a.step - b.step).forEach((e, i) => {
     // Before Adán: no place (the creative days happen over the whole earth).
-    lines.push(`${i + 1}. **${e.title}** · ${e.period !== undefined ? "" : `${placeById.get(e.place).name} · `}${when(e)} ${e.text} _${e.refs.join("; ")}_`);
+    // Nor where the Bible names none (the Flood before the ark comes to rest).
+    const place = e.period !== undefined ? undefined : placeById.get(e.place);
+    lines.push(`${i + 1}. **${e.title}** · ${place ? `${place.name} · ` : ""}${when(e)} ${e.text} _${e.refs.join("; ")}_`);
   });
 }
 lines.push("", "## Otros sucesos", "");

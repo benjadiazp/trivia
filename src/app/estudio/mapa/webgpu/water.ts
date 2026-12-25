@@ -78,16 +78,17 @@ import { watersSeen } from "./waterSeen";
 import { PICTURE as WAKE_PICTURE, wakeUniforms } from "../wakes"; // [wakes hook, row 32]
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
 import { createSpray } from "./spray";
+import { flood } from "../floodState";
 import { REFLECT_BUILT, mirrorAt, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 type N = any;
 
 /** Cells across each ring (a multiple of 4). */
-const GRID = 128;
+export const GRID = 128;
 /** Rings, finest first; the last one reaches to the horizon. */
-const RINGS = 10;
+export const RINGS = 10;
 /** How far the last ring's edge is pushed out (it is flat there). */
-const SKIRT = 256;
+export const SKIRT = 256;
 /** Samples across the shallows picture. */
 const NEAR = 256;
 /** The camera's look moved this far in one frame (world units, 20 km) is a cut, not a flight. */
@@ -99,7 +100,7 @@ const FAR_CUT = 2;
  * smaller than it, so they overlap by one cell wherever the finer one has
  * snapped; the overlap is cut away in the shader).
  */
-function clipmapGeometry() {
+export function clipmapGeometry() {
   const H = GRID / 2;
   const hole = GRID / 4 - 1;
   const side = GRID + 1;
@@ -1013,7 +1014,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
         const y = yOf(b);
         bounds.min.set(Math.min(b.box.x, b.box.z), y - 0.01, Math.min(b.box.y, b.box.w));
         bounds.max.set(Math.max(b.box.x, b.box.z), y + 0.01, Math.max(b.box.y, b.box.w));
-        b.mesh.visible = frustum.intersectsBox(bounds) && (inSight?.[i] ?? true);
+        // (Under the Flood's sheet there is no other water: webgpu/flood.ts.)
+        b.mesh.visible = flood.level === null && frustum.intersectsBox(bounds) && (inSight?.[i] ?? true);
         if (!b.mesh.visible) continue;
         anyShown = true;
         // The finest cell: some 1/48 of the camera's height over the water.
@@ -1036,7 +1038,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // water is in view (only the water bodies read them; the waves are a
       // function of the clock, so they pick up where they should).
       const t = lifeTime.value;
-      if (this.computeOn && anyShown && (t !== lastTime || ox !== lastOrigin[0] || oz !== lastOrigin[1])) {
+      if (this.computeOn && (anyShown || flood.level !== null) && (t !== lastTime || ox !== lastOrigin[0] || oz !== lastOrigin[1])) {
         lastTime = t;
         lastOrigin = [ox, oz];
         waves.update(weather, t, ox / METER, oz / METER);

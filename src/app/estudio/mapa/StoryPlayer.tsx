@@ -63,8 +63,8 @@ export default function StoryPlayer(p: Props) {
       <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-2 flex flex-col gap-1.5">
         <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{current.title}</h2>
         <p className="text-ink-soft font-semibold">
-          {/* The creative days happen over the whole earth, at no place in particular. */}
-          {isCreation(current.when) ? whenText(current) : `${placeById.get(current.place)?.name} · ${whenText(current)}`}
+          {/* The creative days happen over the whole earth, at no place in particular; nor does the Bible say where the ark was built. */}
+          {[!isCreation(current.when) && placeById.get(current.place)?.name, whenText(current)].filter(Boolean).join(" · ")}
         </p>
         <p className="text-lg text-ink">{current.text}</p>
         {p.showPeople && current.people.length > 0 && (

@@ -583,59 +583,97 @@ many; that Abimélec brings one soldier and one man (Ficol is not named); the
 looks of Labán, Abimélec, Hur, Lea and Aristarco; which people sat round the
 boy; Aarón at Amalec without priestly clothes (they were made later).
 
-## The Flood: a design, nothing built
+## The Flood (built 2026-12-25, wave 15)
 
 Research: `plans/research/flood.md` and `plans/research/stories/diluvio.md`.
-A journey of its own, `diluvio`, needs new steps, so new texts to record: the
-owner decides that first.
+Journey `diluvio`, eight steps, one effect `{ "type": "flood", "scene": … }`.
+The story lives in its own files: `flood.ts` (who stands where, the water's
+height, the sky, the sounds, all functions of the second), `floodTimes.ts`
+(lengths and cues), `floodSpots.ts` (the two places), `floodArk.ts` and
+`floodRange.ts` (the ark and the summit, in code), `floodState.ts` (what the
+rest of the map must know: water level, land hidden, nobody about) and
+`webgpu/flood.ts` (the materials). `npm run check:mapa` checks its lengths.
 
-**Eight steps** (the map has only today's relief: the first text says so, and
-the camera stays near the ark while land is in view):
+| # | What is shown |
+|---|---|
+| 1 | The frame of the ark, then its planks, then the pitch darkening them, with scaffolds, timber, pitch pots and the family at work |
+| 2 | Pairs up the ramp (lions, zebras, giraffes, bears, elephants…), seven sheep and seven goats, jars and baskets of food |
+| 3 | The eight inside the door; it closes with nobody touching it; springs break out of the ground, then rain |
+| 4 | Brown water climbs the ark's side and the trees by it; it lifts her while the trees go under |
+| 5 | Sea to the horizon, the ark near, then small from high up |
+| 6 | Wind and a lighter sky; the ark stops with no land in sight; on the last sentence its summit comes out, then others |
+| 7 | The dove goes out over water and comes back; the second time she comes at sunset with the leaf, to Noé at the window |
+| 8 | The family by couples, the animals, Noé's altar going up stone by stone, its smoke, clouds, and the rainbow last |
 
-| # | What is shown | Verses |
-|---|---|---|
-| 1 | The ark being built on a plain with no name or pin: a box 133 × 22 × 13 m, no bow, keel or rudder; scaffolds, pitch, the family at work | Génesis 6:14-16, 22 |
-| 2 | The animals come to the ark, in pairs and in sevens; food goes in | Génesis 7:1-9 |
-| 3 | The door is shut; water comes up from below as the rain falls. Nobody is seen shutting it, and nobody outside is shown suffering | Génesis 7:11, 16 |
-| 4 | The water lifts the ark; the plain goes under | Génesis 7:17, 18 |
-| 5 | One sea to the horizon, the ark alone, seen from high up | Génesis 7:19, 20, 24 |
-| 6 | Wind, a lighter sky; the ark touches ground with no peak in sight; then the peaks | Génesis 8:1-5 |
-| 7 | The dove comes back with an olive leaf | Génesis 8:8-11 |
-| 8 | They come out by families; the altar's smoke; the rainbow in the clouds | Génesis 8:18-20; 9:13-16 |
+**Decisions**
 
-**What it needs**
+- **The ark is made in code.** The model `ark-noah` has the right box
+  (133 × 22 × 13 m, no bow, keel or rudder), but it is one closed piece: it
+  can't be built up, pitched, or have its door open and shut.
+- **Steps 1-5 have no place** (`"place": ""`): no name, pin or route. The card
+  shows only the date.
+- **The summit of steps 6-8 is made in code** (`floodRange.ts`), at `ararat`.
+  The map has a height every 2.2 km there, a bare pyramid with a 27 % slope,
+  and it showed above the water from the step's first second. Every other
+  summit made is lower than the ark's floor, so none shows before the text says.
+- **The water** is one sheet that follows the camera, with the sea's waves and
+  no shore effects or copy of the frame. The map's sea level is untouched.
+- **Step 4's trees** (seven acacias, there in steps 1-3 too) and a camera that
+  stays with the land until second 10.7: with neither, the ark floated in every
+  picture and nobody saw it lifted.
+- **The rain** of steps 3-4 has rods of its own (`webgpu/flood.ts`) over the
+  map's: a pixel wide, that was lost against a grey sky.
+- **Shared fixes**: a flame's glow follows the flame, not its card (every fire
+  of the map); `vfx.sweep()` clears the air at each step; on the summit, over
+  the map's cloud layer, the sky's clouds are lifted above the camera.
+- **Life size throughout**, step 5 too: the camera comes nearer instead.
+- **The event «El arca se detiene»** is as it was. In the journey only the
+  step's card shows.
+- Step 1 is "hacia 2400 a.E.C." with a note: the Bible does not say how long
+  the building took; the publications say perhaps some 50 years.
+- Not in the Bible, so illustration: the looks of all eight, which kinds are
+  seen, the window's place, the altar's shape, the colour of the water.
 
-- **The sea.** Not a new sea level: raising the sea over all the map would
-  move every shore, river and lake, and re-stand towns and trees. Instead one
-  extra sheet of water in this module, a disc centred on the camera that
-  follows it, at a height that is a function of t. The ground hides under it by
-  depth alone. It should borrow the sea's material with its shore effects off
-  (that part is the water area's). Up in step 4, held in 5, down in 6. Real
-  sea and lakes are under it and hidden while it is up.
-- **The ark**: `ark-noah` exists; check it against the box of Génesis 6:15.
-  Life size near by, and larger only in step 5's high view. It rides the waves
-  with `rideHeight`, as the boats do.
-- **Animals**: the kinds the map has, some 60 copies in pairs, by the driven
-  crowd (`webgpu/models.ts`) or as a dynamic list.
-- **Rain**: `{ type: "weather" }`, no thunder (Génesis has none).
-- **Rainbow**: one additive arc opposite the sun, one draw. The Bible does
-  not say it was the first; Perspicacia says it apparently was.
-- **The dove** and the smoke: `stages.ts` has the first, `vfx` the second.
+**Numbers** (2026-12-25, each step while it plays; the owner's PC; GPU p50 / p95).
+"4K" is 3840x2160 with no limit on the frames; the scale is the picture's
+(`pictureScale.ts`) in a normal 60 Hz page. The phone is the bench's proxy
+(402x874, slowed CPU), not a real one.
 
-**Drawing cost, estimated, not measured:** the sheet replaces the sea in view
-(1-2 draws, the sea's own pixel cost over the full screen, the worst case of
-any story); ark 1-2 draws; animals up to 60 copies, about 10 kinds; rainbow
-1 draw. With the land hidden, grass, trees and towns should be switched off in
-steps 4-6, which is where the time comes back. Measure step 5 first, on the
-phone proxy.
+| Step | 4K, GPU ms | 4K, fps | Scale | Phone proxy, fps (p95 gap, ms) |
+|---|---|---|---|---|
+| Jerusalén, 1 km | 14.1 / 15.9 | 63 | 0.88 | 37 (34) |
+| 1 | 8.6 / 9.7 | 94 | 1 | 42 (34) |
+| 2 | 9.6 / 10.0 | 91 | 1 | 28 (75) |
+| 3 | 8.7 / 10.7 | 93 | 1 | 34 (69) |
+| 4 | 10.6 / 11.5 | 73 | 1 | 29 (77) |
+| 5 | 7.3 / 7.9 | 106 | 1 | 34 (54) |
+| 6 | 7.5 / 8.1 | 104 | 1 | 39 (43) |
+| 7 | 8.0 / 11.3 | 94 | 1 | 37 (57) |
+| 8 | 7.8 / 9.1 | 101 | 1 | 23 (78) |
 
-**Order of work:** the sheet and step 5 alone (it decides if the rest is worth
-it), then 4 and 6, then 1-3, then 7 and 8. The event «El arca se detiene»
-moves in as step 6 or 8, not repeated.
+Taken before the last merge of `main`; the scale column also before the last
+round of fixes. Step 4's p95 went from 10.9 to 14.3 ms between runs.
 
-**For the owner:** whether to make it at all, the eight texts, and whether
-step 3 should show people outside the ark (this design does not).
+One long frame, cause not known: in 3 of 6 runs at 4K a single frame took
+0.7-1.7 s, each time in another step (3, 4, 2), never in 5-8 or in Jerusalén.
+Otherwise the longest was 171 ms. Other agents were using the PC: whether it is
+the story, the map or the machine was not found out.
 
+**Still weak** (a fresh viewer looked twice, at stills; most of what it named
+was changed, and these are left):
+
+- Steps 8, 2 and 4 are slower than Jerusalén on the phone proxy, by the CPU:
+  its GPU takes under 1 ms.
+- Step 4: the water is seen rising, the lift itself only guessed. Its trees'
+  lower leaves look like grey scales close by.
+- Step 6: the ark's touching ground is not seen; at 16 s the summit is a flat
+  slab of sand with a hard edge.
+- Step 2: dark patches on some heads seen near (Noé's too, and in step 7's
+  close-up); both lions have manes.
+- Step 7: the dove is smooth as plastic, and the sill's edge glares at sunset.
+- Step 8: the flames are loose petals over logs that do not burn, nobody is seen
+  laying a stone, and someone stands behind the altar's fire around second 14.
+- The sons and the wives are townspeople.
 
 ### The eight texts (2026-12-25)
 
@@ -1441,4 +1479,46 @@ recorded. Two of its points I fixed in the merge, the rest are rows.
   small boat at Siracusa never finishes furling (the step ends at 14 s, the
   furl at 15.4 s); on the lake the three boats drift on at 0.6 m/s after the
   sails come in, with no oars; Mira's glide runs 3.6-9.4 s by the code.
+
+## The Flood: checked by the main session before the merge (2026-12-25)
+
+Merged on top of the towns' and the stories' merges of the same day; tsc,
+eslint, check:mapa and the build pass, and the voice dry run says 255 lines,
+247 recorded, 8 to generate (about 2,162 credits).
+
+- **The review** (three readers in Node, each with an adversarial check;
+  nothing seen by them): the eight titles and texts equal "The eight texts"
+  character for character; the other 14 journeys and events.json are as on
+  main; nobody is shown in the water; no thunder is asked for. No finding
+  blocks the merge.
+- **Seen in the browser by me** (1920x1080, the merged build, each step
+  opened in order and played live, pictures at three seconds of each in
+  `bench/results/merge-flood15`, no page errors): the ark under its
+  scaffolding with the family at work; giraffes, zebras, lions and bears on
+  the ramp; the door shut; rain and brown water up the ark's side; grey sea
+  to the horizon; the ark aground on a summit (a flat slab of sand: weak);
+  Noé and the dove at the window; the altar's smoke and the rainbow over the
+  ark. Left half way through step 5: Capernaúm afterwards is as before (the
+  lake at its level, the town, the fields, the weather), and «Calma una
+  tormenta» plays normally after it.
+- **Fixed by me in the merge**: the «Historias» card read « → Montañas de
+  Ararat» (a route from a step without a place: `stories.ts`);
+  `npm run review:mapa` crashed on the five steps without a place; the
+  comment in `floodTimes.ts` said a recording that runs otherwise only needs
+  the cues moved, while the same seconds are also literals in `flood.ts` and
+  shots' and music's `at` in journeys.json.
+- **Sent back to its agent, one short round** (confirmed by the review, not
+  seen by me): at every step change one frame is drawn with the Flood off
+  (dry land, no ark); touching the map during a flood step gives back the far
+  view with the whole map under water and the places' names on it; every
+  fire's glow on the map fell to 10-40 % of main's (the mask of `vfx.ts`);
+  the whole Flood (about 200 ms) is built at every opening of the map.
+- **Rows** (open-map-work.md): outside the story, stepping the timeline or
+  following Noé tells the five steps without a place over whatever is on
+  screen, and counts the empty place («2 lugares»); «El arca se detiene»
+  comes after the rainbow there and tells the landing again; both lions have
+  manes; a flood step opened during a thunderstorm can still flash for some
+  3.7 s; only Noé can be tapped or has a name; check:mapa does not compare a
+  scene's length with its narration; the rain's rods are thinner than the
+  position's precision; the cues against the real clips once recorded.
 

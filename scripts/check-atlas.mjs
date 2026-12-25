@@ -6,6 +6,8 @@ import { ADAN_YEAR, CREATION_PERIODS, TIMELINE, TIMELINE_STEPS, posToYear } from
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
 import { SPOTS, degreesOf, townAt, townOver } from "../src/app/estudio/mapa/stageSpots.mjs";
 import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
+import { FLOOD_LENGTH } from "../src/app/estudio/mapa/floodTimes.ts";
+import { spotFor } from "../src/app/estudio/mapa/floodSpots.ts";
 import { drawableModels, landmarkProblems } from "./check-landmarks.mjs";
 import { territoryProblems } from "./check-territories.mjs";
 import { NARRATION_FILE, narrationSeconds } from "./narration-seconds.mjs";
@@ -76,7 +78,8 @@ for (const p of places) {
 
 for (const e of events) {
   const where = `${e.journey ?? "evento"} · ${e.title}`;
-  if (!placeById.has(e.place)) problems.push(`${where}: unknown place ${e.place}`);
+  // ("": no place, when the Bible doesn't say where, for a step filmed at a spot of its own.)
+  if (!placeById.has(e.place) && !(e.place === "" && e.journey && e.scene?.at && e.scene.view)) problems.push(`${where}: unknown place ${e.place}`);
   if (e.year === undefined && e.around === undefined && e.period === undefined) problems.push(`${where}: no year`);
   if (e.year !== undefined && !e.source) problems.push(`${where}: a year needs its source`);
   if (e.around !== undefined && !e.note) problems.push(`${where}: an approximate year needs a note`);
@@ -135,7 +138,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "tableau", "inscription", "grade"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "flood", "tableau", "inscription", "grade"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -145,7 +148,7 @@ for (const j of journeys) {
     if (s.scene?.at != null) {
       const p = placeById.get(s.place);
       const [lat, lon] = Array.isArray(s.scene.at) ? s.scene.at : [];
-      if (!s.scene.party || !(Math.hypot(lat - p?.lat, lon - p?.lon) < 0.1)) problems.push(`${j.id} step ${i}: "at" needs a party and to be within some 10 km of ${s.place}`);
+      if (!s.scene.party || (s.place !== "" && !(Math.hypot(lat - p?.lat, lon - p?.lon) < 0.1))) problems.push(`${j.id} step ${i}: "at" needs a party and to be within some 10 km of ${s.place}`);
     }
     // The camera: a shot list (shots.mjs), and the people's size it is measured in.
     if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
@@ -177,6 +180,12 @@ for (const j of journeys) {
         // On open ground: a town whose outline grew over it would stand its houses among the people.
         const over = SPOTS[e.scene] && townOver(e.scene, s.year ?? s.around, townData, places);
         if (over) problems.push(`${j.id} step ${i}: stage "${e.scene}" stands inside ${over} in ${s.year ?? s.around} (stageSpots.mjs SPOTS)`);
+      }
+      // The Flood: one of its scenes (floodTimes.ts FLOOD_SCENES), at life size, on its own spots (floodSpots.ts).
+      if (e.type === "flood") {
+        if (!FLOOD_LENGTH[e.scene]) problems.push(`${j.id} step ${i}: flood scene "${e.scene}" unknown`);
+        else if (!(s.scene.shots ?? []).every((h) => h.at < FLOOD_LENGTH[e.scene])) problems.push(`${j.id} step ${i}: a shot starts after the scene ends`);
+        if (s.scene?.scale !== 1 || String(s.scene?.at) !== String(spotFor(e.scene).at)) problems.push(`${j.id} step ${i}: a flood step needs scene.scale 1 and its spot (floodSpots.ts) in "at"`);
       }
       // A few people set out at the place (src/data/tableaux.json).
       if (e.type === "tableau") {
