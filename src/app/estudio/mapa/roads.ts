@@ -31,8 +31,8 @@
 // overlap the larger value stays (max blending), so a paved road crossing
 // another stays paved. The ring's alpha holds where across the nearest
 // way a point is (1 on its middle line): ruts, crowns and kerbs. Blue, the
-// towns' streets: how near their middle a point is, 0-63 (over 38 anywhere on
-// one), 64 more on stairs, 128 more where paved. Being packed, the mask is read texel by texel (four
+// towns' streets: how near their middle a point is, 0-127 (over 76 anywhere
+// on one), 128 more where paved. Being packed, the mask is read texel by texel (four
 // reads) and blended in the shader.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
@@ -86,7 +86,7 @@ export type RoadPainter = {
 
 /** The hamlets' paths and trodden ground (x, z, radius) in the country round the view (countryside.ts); the key changes with them. */
 export type Trodden = { key: string; lines: [number, number][][]; patches: [number, number, number][] };
-type Line = { points: [number, number][]; width: number; loose?: number; stairs?: number[] };
+type Line = { points: [number, number][]; width: number; loose?: number };
 export type PaintTown = RoadTown & { /** Its houses' middles. */ houses: [number, number][]; streets: Line[]; /** The paths from the doors of its steep quarters (townStreets.ts). */ paths: Line[]; exits: Line[]; paved: boolean; /** Its open squares: x, z, radius. */ plazas: [number, number, number][] };
 
 export function createRoads(
@@ -300,9 +300,9 @@ export function createRoads(
       }
       return n;
     };
-    /** A street, each stretch by its kind (its stairs 3 more: 6 of earth, 7 paved), narrowing to where a loose end stops: cut off at its full width it read as a painted strip. */
+    /** A street, narrowing to where a loose end stops: cut off at its full width it read as a painted strip. */
     const layStreet = (st: Line, paved: boolean, least = 0.5) => {
-      const { points, stairs, loose = 0 } = st;
+      const { points, loose = 0 } = st;
       // (`least`, in texels: a path narrower than two came out in pieces.)
       const half = Math.max(least, st.width / 2 / texel);
       const last = points.length - 2;
@@ -313,7 +313,7 @@ export function createRoads(
         const [bx, bz] = points[k + 1];
         if (Math.min(ax, bx) > cx + r || Math.max(ax, bx) < cx - r || Math.min(az, bz) > cz + r || Math.max(az, bz) < cz - r) continue;
         const left = Math.min(loose & 1 ? k : 9, loose & 2 ? last - k : 9);
-        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), left > 2 ? half : Math.max(0.4, half * (0.35 + left * 0.22)), (paved && left > 2 ? 4 : 3) + (stairs?.[k] ? 3 : 0), rect);
+        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), left > 2 ? half : Math.max(0.4, half * (0.35 + left * 0.22)), paved && left > 2 ? 4 : 3, rect);
         n++;
       }
       return n;

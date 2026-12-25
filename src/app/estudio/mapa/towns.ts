@@ -784,7 +784,23 @@ export function createTowns(ctx: TownContext) {
   const broughtBy = new WeakMap<Built, () => boolean>();
   const FILES_WAIT_MS = 5000;
   const bringTown = (b: Built) => {
-    if (ctx.bring && isNear(b) && aimAway() < EARLY_AWAY) broughtBy.set(b, ctx.bring(b.models.filter((m) => m.model.startsWith("house-") || MODELS[m.model]?.kind === "hero")));
+    if (!ctx.bring || !isNear(b) || aimAway() >= EARLY_AWAY) return;
+    // The kinds most of its houses are of first: the town shows once half of
+    // its houses can be drawn (showBlocks).
+    const kinds = houseKinds(b);
+    const wanted = b.models.filter((m) => m.model.startsWith("house-") || MODELS[m.model]?.kind === "hero");
+    broughtBy.set(b, ctx.bring(wanted.sort((m, n) => (kinds.get(n.model) ?? 0) - (kinds.get(m.model) ?? 0))));
+  };
+  /** How many houses of each model a town has. */
+  const kindsOf = new WeakMap<Built, Map<string, number>>();
+  const houseKinds = (b: Built) => {
+    let kinds = kindsOf.get(b);
+    if (!kinds) {
+      kinds = new Map();
+      for (const { model } of b.models) if (model.startsWith("house-")) kinds.set(model, (kinds.get(model) ?? 0) + 1);
+      kindsOf.set(b, kinds);
+    }
+    return kinds;
   };
   /** The same for its great buildings, known before the town is built. */
   const bringGreat = (t: Todo) => {
@@ -887,6 +903,17 @@ export function createTowns(ctx: TownContext) {
     if (now - epochAt < RESTAND_MS.near || now - restoodAt < RESTAND_MS.far) return false;
     const off = built.filter((b) => b.epoch !== epoch && focusTo(b) < FAR);
     return off.some(isNear) || (off.length > 0 && now - epochAt > RESTAND_MS.far);
+  };
+  // Asked again until they stand: a town coming in from the worker asks too, but
+  // on a busy PC one of them (Jerusalén) took 8 s, and Rabá waited 80 m under.
+  let mendTimer = 0;
+  const mendSoon = () => {
+    clearTimeout(mendTimer);
+    mendTimer = window.setTimeout(() => {
+      if (!job || !built.some((b) => b.epoch !== epoch && focusTo(b) < FAR)) return;
+      if (sunk()) showEarly(job);
+      mendSoon();
+    }, RESTAND_MS.near + 20);
   };
   /**
    * Shows the towns round the camera once they are all in, without waiting
@@ -1306,13 +1333,20 @@ export function createTowns(ctx: TownContext) {
       if (near) for (const b of built) if (!broughtBy.has(b)) bringTown(b);
       wallDetail();
     },
-    /** Each frame, until the blocks show: with the houses of the town nearest the view (`ready`: these models can be drawn, most of them). */
+    /** Each frame, until the blocks show: with the houses of the town nearest the view (`ready`: these models can be drawn). */
     showBlocks(ready: (models: Set<string>) => boolean) {
       if (blockGroup.visible || !built.length) return;
       blocksSince ||= performance.now();
       const town = built.reduce((a, b) => (b.houses.length && focusTo(b) < focusTo(a) ? b : a));
-      const houses = new Set(town.models.map((m) => m.model as string).filter((m) => m.startsWith("house-")));
-      blockGroup.visible = ready(houses) || performance.now() - blocksSince > BLOCKS_ALONE_MS;
+      // Half of its houses, not half of its kinds: a town of six kinds waited for
+      // a third and fourth model when two were most of what one sees.
+      let all = 0;
+      let drawable = 0;
+      for (const [model, n] of houseKinds(town)) {
+        all += n;
+        if (ready(new Set([model]))) drawable += n;
+      }
+      blockGroup.visible = drawable * 2 >= all || performance.now() - blocksSince > BLOCKS_ALONE_MS;
     },
     /** The ground is drawn at another height: the towns follow it at once, stretched, until they are set on it (reground). */
     setRelief(k: number) {
@@ -1592,12 +1626,14 @@ export function createTowns(ctx: TownContext) {
         if (!job && (coming?.built ?? built).every((b) => b.epoch === epoch)) return;
       }
       if (near) rebuild();
+      mendSoon();
     },
     dispose() {
       stopJob();
       blocksTask?.cancel();
       clearTimeout(readyTimer);
       clearTimeout(filesTimer);
+      clearTimeout(mendTimer);
       coming = null;
       clearTimeout(lateTimer);
       worker?.terminate();

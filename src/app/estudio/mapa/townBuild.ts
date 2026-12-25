@@ -19,7 +19,7 @@ import { cityRiver } from "./cityRiver";
 import { COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, localHousesFor, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
-import { markStairs, pathSteps, trimmed } from "./townStreets";
+import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
 import { bankSteps, homeBox, yardSteps, type Based, type Fronted, type Home } from "./townYards";
 
@@ -893,7 +893,6 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       network = networkStats(streets, gateWays.filter((g) => !walled || !platformGate(g)).map((g) => [g.x, g.z] as [number, number]), [mx, mz]);
       streetGrid = pointGrid(streets);
     }
-    markStairs(streets, ground);
     yield "streets";
   }
   yield* terraceSteps();
@@ -946,7 +945,6 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         streets,
         solid: [...homes.map(homeBox), ...yardBoxes, ...banks.map((k): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 }))],
         free: (x, z) => !inTaken(x, z, METER) && !ctx.waterAt(x, z) && !keepOut?.hits(x, z, 0, 0.7 * METER, 0.7 * METER),
-        ground,
       })
     : [];
   // A few with a vine, a fig or the household's jars on the earth behind the wall.

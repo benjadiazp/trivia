@@ -1,6 +1,5 @@
 // A town's streets once its houses stand (townBuild.ts): the ends that lead
-// nowhere cut back, the stretches so steep that they are stairs told apart,
-// and the paths from the doors of the steep quarters to the street.
+// nowhere cut back, and the paths from the doors of the steep quarters to the street.
 // Perspicacia «Calle»: the streets were mostly narrow and winding.
 //
 // Worked out from what stands already, never from the town's seeded draws.
@@ -50,19 +49,6 @@ export function trimmed(streets: Street[], houses: XZ[], kept: (x: number, z: nu
   return out;
 }
 
-/** From this slope along it (rise over run) a street is a stair. */
-const STAIR = 0.2;
-/** Marks each street's stretches that climb so steeply that people cut steps in them (`stairs`: a flag for each stretch between two points). */
-export function markStairs(streets: Street[], ground: (x: number, z: number) => number) {
-  for (const st of streets) {
-    const y = st.points.map(([x, z]) => ground(x, z));
-    const slope = st.points.slice(1).map(([x, z], i) => Math.abs(y[i + 1] - y[i]) / (Math.hypot(x - st.points[i][0], z - st.points[i][1]) || 1));
-    // (Over three stretches, so that a stair is not broken by one easier step.)
-    const flags = slope.map((_, i) => (((slope[i - 1] ?? slope[i]) + slope[i] + (slope[i + 1] ?? slope[i])) / 3 > STAIR ? 1 : 0));
-    if (flags.includes(1)) st.stairs = flags;
-  }
-}
-
 /** How far a door may be from the street its path goes to (m), and how wide that path is. */
 const PATH_REACH = 26;
 const PATH_WIDTH = 1.3 * METER;
@@ -73,7 +59,7 @@ const PATH_WIDTH = 1.3 * METER;
  * steep quarter ended on the bare hill. `feet`: where each begins. Round the
  * houses and terraces (`solid`), or none.
  */
-export function* pathSteps(o: { feet: XZ[]; streets: Street[]; solid: Box[]; free: (x: number, z: number) => boolean; ground: (x: number, z: number) => number }): Generator<string, Street[], undefined> {
+export function* pathSteps(o: { feet: XZ[]; streets: Street[]; solid: Box[]; free: (x: number, z: number) => boolean }): Generator<string, Street[], undefined> {
   const { feet, streets, solid } = o;
   const paths: Street[] = [];
   const streetGrid = pointGrid(streets);
@@ -151,9 +137,5 @@ export function* pathSteps(o: { feet: XZ[]; streets: Street[]; solid: Box[]; fre
     paths.push({ points, width: PATH_WIDTH });
     points.forEach((_, i) => pathGrid.add(paths.length - 1, i));
   }
-  markStairs(paths, o.ground);
-  // (A path is a stair from end to end or not at all: steps on its steep
-  // stretches only read as loose scraps of stair on the hill.)
-  for (const p of paths) if (p.stairs) p.stairs = p.stairs.filter(Boolean).length * 2 >= p.stairs.length ? p.stairs.map(() => 1) : undefined;
   return paths;
 }
