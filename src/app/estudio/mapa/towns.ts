@@ -1462,9 +1462,9 @@ export function createTowns(ctx: TownContext) {
     blocked: (x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) => blockedIn(built, x, z, r, feet, from),
     /** For the walk: the top of a house's terrace or of its steps at a point, or -Infinity. */
     terraceAt: (x: number, z: number) => terraceAt(built, x, z),
-    /** For the walk: the street point nearest x, z in a town close by where a walker can stand, if any. */
-    streetNear(x: number, z: number) {
-      flush();
+    /** For the walk: the street point nearest x, z in a town close by where a walker can stand, if any; `now`: of the towns as they stand, without finishing what is being built. */
+    streetNear(x: number, z: number, now = false) {
+      if (!now) flush();
       return streetNear(built, x, z);
     },
     /** For the benchmarks: the towns' main-thread time so far, without finishing anything. */

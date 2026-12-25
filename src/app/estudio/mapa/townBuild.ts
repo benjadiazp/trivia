@@ -495,6 +495,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // The courtyards shared by two or three houses (a town grown by itself).
   const courts: Court[] = [];
   const courtWalls: Box[] = [];
+  /** A body's width through each shared courtyard's way in: no door's steps stand there. */
+  const courtWays: Box[] = [];
   let network: ReturnType<typeof networkStats> | null = null;
   // The gates and their way out: the walls' gate pieces, or for an open
   // town the plan's gates, outward from its middle.
@@ -827,20 +829,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           const l = (side % 2 ? -1 : 1) * (k.half + off);
           return side < 2 ? [t, l] : [l, t];
         };
-        // The doors a wall would run right before, nearer than a body can pass
-        // (a house moved a little off the yard's line): it stops short of them.
-        const TIGHT = 0.6 * METER + COURT_THICK / 2;
-        const atDoor = (side: number, t: number) => {
-          const [x, z] = at(...spotOn(side, t));
-          return beside.some((b) => {
-            const [dx, dz] = [x - b.x, z - b.z];
-            const before = dx * b.s + dz * b.c - b.hd;
-            return before > -0.3 * METER && before < TIGHT && Math.abs(dx * b.c - dz * b.s) < 0.8 * METER;
-          });
-        };
-        // The way in: in the middle of the street's side, or where the yard is
-        // open behind it (a house's front stood right behind some), on another
-        // side if need be; none where there is no such place.
+        // The way in: in the middle of the street's side; where a house's front
+        // stands right behind that, where there is room, on another side if need
+        // be. (A wall may run right before a house's door: only a walker passes
+        // it there, townQueries.ts `atDoor`. Cut at the doors, each was two blocks
+        // to draw for one, and the yard no longer read as closed.)
         const half = 0.9 * METER;
         const room = (side: number, t: number, off: number, deep: number) => {
           const [lx, lz] = spotOn(side, t, off);
@@ -849,45 +842,33 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           return !beside.some((h) => gapBetween(b, h) < 0);
         };
         const wayIn = (() => {
+          const middle = { side: 0, t: 0 };
+          if (room(0, 0, -0.45 * METER, 0.9 * METER)) return middle;
           const spots = along.filter((t) => Math.abs(t) < k.half - 1.2 * METER).sort((p, q) => Math.abs(p) - Math.abs(q));
           for (const deep of [1.5 * METER, 0.9 * METER])
             for (const side of [0, 2, 3, 1])
               for (const t of spots) if (room(side, t, -deep / 2, deep) && (side === 0 || room(side, t, deep / 2, deep))) return { side, t };
-          return null;
+          return middle;
         })();
-        const inWay = (side: number, t: number) => wayIn?.side === side && Math.abs(t - wayIn.t) < half;
+        const [wx, wz] = at(...spotOn(wayIn.side, wayIn.t));
+        courtWays.push({ x: wx, z: wz, yaw: k.yaw + (wayIn.side < 2 ? 0 : Math.PI / 2), hw: 0.45 * METER, hd: 0.6 * METER });
         for (let side = 0; side < 4; side++) {
+          const way = wayIn.side === side ? wayIn.t : null;
           let from: number | null = null;
-          // The pieces of this side: from, to, and whether each end is at a door.
-          let row: { a: number; b: number; doorA: boolean; doorB: boolean }[] = [];
           for (let n = 0; n <= steps + 1; n++) {
-            const t = along[n] ?? k.half + every;
-            const bare = n <= steps && !inWay(side, t) && !atHouse(...spotOn(side, t)) && !atDoor(side, t);
+            const t = -k.half + (k.half * 2 * n) / steps;
+            const bare = n <= steps && !(way !== null && Math.abs(t - way) < half) && !atHouse(...spotOn(side, t));
             if (bare) from ??= t;
             else if (from != null) {
-              // Into the house that stopped it, or to the corner; not over the way in, nor before a door.
-              const to = t - every;
-              const [doorA, doorB] = [atDoor(side, from - every), atDoor(side, t)];
-              const more = (end: number, next: number, door: boolean) => (door || inWay(side, next) ? 0 : k.half - Math.abs(end) < 0.1 * METER ? 0.25 : 0.6) * METER;
-              const piece = { a: from - more(from, from - every, doorA), b: to + more(to, t, doorB), doorA, doorB };
-              const last = row[row.length - 1];
-              // (No slit: a door's edge no wider than half a body.)
-              if (last && doorA && last.doorB && piece.a - last.b < 0.6 * METER) Object.assign(last, { b: piece.b, doorB });
-              else if (to - from > 0.3 * METER) row.push(piece);
+              // Into the house that stopped it, or to the corner; not over the way in.
+              const to = t - (k.half * 2) / steps;
+              const more = (end: number) => (way !== null && Math.abs(end - way) <= half + 0.3 * METER ? 0 : k.half - Math.abs(end) < 0.1 * METER ? 0.25 : 0.6) * METER;
+              const a = from - more(from);
+              const b = to + more(to);
+              if (to - from > 0.3 * METER) yardWall(...spotOn(side, (a + b) / 2), b - a, side < 2 ? 0 : Math.PI / 2);
               from = null;
             }
           }
-          // One piece, not two, where a door cut it: the shorter of the two is
-          // left out (each is one more block to draw, in a great city thousands),
-          // and any bit too short to be a wall.
-          row = row.filter((p, i) => {
-            const long = p.b - p.a;
-            if (!p.doorA && !p.doorB) return true;
-            const other = p.doorB ? row[i + 1] : row[i - 1];
-            const longer = !!other && (other.b - other.a > long || (other.b - other.a === long && p.doorB));
-            return long > (longer || (p.doorA && p.doorB) ? 4.5 : 1) * METER;
-          });
-          for (const { a, b } of row) yardWall(...spotOn(side, (a + b) / 2), b - a, side < 2 ? 0 : Math.PI / 2);
         }
         model("bread-oven", ...at(-0.55 * k.half, -0.35 * k.half), k.yaw);
         if (hashOf(k.x, k.z, 5) < 0.6) model("hand-mill", ...at(0.45 * k.half, 0.2 * k.half), k.yaw + 0.6);
@@ -978,7 +959,6 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     return hit;
   };
   const boxOf = (k: Instance): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
-  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), colorOf: (h) => yardColor(h.inst.model, land), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
   // The stalls along the streets round the market, set down below, with the crowd.
   const stalls: { id: string; x: number; z: number; yaw: number }[] = [];
   if (poly && !era.razed)
@@ -1002,6 +982,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const m = MODELS[id].meters;
     return { x, z, yaw, hw: (m[0] * scale * (stretch?.[0] ?? 1) * METER) / 2, hd: (m[2] * scale * (stretch?.[2] ?? 1) * METER) / 2 };
   };
+  const stallBoxes = stalls.map((q) => thingBox(q.id, q.x, q.z, q.yaw));
+  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => yardColor(h.inst.model, land), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
   // The steps of the doors without a terrace, now that all they could run into stands.
   const wanting = ways.filter((w) => "inst" in w);
   const flights = yield* doorSteps({
@@ -1010,10 +992,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     homes,
     // (The things set down already: a courtyard's oven and mill, a cart, a wood pile.)
     solid: () => ({
-      built: [...courtWalls, ...yardBoxes, ...banks.map(boxOf)],
+      courts: courtWalls,
+      built: [...yardBoxes, ...banks.map(boxOf)],
       things: [
-      ...stalls.map((q) => thingBox(q.id, q.x, q.z, q.yaw)),
-      ...models.filter((m) => MODELS[m.model] && (LEANS.test(m.model) || PROPS.has(m.model))).map((m) => thingBox(m.model, m.position.x, m.position.z, m.yaw, m.scale, m.stretch)),
+        ...stallBoxes,
+        ...courtWays,
+        ...models.filter((m) => MODELS[m.model] && (LEANS.test(m.model) || PROPS.has(m.model))).map((m) => thingBox(m.model, m.position.x, m.position.z, m.yaw, m.scale, m.stretch)),
       ],
     }),
     inWall: (b) => !!keepOut?.hits(b.x, b.z, b.yaw, b.hw, b.hd),

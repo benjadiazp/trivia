@@ -102,7 +102,7 @@ export type Foot = { from: [number, number]; at: [number, number]; aside?: Foot 
  * (Walls laid by themselves over the open ground, not joined to a house, read
  * as loose beams.)
  */
-export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; colorOf: (h: Home) => string; /** The walls of the yards and the shared courtyards: none of the steps ends against one. */ walls: Box[] }): Generator<string, { blocks: Instance[]; /** Where each door's way down reaches the hill, or the house itself where its door has no terrace: its steps are laid last (townDoors.ts). */ feet: (Foot | Fronted)[]; /** The level before a door, where the household's things stand: x, z, its height and the house's turn. */ sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] }, undefined> {
+export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; colorOf: (h: Home) => string; /** The walls of the yards and the shared courtyards: none of the steps ends against one. */ walls: Box[]; /** Whether a market stall stands there: no steps run through one. */ atStall: (box: Box) => boolean }): Generator<string, { blocks: Instance[]; /** Where each door's way down reaches the hill, or the house itself where its door has no terrace: its steps are laid last (townDoors.ts). */ feet: (Foot | Fronted)[]; /** The level before a door, where the household's things stand: x, z, its height and the house's turn. */ sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] }, undefined> {
   const { homes, ground, inStreet } = o;
   const out: Instance[] = [];
   const feet: (Foot | Fronted)[] = [];
@@ -196,7 +196,7 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
       let kerb: Way | null = null;
       let last: Way | null = null;
       for (const t of tries()) {
-        if (!t) continue;
+        if (!t || o.atStall(t.st)) continue;
         if (!free(t.st, own, h)) {
           const { st } = t;
           if (!kerb && !inStreet({ ...st, hw: st.hw - 0.3 * METER, hd: 0 }) && !o.taken(st) && !stands(st, own, h) && !atWall(st)) kerb = t;

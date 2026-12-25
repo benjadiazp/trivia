@@ -214,6 +214,26 @@ export function terraceAt(built: Built[], x: number, z: number) {
   return y;
 }
 
+/** A shared courtyard's wall stops nobody at a house's door it runs before nearer than this to the front, over a body's width to each side of the door. */
+const BEFORE_DOOR = 0.85 * METER;
+const DOOR_HALF = 0.6 * METER;
+/** Whether a body at a point is passing a wall (`w`) at such a door. */
+const atDoor = (b: Built, w: Thing, x: number, z: number, r: number) =>
+  anyNear(b, x, z, r + BEFORE_DOOR + w.hd, (h) => {
+    if (h.is !== "house") return false;
+    const dx = x - h.x;
+    const dz = z - h.z;
+    const off = dx * h.s + dz * h.c - h.hd;
+    if (Math.abs(dx * h.c - dz * h.s) > DOOR_HALF || off < -r || off > BEFORE_DOOR + w.hd + r) return false;
+    // Where the wall meets the line straight out from the door.
+    for (let d = -0.3 * METER; d < BEFORE_DOOR; d += 0.1 * METER) {
+      const wx = h.x + (h.hd + d) * h.s - w.x;
+      const wz = h.z + (h.hd + d) * h.c - w.z;
+      if (Math.abs(wx * w.c - wz * w.s) < w.hw && Math.abs(wx * w.s + wz * w.c) < w.hd) return true;
+    }
+    return false;
+  });
+
 /**
  * For the walk: whether a body of radius r (world units) at x, z would be
  * inside a house, a great building, a wall or a tower (a gate lets
@@ -242,7 +262,7 @@ export function blockedIn(built: Built[], x: number, z: number, r: number, feet?
         return !(now > 0 && now <= r / 2 && reachIn(t, x, z, r / 2) <= now + 1e-9);
       }
       const deep = reachIn(t, x, z, r);
-      return deep > 0 && !(from && deep <= reachIn(t, from.x, from.z, r) + 1e-9);
+      return deep > 0 && !(from && deep <= reachIn(t, from.x, from.z, r) + 1e-9) && !(t.is === "court" && atDoor(b, t, x, z, r));
     };
     if (anyNear(b, x, z, r, stops)) return true;
     if (b.wall && wallBlocks(b.wall.collider, x, z, r)) return true;

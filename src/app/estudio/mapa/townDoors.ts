@@ -53,8 +53,8 @@ export function* doorSteps(o: {
   doors: Doorway[];
   ground: (x: number, z: number) => number;
   homes: Home[];
-  /** What else stands there (asked only when a door needs steps): walls and terraces; and a courtyard's oven, the market's stalls. */
-  solid: () => { built: Box[]; things: Box[] };
+  /** What else stands there (asked only when a door needs steps): the shared courtyards' walls, other walls and terraces; and a courtyard's oven, the market's stalls. */
+  solid: () => { courts: Box[]; built: Box[]; things: Box[] };
   /** Whether it reaches into the town's own wall. */
   inWall: (b: Box) => boolean;
   /** Whether a flight laid another way than the first may not stand there (a street, a great building, water). */
@@ -76,12 +76,13 @@ export function* doorSteps(o: {
   if (!needs.includes(true)) return needs.map(() => null);
   const houses = o.homes.map(homeBox);
   // (Each flight laid joins them: none runs into another.)
-  const { built, things } = o.solid();
-  const boxes = [...built, ...houses, ...things];
+  const { courts, built, things } = o.solid();
+  const firstHouse = courts.length + built.length;
+  const boxes = [...courts, ...built, ...houses, ...things];
   const list = { points: boxes.map((b): XZ => [b.x, b.z]), width: 0 };
   const grid = pointGrid([list]);
   const reach = boxes.reduce((r, b) => Math.max(r, Math.hypot(b.hw, b.hd)), 0);
-  const own = new Map(o.homes.map((h, i) => [h.inst, built.length + i]));
+  const own = new Map(o.homes.map((h, i) => [h.inst, firstHouse + i]));
   const hits = (b: Box, but: number, into: number, from = 0) => {
     let hit = false;
     const r = Math.hypot(b.hw, b.hd);
@@ -141,9 +142,9 @@ export function* doorSteps(o: {
       return { steps: { part: "bank", x, z, y: low - 0.1 * METER, w, h: top - low + 0.1 * METER, d, yaw: a.yaw, color, kind: KIND.terrace }, as: "landing" };
     };
     const boxOf = ({ steps: k }: Flight): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
-    const stands = (f: Flight) => {
+    const stands = (f: Flight, from = 0) => {
       const b = boxOf(f);
-      return !hits(b, me, TOUCH) && !o.inWall(b) && (f.as === "first" || !o.taken(b));
+      return !hits(b, me, TOUCH, from) && !o.inWall(b) && (f.as === "first" || !o.taken(b));
     };
     const roomToStepOff = (f: Flight, size: Size) => {
       const b = landingOf(boxOf(f), size.room);
@@ -160,20 +161,26 @@ export function* doorSteps(o: {
     let laid: Flight | null = null;
     // Those that stand clear but end close before something: the first is kept when none has room at its low end.
     let close: Flight | null = null;
+    // Then one through a shared courtyard's wall, which may run half a metre before the door.
+    let through: Flight | null = null;
     for (const [f, size] of tries()) {
-      if (!f || !stands(f)) continue;
+      if (!f) continue;
+      if (!stands(f)) {
+        if (!through && stands(f, courts.length)) through = f;
+        continue;
+      }
       if (roomToStepOff(f, size)) {
         laid = f;
         break;
       }
       close ??= f;
     }
-    laid ??= close;
+    laid ??= close ?? through;
     for (const [w, d] of laid ? [] : SLABS) {
       const f = landing(w, d);
       const b = boxOf(f);
       // (It may stand on a neighbour's lower terrace or against a wall, not in a house.)
-      if (hits(b, me, TOUCH, built.length) || o.inWall(b) || o.taken(b)) continue;
+      if (hits(b, me, TOUCH, firstHouse) || o.inWall(b) || o.taken(b)) continue;
       laid = f;
       break;
     }

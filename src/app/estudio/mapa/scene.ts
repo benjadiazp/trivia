@@ -1329,6 +1329,8 @@ export async function createMapScene(
     changeModels();
   });
   towns.onShown((list) => {
+    // (The new year's city wall may stand where he was.)
+    if (walking && walker.setDown((x, z) => towns.streetNear(x, z, true))) requestRender();
     // What follows the towns, a part a frame just after them: all in the
     // swap's own frame it was most of a 340 ms one on a slow phone. A newer
     // swap starts it again from the top.
