@@ -1556,4 +1556,11 @@ run (255 of 255) pass on the result; the build passes.
   with Next (the agent's pictures), the Flood's opening cost (the agent's:
   196-241 ms longest frame on a settled map, once 2.4 s opened 12 s after a
   cold load).
+- **The Flood's late steps opened directly** (after the deploy; a fresh test
+  browser for each): step 8 has the ark, the family and the ground at 0.3 s
+  and no frame over 0.18 s, twice; step 6 is right too but froze once for
+  1.5 s and once for 2.3 s (a row). A run that reused one browser for
+  several pages stalled for seconds and then hung: the test's fault, not
+  seen in a fresh browser. Following Noé (`?persona=noe`): «1 lugar», and
+  Next opens Ararat's card with «El arca toca tierra» first.
 
