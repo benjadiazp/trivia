@@ -11,7 +11,7 @@
 import { KIND, type Instance } from "./cities";
 import { METER, type ModelInstance } from "./models";
 import { gapBetween, hashOf, sampleFootprint, type Box, SET_BACK } from "./townStanding";
-import { pointGrid, type Street } from "./streets";
+import { pointGrid, resample, type Street } from "./streets";
 
 /** A house as it stands: its copy and its sides (world units). */
 export type Home = { inst: ModelInstance; w: number; d: number };
@@ -42,21 +42,20 @@ type YardOptions = {
 
 /** Whether a street runs into a box. */
 export function streetsIn(streets: Street[]) {
-  const streetGrid = pointGrid(streets);
+  // (Asked every 2 m: a street's last stretch, to the one it joins, may be 15 m
+  // without a point between, and yards' walls stood across those.)
+  const dense = streets.map((st) => ({ points: resample(st.points, 2 * METER), width: st.width }));
+  const streetGrid = pointGrid(dense);
   return (b: Box) => {
     let hit = false;
     const c = Math.cos(b.yaw);
     const s = Math.sin(b.yaw);
     streetGrid.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 5 * METER, (st, i) => {
       if (hit) return;
-      const { points, width } = streets[st];
-      const [px, pz] = points[i];
-      const [qx, qz] = points[i + 1] ?? points[i];
-      for (const t of [0, 0.5]) {
-        const dx = px + (qx - px) * t - b.x;
-        const dz = pz + (qz - pz) * t - b.z;
-        if (Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - b.hw), Math.max(0, Math.abs(dx * s + dz * c) - b.hd)) < width / 2 - 0.1 * METER) hit = true;
-      }
+      const { points, width } = dense[st];
+      const dx = points[i][0] - b.x;
+      const dz = points[i][1] - b.z;
+      hit = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - b.hw), Math.max(0, Math.abs(dx * s + dz * c) - b.hd)) < width / 2 - 0.1 * METER;
     });
     return hit;
   };
