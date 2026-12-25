@@ -1977,7 +1977,8 @@ export async function createMapScene(
     // layers have cleared (near the ground) and below their height.
     sky.setClouds({
       field: cloudUniforms,
-      height: cloudY,
+      // On the Flood's summit, over the map's clouds, the story brings its own.
+      height: flood.ground ? Math.max(cloudY, camera.position.y + 0.14) : cloudY,
       low: lifeOn ? 1 - clearSky : 0,
       high: lifeOn ? 1 - midSky : 0,
       lat: (controls.target.z - z0) / perLat,

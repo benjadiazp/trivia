@@ -193,7 +193,8 @@ const weatherAt = (scene: FloodScene, t: number): StoryWeather => {
     return { mode: "cloudy", ...DRY, rain: 0, overcast: mix(0.75, 0.05, k), cover: mix(0.5, 0.05, k), wind: mix(3, 15, k) - 8 * smooth(CUES.ground.touch, CUES.ground.peaks, t), haze: 0.1 };
   }
   if (scene === "dove") return { mode: "clear", ...DRY, rain: 0, cover: 0.12, wind: 3 };
-  return { mode: "cloudy", ...DRY, rain: 0, overcast: 0.12, cover: 0.3, wind: 3 };
+  // The bow stands "in the clouds" (9:13): they gather before it.
+  return { mode: "cloudy", ...DRY, rain: 0, overcast: 0.12 + 0.12 * smooth(CUES.rainbow.altar, CUES.rainbow.bow, t), cover: mix(0.45, 0.85, smooth(CUES.rainbow.altar, CUES.rainbow.bow, t)), wind: 3 };
 };
 /** The waves: [wind, how rough] (a flat land's flood first, an open sea after). */
 const seaAt = (scene: FloodScene, t: number): [number, number] => {
@@ -320,7 +321,7 @@ export function createFlood(ctx: FloodContext) {
     o.scale.setScalar(METER * DOVE_SIZE);
   }
   if (parts) {
-    group.add(parts.sheet.mesh, parts.rainbow.mesh);
+    group.add(parts.sheet.mesh, parts.rainbow.mesh, parts.downpour.mesh);
   }
 
   // --- The copies of the map's models ---------------------------------------------------
@@ -749,7 +750,7 @@ export function createFlood(ctx: FloodContext) {
       });
     if (scene === "rainbow" && t > CUES.rainbow.altar) {
       const [x, z] = ALTAR;
-      if (Math.random() < dt * 26) ctx.emit("fire", at(x, 1.35, z), 1, 1, 0.75);
+      if (Math.random() < dt * 24) ctx.emit("fire", at(x, 1.3, z), 1, 0.9, 0.55);
       if (Math.random() < dt * 9) ctx.emit("smoke", at(x, 2.4, z), 1, 0.6, 0.95);
     }
   };
@@ -799,6 +800,7 @@ export function createFlood(ctx: FloodContext) {
       setProps(scene, t);
       turnHeads(scene, t, all);
       bow(scene, t);
+      parts?.downpour.set(scene === "door" || scene === "rise" ? (weatherAt(scene, t).rain ?? 0) : 0);
       last = [scene, t];
       if (playing) live(scene, t);
       else lastT = t;
@@ -857,6 +859,7 @@ export function createFlood(ctx: FloodContext) {
       setFill(false);
       bow(null, 0);
       if (parts) parts.sheet.mesh.visible = false;
+      parts?.downpour.set(0);
     },
     dispose() {
       this.clear();
@@ -867,6 +870,7 @@ export function createFlood(ctx: FloodContext) {
       if (parts) {
         parts.sheet.dispose();
         parts.rainbow.dispose();
+        parts.downpour.dispose();
         for (const m of [parts.ark, parts.door, parts.plain, parts.range, parts.spring]) m.dispose();
       }
     },

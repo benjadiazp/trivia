@@ -10,7 +10,7 @@
 // hidden. Only where the ground is about to come through (`bed`, a small
 // picture of its height round the story) does it thin out to an edge.
 import * as THREE from "three/webgpu";
-import { Discard, Fn, If, abs, attribute, cameraPosition, clamp, dot, exp, exp2, float, fract, fwidth, length, max, min, mix, normalize, positionLocal, pow, reflect, round, select, sin, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { Discard, Fn, If, abs, attribute, cameraPosition, clamp, cross, dot, exp, exp2, float, fract, fwidth, length, max, min, mix, normalize, positionLocal, pow, reflect, round, select, sin, smoothstep, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import { METER } from "../units";
 import { flood } from "../floodState";
 import { noise, skyAt, u, type N } from "./common";
@@ -363,6 +363,68 @@ function rainbowOf() {
   };
 }
 
+/**
+ * The downpour near the eye. The map's rain (weather.ts) is drops a pixel wide,
+ * right for a shower and lost on a TV against a grey sky; the Flood's is seen
+ * as rods of water, over the map's own. `amount` 0-1.
+ */
+function downpourOf() {
+  const COUNT = 2600;
+  const [BOX, HIGH] = [64, 30];
+  const amount: N = uniform(0);
+  const seeds = new Float32Array(COUNT * 16);
+  const index: number[] = [];
+  let s = 7;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < COUNT; i++) {
+    const r = [rnd(), rnd(), rnd(), rnd()];
+    for (let v = 0; v < 4; v++) seeds.set(r, (i * 4 + v) * 4);
+    index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+  }
+  const corners = new Float32Array(COUNT * 8).map((_, i) => (i % 2 ? (i >> 1) & 1 : (i >> 2) & 1));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(COUNT * 12), 3));
+  g.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
+  g.setAttribute("aCorner", new THREE.BufferAttribute(corners, 2));
+  g.setIndex(index);
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const seed: N = attribute("aSeed", "vec4");
+  const corner: N = attribute("aCorner", "vec2");
+  const shown: N = varying(float(0), "vPour");
+  const c: N = varying(corner, "vPourAt");
+  m.positionNode = Fn(() => {
+    const cam: N = cameraPosition.div(METER);
+    const speed: N = seed.w.mul(4).add(15);
+    const turn = (v: N, box: number): N => fract(v.div(box)).sub(0.5).mul(box);
+    const rel: N = vec3(turn(seed.x.mul(BOX).add(u.time.mul(3)).sub(cam.x), BOX), turn(seed.y.mul(HIGH).sub(u.time.mul(speed)).sub(cam.y), HIGH), turn(seed.z.mul(BOX).add(u.time.mul(1.2)).sub(cam.z), BOX));
+    const fallsTo: N = normalize(vec3(3, speed.negate(), 1.2));
+    const far: N = length(rel);
+    const wide: N = max(float(0.011), far.mul(0.0017));
+    const across: N = normalize(cross(fallsTo, rel.add(vec3(0.001))));
+    shown.assign(smoothstep(2.5, 6, far).mul(under(22, 32, far)).mul(smoothstep(seed.w.mul(0.8), seed.w.mul(0.8).add(0.2), amount)));
+    const p: N = rel.add(fallsTo.mul(corner.x.sub(0.5).mul(1.7))).add(across.mul(corner.y.sub(0.5).mul(wide)));
+    return cameraPosition.add(p.mul(METER));
+  })();
+  const soft: N = smoothstep(0, 0.4, c.x).mul(under(0.7, 1, c.x)).mul(float(1).sub(abs(c.y.sub(0.5)).mul(2)));
+  m.colorNode = vec4(vec3(0.74, 0.78, 0.82).mul(u.tint), soft.mul(shown).mul(0.46));
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = "flood-downpour";
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 20;
+  mesh.visible = false;
+  return {
+    mesh,
+    set(k: number) {
+      mesh.visible = k > 0.01;
+      amount.value = k;
+    },
+    dispose() {
+      g.dispose();
+      m.dispose();
+    },
+  };
+}
+
 /** What flood.ts draws with. */
 export function floodParts(waves: WaveField) {
   const wood = { built: uniform(20), roof: uniform(1.1), pitch: uniform(1) };
@@ -380,6 +442,7 @@ export function floodParts(waves: WaveField) {
     spring: springMaterial(force),
     force,
     rainbow: rainbowOf(),
+    downpour: downpourOf(),
   };
 }
 export type FloodParts = ReturnType<typeof floodParts>;
