@@ -948,3 +948,74 @@ compares inside itself is to be trusted.
 - Wave 13, started 2026-12-25: the ground's shader at half its cost
   (`webgpu/ground.ts`, and whether it runs under the houses for nothing), and
   the rule for the scale. After them: the towns' blocks and walls.
+
+### The ground's shader at 4K, wave 13 (2026-12-25, owner's Windows PC)
+
+The ground's paint costs less than half of what it did, and looks the same.
+
+**How it was measured.** One tab at 3840x2160 (2560x1440 at 1.5, sharpness
+held, uncapped), the shader made again without one term, or with its old
+form, all variants in turns for eight rounds. Read from the timestamps of
+every frame, not from the profiler's half second (which gave ±20 ms while
+other programs drew). Numbers are medians of 450-1,700 frames; the 10th
+percentile says the same to 0.5 ms. The first tries, with other agents'
+pages on the card, were thrown away.
+
+| Whole frame, GPU ms (3840x2160) | Before | After | Without the ground |
+| --- | --- | --- | --- |
+| Jerusalén 30 E.C., 1 km | 21.5 | 12.3 | 5.4 |
+| The temple's court (`jerusalen-calle`) | 13.3 | 12.1 | 9.9 (tiles only) |
+| The storm, same view | 23.8 | 15.0 | 6.9 (tiles only) |
+| The whole land from 300 km | 9.4 | 7.2 | - |
+
+So at Jerusalén the ground went from 16.1 to 7.0 ms (57 % less). The court
+and the storm had other programs beside them: by the 10th percentile 11.8 to
+9.3 and 14.3 to 13.0, so the storm's gain is the least sure of the four. In
+the court most of the picture is paving, not ground.
+
+**What each change buys** (Jerusalén, its old form put back alone):
+
+| Change | ms |
+| --- | --- |
+| Towns' colours: a pixel asks only the towns of its cell of a 32x32 grid (`gridZones`, bits in a uniform), not all 32 three times over | 4.6 |
+| Detail pictures: each read only where its ground lies | 1.4 |
+| Fields: a coarse level of the mask says first whether any is near | 0.5 |
+| Roads: the regions' mask and the ring read only where they show, the ring's four texels once for ways, streets and "across" | 0.3 |
+| Light of the land: the far windows only where the near ones end (`giGroundPixel`) | 0.2 |
+| Fine noise, cloud's noise, territories: only where they show | under 0.1 each |
+| The ground drawn after the other solid things (`GROUND_ORDER`) | under 0.1 here, about 0.5 in the court |
+
+(They add up to about 7 of the 9.2: the compiler shares work between them.)
+
+**What is left of the ground's 7.0 ms** (made without the term): the whole
+close-up layer 4.7, of which the detail pictures 1.8; all its noise 1.0; the
+light of the land 1.0; the fields, the city grey and the clouds 0.2-0.3 each.
+The photo alone, with nothing painted on it, costs about 0.1. A next step
+would be the noises read from a small picture, but that changes the look.
+
+**The overdraw was small.** With the ground hidden behind the towns' houses
+no longer painted, the frame gained almost nothing at 1 km: the houses cover
+little of it. A depth pass first would draw 740 k triangles twice for that.
+
+**The same picture.** Main's own `ground.ts` was put beside the new one in a
+test build and swapped in one tab with its clock stopped, at 3840x2160 with
+no antialiasing over time (`&post=0`). Largest and mean difference, of 255:
+Jerusalén 7 and 0.00005; the court 1 and 0; Jericó's fields 19 and 0.0004
+(0.0001 % of the samples over 8); the south of the Mar Salado 12 and 0.0009;
+its shore 4 and 0.00003; the whole land 0; a territory selected 0. What
+differs is the detail pictures' filter at the edge of where they are read. A
+viewer who did not know the work saw no difference in six pairs (the shore and
+a selected territory, taken again afterwards, were compared by numbers only).
+Pictures: `bench/results/ground13/`.
+
+**The far land's lift from low** (its own commit, changes the picture): only
+dark land is lifted now, so Moab and the Jordan's plain keep their colour;
+the drifting cloud shadows stay on it; and `water` is worked out once, before
+the branch. Off, before and after: `bench/results/ground13/lift-sheet.jpg`.
+
+**Main against the new build** (`npm run bench:mapa --display 2560x1440@1.5
+--nitidez 1.5 --uncapped --runs 2`, main a930fbd, in turns; the card free of
+others, the processor 70-80 % busy with them, so marked noisy, but the two
+pairs agree): Jerusalén at 1 km 40.6 to 68.5 fps, 24.5 to 13.7 ms of GPU
+(+10.1 and +11.5 pair by pair); the court 62 to 86 fps, 11.5 to 10.6 ms.
+@@MORE@@
