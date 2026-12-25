@@ -90,6 +90,8 @@ const RINGS = 10;
 const SKIRT = 256;
 /** Samples across the shallows picture. */
 const NEAR = 256;
+/** The camera's look moved this far in one frame (world units, 20 km) is a cut, not a flight. */
+const FAR_CUT = 2;
 
 /**
  * The rings in cell units: `position` is (column, ring, row). The finest is
@@ -889,6 +891,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
   // The weather moves toward what it should be over some seconds.
   let weather: SeaWeather | null = null;
   let lastClock = performance.now();
+  /** Where the camera looked the frame before (world x/z), and when it was last cut to another water. */
+  const lastTarget = new THREE.Vector2();
+  let cutAt = -Infinity;
 
   return {
     group,
@@ -931,7 +936,13 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const [lat, lon] = latLon(target.x, target.z);
       const goal = seaWeatherAt(here.id, lat, lon, ctx.hour());
       const now = performance.now();
-      const k = weather ? 1 - Math.exp(-Math.min(0.5, (now - lastClock) / 1000) / 1.5) : 1;
+      // Cut to a water far away, seen close: it has its own weather at once.
+      // Eased, the storm of Malta went on over Siracusa's still harbour, and
+      // its waves hid the ship. (For a moment: the story's weather may come a
+      // frame or two after the camera.)
+      if (Math.hypot(target.x - lastTarget.x, target.z - lastTarget.y) > FAR_CUT && cam.position.distanceTo(target) < FAR_CUT) cutAt = now;
+      lastTarget.set(target.x, target.z);
+      const k = weather && now - cutAt > 300 ? 1 - Math.exp(-Math.min(0.5, (now - lastClock) / 1000) / 1.5) : 1;
       lastClock = now;
       if (!weather) weather = { ...goal };
       else {
