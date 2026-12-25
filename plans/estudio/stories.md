@@ -1036,8 +1036,12 @@ bench at the same size had one pair a scene, noisy: street 35.6 ms a frame, p95
 **A model blinked out as its level changed.** The cull puts the copies in a
 level as soon as it is ready, but a draw nobody had seen for 2 s stayed hidden
 until a read-back found them. A level's draws are awake now from the moment it
-is ready, and while a copy fades into or out of it (`models.ts`). It is what
-the review of the water stories saw at the lake boat's hull.
+is ready, and while a copy fades into or out of it (`models.ts`). Found by
+reading the code. One play of two steps in each build (2026-12-25): at the
+temple two townspeople blinked before and nobody after; at the lake the young
+man blinked in both. The lake boat's hull, which the review of the water stories
+saw vanish, did not vanish in either play, so that this was its cause, or that
+it is mended, is not shown.
 
 "Is this copy there and its kind drawn?": `models.seen(inst)`. It stays true
 once a kind has been on screen.
