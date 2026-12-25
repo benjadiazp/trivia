@@ -831,10 +831,15 @@ crowd somebody is always out of the picture, so the looking never ended.
   gill and fins. Jonás 1:17 says only "un gran pez".
 - **Cost** at 2560x1440 by 1.5 (the owner's game and other agents running, so
   pairs only). The far land's lift, on and off in one page at full sharpness,
-  GPU ms: Cauda +0.1 of 12.3, Mira +0.5 of 14.5, Regio and the storm over
-  Jerusalén nothing measurable. The map's own scale (0.667) is the same before
-  and after, and so is the GPU time: the lake storm 10.5-10.8 ms before,
-  10.3-10.5 after; Cauda 8.9 before (and one disturbed 15.5), 9.0-9.2 after.
+  GPU ms: Cauda +0.1 of 12.3, Mira +0.5 of 14.5 (3.4 %, 10 pairs of 12 slower),
+  Regio and the storm over Jerusalén nothing measurable. It works by the
+  camera's height over the sea (whole under 500 m, gone at 3 km), so far hills
+  in low views of the land are lighter too. At the map's own scale (it stayed
+  at 0.667) the GPU time is as before: the lake storm 10.5-10.8 ms, now
+  10.3-10.5; Cauda 8.9 (and one disturbed 15.5), now 9.0-9.2. The lake storm
+  makes some 40 % more draw calls (128 against 90 on average, 259 at 13.5 s,
+  as he stands); its triangles are the same but for that second. Its frames:
+  18.9 and 21.3 ms before, 21.4 and 21.2 now: not settled.
 
 ## The first seconds, wave 11 (2026-12-24)
 
