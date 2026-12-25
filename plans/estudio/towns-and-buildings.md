@@ -831,3 +831,72 @@ the second, on the fix round, found nothing that blocks. What it leaves:
   no terrace open at the back, no errors. Open ground east of Jericó: no street
   spots; pale patches at 300 m that the street code can no longer paint.
   Jerusalén's south slope was not framed.
+
+### Towns and buildings, thirteenth round: the walker and the check (2026-12-25)
+
+All measured in Node, on the page's own tiles and relief.
+
+- **`check:casas` stands each town on the page's ground**: the fine tiles of
+  `public/terrain/` and the near relief (1.5/7, read from `scene.ts`). Houses as
+  the real `towns.worker.ts` gives them in Node: Jerusalén 3,565, Rabá 2,413,
+  Hebrón 365, Belén 189, Capernaúm 373, Babilonia (539 a.E.C.) 15,545. `--all
+  --max 0` passes, with no new fault; 40.6 s against 49.5 s (fewer terraces).
+- **A house stops a walker by its own turned box**, and so do the great
+  buildings that are models, which he walked through. 300 walks of 60 s along
+  the streets, deepest into a house and share of the houses reached that he
+  entered over 0.3 m: Rabá 2.89 m, 67 %; Jerusalén 2.23 m, 60 %; Capernaúm
+  1.66 m, 56 %; Babilonia 2.98 m, 66 %. Now 0 at all four, nobody stuck.
+  The story's camera keeps its 3.4 m circle, so its shots stay as they were set (0-13 of 20,000
+  points answer otherwise: thin walls the old test missed).
+- `blocked` looks in squares of 12 m listed once a town (5-26 ms): 100,000
+  questions at Rabá 4.6 s to 0.14 s, Jerusalén 14.8 to 0.37, Capernaúm 0.50 to
+  0.02, Babilonia 27.5 to 1.7 (the rest is `wallBlocks`).
+- **Ways out**: `pit()` follows the ground in paces of 10 cm in place of one
+  0.5 m leap. The walk-off stuck for good at Jerusalén had fallen 0.68 m between a
+  terrace and a house's footing; the leap at 45 degrees was free, but no pace that way was.
+  Where neither axis is free he takes the nearest way that is.
+  Off terraces: 0 stuck of 4,328 walks at Rabá and 4,240 at Jerusalén (1 and 6).
+- **Doors' paths**: the five of the twelfth round are of the coarse ground. On the
+  page's there were 11 in four years, of 9,129: Gat and Rabá (-1000 and -539; Rabá
+  two each), Laquis and Bet-san (-300), Jerusalén and Mahanaim (30; Mahanaim two).
+  Steps beside a door ended against a yard's wall and the way from their foot to the
+  path's first point was never tested. Six are left to the front now; five have no
+  clear way and no path. Houses, yards, blocks and streets are the same in every town.
+- Seen once in the browser (`bench/results/towns14`): at Rabá he walks at the end of a
+  12.4 m wide house, stops 0.30 m from its wall (his body's radius) and slides
+  along it; a story step opened at once on a fresh page, no errors.
+
+#### Checked by the main session on the merged build (2026-12-25, thirteenth round)
+
+A code-only review (three readers in Node, each finding run again by a second
+agent; scratch folders `rev14-walker`, `rev14-doorpaths`):
+
+- The box test is right: 400,000 points a town against every house's turned
+  box at Rabá, Jerusalén, Capernaúm and Babilonia: none called free inside a
+  box, none called blocked outside one. The index is thrown away with its
+  town (no stale answer found); only the walker and the story's camera ask
+  it, and the crowds stand where they stood (the same hash of people for 147
+  towns at 30 E.C.). A walker started inside a house gets out (Rabá 377 of
+  500 shut in before, 4 now).
+- The houses' check builds the towns the worker builds (same reach, level
+  order and relief; counts agree), and still fails on a planted fault.
+- One regression, fixed here by the main session: at Babilonia 539 a.E.C. the
+  Ishtar gate's new side box stood across the wall's own gate and the main
+  street, 9 m beside its middle (147 walks through each way: 141 on main, 45
+  with the branch, 141 again now). The gate's sides are now as wide as its
+  3.2 m arch leaves them, and a side that would close a wall gate is left out.
+- Also by the main session: `check:casas -- --all --max 0` now fails for any
+  town and for a house in a street (it only looked at towns on a grid; all of
+  these counts are 0 in the four years today).
+- Left, written to open-map-work.md: from the low end of a door's steps to
+  its path's first point, 63 of 9,124 paths still pass a shared courtyard's
+  wall (the test starts 0.6 m past the steps); three of the four doors left
+  without a path have steps that end against a wall; 109 paths begin inside a
+  neighbour's footprint (older); six of Jerusalén's 12,471 street points lie
+  in the city wall's collider and «Caminar aquí» can start there, unable to
+  move (older).
+- Seen by the main session (1280x720, one tab under the lock,
+  `bench/results/merge-towns14`): a story step opened at once on a fresh
+  page, Rabá and Mahanaim from the street, 200 m and above, and a walk of six
+  legs in Rabá (3.9-5.7 m a leg, ending stopped at a house's wall, eye 1.6 m
+  over the ground): no page errors.

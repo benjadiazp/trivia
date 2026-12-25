@@ -1,6 +1,8 @@
 // How many of each town's houses stand inside another, or in a street:
 // builds the towns of the given years with the map's own code
-// (townBuild.ts), on the coarse ground, and measures the houses' boxes.
+// (townBuild.ts), on the ground the page gives them near by (the fine tiles
+// at the near relief: on the coarse map at full relief the hills were 4.67
+// times steeper and the towns other ones), and measures the houses' boxes.
 //
 //   npm run check:casas                          every year below, towns on a grid
 //   npm run check:casas -- --years 30 --all      one year, the grown towns too
@@ -21,7 +23,8 @@
 // painted; its spot in stageSpots.mjs is checked).
 //
 // `--max N`: exits 1 when a town on a grid has more than N houses that reach
-// over 10 cm into another. Not part of check:mapa: it takes some seconds a year.
+// over 10 cm into another; with `--all`, any town, and houses in a street count
+// too. Not part of check:mapa: it takes some seconds a year.
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -55,6 +58,7 @@ const { KIND } = await map("cities.ts");
 const { buildEraSteps } = await map("townBuild.ts");
 const { RUINED, TOWNS, generatedEra } = await map("townData.ts");
 const { townGround } = await map("townGround.ts");
+const { fineHeights, fineTile } = await map("terrain.ts");
 const { createRoads } = await map("roads.ts");
 const { townKind } = await map("townSpec.mjs");
 const { places } = await map("atlas.mjs");
@@ -72,6 +76,46 @@ const heights = (r) => {
 };
 const wide = heights(meta.regions.wide);
 const detail = heights(meta.regions.detail);
+/** The relief every town is built at (scene.ts, read there so that the two can't part). */
+const [, over, under] = readFileSync(new URL("app/estudio/mapa/scene.ts", SRC), "utf8").match(/const NEAR_RELIEF = ([\d.]+) \/ ([\d.]+);/);
+const NEAR_RELIEF = over / under;
+/** A streamed tile's heights before pads, as the page's worker has them (the same for every year). */
+const bases = new Map();
+const baseOf = (m, level, key) => {
+  const id = `${level}/${key}`;
+  const region = meta.regions[level];
+  if (!bases.has(id)) bases.set(id, fineHeights(m, region, key, heights({ file: region.tiles[key], width: fineTile(region, key).grid.width })).base);
+  return bases.get(id);
+};
+/** Stands `g` on every tile there is over these boxes in world x, z (towns.ts tilesOver, once all have loaded); how many. */
+const standOn = (g, boxes) => {
+  const tiles = [];
+  const add = [];
+  for (const level of ["ultra", "fine"])
+    for (const key of Object.keys(meta.regions[level]?.tiles ?? {})) {
+      const { grid } = fineTile(meta.regions[level], key);
+      const [x0, z1] = g.project(grid.lat[0], grid.lon[0]);
+      const [x1, z0] = g.project(grid.lat[1], grid.lon[1]);
+      if (!boxes.some((b) => x0 <= b.maxX && x1 >= b.minX && z0 <= b.maxZ && z1 >= b.minZ)) continue;
+      const id = `${level}/${key}`;
+      tiles.push(id);
+      if (!g.has(id)) add.push({ level, key, base: baseOf(g.m, level, key) });
+    }
+  g.set({ tiles, add, pads: [], relief: NEAR_RELIEF });
+  return tiles.length;
+};
+/** `made()` on the tiles of `boxes`, and again with those under what it asked about beyond them (towns.ts `missed`). */
+const onTiles = (g, boxes, made) => {
+  let count = standOn(g, boxes);
+  for (;;) {
+    const out = made();
+    const asked = g.asked();
+    if (Number.isFinite(asked.minX)) boxes = [...boxes, asked];
+    const now = standOn(g, boxes);
+    if (now === count) return out;
+    count = now;
+  }
+};
 const centers = Object.fromEntries(places.map((p) => [p.id, [p.lat, p.lon]]));
 
 // The scenes told in code draw on a canvas as they are made; nothing is painted here.
@@ -96,14 +140,12 @@ const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("
 const { waterCuts } = await map("water.ts");
 const { CLIMB, VOYAGE_SCENES, deckAt } = await map("voyage.ts");
 const AT_SEA = new Set(["jonahStorm", "calm", "walkWater", ...VOYAGE_SCENES]);
-const wet = new Map();
-let carried = 0;
-const overboard = (part, t, list, unit) => {
+const overboard = (part, t, list, unit, aboard) => {
   for (const o of list) {
     if (o.visible === false || !o.ride || !MODELS[o.model].anim || (part === "jonahStorm" && o.model === "jonas" && t > 8.5)) continue;
     // On the ladder from the boat to the ship at Mira.
     if (part === "mira" && CLIMB[o.model] && t > CLIMB[o.model][0] && t < CLIMB[o.model][1]) continue;
-    carried++;
+    aboard.looks++;
     const why = waterCuts.hulls.map((h) => {
       const [dx, dz] = [o.position.x - h.x, o.position.z - h.z];
       const along = (dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw)) / unit;
@@ -119,12 +161,13 @@ const overboard = (part, t, list, unit) => {
     });
     if (why.some((w) => w === null)) continue;
     const key = `${part}: ${o.model} ${why.find((w) => w.includes("deck")) ?? why[0]}`;
-    if (!wet.has(key)) wet.set(key, t);
+    if (!aboard.wet.has(key)) aboard.wet.set(key, t);
   }
 };
 /**
  * Everyone and everything a scene told in code shows, on the ground `g`, as
- * [who, x, z, half its size in metres, seconds]: once for each half metre it passes.
+ * [who, x, z, half its size in metres, seconds]: once for each half metre it
+ * passes. `aboard`: how many were looked at in the boats, and who was not on the planks.
  */
 const played = (e, scale, g) => {
   const ctx = { scene: new Scene(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {} };
@@ -132,10 +175,11 @@ const played = (e, scale, g) => {
   const part = e.scene ?? e.phase ?? e.stage;
   const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type][part];
   const out = new Map();
+  const aboard = { looks: 0, wet: new Map() };
   const unit = scale * METER;
   for (let t = 0; t <= length; t += 0.5) {
     const { list } = e.type === "tale" || e.type === "gabaon" ? made.at(part, t, scale * METER, false) : made.at(part, t, false);
-    if (e.type === "tale" && AT_SEA.has(part)) overboard(part, t, list, unit);
+    if (e.type === "tale" && AT_SEA.has(part)) overboard(part, t, list, unit, aboard);
     for (const o of list) {
       if (o.visible === false) continue;
       const [w, , d] = MODELS[o.model].meters;
@@ -147,7 +191,7 @@ const played = (e, scale, g) => {
     }
   }
   made.dispose();
-  return [...out.values()];
+  return { spots: [...out.values()], aboard };
 };
 
 /** The boxes of the houses, in metres. */
@@ -228,7 +272,6 @@ const yearOf = (year) => {
   const roads = createRoads(g.project, meta.regions.wide, meta.regions.detail);
   roads.setYear(year);
   const ctx = { project: g.project, unproject: g.unproject, groundAt: g.groundAt, baseGroundAt: g.baseGroundAt, waterAt: g.waterAt, setPads: g.setPads, roads: () => roads.lines(), centerOf: (id) => centers[id], crowdCap: 600, clearings };
-  g.set({ tiles: [], add: [], pads: [], relief: 1 });
   const eraOf = (p) => {
     const kind = { ...p, ...townKind(p.id) };
     if (p.kind !== "city" && kind.open !== "camp") return null;
@@ -239,11 +282,16 @@ const yearOf = (year) => {
     return planned ?? generatedEra({ id: p.id, lat: p.lat, lon: p.lon, from, until, size: 1, israel: kind.israel, open: kind.open }, year, ctx).era;
   };
   const build = (p, era) => {
-    const steps = buildEraSteps(p.id, era, year, ctx, true);
-    let r = steps.next();
-    while (!r.done) r = steps.next();
-    g.setPads(p.id, []);
-    return r.value;
+    // As far as towns.ts reachOf: what the page sends its worker.
+    const poly = era.walls.length ? era.walls.map(([lat, lon]) => g.project(lat, lon)) : [g.project(p.lat, p.lon)];
+    const [x, z] = [0, 1].map((i) => poly.reduce((a, q) => a + q[i], 0) / poly.length);
+    const reach = Math.max(...poly.map((q) => Math.hypot(q[0] - x, q[1] - z))) * 3.6 + 400 * METER;
+    return onTiles(g, [{ minX: x - reach, maxX: x + reach, minZ: z - reach, maxZ: z + reach }], () => {
+      const steps = buildEraSteps(p.id, era, year, ctx, true);
+      let r = steps.next();
+      while (!r.done) r = steps.next();
+      return r.value;
+    });
   };
   return { g, eraOf, build };
 };
@@ -273,9 +321,9 @@ for (const year of YEARS) {
     const list = rows.filter((r) => r.layout === layout);
     if (list.length) line(`ALL, ${layout}`, Object.fromEntries(["houses", "over10cm", "over50cm", "inStreet"].map((k) => [k, sum(k, list)])));
   }
-  if (MAX != null && rows.some((r) => r.layout === "grid" && r.over10cm > Number(MAX))) failed = true;
+  if (MAX != null && rows.some((r) => (ALL ? r.over10cm + r.inStreet : r.layout === "grid" ? r.over10cm : 0) > Number(MAX))) failed = true;
 }
-if (failed) console.error(`\nSome town on a grid has over ${MAX} houses inside another.`);
+if (failed) console.error(`\nSome town${ALL ? "" : " on a grid"} has over ${MAX} houses inside another${ALL ? " or in a street" : ""}.`);
 
 // The scenes, each with the towns whose houses could reach it.
 const scenes = [];
@@ -302,9 +350,18 @@ for (const j of json("journeys").journeys ?? json("journeys"))
   });
 let inside = 0;
 let towns = 0;
+const wet = new Map();
+let carried = 0;
+/** Who a scene told in code shows, and where (its boats' people counted on the way). */
+const playedOn = (g, s) => {
+  const { spots, aboard } = onTiles(g, [], () => s.play(g));
+  carried += aboard.looks;
+  for (const [what, t] of aboard.wet) if (!wet.has(what)) wet.set(what, t);
+  return spots;
+};
 for (const year of new Set(scenes.map((s) => s.year))) {
   const { g, eraOf, build } = yearOf(year);
-  const here = scenes.filter((s) => s.year === year).map((s) => ({ ...s, spots: s.play?.(g) ?? s.spots.map(([who, x, z]) => [who, ...g.project(...degreesOf(s.t, [x, z])), 0.3]) }));
+  const here = scenes.filter((s) => s.year === year).map((s) => ({ ...s, spots: s.play ? playedOn(g, s) : s.spots.map(([who, x, z]) => [who, ...g.project(...degreesOf(s.t, [x, z])), 0.3]) }));
   for (const p of places) {
     const [px, pz] = g.project(p.lat, p.lon);
     // By anyone in it, not its first: a scene can go from town to town (Elías runs 26 km to Jezreel).
