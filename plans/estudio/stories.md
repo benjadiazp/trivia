@@ -1004,7 +1004,7 @@ Not fixed, `webgpu/models.ts`: **a model vanishes as it changes level of
 detail.** A draw whose list was empty for 2 s is hidden, and when the cull
 moves the copy to that level nothing is drawn until the next read-back.
 Logged on Jesús at the baptism: level 1 to 0 at 2.4 s and 0 to 1 at 18.7-18.9
-s, him gone and his name left (`play2-bautismo/p18.80.jpg`, `watch.json`).
+s, him gone and his name left (`play2-bautismo/p18.81.jpg`, `watch.json`).
 The review's lake hull at 2.3-2.7 s fits it (2 s after the cut); that one did
 not come back in two plays here. On a page just opened the same happens when
 the finer level comes in: `seen` is set when the draw is made, and its shaders
