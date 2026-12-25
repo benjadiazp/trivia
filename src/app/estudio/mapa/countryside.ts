@@ -768,11 +768,6 @@ export function createCountryside(ctx: CountrysideContext) {
       if (!before.has(key)) {
         c.px = pxOf(c);
         setFixed(c, !c.always && c.px < FIX_BELOW, t);
-      } else if (c.fixed && pxOf(c) > MOVE_ABOVE) {
-        // A still one kept, now close (a cut): moving with this update, not
-        // after RESTATE, whose turn the ground's arrival may just have used.
-        restate = true;
-        lastRestate = -Infinity;
       }
     list = [...crews.values()].flatMap((c) => c.members.map((m) => m.inst));
     places = list.filter((i) => WORKPLACES.has(i.model));
@@ -815,6 +810,8 @@ export function createCountryside(ctx: CountrysideContext) {
   const pxOf = (c: Crew) => pixels / Math.max(METER, Math.hypot(eye.x - c.x, eye.y - c.y, eye.z - c.z) - c.r);
   /** A crew's copies still (placed once at second t, plain copies) or moving. */
   let lastLook = -Infinity;
+  /** Where the camera was at the last update. */
+  const from = new THREE.Vector3(Infinity, 0, 0);
   const allStill = () => {
     for (const c of crews.values()) if (!c.fixed) return false;
     return true;
@@ -956,7 +953,19 @@ export function createCountryside(ctx: CountrysideContext) {
         at = { x: target.x, z: target.z, version, season, near };
         changed = before.length !== list.length || before.some((m, i) => m !== list[i]);
       }
+      // A cut to somewhere else, or closer to the same place.
+      const cut = from.distanceTo(ctx.camera.getWorldPosition(eye)) > Math.max(20 * METER, cameraDistance * 0.25);
+      from.copy(eye);
       if (!list.length) return changed;
+      if (cut) {
+        // A still crew it comes close to moves with this update, not after
+        // RESTATE, whose turn the ground's arrival may just have used.
+        view();
+        if ([...crews.values()].some((c) => c.fixed && pxOf(c) > MOVE_ABOVE)) {
+          restate = true;
+          lastRestate = -Infinity;
+        }
+      }
       // The relief changed: the ground is read again everywhere. Not on a
       // few centimetres: where loaded tiles overlap, the ground read at one
       // point differs a little by which tile answered first (scene.ts

@@ -154,6 +154,8 @@ const CARD_SHOWN = VIEW_LISTS;
 const PALM = 1 << (CARD_SHOWN + 1);
 // And there, a bit a level: its draws are shown in this frame (a copy changes level only into those).
 const LEVEL_SHOWN = CARD_SHOWN + 2;
+// And a bit a cast list (from VIEW_LISTS on), the same for the shadow maps' draws.
+const CAST_SHOWN = LEVEL_SHOWN + L;
 // What the GPU asks of a level (bits): its file, and its draws shown.
 const ASK_LOAD = 1;
 const ASK_SHOW = 2;
@@ -531,6 +533,8 @@ export function createGpuModels(
   // of the camera, or a frame drawn without the effects, skips the test.
   const HIZ_LEVELS = 14;
   const hizOn = uniform(0);
+  /** 1 while the cull runs for the water's mirror (cullFor). */
+  const mirrored = uniform(0);
   const lastViewProj = uniform(new THREE.Matrix4());
   const hizSize = uniform(new THREE.Vector2(1, 1));
   // Per level: start in the buffer, width, height.
@@ -1015,9 +1019,9 @@ export function createGpuModels(
       const loadedNow: N = cLoaded.element(uint(data.z)).toVar();
       const palm: N = loadedNow.bitAnd(PALM).notEqual(0);
       const limits: N = select(palm, uint(L), uint(0)).toVar();
-      // A palm whose card isn't made yet keeps its lightest level as far as
+      // A palm whose card isn't made yet (or not shown yet) keeps its lightest level as far as
       // the rest do: without it the groves were bare ground on arriving.
-      const cardless: N = loadedNow.bitAnd(1 << CARD).equal(0).or(flags.bitAnd(PLAIN).equal(0));
+      const cardless: N = loadedNow.bitAnd(1 << CARD_SHOWN).equal(0).or(flags.bitAnd(PLAIN).equal(0));
       const steep: N = smoothstep(PALM_CARDS.low, PALM_CARDS.high, eye.y.sub(p.y).div(dist));
       const cardFrom: N = select(palm, mix(PALM_CARDS.from, until.element(L - 1) as N, steep), until.element(L - 1)).toVar();
       const last: N = select(cardless, until.element(L - 1), cardFrom).toVar();
@@ -1057,8 +1061,13 @@ export function createGpuModels(
         const m = uint(data.z);
         const mask = cLoaded.element(m);
         const plain = flags.bitAnd(PLAIN).notEqual(0);
-        If(far0.lessThan(IMPOSTOR_RANGE).and(plain).and(mask.bitAnd(1 << CARD).notEqual(0)), () => {
+        const card: N = far0.lessThan(IMPOSTOR_RANGE).and(plain);
+        If(card.and(mask.bitAnd(1 << CARD_SHOWN).notEqual(0)), () => {
           append(m, CARD);
+          // Loaded but not shown yet (asked for above): one just past the
+          // last level stays in it, the rest are as they were before the card.
+        }).ElseIf(card.and(mask.bitAnd(1 << CARD).notEqual(0)).and(mask.bitAnd(1 << (LEVEL_SHOWN + L - 1)).notEqual(0)).and(d.lessThan(last.mul(1.5))), () => {
+          append(m, L - 1);
         }).ElseIf(far0.lessThan(STAND_IN_RANGE).and(mask.bitAnd(1 << STAND).notEqual(0)), () => {
           append(m, STAND);
         });
@@ -1094,6 +1103,10 @@ export function createGpuModels(
           }).ElseIf(far0.lessThan(IMPOSTOR_RANGE).and(flags.bitAnd(PLAIN).notEqual(0)).and(flags.bitAnd(CLIP).equal(0)).and(mask.bitAnd(1 << CARD_SHOWN).notEqual(0)), () => {
             asCard.assign(1);
           });
+          // The water's mirror: the read-back counts the main view's copies
+          // only, so what is seen in the mirror alone asks to stay shown.
+        }).ElseIf(shown.lessThan(L).and(mirrored.greaterThan(0.5)), () => {
+          atomicOr(cWanted.element(m.mul(W).add(shown)), uint(ASK_SHOW));
         });
         // Within the band below its level's limit, and both this level and
         // the next (or the card) loaded as they are, with their fade draws
@@ -1115,7 +1128,7 @@ export function createGpuModels(
         const levelNext: N = levelCan.and(has(nextLevel.add(FADE)));
         const could: N = through.greaterThan(0).and(shown.equal(level)).and(cardCan.or(levelCan));
         const fading: N = could.and(has(level.add(FADE))).and(cardNext.or(levelNext));
-        If(could.and(fading.not()), () => {
+        If(could.and(fading.not().or(mirrored.greaterThan(0.5))), () => {
           atomicStore(cWanted.element(m.mul(W).add(level.add(L + 1))), uint(1));
           If(cardCan, () => {
             atomicStore(cWanted.element(m.mul(W).add(L)), uint(1));
@@ -1156,6 +1169,16 @@ export function createGpuModels(
                 });
               If(by.lessThan(L), () => {
                 atomicStore(cWanted.element(m.mul(W).add(by.add(WANTS + CAST_FROM[c] - VIEW_LISTS - c))), uint(1));
+                // Not shown yet: its shadow is cast meanwhile by a level that is, as the copy above.
+                const castLit = (l: number): N => mask.bitAnd(1 << (CAST_SHOWN + CAST_FROM[c] - VIEW_LISTS - c + l)).notEqual(0);
+                If(mask.shiftRight(by.add(CAST_SHOWN + CAST_FROM[c] - VIEW_LISTS - c)).bitAnd(uint(1)).equal(0), () => {
+                  for (let l = c; l < L; l++) If(level.greaterThan(l).and(castLit(l)), () => {
+                      by.assign(l);
+                    });
+                  for (let l = L - 1; l >= c; l--) If(level.lessThanEqual(l).and(castLit(l)), () => {
+                      by.assign(l);
+                    });
+                });
                 If(off.lessThan(box.w), () => {
                   put(m, by.add(CAST_FROM[c] - c));
                 });
@@ -2680,20 +2703,23 @@ export function createGpuModels(
       let copies = 0;
       counted.fill(0);
       const at = performance.now() / 1000;
+      // Asleep (update) until now: the map may be still, so draw again to show it.
+      const wake = (d: Draw) => {
+        if (d.ready && at - d.seen >= 2) requestRender();
+        d.seen = at;
+      };
       // Fade draws and cards asked to be shown (the cull's FADE bits).
       for (const d of draws) {
         const ud = d.mesh.userData;
         const slot = ud.level as number;
-        if (slot >= VIEW_LISTS ? want[ud.model * W + WANTS + slot - VIEW_LISTS] : slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) d.seen = at;
+        if (slot >= VIEW_LISTS ? want[ud.model * W + WANTS + slot - VIEW_LISTS] : slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) wake(d);
         // And a level some copy asked to go to, or is fading into or out of: it is the one drawn as the fade ends.
-        else if (slot < L && (want[ud.model * W + slot] & ASK_SHOW || want[ud.model * W + L + 1 + slot] || drawn[ud.model * S + FADE + slot])) d.seen = at;
+        else if (slot < L && (want[ud.model * W + slot] & ASK_SHOW || want[ud.model * W + L + 1 + slot] || drawn[ud.model * S + FADE + slot])) wake(d);
       }
       for (const d of draws) {
         const n = d.counter < drawn.length ? drawn[d.counter] : 0;
         if (!n) continue;
-        // Hidden until now: the map may be still, so draw again to show it.
-        if (!d.mesh.visible) requestRender();
-        d.seen = at;
+        wake(d);
         // The shadow maps' draws are not the view's (the triangle budget is for those).
         if ((d.mesh.userData.level as number) >= VIEW_LISTS) continue;
         dc++;
@@ -2868,6 +2894,9 @@ export function createGpuModels(
     // the last two seconds is left out; it comes back with the first
     // read-back that finds copies in it or asking for it (a fifth of a second
     // later at most). Before the cull, which must know what this frame shows.
+    // (Seconds with frames: after a rest of the map, with life off, all would
+    // be two seconds old at once and gone from its first frame.)
+    if (dt.value > 0.5) for (const d of draws) d.seen = Math.min(now, d.seen + dt.value);
     // A jump of the camera (a cut in a story's shots, a seek, the end of a
     // flight) needs draws the last views didn't: all are shown again until
     // two read-backs have told which (readBack).
@@ -2886,11 +2915,12 @@ export function createGpuModels(
       const slot = ud.level as number;
       const on = d.mesh.visible && !ud.waits;
       if (slot < L) (on ? shownBits : hiddenBits)[ud.model] |= 1 << (LEVEL_SHOWN + slot);
+      else if (slot >= VIEW_LISTS) (on ? shownBits : hiddenBits)[ud.model] |= 1 << (CAST_SHOWN + slot - VIEW_LISTS);
       else if (!on) continue;
       else if (isFade(slot) && fadesReady.has(ud.model * L + slot - FADE)) shownBits[ud.model] |= 1 << slot;
       else if (slot === CARD) shownBits[ud.model] |= 1 << CARD_SHOWN;
     }
-    const keep = ~(((1 << L) - 1) << FADE) & ~(1 << CARD_SHOWN) & ~(((1 << L) - 1) << LEVEL_SHOWN);
+    const keep = ~(((1 << L) - 1) << FADE) & ~(1 << CARD_SHOWN) & ~(((1 << L) - 1) << LEVEL_SHOWN) & ~(((1 << CAST_LISTS) - 1) << CAST_SHOWN);
     const lm = loadedMask.array as Uint32Array;
     for (let m = 0; m < modelNames.length; m++) {
       // (A level of several parts: all of them.)
@@ -2988,9 +3018,11 @@ export function createGpuModels(
         p[k].set(q.normal.x, q.normal.y, q.normal.z, q.constant);
       }
       hizOn.value = 0;
+      mirrored.value = 1;
     } else {
       if (!kept.active) return;
       kept.active = false;
+      mirrored.value = 0;
       eye.value.copy(kept.eye);
       p.forEach((v, k) => v.copy(kept.planes[k]));
       hizOn.value = kept.hiz;
