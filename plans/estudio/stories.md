@@ -1225,18 +1225,22 @@ tab (`bench/results/people12/r3-*.jpg`). Nothing was timed.
 
 - The water's mirror: its cull (`mirrored`) asks for the levels it uses even
   when shown, and for the fade draws. Node: a boat only the mirror sees went
-  every 2 s for 0.2 s, now never. Not looked for on screen; a stand-in only
-  the mirror sees still sleeps after 2 s.
+  every 2 s for 0.2 s, now never. On screen only a boat the main view
+  sees too was looked at (lake, forced levels): its reflection stays. A
+  stand-in only the mirror sees still sleeps after 2 s.
 - A still map (life off): waking a sleeping draw asks for a frame. Node: a copy
   that crossed to level 0 rested at level 1, now reaches 0 in 0.3 s.
 - Found on the way: a draw's 2 s ran on while the map rested, so the first
   frame after a rest had no models at all until the read-back (Node: 0.07 s
-  with none, now none missing). They count time with frames now.
+  with none, now none missing). They count time with frames now
+  (so after any frame over 0.5 s they also sleep that much later).
 - Shadows: a bit a cast list (`CAST_SHOWN`), as for the levels; meanwhile a
   shown level casts. Node: the shadow gone 0.13 s at a change, now never. Shadow
   maps are off by default, so this shows only with `?sombras=1|2`: looked at
-  with 2 at the temple, a teacher through four changes, body and shadow never
-  hidden.
+  with 2 at the temple, a teacher through four forced changes: no shadow list in use was
+  hidden, and he is in every still looked at (in the first change the log lost
+  his body, drawn by something made after it listed the draws). Main was not
+  looked at with shadows on, so the screen shows no harm, not the cure.
 - Cards: past the last level a copy goes into a card only when it is shown.
   Till then one just past the limit (1.5 times) stays in the last level, the
   rest keep their stand-in. Node: 1.5 s with nothing before, now none.
