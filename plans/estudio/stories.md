@@ -1016,8 +1016,28 @@ Phone: `?memoria=baja`, 402 wide. Openings where the court never came in the
 | | teachers | 0.43, 1.76, 3.02, 1.84, 2.50 | the same as the boy |
 | | elder | 0.43, 2.62, 4.24, 2.91, 3.54 | the same as the boy |
 | 1280x800, 3 of 5 and 4 of 5 | all | 0.70, 0.77, 0.76 | 0.56, 0.47, 0.55, 0.51 |
-| 2560x1440 at 1.5, 6 of 7 and 5 of 7 | all | 0.47-0.73 | 0.43-0.68 |
+| 2560x1440 at 1.5, 11 of 12 and 10 of 12 | all but one opening | 0.45-1.20 | 0.25-0.75 |
+| | elder, that opening | 2.16 (the boy 0.63) | - |
 
 From the step's cut they are no sooner on this loaded PC, as the court comes
-when it comes: at 2560x1440 people at 7.3-10.4 s before, 6.5-10.3 after; phone,
+when it comes: at 2560x1440 people at 5.6-10.4 s before, 4.9-11.8 after; phone,
 teachers 7.6-9.0 before, 4.2-10.0 after. The 3 s goal is not met.
+
+**What the shared shader costs to draw: nothing that can be measured.** The
+temple's crowd paused, 3840x2160 drawn (`--nitidez 1.5` at 2560x1440 at 1.5),
+quiet PC, GPU ms, median of 20 half seconds, three rounds in turns: main 27.5,
+27.4, 27.7; shared, its table in a storage buffer 27.6, 27.5, 28.1; in a
+uniform buffer (kept) 27.8, 27.0, 27.4; nobody dressed at all 27.0, 27.0, 26.8,
+so all the dyeing is ~0.5 ms. (Two rounds on a busy PC had said +10 %.) The
+bench at the same size had one pair a scene, noisy: street 35.6 ms a frame, p95
+62.9, against main's 37.9 and 76.7; the feast 19.8 and 42.2 against 35.8 and
+49.3, unsettled.
+
+**A model blinked out as its level changed.** The cull puts the copies in a
+level as soon as it is ready, but a draw nobody had seen for 2 s stayed hidden
+until a read-back found them. A level's draws are awake now from the moment it
+is ready, and while a copy fades into or out of it (`models.ts`). It is what
+the review of the water stories saw at the lake boat's hull.
+
+"Is this copy there and its kind drawn?": `models.seen(inst)`. It stays true
+once a kind has been on screen.
