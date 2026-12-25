@@ -30,7 +30,7 @@ import type { GpuCrowds } from "./webgpu/crowd";
 import type { TerrainMeta, FineGround } from "./terrain";
 import type { TownsAnswer, TownsAsk } from "./towns.worker";
 import { createTownWalls } from "./townWalls";
-import { blockedIn, countrysideOf, paintableOf, terraceAt } from "./townQueries";
+import { blockedIn, countrysideOf, paintableOf, streetNear, terraceAt } from "./townQueries";
 import { createTownMonuments } from "./townMonuments";
 import { createTownCrowds } from "./townCrowds";
 import { bundledWorker } from "./bundledWorker";
@@ -1462,21 +1462,10 @@ export function createTowns(ctx: TownContext) {
     blocked: (x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) => blockedIn(built, x, z, r, feet, from),
     /** For the walk: the top of a house's terrace or of its steps at a point, or -Infinity. */
     terraceAt: (x: number, z: number) => terraceAt(built, x, z),
-    /** For the walk: the street point nearest x, z in a town close by, if any. */
-    streetNear(x: number, z: number) {
-      flush();
-      let best: [number, number] | null = null;
-      let bd = 0.02;
-      for (const b of built)
-        for (const st of b.streets)
-          for (const [px, pz] of st.points) {
-            const d = Math.hypot(px - x, pz - z);
-            if (d < bd) {
-              bd = d;
-              best = [px, pz];
-            }
-          }
-      return best;
+    /** For the walk: the street point nearest x, z in a town close by where a walker can stand, if any; `now`: of the towns as they stand, without finishing what is being built. */
+    streetNear(x: number, z: number, now = false) {
+      if (!now) flush();
+      return streetNear(built, x, z);
     },
     /** For the benchmarks: the towns' main-thread time so far, without finishing anything. */
     workStats: () => ({ ...work, longest: Math.round(work.longest * 10) / 10, mainMs: Math.round(work.mainMs), workerMs: Math.round(work.workerMs), workerState, asking: inflight?.todo.id ?? null, unpacking: unpacking.size, log: workerLog.slice() }),

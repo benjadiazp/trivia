@@ -1171,34 +1171,84 @@ export function* wallKeepOut(o: WallOptions, gateModel?: [number, number]): Gene
   };
 }
 
+/** The squares a wall's parts are listed by. */
+const PART_CELL = 12 * METER;
+const partKey = (i: number, j: number) => i * 4194304 + j;
+/**
+ * A wall's parts by the squares of ground they cover, made the first time
+ * somebody walks near it: Babilonia's has nearly ten thousand, and each step
+ * looked through them all. The segments by their number, then the boxes.
+ */
+const partsOf = new WeakMap<WallCollider, Map<number, number[]>>();
+function partsIn(c: WallCollider) {
+  const known = partsOf.get(c);
+  if (known) return known;
+  const cells = new Map<number, number[]>();
+  const add = (n: number, x0: number, x1: number, z0: number, z1: number) => {
+    for (let i = Math.floor(x0 / PART_CELL); i <= Math.floor(x1 / PART_CELL); i++)
+      for (let j = Math.floor(z0 / PART_CELL); j <= Math.floor(z1 / PART_CELL); j++) {
+        const list = cells.get(partKey(i, j));
+        if (list) list.push(n);
+        else cells.set(partKey(i, j), [n]);
+      }
+  };
+  const s = c.segs;
+  for (let i = 0, j = 0; i < s.length; i += 4, j++) {
+    const h = c.half[j];
+    add(j, Math.min(s[i], s[i + 2]) - h, Math.max(s[i], s[i + 2]) + h, Math.min(s[i + 1], s[i + 3]) - h, Math.max(s[i + 1], s[i + 3]) + h);
+  }
+  for (const [k, b] of c.boxes.entries()) {
+    const cos = Math.abs(Math.cos(b.yaw));
+    const sin = Math.abs(Math.sin(b.yaw));
+    const rx = cos * b.hw + sin * b.hd;
+    const rz = sin * b.hw + cos * b.hd;
+    add(c.half.length + k, b.x - rx, b.x + rx, b.z - rz, b.z + rz);
+  }
+  partsOf.set(c, cells);
+  return cells;
+}
+
 /** For the walk: is a body of radius r at x, z (world) inside a wall or a tower? */
 export function wallBlocks(c: WallCollider, x: number, z: number, r: number) {
   const pad = r + 12 * METER;
   if (x < c.minX - pad || x > c.maxX + pad || z < c.minZ - pad || z > c.maxZ + pad) return false;
-  const s = c.segs;
-  for (let i = 0, j = 0; i < s.length; i += 4, j++) {
+  const cells = partsIn(c);
+  // (A part grown by r on its own sides reaches r times the root of two at its corners.)
+  const reach = r * 1.4143;
+  const i1 = Math.floor((x + reach) / PART_CELL);
+  const j0 = Math.floor((z - reach) / PART_CELL);
+  const j1 = Math.floor((z + reach) / PART_CELL);
+  for (let i = Math.floor((x - reach) / PART_CELL); i <= i1; i++)
+    for (let j = j0; j <= j1; j++) {
+      const list = cells.get(partKey(i, j));
+      if (list) for (const n of list) if (partBlocks(c, n, x, z, r)) return true;
+    }
+  return false;
+}
+/** The same of one part: a segment by its number, a box by its number after theirs. */
+function partBlocks(c: WallCollider, n: number, x: number, z: number, r: number) {
+  if (n < c.half.length) {
+    const s = c.segs;
+    const i = n * 4;
     const ax = s[i];
     const az = s[i + 1];
     const bx = s[i + 2];
     const bz = s[i + 3];
-    const lim = c.half[j] + r;
-    if ((x < ax - lim && x < bx - lim) || (x > ax + lim && x > bx + lim) || (z < az - lim && z < bz - lim) || (z > az + lim && z > bz + lim)) continue;
+    const lim = c.half[n] + r;
+    if ((x < ax - lim && x < bx - lim) || (x > ax + lim && x > bx + lim) || (z < az - lim && z < bz - lim) || (z > az + lim && z > bz + lim)) return false;
     // A box along the segment (not rounded at its ends: a gate's passage
     // starts right where the wall ends), as long as the body is wide.
     const dx = bx - ax;
     const dz = bz - az;
     const len = Math.hypot(dx, dz) || 1e-9;
     const along = ((x - ax) * dx + (z - az) * dz) / len;
-    if (along < -r || along > len + r) continue;
-    if (Math.abs((x - ax) * dz - (z - az) * dx) / len < lim) return true;
+    return along >= -r && along <= len + r && Math.abs((x - ax) * dz - (z - az) * dx) / len < lim;
   }
-  for (const b of c.boxes) {
-    const dx = x - b.x;
-    const dz = z - b.z;
-    if (Math.abs(dx) > b.hw + b.hd + r || Math.abs(dz) > b.hw + b.hd + r) continue;
-    const lx = dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw);
-    const lz = dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw);
-    if (Math.abs(lx) < b.hw + r && Math.abs(lz) < b.hd + r) return true;
-  }
-  return false;
+  const b = c.boxes[n - c.half.length];
+  const dx = x - b.x;
+  const dz = z - b.z;
+  if (Math.abs(dx) > b.hw + b.hd + r || Math.abs(dz) > b.hw + b.hd + r) return false;
+  const lx = dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw);
+  const lz = dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw);
+  return Math.abs(lx) < b.hw + r && Math.abs(lz) < b.hd + r;
 }

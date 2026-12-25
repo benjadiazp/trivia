@@ -10,7 +10,7 @@ export type WalkContext = {
   dom: HTMLElement;
   groundAt: (x: number, z: number) => number;
   /** Whether a body there would be inside something; `feet`: the height it stands at now, `from`: where. */
-  blocked: (x: number, z: number, r: number, feet: number, from: { x: number; z: number }) => boolean;
+  blocked: (x: number, z: number, r: number, feet: number, from?: { x: number; z: number }) => boolean;
 };
 
 const EYE = 1.62 * METER;
@@ -21,6 +21,8 @@ const BODY = 0.3 * METER;
 const DROP = 0.5 * METER;
 const WAY_OUT = 0.5 * METER;
 const FEEL = 0.1 * METER;
+/** A step of one frame, about. */
+const LEAST_STEP = 0.02 * METER;
 
 export function createWalk(ctx: WalkContext) {
   let on = false;
@@ -154,6 +156,25 @@ export function createWalk(ctx: WalkContext) {
       level = null;
       pitch = -0.05;
       keys.clear();
+    },
+    /**
+     * The town under him was built anew (another year): where he now stands in
+     * a wall or a building, with no step free but perhaps a sliver, he is set
+     * down at the place `near` gives. True if he was moved.
+     */
+    setDown(near: (x: number, z: number) => [number, number] | null) {
+      if (!on) return false;
+      const feet = ctx.groundAt(at.x, at.y);
+      if (!ctx.blocked(at.x, at.y, BODY, feet)) return false;
+      for (let k = 0; k < 16; k++) {
+        const a = (k * Math.PI) / 8;
+        if (!ctx.blocked(at.x + Math.cos(a) * LEAST_STEP, at.y + Math.sin(a) * LEAST_STEP, BODY, feet, { x: at.x, z: at.y })) return false;
+      }
+      const to = near(at.x, at.y);
+      if (!to) return false;
+      at.set(...to);
+      level = null;
+      return true;
     },
     stop() {
       on = false;
