@@ -1721,7 +1721,7 @@ export async function createMapScene(
     // and close shots, and their aim would undo its roll).
     const cineMoved = cinema.update(now);
     controls.enabled = !walking && !cinema.owns;
-    const moving = cinema.owns ? cineMoved : walking ? walkMoving : controls.update();
+    const moving = cinema.owns ? cineMoved : walking ? walkMoving : glide();
     if (moving || flight || cinema.directing) movedAt = now;
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
@@ -2147,6 +2147,38 @@ export async function createMapScene(
   // temple sat inside the mount, whose walls are seen only from outside,
   // and the city showed through them.
   const standXZ = (x: number, z: number) => Math.max(groundXZ(x, z), towns.surfaceAt(x, z));
+  /**
+   * The controls' step of a frame; true while the view moves. Their own answer
+   * is by distance (under 10 m they say it stands still, however near the eye) and their glide never quite ends: for 5-7 s it moved the camera by
+   * less than anyone sees, and every move drew the map anew. Here by the
+   * screen: once a frame's step is under GLIDE_END pixels, the rest of the
+   * glide (some seven such steps) is taken at once, and the camera is still.
+   */
+  const GLIDE_END = 0.03;
+  const beforeStep = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), turn: new THREE.Quaternion() };
+  const glide = () => {
+    const { eye, aim, turn } = beforeStep;
+    eye.copy(camera.position);
+    aim.copy(controls.target);
+    turn.copy(camera.quaternion);
+    const said = controls.update();
+    const panned = aim.distanceTo(controls.target);
+    // The eye about its target: turned or nearer.
+    const turned = Math.hypot(camera.position.x - controls.target.x - eye.x + aim.x, camera.position.y - controls.target.y - eye.y + aim.y, camera.position.z - controls.target.z - eye.z + aim.z);
+    const pixels = ((panned + turned) / camera.position.distanceTo(controls.target)) * ((container.clientHeight * FULL_RATIO) / (2 * Math.tan(toRad(camera.fov / 2))));
+    if (pixels >= GLIDE_END) return true;
+    if (pixels > 1e-5) {
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = true;
+    } else {
+      // Only the rounding of the controls' angles: not a move.
+      camera.position.copy(eye);
+      controls.target.copy(aim);
+      camera.quaternion.copy(turn);
+    }
+    return said;
+  };
   const keepToGround = () => {
     if (flight || walking || cinema.owns) return;
     const t = controls.target;
