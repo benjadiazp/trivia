@@ -1006,8 +1006,19 @@ one; 1,080 flights through a courtyard's wall against 1,620, none new in kind.
   after Belén, Jerusalén, Jericó and Hazor change year. It tries only 16
   directions at 2 cm, so it also moves some who could have walked out
   (Jerusalén -1000 to 30: 58 of the 96 moved, 30 m in the median, 107 m at
-  most). It runs at every show of the towns, not only a year change. Left as
-  it is; a row is in open-map-work.md.
+  most). It runs at every show of the towns, not only a year change.
+  **Since then (2026-12-25)** it feels for a way out every 3 degrees, as his
+  own steps do, then looks for the nearest free place within 1.5 m, and only
+  then takes him to a street. Longer steps are no test of a way out: one of
+  25 or 50 cm jumps out of a city wall that his own steps never leave.
+  1,500 points a run, frozen after 0 in all, moved before and now (median
+  and most, m): Belén -1000 to 30 75 (9.5, 26.6) and 75 (1.2, 26.6), back 65
+  (13.1, 39.2) and 64 (1.2, 34.5); Jerusalén -1000 to 30 96 (29.7, 107.0)
+  and 39 (1.3, 28.1), back 3 (8.0, 9.9) and 3 (0.7, 1.2); Jericó -1473 to 30
+  36 (7.9, 14.3) and 35 (4.4, 13.1); Hazor -1473 to -1000 12 (18.8, 28.8)
+  and 12 (1.3, 22.6), back 6 (11.9, 23.6) and 2 (1.4, 1.4). Moved though he
+  could have got 3 m away: 71 before, 9 now, by 1.4 m at most. The same year
+  built again moves nobody, before or now, not even walkers led into corners.
 - **A walker's step costs** (100,000 steps, main and merged): Babilonia -539
   about 1,800 and 220-290 ms, Jerusalén 30 about 600 and 260-350, Rabá -1000
   about 420 and 435-485 (the review's figures, with the walls solid; without
