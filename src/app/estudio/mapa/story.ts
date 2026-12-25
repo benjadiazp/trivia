@@ -1107,6 +1107,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       // A step with nobody travelling keeps the view it was given; one
       // with shots is filmed by them.
       if (!direct(step, b) && (step.from || b.part)) framing(step, b);
+      // Its water and sky at once: the map draws a frame before the first
+      // tick, which showed dry land between two steps of the Flood.
+      if (b.flood) at(step, b, 0, false);
       return new Promise<void>((resolve) => {
         running = { step, start: performance.now(), resolve, duration: b.duration, build: b };
         frame = requestAnimationFrame(tick);
