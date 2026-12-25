@@ -247,3 +247,24 @@ export function blockedIn(built: Built[], x: number, z: number, r: number, feet?
   }
   return false;
 }
+
+/** A walker's body (walk.ts), as he is set down in a street. */
+const BODY = 0.3 * METER;
+/**
+ * For the walk: the street point nearest x, z in a town close by, or null.
+ * Not one where a walker could not move: a few lie in the town's wall or a
+ * gate's side, mostly where a street ends at a gate.
+ */
+export function streetNear(built: Built[], x: number, z: number) {
+  let best: [number, number] | null = null;
+  let bd = 0.02;
+  for (const b of built)
+    for (const st of b.streets)
+      for (const [px, pz] of st.points) {
+        const d = Math.hypot(px - x, pz - z);
+        if (d >= bd || blockedIn(built, px, pz, BODY, Math.max(b.surfaceAt(px, pz), terraceAt(built, px, pz)))) continue;
+        bd = d;
+        best = [px, pz];
+      }
+  return best;
+}
