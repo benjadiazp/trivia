@@ -1040,7 +1040,8 @@ the moment it is ready, and while a copy fades into or out of it (`models.ts`).
 Found by reading, not proven by a test: the script that looked for blinks (one
 play a step and build) can't tell a new draw from a hidden one for up to a
 second. The lake boat's hull, which the review of the water stories saw vanish,
-was not caught vanishing in either build: its cause is still open.
+was not caught vanishing in either build (found and mended since: "the
+review's points, second round", below).
 
 "Is this copy there and its kind drawn?": `models.seen(inst)` (`scene.ts` asks
 it for the name tags). It stays true once a kind has been on screen, so on a
@@ -1141,3 +1142,77 @@ sea, then the boat or ship with everything aboard; no boards, ropes or people
 without a hull, and no hull seen to vanish (one opening each, so the fault the
 agent saw in two of four openings is not ruled out). Pedro and Juan are by the
 mast at 9.3 and 9.6 s and at the stern at 10.1 s. No uncaught error.
+
+### The first seconds, wave 12: the review's points, second round (2026-12-25)
+
+One headless tab at 1280x720, main (a930fbd) against the branch, other
+programs on the PC's graphics card; stills in `bench/results/people12/`
+(`r2-*.jpg`). No bench.
+
+- **Nothing vanishes as it changes level of detail.** The cull is told which
+  levels are shown in this very frame (`LEVEL_SHOWN` in the loaded mask,
+  worked out before the cull, not after), and a draw the scene still hides for
+  its warm (`userData.waits`) does not count. A copy whose level is not shown
+  asks for it (`ASK_SHOW`) and stays in one that is: the next lighter, else a
+  finer one, else its card. Seen, one opening each a
+  build, looked at some nine times a second: the lake opened on a fresh page, the hull
+  gone 255 ms before and never after; Cauda, 164 ms and never. The baptism's
+  own changes did not blink in two plays of either build, so they were forced
+  (`setLodScale`, Jesús between levels 0 and 2): gone 226-286 ms in each of
+  three changes before, in none after. It was both faults of the review.
+- **A cut wakes the empty draws only until two read-backs have told which are
+  needed**, not for 2 s; a step's own models keep the 2 s. Model draws shown on
+  the lake after the cut at 12.7 s: ~110 before, ~66 after. Frame time not
+  measured. A copy that comes into view later in a shot, of a kind nobody else
+  shows, comes a read-back late, as it always did after the 2 s.
+- **Near levels share the people's pipeline.** The occlusion map is read
+  through the drawn material (`gi.ts` `materialReference`) and counts in
+  `shape` only when it is the roughness picture. Sets of nodes for the lake's,
+  the baptism's and Cauda's people: level 0, 6 and 9 kinds in 2 (body and kit),
+  level 1, 8 kinds in 2. On the temple step the near levels of the kinds that
+  come after the first three are ready 0.7-1.2 s sooner (4.2-4.8 s against
+  5.4-5.6; those with a kit 0.3-0.7 s), three openings each. The people are
+  first seen no sooner (3.9-4.4 s in both; María and José in one of the three
+  new openings only at 9.8 and 10.2 s, the first shot missed): that is the far
+  level, and the court. Pipelines made in the 12.5 s did not fall (141-153
+  against 127-144): more of the later warms (the fades) get done in that time,
+  which may not be all of it. Ten kinds from close by, a fresh viewer: "no clear
+  renderer difference in any pair".
+- Workplaces stay through any number of layouts of the fields, until their town
+  goes (Node: Jerusalén 30 goes 2, 1; it went 2, 0, 1).
+- Still crews a cut comes close to move from the same frame (Node: 50 copies
+  frozen for 85 frames before, none after).
+- The feast lays each table as it is made, and joins them at the end (Node: all
+  there by the 9th frame, the first in the 1st; before, nothing till the 10th).
+- `loadAsked`: the step's named, its crowd, then the next step's.
+- Garments: a step is one garment of one look (Node: the girl's longest 6.9 ms,
+  27.5 before; the 264 cases still identical). The longest left is one garment,
+  Lázaro's windings, 13 ms.
+- The dyes' weight cut is at 0.075: 0 of 174,000 samples differ by 1/255 or more
+  (1,873 at 0.046, the same samples).
+
+A correction: the look of the first round called "the lake" was
+`goToStep(9)`, the widow's son of Naín; the lake is 10.
+
+Checked by the main session on the merged build (a930fbd plus this round,
+2026-12-25): types, lint, `check:mapa`, `check:casas`, the voice dry run as
+before. Looks in one tab (`bench/results/merge-people12b/`): the temple at 12
+on a page just opened (people and court together from 4 s, each kind in its
+own colours and clothes), the baptism played, a still a second (Jesús and Juan
+in every one); no uncaught error. Two readers of the code in Node, each
+finding checked by a second agent; the near levels' sharing was found sound
+(every picture read by the drawn material's reference). Left, all small:
+- New: what only the water's mirror sees (a level out of the main view) now
+  wakes, shows 2 s, sleeps and asks again, so its reflection blinks about
+  every 2 s where before it was gone for good after 2 s (the read-back takes
+  the main cull's counts only; models.ts ~2689, cullFor ~2972).
+- New: with life off (reduced motion) a copy can rest at the wrong level:
+  ASK_SHOW wakes the draw but asks for no frame (the settle frames of the
+  antialiasing hide most of it).
+- Older, now a visible mismatch: a copy's shadow still moves to the new
+  level's caster while that is asleep or waits (`by` from the loaded bits,
+  ~1153); and past the last level a copy goes into a card that is loaded but
+  still hidden by sceneWarm (~1060: CARD, not CARD_SHOWN).
+- The still-crew fix works only when a cut moves the target over 250 m
+  (countryside.ts ~771: inside choose()); a closer cut can still show frozen
+  workers up to 1.4 s.

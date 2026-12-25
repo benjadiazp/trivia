@@ -498,10 +498,11 @@ export function createCountryside(ctx: CountrysideContext) {
   // town's workers come a few frames after. Meanwhile the ones found on the
   // layout before stay.
   let spotsOf = -1;
-  const spotCache = new Map<string, { spot: Spot | null; layout: number }>();
+  const spotCache = new Map<string, { spot: Spot | null; layout: number; town: string }>();
   const searches = new Map<string, WorkHandle>();
+  const townKey = (t: CountryTown) => `${t.id}:${t.key}`;
   const search = (town: CountryTown, towns: CountryTown[]) => {
-    const name = `${town.id}:${town.key}`;
+    const name = townKey(town);
     if (searches.has(name)) return;
     const layout = spotsOf;
     const steps = function* () {
@@ -510,7 +511,7 @@ export function createCountryside(ctx: CountrysideContext) {
         const key = spotKey(s, town);
         const known = spotCache.get(key);
         const spot = known?.layout === layout ? known.spot : yield* freeSpot(town, towns, s.start, s.from, s.want && { ...s.want, taken });
-        spotCache.set(key, { spot, layout });
+        spotCache.set(key, { spot, layout, town: name });
         if (spot) taken.push(spot);
       }
       searches.delete(name);
@@ -767,6 +768,11 @@ export function createCountryside(ctx: CountrysideContext) {
       if (!before.has(key)) {
         c.px = pxOf(c);
         setFixed(c, !c.always && c.px < FIX_BELOW, t);
+      } else if (c.fixed && pxOf(c) > MOVE_ABOVE) {
+        // A still one kept, now close (a cut): moving with this update, not
+        // after RESTATE, whose turn the ground's arrival may just have used.
+        restate = true;
+        lastRestate = -Infinity;
       }
     list = [...crews.values()].flatMap((c) => c.members.map((m) => m.inst));
     places = list.filter((i) => WORKPLACES.has(i.model));
@@ -932,8 +938,10 @@ export function createCountryside(ctx: CountrysideContext) {
         // A new layout of the fields: the workplaces are looked for again.
         if (spotsOf !== ctx.farmland.townsVersion()) {
           dropSearches();
-          // Shown till the new ones are found; those of layouts before that, let go.
-          for (const [key, s] of spotCache) if (s.layout !== spotsOf) spotCache.delete(key);
+          // Shown till the new ones are found, however many layouts come
+          // meanwhile (while the fields are laid out); let go with their town.
+          const here = new Set(ctx.farmland.towns().map(townKey));
+          for (const [key, s] of spotCache) if (!here.has(s.town)) spotCache.delete(key);
         }
         spotsOf = ctx.farmland.townsVersion();
         if (near) {
