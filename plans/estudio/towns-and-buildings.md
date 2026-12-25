@@ -757,6 +757,26 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
   Final, lowest of two runs each beside main's: Rabá from close 21.2 to 22.1, Rabá wider
   23.2 to 23.3, Jerusalén 21.8 on this against 21.5-21.8 of main's quiet runs.
   So Rabá from close may still cost some 4 %; the noise is larger than that.
+- **After a code review** (2026-12-25; counts from Node, 30 E.C.):
+  - A walker who stepped off a terrace stood with half a body in its wall and could
+    not move again. He may now go along it or away, never deeper; cracks of up to
+    18 cm between two terraces are closed, and he does not step down into a slot
+    with no way on. 0 stuck of 960 walk-offs over 0.6 m at Rabá and Jerusalén (all
+    of 999 before), nobody up a wall or into a house. Flights climbed 264 of 274
+    (263 before); why ten are not was not looked at.
+  - The streets' worn edge is worked out only where the mask has a street.
+  - Terraces have a back again. A second house keeps 1.6 m clear before doors:
+    houses with another within 1.2 m of the door, Jerusalén 111 to 2, Rabá 82 to
+    52, Belén 16 to 8. Fewer second houses: Jerusalén 3,871 (3,436 without any),
+    all houses 117,969 on grids and 16,768 grown.
+  - Paths keep off shared courtyards' walls (Belén 18 and Betania 12 to 0), and are
+    laid only while a texel is under 2 m. The paved bit only from half coverage.
+    Sunk towns are mended with none by the view's aim, or one still to build. These
+    last three by reading, not measured.
+  - Rabá from close at 4K, two turns each, PC very busy (GPU ms, lowest): main 35.7
+    and 34.1, this 28.4 and 29.0; medians 36.2 and 34.5, 32.9 and 34.3. But the
+    95th percentile of the frames was worse both times: 48.5 and 49.6 to 70.5 and
+    71.5 ms. Not explained; to time again on a quiet PC.
 - **The worker under `npm run dev`** (`bundledWorker.ts`): there every chunk takes
   its name from the list in turn, and our start dropped the first. 152 towns
   now come from it, none built on the page.
