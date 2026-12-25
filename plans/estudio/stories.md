@@ -1040,7 +1040,8 @@ the moment it is ready, and while a copy fades into or out of it (`models.ts`).
 Found by reading, not proven by a test: the script that looked for blinks (one
 play a step and build) can't tell a new draw from a hidden one for up to a
 second. The lake boat's hull, which the review of the water stories saw vanish,
-was not caught vanishing in either build: its cause is still open.
+was not caught vanishing in either build (found and mended since: "the
+review's points, second round", below).
 
 "Is this copy there and its kind drawn?": `models.seen(inst)` (`scene.ts` asks
 it for the name tags). It stays true once a kind has been on screen, so on a
@@ -1153,7 +1154,8 @@ programs on the PC's graphics card; stills in `bench/results/people12/`
   worked out before the cull, not after), and a draw the scene still hides for
   its warm (`userData.waits`) does not count. A copy whose level is not shown
   asks for it (`ASK_SHOW`) and stays in one that is: the next lighter, else a
-  finer one, else its card. Seen: the lake opened on a fresh page, the hull
+  finer one, else its card. Seen, one opening each a
+  build, looked at some nine times a second: the lake opened on a fresh page, the hull
   gone 255 ms before and never after; Cauda, 164 ms and never. The baptism's
   own changes did not blink in two plays of either build, so they were forced
   (`setLodScale`, Jesús between levels 0 and 2): gone 226-286 ms in each of
@@ -1170,8 +1172,12 @@ programs on the PC's graphics card; stills in `bench/results/people12/`
   level 1, 8 kinds in 2. On the temple step the near levels of the kinds that
   come after the first three are ready 0.7-1.2 s sooner (4.2-4.8 s against
   5.4-5.6; those with a kit 0.3-0.7 s), three openings each. The people are
-  first seen no sooner (3.9-4.4 s in both): that is the far level, and the court.
-  Ten kinds from close by, side by side: the same.
+  first seen no sooner (3.9-4.4 s in both; María and José in one of the three
+  new openings only at 9.8 and 10.2 s, the first shot missed): that is the far
+  level, and the court. Pipelines made in the 12.5 s did not fall (141-153
+  against 127-144): more of the later warms (the fades) get done in that time,
+  which may not be all of it. Ten kinds from close by, a fresh viewer: "no clear
+  renderer difference in any pair".
 - Workplaces stay through any number of layouts of the fields, until their town
   goes (Node: Jerusalén 30 goes 2, 1; it went 2, 0, 1).
 - Still crews a cut comes close to move from the same frame (Node: 50 copies
@@ -1182,7 +1188,8 @@ programs on the PC's graphics card; stills in `bench/results/people12/`
 - Garments: a step is one garment of one look (Node: the girl's longest 6.9 ms,
   27.5 before; the 264 cases still identical). The longest left is one garment,
   Lázaro's windings, 13 ms.
-- The dyes' weight cut is at 0.075: 0 of 174,000 samples differ by 1/255.
+- The dyes' weight cut is at 0.075: 0 of 174,000 samples differ by 1/255 or more
+  (1,873 at 0.046, the same samples).
 
 A correction: the look of the first round called "the lake" was
 `goToStep(9)`, the widow's son of Naín; the lake is 10.
