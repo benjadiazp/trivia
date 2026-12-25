@@ -20,7 +20,7 @@ const EAVES = WALL + 0.45;
 /** The door in the side toward +z, its sill on the lowest deck. */
 export const DOOR = { half: 2.8, sill: 1, top: 6.6 };
 /** The window Noé opens (Génesis 8:6), high in the same side. */
-export const WINDOW = { x: -17, half: 1.1, sill: 9.95, top: 11.7, floor: 8.75 };
+export const WINDOW = { x: -17, half: 1.1, sill: 9.95, top: 11.7, floor: 9.15 };
 export const DECKS = [0.85, 4.8, 8.6];
 /** The ramp's far end (z) and its foot's height. */
 export const RAMP = { from: W, to: W + 11, half: 2.7 };
@@ -93,13 +93,13 @@ export function arkGeometry() {
     const blocked = Math.abs(x) < DOOR.half + 0.3;
     for (const s of [-1, 1]) {
       const z = s * (W - T - 0.25);
-      if (!(s > 0 && blocked)) b.add([x - 0.2, 0.3, z - 0.22, x + 0.2, EAVES, z + 0.22], FRAME);
-      if (i < bays && i % 2 === 0 && !(s > 0 && Math.abs(x + step / 2) < 7))
+      if (!(s > 0 && (blocked || Math.abs(x - WINDOW.x) < 1.7))) b.add([x - 0.2, 0.3, z - 0.22, x + 0.2, EAVES, z + 0.22], FRAME);
+      if (i < bays && i % 2 === 0 && !(s > 0 && (Math.abs(x + step / 2) < 7 || Math.abs(x + step / 2 - WINDOW.x) < 5)))
         for (const k of [0, 1, 2]) b.pole([x + (i % 4 ? 0 : step), DECKS[k], z], [x + (i % 4 ? step : 0), (DECKS[k + 1] ?? WALL) - 0.1, z], 0.13, FRAME);
     }
     for (const y of DECKS) b.add([x - 0.18, y - 0.45, -W + 0.6, x + 0.18, y - 0.1, blocked && y > 2 && y < 7 ? 4 : W - 0.6], FRAME);
     // Two rows of posts within, under the beams.
-    for (const z of [-3.7, 3.7]) b.add([x - 0.16, 0.8, z - 0.16, x + 0.16, EAVES + 0.2, z + 0.16], FRAME);
+    for (const z of Math.abs(x) < 7 ? [-3.7] : [-3.7, 3.7]) b.add([x - 0.16, 0.8, z - 0.16, x + 0.16, EAVES + 0.2, z + 0.16], FRAME);
     b.add([x - 0.16, EAVES - 0.1, -W + 0.2, x + 0.16, EAVES + 0.16, W - 0.2], FRAME);
   }
   for (const s of [-1, 1]) for (let z = -W + 2.2; z < W - 1; z += 3.7) b.add([s * (L - 0.75) - 0.2, 0.3, z - 0.2, s * (L - 0.75) + 0.2, EAVES, z + 0.2], FRAME);
@@ -285,12 +285,27 @@ export function storesGeometry() {
 /** The altar Noé builds (Génesis 8:20): undressed stones, wood on it. */
 export function altarGeometry() {
   const b = new Boxes();
-  for (let y = 0; y < 4; y++)
-    for (let i = 0; i < 4; i++)
-      for (let k = 0; k < 3; k++) {
-        const o = Math.sin(i * 7 + k * 5 + y * 11);
-        b.add([-1.15 + i * 0.58, -0.25 + y * 0.36, -0.85 + k * 0.57, -0.62 + i * 0.58, 0.1 + y * 0.36, -0.32 + k * 0.57], "#8f8778", 0, [o * 0.12, "y"], 0.28);
+  // Field stones as they came, the larger below, no two alike.
+  for (let y = 0; y < 4; y++) {
+    const [n, m, w] = [y < 2 ? 5 : 4, y < 2 ? 4 : 3, 1.3 - y * 0.07];
+    for (let i = 0; i < n; i++)
+      for (let k = 0; k < m; k++) {
+        const o = (s: number) => Math.sin(i * 7.3 + k * 5.1 + y * 11.7 + s);
+        const g = new THREE.IcosahedronGeometry(1, 1);
+        const p = g.getAttribute("position");
+        for (let v = 0; v < p.count; v++) {
+          // Bulging toward a block: stones that sit on one another.
+          const [px, py, pz] = [p.getX(v), p.getY(v), p.getZ(v)];
+          const e = 1 / Math.pow(Math.abs(px) ** 3.4 + Math.abs(py) ** 3.4 + Math.abs(pz) ** 3.4, 1 / 3.4);
+          const r = e * (0.93 + 0.1 * Math.sin(px * 5 + o(1) * 6) * Math.cos(pz * 4 + py * 3 + o(2) * 5));
+          p.setXYZ(v, px * r, py * r, pz * r);
+        }
+        g.scale(0.32 + o(3) * 0.05, 0.22 + o(4) * 0.025, 0.3 + o(5) * 0.04).rotateY(o(6) * 0.5).rotateZ(o(7) * 0.1);
+        g.translate(-w + 0.3 + (i * (w * 2 - 0.6)) / (n - 1) + o(8) * 0.05, -0.1 + y * 0.38, -w * 0.74 + 0.25 + (k * (w * 1.48 - 0.5)) / (m - 1) + o(9) * 0.05);
+        g.computeVertexNormals();
+        b.take(g, "#8f8778", 0, 0.3);
       }
+  }
   for (let i = 0; i < 6; i++) b.pole([-0.85, 1.3 + (i % 2) * 0.12, -0.6 + i * 0.24], [0.85, 1.32 + (i % 2) * 0.1, -0.55 + i * 0.22], 0.08, "#5a4028");
   return b.make();
 }

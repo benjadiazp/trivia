@@ -18,6 +18,9 @@ import { withGi } from "./gi";
 import { GRID, RINGS, SKIRT, clipmapGeometry } from "./water";
 import type { WaveField } from "./waterWaves";
 
+/** 1 under `a`, 0 over `b` (WGSL leaves a smoothstep with its edges the wrong way round undefined). */
+const under = (a: N | number, b: N | number, x: N): N => (smoothstep(a, b, x) as N).oneMinus();
+
 /** Samples across the picture of the ground. */
 const BED = 128;
 
@@ -102,7 +105,7 @@ function sheetOf(waves: WaveField) {
     const R: N = reflect(view.negate(), nrm);
     const sky: N = skyAt(vec3(R.x, abs(R.y), R.z), rough.mul(6));
     const lightK: N = clamp(u.sunDirection.y.mul(1.5).add(0.25), 0.05, 1);
-    const own: N = mix(vec3(0.012, 0.06, 0.105), vec3(0.115, 0.09, 0.058), silt);
+    const own: N = mix(vec3(0.017, 0.088, 0.15), vec3(0.125, 0.098, 0.064), silt);
     const scatter: N = own.mul(mix(float(1), streaks.mul(0.5).add(0.74), farK)).mul(u.sunColor).mul(lightK).mul(u.tint);
     const col: N = mix(scatter, sky, fres).toVar();
     // Light through the crests, toward the sun.
@@ -117,8 +120,8 @@ function sheetOf(waves: WaveField) {
     col.addAssign(u.sunColor.mul(beck).mul(fres).mul(mix(float(0.25), float(0.6), farK)).mul(smoothstep(-0.02, 0.05, u.sunDirection.y)).mul(storm.oneMinus()));
     // Whitecaps, and the scum that floats at the water's edge on the land.
     const fn: N = noise(pm.mul(0.35)).mul(0.55).add(noise(vec2(pm.x.mul(1.36).sub(pm.y.mul(1.02)), pm.x.mul(1.02).add(pm.y.mul(1.36))).add(u.time.mul(0.05))).mul(0.45));
-    const edge: N = smoothstep(0.02, 0.12, depth).mul(smoothstep(0.75, 0.25, depth));
-    const amount: N = max(surf.foam, edge.mul(0.55));
+    const edge: N = smoothstep(0.02, 0.08, depth).mul(under(0.12, 0.4, depth));
+    const amount: N = max(surf.foam, edge.mul(mix(float(0.42), float(0.2), silt)));
     const foam: N = smoothstep(amount.oneMinus(), amount.oneMinus().add(0.35), fn.add(amount.mul(0.35)));
     const foamK: N = mix(foam, amount.mul(0.55), smoothstep(0.3, 3, px));
     const foamC: N = mix(vec3(0.9, 0.94, 0.95), vec3(0.72, 0.66, 0.54), silt).mul(u.sunColor.mul(lightK).mul(0.8).add(0.2)).mul(u.tint);
@@ -213,7 +216,7 @@ function arkMaterial(state: { built: N; roof: N; pitch: N }, all = false) {
   const inPlank: N = fract(shifted.div(7.3));
   const tone: N = fract(sin(row.mul(78.2).add(plank.mul(37.7))).mul(4358.5));
   const px: N = max(length(fwidth(p)), 1e-4);
-  const close: N = smoothstep(0.35, 0.06, px);
+  const close: N = under(0.06, 0.35, px);
   const seam: N = smoothstep(0, 0.07, min(inRow, inRow.oneMinus())).oneMinus();
   const butt: N = smoothstep(0, 0.005, min(inPlank, inPlank.oneMinus())).oneMinus();
   const joint: N = max(seam, butt).mul(close);
@@ -223,8 +226,8 @@ function arkMaterial(state: { built: N; roof: N; pitch: N }, all = false) {
   const blot: N = noise(vec2(p.x.mul(0.5).add(p.z), p.y.mul(0.8))).mul(0.5).add(noise(vec2(p.x.mul(1.9).add(p.z.mul(2)), p.y.mul(0.9)).add(5)).mul(0.5));
   const front: N = state.pitch.mul(149).sub(74.5);
   const reach: N = all ? smoothstep(0.02, 0.2, state.pitch) : smoothstep(-2.2, 2.2, front.sub(p.x).add(blot.sub(0.5).mul(12)));
-  const coat: N = reach.mul(select(part.greaterThan(0.5), 1, 0)).mul(blot.mul(0.25).add(0.8)).clamp(0, 1);
-  const black: N = mix(vec3(0.028, 0.021, 0.016), vec3(0.075, 0.054, 0.038), tone.mul(0.55).add(grain.mul(0.7)).add(0.15).clamp(0, 1)).mul(joint.mul(0.55).oneMinus());
+  const coat: N = reach.mul(blot.mul(0.12).add(0.93)).clamp(0, 1);
+  const black: N = mix(vec3(0.017, 0.013, 0.0105), vec3(0.05, 0.037, 0.027), tone.mul(0.55).add(grain.mul(0.7)).add(0.15).clamp(0, 1)).mul(joint.mul(0.55).oneMinus());
   m.colorNode = Fn(() => {
     // The planking comes up course by course, further along in some bays than in others.
     If(part.greaterThan(0.5).and(part.lessThan(1.5)), () => {
@@ -243,6 +246,34 @@ function arkMaterial(state: { built: N; roof: N; pitch: N }, all = false) {
   return withGi(m) as THREE.Material;
 }
 
+/**
+ * The summit's ground (floodRange.ts): mud on what lies level, rock where it
+ * is steep, both darker while wet. `dry` 0-1: from just out of the water to
+ * the day they come out, with the first green on it.
+ */
+function rangeMaterial(dry: N) {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.5 });
+  const p: N = positionLocal;
+  const n: N = varying(attribute("normal", "vec3"), "vRangeNormal");
+  const px: N = max(length(fwidth(p.xz)), 1e-3);
+  /** Noise that goes flat before it is finer than a pixel. */
+  const at = (q: N, size: number): N => mix(noise(q.div(size)), float(0.5), smoothstep(0.2, 0.9, px.div(size)));
+  const wide: N = at(p.xz, 46);
+  const mid: N = at(p.xz.add(p.y.mul(0.25)), 9);
+  const near: N = at(p.xz.add(p.y.mul(0.3)).add(31), 2.1);
+  const grit: N = at(p.xz.add(p.y.mul(1.3)), 0.32);
+  const beds: N = at(vec2(p.y.add(wide.mul(6)).mul(3), p.x.add(p.z).mul(0.12)), 5);
+  const steep: N = smoothstep(0.1, 0.34, normalize(n).y.oneMinus().add(mid.sub(0.5).mul(0.16)).add(near.sub(0.5).mul(0.08)));
+  const mud: N = mix(vec3(0.2, 0.148, 0.095), vec3(0.3, 0.232, 0.155), wide.mul(0.6).add(mid.mul(0.4)));
+  const rock: N = mix(vec3(0.15, 0.137, 0.122), vec3(0.34, 0.316, 0.282), beds.mul(0.55).add(mid.mul(0.45)));
+  const k: N = near.sub(0.5).mul(0.4).add(grit.sub(0.5).mul(0.46)).add(1);
+  const green: N = smoothstep(0.5, 0.72, mid.mul(0.45).add(near.mul(0.3)).add(grit.mul(0.25)).add(wide.mul(0.18)).sub(0.03)).mul(steep.oneMinus()).mul(dry);
+  const ground: N = mix(mix(mud, rock, steep).mul(k), vec3(0.105, 0.135, 0.045).mul(k), green.mul(0.75));
+  m.colorNode = vec4(ground.mul(mix(float(0.55), float(1), dry)) as N, 1);
+  m.roughnessNode = mix(float(0.62), float(0.96), dry);
+  return withGi(m) as THREE.Material;
+}
+
 /** A spring bursting out of the ground: a card of white water thrown up, falling back at its edges. `force` 0-1. */
 function springMaterial(force: N) {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });
@@ -254,11 +285,13 @@ function springMaterial(force: N) {
   // Up in the middle, down at the sides.
   const rise: N = noise(vec2(x.mul(5).add(seed.mul(9)), y.mul(3.2).sub(t.mul(3.1)))).mul(0.55).add(noise(vec2(x.mul(11).add(seed.mul(3)), y.mul(7).sub(t.mul(4.6)))).mul(0.45));
   const fall: N = noise(vec2(x.mul(9).sub(seed), y.mul(3).add(t.mul(2.4)))).mul(0.6).add(noise(vec2(x.mul(19), y.mul(6).add(t.mul(3.3)))).mul(0.4));
-  const wide: N = mix(float(0.2), float(0.85), pow(y, 1.6)).mul(smoothstep(1, 0.72, y).mul(0.5).add(0.5));
-  const core: N = smoothstep(wide, wide.mul(0.2), abs(x));
-  const crown: N = smoothstep(1, 0.55, y.add(rise.sub(0.5).mul(0.5)).add(abs(x).mul(0.25)));
+  const wide: N = mix(float(0.2), float(0.72), pow(y, 1.5));
+  // A column torn at its edges, out of a heap of foam where it breaks the ground.
+  const heap: N = under(0.02, 0.2, y.add(x.mul(x).mul(0.16))).mul(under(0.45, 0.95, abs(x)));
+  const core: N = under(wide.mul(0.25), wide.mul(rise.mul(0.9).add(0.55)), abs(x));
+  const crown: N = under(0.42, 0.98, y.add(rise.sub(0.5).mul(0.95)).add(abs(x).mul(0.2)));
   const body: N = mix(rise, fall, smoothstep(0.35, 0.8, abs(x).div(wide.add(0.01))));
-  const a: N = core.mul(crown).mul(smoothstep(0.3, 0.62, body.add(core.mul(0.22)))).mul(smoothstep(0, 0.1, force));
+  const a: N = core.mul(crown).mul(smoothstep(0.24, 0.6, body.add(core.mul(0.22)))).add(heap.mul(fall.mul(0.6).add(0.5))).min(1).mul(smoothstep(0, 0.1, force));
   const lit: N = u.sunColor.mul(clamp(u.sunDirection.y.mul(1.5).add(0.25), 0.05, 1)).mul(0.62).add(0.16).mul(u.tint);
   m.colorNode = vec4(mix(vec3(0.5, 0.47, 0.42), vec3(0.95, 0.96, 0.95), smoothstep(0.35, 0.8, body)).mul(lit), a.mul(0.9));
   return m as THREE.Material;
@@ -297,14 +330,16 @@ function rainbowOf() {
   m.positionNode = cameraPosition.add(dir.mul(reach));
   const d: N = varying(deg, "vBowDeg");
   const vDir: N = varying(dir, "vBowDir");
-  const bump = (mid: number, w: number): N => exp(d.sub(mid).div(w).pow(2).negate());
+  const bump = (mid: number, w: number): N => { const q: N = d.sub(mid).div(w); return exp(q.mul(q).negate()); };
   const first: N = vec3(1, 0.1, 0.06).mul(bump(42.1, 0.42)).add(vec3(1, 0.62, 0.06).mul(bump(41.55, 0.36))).add(vec3(0.16, 0.95, 0.2).mul(bump(40.95, 0.4))).add(vec3(0.08, 0.42, 1).mul(bump(40.35, 0.4))).add(vec3(0.5, 0.12, 0.95).mul(bump(39.75, 0.45)));
   const second: N = vec3(1, 0.12, 0.08).mul(bump(50.3, 0.6)).add(vec3(0.3, 0.8, 0.2).mul(bump(51.4, 0.6))).add(vec3(0.2, 0.3, 1).mul(bump(52.5, 0.7))).mul(0.2);
-  const within: N = vec3(0.8, 0.86, 0.95).mul(smoothstep(42, 40, d)).mul(smoothstep(30, 39.5, d)).mul(0.16);
+  const within: N = vec3(0.8, 0.86, 0.95).mul(under(40, 42, d)).mul(smoothstep(30, 39.5, d)).mul(0.05);
   // Fainter near the ground, and where the rain it stands in is thinner.
   const low: N = smoothstep(-0.05, 0.12, vDir.y);
   const veil: N = noise(vDir.xz.mul(9).add(vDir.y.mul(5))).mul(0.35).add(0.78);
   m.colorNode = vec4(first.add(second).add(within).mul(low).mul(veil).mul(strength), 1);
+  // Light in the air, not a lamp: the bloom leaves it alone (post.ts GlowMask).
+  m.userData.glow = 0;
   const mesh = new THREE.Mesh(g, m);
   mesh.name = "flood-rainbow";
   mesh.frustumCulled = false;
@@ -332,11 +367,16 @@ function rainbowOf() {
 export function floodParts(waves: WaveField) {
   const wood = { built: uniform(20), roof: uniform(1.1), pitch: uniform(1) };
   const force = uniform(0);
+  const dry = uniform(1);
   return {
     sheet: sheetOf(waves),
     wood,
     ark: arkMaterial(wood),
     door: arkMaterial(wood, true),
+    /** Bare wood: the ramp. */
+    plain: arkMaterial({ built: uniform(20), roof: uniform(1.1), pitch: uniform(-9) }),
+    range: rangeMaterial(dry),
+    dry,
     spring: springMaterial(force),
     force,
     rainbow: rainbowOf(),

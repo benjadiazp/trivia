@@ -12,6 +12,8 @@ export const flood = {
   bare: false,
   /** The land itself isn't drawn: the water covers all of it, and it only cost time. */
   over: false,
+  /** The ground the story stands on where the map has none fit for it (floodRange.ts): world heights, or null. */
+  ground: null as ((x: number, z: number) => number) | null,
   /** Lays the sheet under the camera, once the waves of the frame are worked out. */
   frame: null as ((camera: THREE.PerspectiveCamera) => void) | null,
 };
@@ -19,5 +21,6 @@ export const flood = {
 /** The Flood is over, or its story was left: the map's own water, towns and plants again. */
 export function endFlood() {
   flood.level = null;
+  flood.ground = null;
   flood.alone = flood.bare = flood.over = false;
 }

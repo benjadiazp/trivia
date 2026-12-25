@@ -24,7 +24,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DOOR, PLATFORM, PLATFORMS, POTS, RAMP, WINDOW, altarGeometry, arkGeometry, doorGeometry, rampGeometry, scaffoldGeometry, shadeGeometry, storesGeometry, yardGeometry } from "./floodArk";
-import { ARK, DRAFT, frameAt, spotFor } from "./floodSpots";
+import { ARK, DRAFT, RIDGE, frameAt, spotFor } from "./floodSpots";
+import { SHELF_OVER, RANGE_REACH, bouldersGeometry, rangeGeometry, rangeHeight } from "./floodRange";
 import { endFlood, flood } from "./floodState";
 import { CUES, type FloodScene } from "./floodTimes";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
@@ -113,13 +114,13 @@ export function floodLevel(scene: FloodScene, t: number): Level {
   if (scene === "ground") {
     const c = CUES.ground;
     const down = mix(26, DRAFT, smooth(c.wind - 0.5, c.touch, t)) - 2.6 * smooth(c.touch, c.peaks - 0.5, t);
-    return t < c.peaks ? down : mix(-150, FALLEN, smooth(c.peaks - 0.4, c.peaks + 5.6, t));
+    return down + (FALLEN - 2.9) * smooth(c.peaks - 0.5, c.peaks + 5.8, t);
   }
-  if (scene === "dove") return t < CUES.dove.dusk ? FALLEN : FALLEN - 420;
+  if (scene === "dove") return t < CUES.dove.dusk ? FALLEN : FALLEN - 44;
   return null;
 }
-/** Where the water has come down to when the summits show: the next peak of the range stands out of it. */
-const FALLEN = -1400;
+/** Where the water has come down to when the summits show (floodRange.ts): a tenth of what lies round the ark is out of it. */
+const FALLEN = -58;
 
 type ArkPose = { x: number; y: number; z: number; yaw: number; afloat: boolean; shudder: number };
 const arkPose = (scene: FloodScene, t: number): ArkPose => {
@@ -142,10 +143,13 @@ const arkPose = (scene: FloodScene, t: number): ArkPose => {
   return still;
 };
 
+/** How far the door is open, 0-1. */
+const doorOpen = (scene: FloodScene, t: number) => (scene === "build" || scene === "animals" || scene === "rainbow" ? 1 : scene === "door" ? 1 - smooth(CUES.door.shut + 0.2, CUES.door.shut + 2.5, t) : 0);
+
 /** The dove's way: from the window out, over the water, and back to it. */
 const SILL: P3 = [WINDOW.x + 0.45, WINDOW.sill + 0.16, ARK.wide / 2 + 0.18];
 /** Over open water, far from the ark (the shot between is a cut each side). */
-const OPEN: P3 = [900, -1150, 7600];
+const OPEN: P3 = [600, FALLEN + 1, 4300];
 const DOVE_OVER = { from: 4.1, until: 7.5 };
 const doveAt = (t: number): { at: P3; flying: boolean; leaf: boolean } | null => {
   const D = CUES.dove;
@@ -163,7 +167,7 @@ const doveAt = (t: number): { at: P3; flying: boolean; leaf: boolean } | null =>
   return { at: SILL, flying: false, leaf: true };
 };
 
-const ALTAR: [number, number] = [22, 33];
+const ALTAR: [number, number] = [14, 32];
 type Sky = [from: number, hour: number][];
 const HOURS: Record<FloodScene, Sky> = {
   build: [[0, 9.6]],
@@ -183,7 +187,7 @@ const weatherAt = (scene: FloodScene, t: number): StoryWeather => {
   if (scene === "animals") return { mode: "cloudy", ...DRY, rain: 0, overcast: 0.12 + 0.2 * smooth(12, 23, t), cover: 0.25, wind: 4 };
   if (scene === "door") return { mode: "rain", ...DRY, rain: 0.95 * smooth(CUES.door.rain - 1, CUES.door.rain + 2.2, t), overcast: mix(0.5, 0.95, smooth(CUES.door.shut, CUES.door.rain, t)), wind: 6 };
   if (scene === "rise") return { mode: "rain", ...DRY, rain: 0.95, overcast: 0.95, wind: 9 };
-  if (scene === "sea") return { mode: "cloudy", ...DRY, rain: 0, overcast: mix(0.6, 0.25, smooth(0, CUES.sea.days, t)), cover: 0.3, wind: 7 };
+  if (scene === "sea") return { mode: "cloudy", ...DRY, rain: 0, overcast: mix(0.4, 0.08, smooth(0, CUES.sea.days, t)), cover: 0.2, wind: 7 };
   if (scene === "ground") {
     const k = smooth(CUES.ground.wind - 1, CUES.ground.wind + 3, t);
     return { mode: "cloudy", ...DRY, rain: 0, overcast: mix(0.75, 0.05, k), cover: mix(0.5, 0.05, k), wind: mix(3, 15, k) - 8 * smooth(CUES.ground.touch, CUES.ground.peaks, t), haze: 0.1 };
@@ -235,10 +239,13 @@ export function createFlood(ctx: FloodContext) {
   const hull = mesh(arkGeometry(), wood, ark);
   const door = mesh(doorGeometry(), parts?.door ?? solid, ark);
   door.position.set(-DOOR.half, DOOR.sill, ARK.wide / 2 - 0.05);
-  const ramp = mesh(rampGeometry(), solid);
+  const ramp = mesh(rampGeometry(), parts?.plain ?? solid);
   const scaffold = mesh(scaffoldGeometry(), solid);
   const yard = mesh(yardGeometry(), solid);
   const stores = mesh(storesGeometry(), solid);
+  const range = mesh(rangeGeometry(), parts?.range ?? solid);
+  const boulders = mesh(bouldersGeometry(), parts?.range ?? solid);
+  range.castShadow = false;
   const altar = mesh(altarGeometry(), solid);
   const shadeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false });
   const shade = mesh(shadeGeometry(), shadeMaterial);
@@ -291,18 +298,24 @@ export function createFlood(ctx: FloodContext) {
     g.computeVertexNormals();
     return paint(g, white);
   };
+  // Her wings folded along her sides, for when she is perched.
+  const folded = mesh(
+    mergeGeometries([-1, 1].map((s) => paint(new THREE.SphereGeometry(1, 12, 8).scale(0.022, 0.05, 0.15).rotateX(0.1).rotateY(s * -0.12).translate(s * 0.066, 0.018, -0.05), "#e3e0d8")))!,
+    feathers
+  );
   const wings = [mesh(wingGeometry(-1), feathers), mesh(wingGeometry(1), feathers)];
   // The leaf: a sprig with three leaves, held across her beak.
   const leafMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: "#4c7a1e", emissiveIntensity: 0.35 });
   const leaf = mesh(
     mergeGeometries([
       paint(new THREE.CylinderGeometry(0.004, 0.004, 0.17, 5).rotateZ(Math.PI / 2).translate(0.04, 0.05, 0.245), "#6b5a34"),
-      ...[[0.12, 0.35, 0.1], [0.08, -0.5, 0.085], [0.02, 0.6, 0.08], [-0.05, -0.2, 0.09]].map(([x, a, l]) => paint(new THREE.SphereGeometry(1, 8, 6).scale(l / 1.6, 0.006, 0.02).translate(l / 1.8, 0, 0).rotateY(0.3).rotateZ(a).translate(x, 0.05, 0.245), "#5f9130")),
-    ])!,
+      ...[[0.12, 0.35, 0.13], [0.08, -0.6, 0.11], [0.03, 0.75, 0.11], [-0.03, 2.6, 0.1]].map(([x, a, l]) => paint(new THREE.SphereGeometry(1, 8, 6).scale(l / 1.6, 0.024, 0.006).translate(l / 1.8, 0, 0).rotateZ(a).translate(x, 0.05, 0.245), "#5f9130")),
+      // (Held slanting, so it is seen from ahead and from the side.)
+    ])!.translate(0, 0, -0.245).rotateY(-0.85).translate(0, 0, 0.245),
     leafMaterial
   );
   const DOVE_SIZE = 1.7;
-  for (const o of [doveBody, ...wings, leaf]) {
+  for (const o of [doveBody, folded, ...wings, leaf]) {
     o.castShadow = o.receiveShadow = false;
     o.scale.setScalar(METER * DOVE_SIZE);
   }
@@ -338,16 +351,27 @@ export function createFlood(ctx: FloodContext) {
   const dry = <T>(read: () => T): T => {
     const level = flood.level;
     flood.level = null;
+    const over = flood.ground;
+    flood.ground = null;
     const y = read();
     flood.level = level;
+    flood.ground = over;
     return y;
   };
-  const stand = (x: number, z: number) => dry(() => ctx.standAt?.(x, z) ?? ctx.groundAt(x, z));
-  /** The ground the ark stands on (its middle's). */
+  const stand = (x: number, z: number) => (onRange(current) ? rangeAt(x, z) : dry(() => ctx.standAt?.(x, z) ?? ctx.groundAt(x, z)));
+  /** The ground the ark stands on (its middle's); at Ararat, the shelf made for it. */
   const footOf = (scene: FloodScene) => {
     const f = frameOf(scene);
-    return stand(f.x, f.z);
+    return onRange(scene) ? dry(() => ctx.groundAt(f.x, f.z)) + SHELF_OVER * METER : stand(f.x, f.z);
   };
+  const onRange = (scene: FloodScene | null) => !!scene && spotFor(scene) === RIDGE;
+  /** The summit's height at a world x, z, while its steps play. */
+  const rangeAt = (x: number, z: number) => {
+    const f = frameOf("ground");
+    const [a, b] = f.own(x, z);
+    return Math.max(Math.abs(a), Math.abs(b)) > RANGE_REACH ? -Infinity : shelf + rangeHeight(a, b) * METER;
+  };
+  let shelf = 0;
   const has = (o: ModelInstance, clip: string) => !!MODELS[o.model]?.anim?.clips[clip];
   /** One of them at x, z facing `local`, on the ground, or `y` metres over the ark's foot. */
   const put = (scene: FloodScene, o: ModelInstance, x: number, z: number, local: number, y: number | null = null, clip?: string) => {
@@ -441,7 +465,7 @@ export function createFlood(ctx: FloodContext) {
     return list;
   };
 
-  const placeDoor = () => {
+  const placeDoor = (t: number) => {
     // The eight, just within the door: husbands and wives in two rows.
     const at: [number, number][] = [[-0.72, 9.3], [0.62, 9.35], [-2.05, 9.15], [-1.35, 7.7], [1.95, 9.1], [2.5, 7.6], [0.0, 7.55], [1.2, 7.7]];
     cast.door.forEach((o, i) => {
@@ -449,6 +473,8 @@ export function createFlood(ctx: FloodContext) {
       put("door", o, x, z, -x * 0.09, DOOR.sill + (z < 8.5 ? 0.42 : 0));
       if (i % 2 === 0 && i !== 0) o.scale = 1.02;
     });
+    // The leaf comes over him first: his name goes with him.
+    cast.door[0].visible = doorOpen("door", t) > 0.42;
     return cast.door;
   };
 
@@ -460,11 +486,12 @@ export function createFlood(ctx: FloodContext) {
     for (let i = 0; i < 8; i++) {
       const couple = i >> 1;
       const s = i % 2 ? 1 : -1;
-      const a = -0.62 + couple * 0.42 + (s + 1) * 0.085;
-      const r = couple === 0 ? 3.4 : 4.6 + (couple % 2) * 0.7;
+      // Two couples on each side of the altar, the near side left open to it.
+      const a = [-1.25, -1.95, 1.2, 1.9][couple] + s * 0.13;
+      const r = couple === 0 ? 3 : 3.7;
       const [ex, ez] = [ax + Math.sin(a) * r, az + Math.cos(a) * r];
-      const w = way([[s * 0.65, 5], [s * 0.65, RAMP.to + 1], [ex, ez]]);
-      const d = (t - C.out + 3.4 - couple * 1.7) * 2.3 + 1;
+      const w = way(couple < 2 ? [[s * 0.65, 5], [s * 0.65, RAMP.to + 1], [ex, ez]] : [[s * 0.65, 5], [s * 0.65, RAMP.to + 1], [ax - 3, az - 5 + s * 0.6], [ax + 3.4, az - 4.6 + s * 0.6], [ex, ez]]);
+      const d = (t - C.out + 6.2 - couple * 1.9) * 1.9 + 1;
       const o = list[i];
       if (d < 0) o.visible = false;
       else if (d < w.length) {
@@ -534,8 +561,7 @@ export function createFlood(ctx: FloodContext) {
     placeArk(scene, t);
     // The door: open against the side while they come and go; it closes by itself.
     const D = CUES.door;
-    const open = scene === "build" || scene === "animals" || scene === "rainbow" ? 1 : scene === "door" ? 1 - smooth(D.shut + 0.2, D.shut + 2.5, t) : 0;
-    door.rotation.y = -open * 2.75;
+    door.rotation.y = -doorOpen(scene, t) * 2.75;
     if (parts) {
       const w = parts.wood;
       const building = scene === "build";
@@ -550,6 +576,11 @@ export function createFlood(ctx: FloodContext) {
       setAt(scene, scaffold, 0, 0, 0);
       setAt(scene, yard, 0, 0, 0);
       setAt(scene, ramp, 0, 0, 0);
+    }
+    if (onRange(scene)) {
+      setAt(scene, range, 0, 0, 0);
+      setAt(scene, boulders, 0, 0, 0);
+      if (parts) parts.dry.value = scene === "ground" ? 0 : scene === "dove" ? 0.35 : 1;
     }
     if (scene === "animals") {
       setAt(scene, ramp, 0, 0, 0);
@@ -585,7 +616,7 @@ export function createFlood(ctx: FloodContext) {
         if (k <= 0) return;
         setAt(scene, o, x, null, z, i);
         const h = high * k * (0.92 + 0.08 * Math.sin(t * 5 + i * 2));
-        o.scale.set(high * 0.62 * METER, h * METER, high * 0.62 * METER);
+        o.scale.set(high * 1.15 * METER, h * METER, high * 1.15 * METER);
       });
     }
     // The dove.
@@ -611,19 +642,13 @@ export function createFlood(ctx: FloodContext) {
         }
       } else if (dove.leaf) yaw = f.yaw + 0.9;
       const lean = dove.flying ? -Math.max(-0.5, Math.min(0.5, climb)) * 0.6 : 0;
-      for (const o of [doveBody, ...wings, ...(dove.leaf ? [leaf] : [])]) {
+      for (const o of [doveBody, ...(dove.flying ? wings : [folded]), ...(dove.leaf ? [leaf] : [])]) {
         o.position.copy(here);
         o.rotation.set(lean, yaw, 0, "YXZ");
         o.visible = true;
       }
       const beat = dove.flying ? 0.2 + 0.75 * Math.sin(t * 17) : 0;
-      wings.forEach((o, i) => {
-        if (dove.flying) o.rotation.z = (i ? 1 : -1) * beat;
-        // Folded along her back.
-        else {
-          o.rotation.set(0, yaw + (i ? 1 : -1) * 1.25, (i ? -1 : 1) * 0.35, "YXZ");
-        }
-      });
+      wings.forEach((o, i) => (o.rotation.z = (i ? 1 : -1) * beat));
     }
   };
   const m4 = new THREE.Matrix4();
@@ -632,25 +657,29 @@ export function createFlood(ctx: FloodContext) {
   // The picture of the ground under the sheet, taken again when the ground as
   // drawn has moved (its finer tiles come in, the relief changes with the height).
   let bed = { key: "", y: NaN, at: 0 };
+  const groundOf = (x: number, z: number) => (onRange(current) ? rangeAt(x, z) : dry(() => ctx.groundAt(x, z)));
   const setBed = (scene: FloodScene) => {
     if (!parts) return;
-    const metres = scene === "door" || scene === "rise" ? 1400 : scene === "ground" || scene === "dove" ? 30000 : 0;
+    const metres = scene === "door" || scene === "rise" ? 1400 : scene === "ground" || scene === "dove" ? 3200 : 0;
     const f = frameOf(scene);
     const key = `${metres} ${f.x}`;
-    const y = metres ? dry(() => ctx.groundAt(f.x, f.z)) : 0;
+    const y = metres ? groundOf(f.x, f.z) : 0;
     const now = performance.now();
     if (bed.key === key && (Math.abs(y - bed.y) < METER * 0.5 || now - bed.at < 300)) return;
     bed = { key, y, at: now };
-    dry(() => parts.sheet.ground(metres ? { x: f.x, z: f.z, metres, heightAt: ctx.groundAt } : null));
+    parts.sheet.ground(metres ? { x: f.x, z: f.z, metres, heightAt: groundOf } : null);
   };
   const setWater = (scene: FloodScene, t: number) => {
     const level = floodLevel(scene, t);
     const foot = footOf(scene);
+    shelf = foot;
+    flood.ground = onRange(scene) ? rangeAt : null;
     flood.level = level === null ? null : foot + level * METER;
     flood.alone = true;
     // Under metres of water nothing grows; on the open sea there is no land to draw at all.
-    flood.bare = level !== null && (scene !== "door" && (scene !== "rise" || level > 9));
-    flood.over = scene === "sea";
+    flood.bare = (level !== null && scene !== "door" && (scene !== "rise" || level > 9)) || onRange(scene);
+    // (Nor round the summit of step 6: the map's own lies far under the water.)
+    flood.over = scene === "sea" || scene === "ground" || scene === "dove";
     if (level === null) {
       setSeaWeather(null);
       return;
@@ -682,7 +711,7 @@ export function createFlood(ctx: FloodContext) {
   const bow = (scene: FloodScene | null, t: number) => {
     if (!parts) return;
     const k = scene === "rainbow" ? smooth(CUES.rainbow.bow - 0.2, CUES.rainbow.bow + 3, t) : 0;
-    parts.rainbow.set(k * 0.6, sunAt(HOURS.rainbow[0][1]), 6);
+    parts.rainbow.set(k * 0.42, sunAt(HOURS.rainbow[0][1]), 6);
   };
 
   // --- Only while it plays --------------------------------------------------------------------
@@ -743,7 +772,7 @@ export function createFlood(ctx: FloodContext) {
   };
 
   const place = (scene: FloodScene, t: number) =>
-    scene === "build" ? placeBuild(t) : scene === "animals" ? placeAnimals(t) : scene === "door" ? placeDoor() : scene === "rainbow" ? placeRainbow(t) : scene === "dove" ? [put("dove", cast.dove[0], WINDOW.x - 0.3, ARK.wide / 2 - 0.75, 0.25, WINDOW.floor + arkPose("dove", t).y)] : [];
+    scene === "build" ? placeBuild(t) : scene === "animals" ? placeAnimals(t) : scene === "door" ? placeDoor(t) : scene === "rainbow" ? placeRainbow(t) : scene === "dove" ? [put("dove", cast.dove[0], WINDOW.x - 0.3, ARK.wide / 2 - 0.75, 0.25, WINDOW.floor + arkPose("dove", t).y)] : [];
 
   const EMPTY: ModelInstance[] = [];
   const shown: Partial<Record<FloodScene, { key: string; list: ModelInstance[] }>> = {};
@@ -803,7 +832,7 @@ export function createFlood(ctx: FloodContext) {
       if (ref === "@floodDoor") return inArk(0, DOOR.sill, ARK.wide / 2);
       if (ref === "@floodWindow") return inArk(WINDOW.x, WINDOW.sill, ARK.wide / 2);
       if (ref === "@floodAltar") return onGround(() => ALTAR);
-      if (ref === "@floodSevens") return onGround((t) => RIGHT.go(38 + t * WALK * 0.92).slice(0, 2) as [number, number]);
+      if (ref === "@floodSevens") return onGround((t) => RIGHT.go(39 + t * WALK * 0.92).slice(0, 2) as [number, number]);
       if (ref === "@floodDove")
         return (t) => {
           const d = doveAt(Math.max(0, t));
@@ -838,7 +867,7 @@ export function createFlood(ctx: FloodContext) {
       if (parts) {
         parts.sheet.dispose();
         parts.rainbow.dispose();
-        for (const m of [parts.ark, parts.door, parts.spring]) m.dispose();
+        for (const m of [parts.ark, parts.door, parts.plain, parts.range, parts.spring]) m.dispose();
       }
     },
   };

@@ -2097,7 +2097,7 @@ export async function createMapScene(
   // goes below the ground. A sudden step is eased over a few frames.
   // While the deep of the first days stands over the land, the view rides on its water.
   // (So with the Flood's.)
-  const groundXZ = (x: number, z: number) => Math.max(groundY((z - z0) / perLat, (x - x0) / perLon), creation?.floor() ?? -Infinity, flood.level ?? -Infinity);
+  const groundXZ = (x: number, z: number) => Math.max(groundY((z - z0) / perLat, (x - x0) / perLon), creation?.floor() ?? -Infinity, flood.level ?? -Infinity, flood.ground?.(x, z) ?? -Infinity);
   let lastWalk = 0;
   // Walking stands on the highest of: the ground's samples, the ground as it
   // is drawn there (a chunk can stand above its samples), and a town's

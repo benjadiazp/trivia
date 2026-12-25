@@ -12,14 +12,14 @@ export const DRAFT = 5.5;
 /**
  * The plain where it is built is any plain: it has no name and no pin (this
  * one because it is flat for kilometres and no town of the map is near). The
- * ark comes to rest along the ridge of the highest ground of the «Montañas de
- * Ararat» as the map has them, since the mountains round it are still under
- * water when it touches (Génesis 8:4, 5). `turn`: which way its door looks, in
+ * ark comes to rest on the highest ground of the «Montañas de Ararat» as the
+ * map has them, on a summit made for it (floodRange.ts), since the mountains
+ * round it are still under water when it touches (Génesis 8:4, 5). `turn`: which way its door looks, in
  * degrees from south toward east (0 south, 90 east: the gentler side, and the
  * morning sun on it as they come out, with the rainbow behind).
  */
 export const PLAIN = { at: [36.75, 41.6] as [number, number], turn: 0 };
-export const RIDGE = { at: [39.7022, 44.2872] as [number, number], turn: 90 };
+export const RIDGE = { at: [39.7, 44.2875] as [number, number], turn: 90 };
 export const spotFor = (scene: FloodScene) => (scene === "ground" || scene === "dove" || scene === "rainbow" ? RIDGE : PLAIN);
 
 /** A spot's own metres (x along the ark, z out from its door) on the map. */
@@ -42,10 +42,10 @@ export function floodGround(project: (lat: number, lon: number) => [number, numb
   const spots = [PLAIN, RIDGE].map((s) => frameAt(s, project));
   return (x: number, z: number) =>
     spots.some((f) => {
-      if (Math.abs(x - f.x) > 0.012 || Math.abs(z - f.z) > 0.012) return false;
+      if (Math.abs(x - f.x) > 0.016 || Math.abs(z - f.z) > 0.016) return false;
       const [a, b] = f.own(x, z);
       // Its edge wanders, as trodden ground does.
       const w = 5 * Math.sin(a * 0.11) + 4 * Math.sin(b * 0.17 + a * 0.05);
-      return Math.abs(a) < 80 + w && b > -20 + w * 0.6 && b < 44 + w;
+      return a > -84 - w && a < 122 + w && b > -20 + w * 0.6 && b < 74 + w;
     });
 }
