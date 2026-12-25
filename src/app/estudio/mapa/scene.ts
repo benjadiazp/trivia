@@ -1502,7 +1502,11 @@ export async function createMapScene(
   // still settling, the map draws at most 60 frames a second while people,
   // fire or weather move in view (a 120 Hz iPad: every other frame), and 30
   // when what moves is only the far water and the clouds, seen from high up.
+  // Left alone for LEFT_ALONE it draws half of those, and 12 a second while
+  // another window has the keyboard (a game beside it, 2026-12-25: a map left
+  // open kept the card busy for people nobody was following).
   // Any touch or camera move brings the full rate back on the next frame.
+  const LEFT_ALONE = 10000;
   let lastDrawn = 0;
   let storyRunning = false;
   let creationRunning = false;
@@ -1527,7 +1531,9 @@ export async function createMapScene(
     // The birds keep their size on screen from any height (life.ts): they
     // fly at 60 too while they show; so do travellers on the roads.
     const moving = near || birds.mesh.visible || travel.instances().length > 0 || vfxBusy;
-    return moving || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
+    const gap = moving || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
+    if (now - movedAt < LEFT_ALONE || now - inputAt < LEFT_ALONE) return gap;
+    return document.hasFocus() ? gap * 2 : 1000 / 12;
   };
   // The last input of any kind, and the last that moves the map itself (a
   // wheel, a pointer with a button or a finger down).
