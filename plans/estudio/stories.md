@@ -1216,3 +1216,29 @@ finding checked by a second agent; the near levels' sharing was found sound
 - The still-crew fix works only when a cut moves the target over 250 m
   (countryside.ts ~771: inside choose()); a closer cut can still show frozen
   workers up to 1.4 s.
+
+### The first seconds, wave 12: the leftovers, third round (2026-12-25)
+
+In Node, `readBack` and the mask code of main (5cf12da) and of the branch as
+they are, the cull ported by hand; then two openings of the new build in one
+tab (`bench/results/people12/r3-*.jpg`). Nothing was timed.
+
+- The water's mirror: its cull (`mirrored`) asks for the levels it uses even
+  when shown, and for the fade draws. Node: a boat only the mirror sees went
+  every 2 s for 0.2 s, now never. Not looked for on screen; a stand-in only
+  the mirror sees still sleeps after 2 s.
+- A still map (life off): waking a sleeping draw asks for a frame. Node: a copy
+  that crossed to level 0 rested at level 1, now reaches 0 in 0.3 s.
+- Found on the way: a draw's 2 s ran on while the map rested, so the first
+  frame after a rest had no models at all until the read-back (Node: 0.07 s
+  with none, now none missing). They count time with frames now.
+- Shadows: a bit a cast list (`CAST_SHOWN`), as for the levels; meanwhile a
+  shown level casts. Node: the shadow gone 0.13 s at a change, now never. Shadow
+  maps are off by default, so this shows only with `?sombras=1|2`: looked at
+  with 2 at the temple, a teacher through four changes, body and shadow never
+  hidden.
+- Cards: past the last level a copy goes into a card only when it is shown.
+  Till then one just past the limit (1.5 times) stays in the last level, the
+  rest keep their stand-in. Node: 1.5 s with nothing before, now none.
+- Still crews: a cut is told by the camera's own jump, at any distance (Node,
+  a cut to a kiln 68 m away: 6 copies frozen for 85 frames, now none).
