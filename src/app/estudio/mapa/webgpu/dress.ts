@@ -199,9 +199,10 @@ function garmentsOf(groups: number[][]): { role: number; slot: number; light: nu
 // --- The tables the shader reads -------------------------------------------------------
 // The fixed looks' rows in a storage buffer. Each model's (ZONE_ROWS: its
 // face, its cord, two rows a colour group), then the natural shades and the
-// dyes, in a uniform one: a dyed pixel reads some thirty of these, and from a
-// storage buffer they made the temple's crowd 10 % of the frame dearer. One
-// for the whole render (renderGroup), or three keeps a copy for every draw.
+// dyes, in a uniform one: a dyed pixel reads some thirty of these. (On the
+// GTX 1080 Ti neither kind costs more than the numbers in the shader's text
+// did.) One for the whole render (renderGroup), or three keeps a copy for
+// every draw.
 const ZONE_ROWS = 2 + GROUPS * 2;
 const zoneNames = Object.keys(zones);
 const NATURAL_AT = zoneNames.length * ZONE_ROWS;
