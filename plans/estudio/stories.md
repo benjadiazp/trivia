@@ -651,8 +651,11 @@ rest of the map must know: water level, land hidden, nobody about) and
 | 7 | 8.0 / 11.3 | 94 | 1 | 37 (57) |
 | 8 | 7.8 / 9.1 | 101 | 1 | 23 (78) |
 
+Taken before the last merge of `main`; the scale column also before the last
+round of fixes. Step 4's p95 went from 10.9 to 14.3 ms between runs.
+
 One long frame, cause not known: in 3 of 6 runs at 4K a single frame took
-0.7-1.7 s, each time in another step (3, 4, 2) and never twice in the same one.
+0.7-1.7 s, each time in another step (3, 4, 2), never in 5-8 or in Jerusalén.
 Otherwise the longest was 171 ms. Other agents were using the PC: whether it is
 the story, the map or the machine was not found out.
 
