@@ -2010,10 +2010,15 @@ export async function createMapScene(
       if (slowDevice && !pinnedRatio && !passScaled()) setRatio(MOVING_RATIO);
       clearTimeout(settle);
       // Once still, draw once more at full sharpness.
-      settle = window.setTimeout(() => {
+      const settled = () => {
         lastFrame = 0;
-        // Nothing moves until the next touch, so the card has all the time it needs.
+        // Nothing moves until the next touch, so the card has all the time it
+        // needs. Not between two moves of one drag, which a full card spreads out.
         if (!lifeOn && passScaled() && picture.scale < 1) {
+          if (performance.now() - inputAt < 600) {
+            settle = window.setTimeout(settled, 200);
+            return;
+          }
           atRest = true;
           setRatio(FULL_RATIO);
           prof.newSize();
@@ -2024,7 +2029,8 @@ export async function createMapScene(
           setRatio(bestRatio);
           requestRender();
         }
-      }, 180);
+      };
+      settle = window.setTimeout(settled, 180);
       requestRender();
       chained = true;
     }
