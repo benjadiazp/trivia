@@ -30,7 +30,7 @@
 // only; GTAO, when shadows are on, on top in screen space. Direct sunlight
 // is never touched (the shadow maps do that).
 import * as THREE from "three/webgpu";
-import { float, materialReference, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
+import { If, float, materialReference, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
 import { giWorkerProgram, type GiAnswer, type GiAsk, type GiLight } from "./giWorker";
 import { currentGraphics } from "../graphics";
 import { skyColor, skyHemi, skyMood, skyUniforms } from "../sky";
@@ -177,6 +177,49 @@ export function giGround(n: N, p: N): { factor: N; skyNormal: N } {
   if (!PROBES_BUILT) return { factor: vec3(g.vs), skyNormal: mix(n, g.bent, giUniforms.sky.mul(0.6)).normalize() };
   const ratio = g.e.div(max(hemiAt(n), vec3(1e-4)));
   return { factor: mix(vec3(g.vs), min(ratio, vec3(2.5)), giUniforms.probes), skyNormal: mix(n, g.bent, giUniforms.sky.mul(0.6)).normalize() };
+}
+
+/**
+ * The same as `giGround`, for the fragment stage: the far window is read only
+ * where the near one doesn't cover the point (its middle is most of a view
+ * near the ground), and nothing where neither does.
+ */
+export function giGroundPixel(n: N, p: N): { factor: N; skyNormal: N } {
+  if (!GI_BUILT) return { factor: vec3(1), skyNormal: n };
+  /** `far`, then `near` over it, each where it counts. */
+  const over = (value: N, farBox: N, nearBox: N, far: (at: N) => N, near: (at: N) => N) => {
+    const window = (box: N) => {
+      const at: N = p.sub(box.xy).mul(box.z).toVar();
+      return { at, k: inside(at, box).toVar() as N };
+    };
+    const a = window(nearBox);
+    const b = window(farBox);
+    If(a.k.lessThan(1).and(b.k.greaterThan(0)), () => {
+      value.assign(mix(value, far(b.at), b.k));
+    });
+    If(a.k.greaterThan(0), () => {
+      value.assign(mix(value, near(a.at), a.k));
+    });
+  };
+  const f: N = vec4(1, 0.5, 0.5, 1).toVar();
+  over(f, giUniforms.visFar, giUniforms.visNear, (at) => visTexture(at, 1), (at) => visTexture(at, 0));
+  const bx = f.y.mul(2).sub(1);
+  const bz = f.z.mul(2).sub(1);
+  const bent = vec3(bx, max(0.05, float(1).sub(bx.mul(bx)).sub(bz.mul(bz))).sqrt(), bz);
+  const vs = mix(float(1), f.x, giUniforms.sky);
+  const skyNormal = mix(n, bent, giUniforms.sky.mul(0.6)).normalize();
+  if (!PROBES_BUILT) return { factor: vec3(vs), skyNormal };
+  // The probes' light (x, y, z) and their own sky visibility (as giProbe).
+  const e: N = vec4(hemiAt(n), 1).toVar();
+  const probe = (base: number) => (at: N) => {
+    const a: N = probeTexture(at, base).toVar();
+    const light = a.rgb.add(probeTexture(at, base + 1).rgb.mul(n.x)).add(probeTexture(at, base + 2).rgb.mul(n.y)).add(probeTexture(at, base + 3).rgb.mul(n.z));
+    return vec4(max(light, giUniforms.hemiGround.mul(0.7)).mul(giUniforms.flash).mul(u.skyK), a.a);
+  };
+  over(e, giUniforms.probeFar, giUniforms.probeNear, probe(4), probe(0));
+  const fine = mix(float(1), min(f.x.div(max(e.w, 0.05)), 1.5), giUniforms.sky);
+  const ratio = e.xyz.mul(fine).div(max(hemiAt(n), vec3(1e-4)));
+  return { factor: mix(vec3(vs), min(ratio, vec3(2.5)), giUniforms.probes).toVar(), skyNormal };
 }
 
 /**

@@ -285,6 +285,11 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     twin.frustumCulled = mesh.frustumCulled;
     mesh.add(twin);
   };
+  // The ground is the dearest thing to paint, and houses, walls and plants
+  // hide much of it near a town: drawn after every other solid thing, its
+  // hidden pixels are thrown away before they are painted. The streamed
+  // tiles first (nearest first), then the wide maps, which lie beyond them.
+  const GROUND_ORDER = { tiles: 500, maps: 501 };
   const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[]) => {
     const lod = new THREE.LOD();
     lod.position.set(...chunk.center);
@@ -297,6 +302,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       geometries.push(geometry);
       // A little hysteresis, so a chunk on the edge of two levels doesn't flicker.
       const mesh = new THREE.Mesh(geometry, material);
+      mesh.renderOrder = GROUND_ORDER.tiles;
       addGroundCaster(mesh);
       lod.addLevel(mesh, level.distance, 0.1);
     }
@@ -410,6 +416,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         const piece = b.add(c);
         occluded.set(piece, piece.box);
       }
+      b.mesh.renderOrder = GROUND_ORDER.maps;
       terrainGroup.add(b.mesh);
       terrainBatches.push(b);
       disposables.push(b);
@@ -588,6 +595,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       const layers = b.layers()!;
       const material = gpu.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
       b.setMaterial(material, shadows ? (material.userData.caster as THREE.Material) : null);
+      b.mesh.renderOrder = GROUND_ORDER.tiles;
       terrainGroup.add(b.mesh);
       terrainBatches.push(b);
       disposables.push(b, material);

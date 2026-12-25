@@ -11,7 +11,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, Loop, abs, bool, countTrailingZeros, uint, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, renderGroup, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 
 /**
@@ -82,7 +82,7 @@ import { wadiWater } from "./wadis";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
 import { cloudDensity, hash, noise, parting, reliefOn, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
-import { giGround, giGroundFactor } from "./gi"; // [gi hook, row 48]
+import { giGroundFactor, giGroundPixel } from "./gi"; // [gi hook, row 48]
 import { OASIS_BEND } from "../campOasis";
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
@@ -106,6 +106,65 @@ export const townZones = uniformArray(Array.from({ length: TOWN_ZONES }, () => n
 export const townLand = uniformArray(Array.from({ length: TOWN_ZONES }, () => new THREE.Vector4(0.3, 0, 0, 0)), "vec4");
 /** How far past a zone's reach the photo's city grey is still taken out from afar (a modern city is larger than the town under it), and the width of its fade. */
 const MODERN = { reach: 2500 * METER, fade: 6500 * METER };
+/**
+ * Which towns can colour a place: a grid over all the zones, a bit per zone
+ * in each cell its colour reaches. A pixel asks only the towns of its cell
+ * (most often none to three), not all 32 as it did three times over: that
+ * was the dearest part of the ground's shader. Two grids: how far the soil
+ * goes from afar (MODERN), and the trodden ground of the town itself.
+ */
+const ZONE_GRID = 32;
+const zoneBits = uniformArray(Array.from({ length: (2 * ZONE_GRID * ZONE_GRID) / 4 }, () => new THREE.Vector4(0, 0, 0, 0)), "uvec4").setGroup(renderGroup) as N;
+/** The grids' corner (x, z) and one over a cell's side, for each: far, near. */
+const zoneBoxes: N[] = [0, 1].map(() => uniform(new THREE.Vector4(0, 0, 0, 0)).setGroup(renderGroup));
+/** After `townZones` is written (scene.ts): the cells each zone reaches. */
+export function gridZones() {
+  const zones = townZones.array as THREE.Vector4[];
+  const bits = new Uint32Array(2 * ZONE_GRID * ZONE_GRID);
+  for (const far of [true, false]) {
+    // As far as each zone has any effect in the shader, and a little more.
+    const reach = (z: THREE.Vector4) => (far ? z.z + MODERN.reach + MODERN.fade : Math.max(z.z + z.w * 1.45, z.z * 1.1)) * 1.001 + 10 * METER;
+    const box = new THREE.Box2();
+    for (const z of zones) if (z.z >= 0) for (const k of [-1, 1]) box.expandByPoint(new THREE.Vector2(z.x + k * reach(z), z.y + k * reach(z)));
+    const at = zoneBoxes[far ? 0 : 1].value as THREE.Vector4;
+    if (box.isEmpty()) {
+      at.set(0, 0, 0, 0);
+      continue;
+    }
+    const cell = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) / ZONE_GRID;
+    at.set(box.min.x, box.min.y, 1 / cell, 1);
+    const from = far ? 0 : ZONE_GRID * ZONE_GRID;
+    // (Cells a hair larger than they are: the shader's sums are 32 bits.)
+    const pad = cell * 0.01;
+    zones.forEach((z, n) => {
+      if (z.z < 0) return;
+      const r = reach(z) + pad;
+      const x = z.x - box.min.x;
+      const y = z.y - box.min.y;
+      for (let j = Math.max(0, Math.floor((y - r) / cell)); j <= Math.min(ZONE_GRID - 1, Math.floor((y + r) / cell)); j++)
+        for (let i = Math.max(0, Math.floor((x - r) / cell)); i <= Math.min(ZONE_GRID - 1, Math.floor((x + r) / cell)); i++) {
+          const dx = x - Math.min(Math.max(x, i * cell), (i + 1) * cell);
+          const dy = y - Math.min(Math.max(y, j * cell), (j + 1) * cell);
+          if (dx * dx + dy * dy <= r * r) bits[from + j * ZONE_GRID + i] |= 1 << n;
+        }
+    });
+  }
+  (zoneBits.array as THREE.Vector4[]).forEach((v, k) => v.set(bits[k * 4], bits[k * 4 + 1], bits[k * 4 + 2], bits[k * 4 + 3]));
+}
+/** Runs `body` for each town whose colour can reach `p`, in the zones' order. */
+const zonesAt = (p: N, far: boolean, body: (zone: N, land: N) => void) => {
+  const box = zoneBoxes[far ? 0 : 1];
+  const c: N = p.sub(box.xy).mul(box.z).toVar();
+  If(box.w.greaterThan(0.5).and(c.x.greaterThanEqual(0)).and(c.y.greaterThanEqual(0)).and(c.x.lessThan(ZONE_GRID)).and(c.y.lessThan(ZONE_GRID)), () => {
+    const at: N = uint(c.y).mul(ZONE_GRID).add(uint(c.x)).add(uint(far ? 0 : ZONE_GRID * ZONE_GRID)).toVar();
+    const left: N = zoneBits.element(at.shiftRight(uint(2))).element(at.bitAnd(uint(3))).toVar();
+    (Loop as N)(left.notEqual(uint(0)), () => {
+      const i: N = int(countTrailingZeros(left) as N).toVar();
+      left.assign(left.bitAnd(left.sub(uint(1))));
+      body((townZones.element(i) as N).toVar(), (townLand.element(i) as N).x);
+    });
+  });
+};
 /** Natural soil's hue: dry, and where the country round is green. */
 const soilHue = (moist: N): N => mix(vec3(1.16, 0.98, 0.86), vec3(1.05, 1.04, 0.72), moist) as N;
 /** How strongly wheels have worn a road's ruts here, and how far its two wheels run from its middle: a cart never keeps its line (x: the profile's shift, y: the depth). */
@@ -171,7 +230,6 @@ const roadTexel = (c: N): N => unpackRoad((textureLoad(noRoads, c) as N).onRende
 // stand-in, and a two-channel one left the streets (blue) always empty.
 const noNearRoads = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
 noNearRoads.needsUpdate = true;
-const roadNearTexel = (c: N): N => unpackRoad((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
 /** The streets in the ring's blue channel: how far in from their edges (STREET_EDGE at the edge, 1 in the middle), and the share of it paved. */
 const unpackStreet = (t: N): N => {
   const b = t.b.mul(255).add(0.5).floor();
@@ -183,9 +241,8 @@ const unpackStreet = (t: N): N => {
 const STREET_EDGE = 0.6;
 /** The ring's alpha: where across the nearest way (1 on its middle line). */
 const acrossNearTexel = (c: N): N => vec3((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads).a);
-const streetNearTexel = (c: N): N => unpackStreet((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
 /** A mask at `dU` (0-1) of a region whose texels are `rect` (x, y, w, h), blended by hand (it is packed). */
-const roadAt = (dU: N, rect: N, texel: (c: N) => N = roadTexel): N => {
+const roadAt = (dU: N, rect: N, texel: (c: N) => N = roadTexel, blend = (a: N, b: N, c: N, d: N, f: N): N => mix(mix(a, b, f.x), mix(c, d, f.x), f.y)): N => {
   const q = rect.xy.add(dU.mul(rect.zw)).sub(0.5);
   const i = floor(q);
   const f = q.sub(i);
@@ -194,11 +251,17 @@ const roadAt = (dU: N, rect: N, texel: (c: N) => N = roadTexel): N => {
   const a: N = clamp(i, lo, hi);
   const b: N = clamp(i.add(1), lo, hi);
   const at = (x: N, y: N) => texel(ivec2(vec2(x, y)));
-  return mix(mix(at(a.x, a.y), at(b.x, a.y), f.x), mix(at(a.x, b.y), at(b.x, b.y), f.x), f.y);
+  return blend(at(a.x, a.y), at(b.x, a.y), at(a.x, b.y), at(b.x, b.y), f);
 };
-/** The streets of the ring at `dU`, blended like the roads. */
-const streetAt = (dU: N, rect: N): N => roadAt(dU, rect, streetNearTexel);
-
+/** A texel of the ring, all it holds. */
+const ringTexel = (c: N): N => {
+  const t: N = ((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads) as N).toVar();
+  return { ways: unpackRoad(t), across: t.a, streets: unpackStreet(t) };
+};
+const ringBlend = (a: N, b: N, c: N, d: N, f: N): N => {
+  const of = (k: string): N => mix(mix(a[k], b[k], f.x), mix(c[k], d[k], f.x), f.y);
+  return { ways: of("ways"), across: of("across"), streets: of("streets") };
+};
 /**
  * Draws the roads' mask (roads.ts): each
  * stretch a quad whose texels get the coverage of a soft line, packed with
@@ -413,8 +476,12 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // for both (fwidth) made the sampler take a slanting view's long side
     // for its every side, so a few metres off at eye level it read a blurred
     // level and the stones were gone; anisotropic filtering never came in.
-    const uvX: N = dFdx(groundUV);
-    const uvY: N = dFdy(groundUV);
+    // (Assigned, not only declared: three writes a variable out where it is
+    // first used, which was inside each picture's own branch.)
+    const uvX: N = vec2(0).toVar();
+    const uvY: N = vec2(0).toVar();
+    uvX.assign(dFdx(groundUV));
+    uvY.assign(dFdy(groundUV));
     const turn = mat2(0.8, 0.6, -0.6, 0.8) as N;
     const dAx = uvX.mul(0.49);
     const dAy = uvY.mul(0.49);
@@ -428,13 +495,17 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // Cloud shadows, drifting slowly from the west (a little offset from the
     // cloud itself, as the sun is not overhead); gone with their clouds
     // from atlas heights (scene.ts cloudShade).
-    const cloud = smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4))));
-    color.mulAssign(float(1).sub(cloud.mul(0.16).mul(u.cloudShade)));
+    const cloud: N = float(0).toVar();
+    If(u.cloudShade.greaterThan(0), () => {
+      cloud.assign(smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4)))));
+    });
+    const cloudLight: N = float(1).sub(cloud.mul(0.16).mul(u.cloudShade)).toVar();
+    color.mulAssign(cloudLight);
     const sea = smoothstep(0.07, 0.1, kind.r);
     // The rivers' G is a distance to the bank, a half on it (terrain.ts
     // riversInto): the edge is drawn about a pixel wide at any zoom.
     const bankW = clamp(fwidth(kind.g).mul(0.75), 0.01, 0.2);
-    const water = smoothstep(bankW.oneMinus().sub(0.5), bankW.add(0.5), kind.g).mul(select(groundView.equal(4), float(0), float(1)));
+    const water = smoothstep(bankW.oneMinus().sub(0.5), bankW.add(0.5), kind.g).mul(select(groundView.equal(4), float(0), float(1))).toVar();
     // The far land from low over the ground or the sea. The painted map's
     // bytes are linear light read as sRGB (terrain.ts paint, scene.ts
     // texture), so all of it is drawn darker than the photo: right for the
@@ -442,16 +513,18 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // came out black, a flat band behind every boat, beside near ground
     // painted at its true brightness. From low the dark is lifted to a
     // wooded hill's, its hue the photo's own (the root undoes the second
-    // decoding); land already bright hardly changes. The shore's samples
+    // decoding). Only the dark: the root also pales a colour, and the bright
+    // plains and Moab, which need no lift, came out greyer. The shore's samples
     // that the photo calls sea are land too where they stand over it (near
     // ones as well: the close-up ground is not painted on them).
     const fromLow = float(1).sub(smoothstep(0.05, 0.3, cameraPosition.y)).mul(max(smoothstep(0.0008, 0.005, px), sea)).mul(select(groundView.equal(6), float(0), float(1)));
     If(fromLow.greaterThan(0.001), () => {
       const hue: N = sqrt(max(photo, vec3(0.0004)));
       const lum = dot(photo, vec3(0.3, 0.59, 0.11));
-      const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11))));
+      const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
+      const dark = smoothstep(0.05, 0.15, lum).oneMinus();
       const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
-      color.assign(mix(color, lifted, fromLow.mul(land)));
+      color.assign(mix(color, lifted, fromLow.mul(land).mul(dark)));
     });
 
     // Lit by the hour: the relief shading painted into the photo (from a
@@ -476,7 +549,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const shade = max(0, nx.mul(-0.5).sub(nz.mul(0.5)).add(ny.mul(Math.SQRT1_2)));
       const painted = opts.photo === false ? min(1.3, shade.mul(0.74 / Math.SQRT1_2).add(0.32)) : min(1.25, shade.mul(0.62 / Math.SQRT1_2).add(0.5));
       const baked = max(painted, 0.2);
-      const land = giGround(demN, ground);
+      const land = giGroundPixel(demN, ground);
       giK = land.factor;
       const skyLight: N = skyAt(land.skyNormal, float(6));
       const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
@@ -492,12 +565,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     If(grey.greaterThan(0.02), () => {
       const near: N = float(0).toVar();
       const moist: N = float(0).toVar();
-      for (let i = 0; i < TOWN_ZONES; i++) {
-        const z: N = townZones.element(i);
+      zonesAt(ground, true, (z, land) => {
         const k = smoothstep(z.z.add(MODERN.reach + MODERN.fade), z.z.add(MODERN.reach), length(ground.sub(z.xy))).mul(step(0, z.z)).toVar();
-        moist.assign(mix(moist, (townLand.element(i) as N).x, step(near, k).mul(step(1e-4, k))));
+        moist.assign(mix(moist, land, step(near, k).mul(step(1e-4, k))));
         near.assign(max(near, k));
-      }
+      });
       const lum = dot(color, vec3(0.3, 0.59, 0.11));
       const patches = noise(groundN.mul(14)).mul(0.6).add(noise(groundN.mul(45)).mul(0.4));
       const soil = mix(vec3(1.5, 0.89, 0.48), vec3(1.05, 1.06, 0.5), clamp(moist.add(patches.sub(0.5).mul(0.6)), 0, 1)).mul(lum).mul(patches.mul(0.3).add(0.85));
@@ -614,20 +686,32 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
       const dU = inBox(ground, road.detailBox);
       const inDetail = inside01(dU);
-      const rmFar: N = roadAt(select(inDetail, dU, clamp(inBox(ground, road.wideBox), 0, 1)), select(inDetail, road.detailRect, road.wideRect));
+      const readFar = (): N => roadAt(select(inDetail, dU, clamp(inBox(ground, road.wideBox), 0, 1)), select(inDetail, road.detailRect, road.wideRect));
       const nU = inBox(ground, road.nearBox);
       const border = min(min(nU.x, float(1).sub(nU.x)), min(nU.y, float(1).sub(nU.y)));
       nearness.assign(road.nearOn.mul(smoothstep(0.0, 0.05, border)));
-      const rmNear: N = roadAt(clamp(nU, 0, 1), road.nearRect, roadNearTexel);
-      const rm: N = mix(rmFar, rmNear, nearness);
+      const rm: N = vec3(0).toVar();
+      const acrossV: N = float(0.5).toVar();
+      const smV: N = vec2(0).toVar();
+      // Each mask only where it shows: the regions' line is gone near the
+      // camera, and the ring (its ways, streets and where across them, from
+      // the same four texels) ends at its box.
+      If(nearness.lessThan(1).and(nearness.greaterThan(0).or(px.greaterThan(0.0025))), () => {
+        rm.assign(readFar());
+      });
+      If(nearness.greaterThan(0), () => {
+        const all: N = roadAt(clamp(nU, 0, 1), road.nearRect, ringTexel, ringBlend);
+        rm.assign(mix(rm, all.ways, nearness));
+        acrossV.assign(mix(float(0.5), all.across, nearness));
+        smV.assign(all.streets.mul(nearness));
+      });
       const far = smoothstep(0.02, 0.2, px);
       // The regions' fat line fades out near the camera (the ring shows there).
       const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
       const main = smoothstep(0.15, 0.6, rm.r).mul(far.mul(0.5).oneMinus()).mul(handOff);
       const pavedK = smoothstep(0.5, 0.9, rm.b.div(max(rm.r, 0.004)));
       const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus()).mul(handOff);
-      const across = roadAt(clamp(nU, 0, 1), road.nearRect, acrossNearTexel).x;
-      way.assign(vec4(main.mul(pavedK.oneMinus()), main.mul(pavedK), track.mul(main.oneMinus()), mix(float(0.5), across, nearness)));
+      way.assign(vec4(main.mul(pavedK.oneMinus()), main.mul(pavedK), track.mul(main.oneMinus()), acrossV));
       If(main.greaterThan(0.01).and(nearness.greaterThan(0.01)), () => {
         const e = 1.2 * METER;
         const at = (dx: number, dz: number): N => roadAt(clamp(inBox(ground.add(vec2(dx, dz)), road.nearBox), 0, 1), road.nearRect, acrossNearTexel).x;
@@ -648,7 +732,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       });
       // The towns' streets: gone once a lane is thinner than a pixel (the
       // town would be one smear).
-      const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
+      const sm: N = smV;
       const lanes = smoothstep(0.00018, 0.0004, px).oneMinus();
       // (Only where there is a street: the wear alone painted faint spots all
       // over the open land, and opened the ways' branch below for them.)
@@ -682,8 +766,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const n30 = noise(groundN.mul(330));
       const n10 = noise(groundN.mul(1000).add(3.1));
       const fine = select(groundView.equal(2), float(0), float(1));
-      const n3 = noise(groundN.mul(3300).add(7.7)).mul(f1).mul(fine);
-      const n1 = noise(groundN.mul(11000).add(1.3)).mul(f2).mul(fine);
+      const n3: N = float(0).toVar();
+      const n1: N = float(0).toVar();
+      If(f1.greaterThan(0), () => {
+        n3.assign(noise(groundN.mul(3300).add(7.7)).mul(f1).mul(fine));
+      });
+      If(f2.greaterThan(0), () => {
+        n1.assign(noise(groundN.mul(11000).add(1.3)).mul(f2).mul(fine));
+      });
       const patchN = n30.mul(0.6).add(n10.mul(0.4));
       const soil0 = mix(vec3(0.24, 0.15, 0.09), vec3(0.33, 0.23, 0.15), n10).mul(n3.mul(0.3).add(0.85));
       const strata = sin(world.y.mul(9000).add(n10.mul(3))).mul(0.5).add(0.5);
@@ -710,14 +800,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // The ground between its houses: trodden, paler than the fields'.
       const trampled: N = float(0).toVar();
       const ragged = n30.mul(0.5).add(noise(groundN.mul(70)).mul(0.5)).sub(0.5).toVar();
-      for (let i = 0; i < TOWN_ZONES; i++) {
-        const z: N = townZones.element(i);
-        const k = smoothstep(z.z.add(z.w), z.z, length(ground.sub(z.xy)).add(ragged.mul(z.w).mul(0.9))).mul(step(0, z.z)).toVar();
-        townMoist.assign(mix(townMoist, (townLand.element(i) as N).x, step(inTown, k).mul(step(1e-4, k))));
+      zonesAt(ground, false, (z, land) => {
+        const away: N = length(ground.sub(z.xy)).toVar();
+        const k = smoothstep(z.z.add(z.w), z.z, away.add(ragged.mul(z.w).mul(0.9))).mul(step(0, z.z)).toVar();
+        townMoist.assign(mix(townMoist, land, step(inTown, k).mul(step(1e-4, k))));
         inTown.assign(max(inTown, k));
         const r = z.z.sub(150 * METER).toVar();
-        trampled.assign(max(trampled, smoothstep(r.mul(0.85), r.mul(0.45), length(ground.sub(z.xy)).add(ragged.mul(r).mul(0.5))).mul(step(0, z.z))));
-      }
+        trampled.assign(max(trampled, smoothstep(r.mul(0.85), r.mul(0.45), away.add(ragged.mul(r).mul(0.5))).mul(step(0, z.z))));
+      });
       townMoist.assign(clamp(townMoist.add(ragged.mul(0.7)), 0, 1));
       const sandW = sandK.mul(rock.mul(0.7).oneMinus()).mul(inTown.oneMinus());
       const greenW = max(greenK, townMoist.mul(0.6).mul(inTown)).mul(rock.oneMinus()).mul(sandW.oneMinus());
@@ -738,10 +828,21 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const t: N = a.xy.add(b.xy).mul(0.5);
         return { x: pow(t.x.mul(2), soilTune.z).mul(0.5), y: t.y, n };
       };
-      const tSoil = gd(vec2(0, 0));
-      const tRock = gd(vec2(0.5, 0));
-      const tSand = gd(vec2(0, 0.5));
-      const tLitter = gd(vec2(0.5, 0.5));
+      // Read only where it lies: where a picture's ground has no weight, and
+      // where the pictures have faded out, nothing of it is seen.
+      const gdWhere = (where: N, o: N) => {
+        const v: N = vec4(0.5, 0.5, 0, 0).toVar();
+        If(fd.greaterThan(0).and(where), () => {
+          const g = gd(o);
+          v.assign(vec4(g.x, g.y, g.n));
+        });
+        return { x: v.x as N, y: v.y as N, n: v.zw as N };
+      };
+      const tSoil = gdWhere(bool(true), vec2(0, 0));
+      const tRock = gdWhere(rock.greaterThan(0), vec2(0.5, 0));
+      const tSand = gdWhere(sandW.greaterThan(0), vec2(0, 0.5));
+      // (The shrub dots below wear the litter's relief on any land while a pixel is under 0.8 m: the last term.)
+      const tLitter = gdWhere((greenW as N).greaterThan(0).or(dryW.greaterThan(0)).or(trampled.greaterThan(0)).or(wayAll.greaterThan(0.004)).or(scrubRound.w.greaterThan(0)).or(px.lessThan(0.00008)), vec2(0.5, 0.5));
       // Height blending: where two grounds meet, the higher one's stones and
       // tufts stand over the other's (only while the pictures show).
       const over = (w: N, hi: N, lo: N): N => mix(w, smoothstep(0.15, 0.85, w.add(hi.sub(lo).mul(0.8))), fd.mul(step(0.001, w)));
@@ -884,144 +985,151 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const fU = ground.sub(field.box.xy).div(fieldSize);
     If(field.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)).and(inside01(fU)), () => {
       const map = fieldUniforms.fieldMap;
-      const wob = vec2(noise(groundN.mul(300)), noise(groundN.mul(300).add(4.3)))
-        .sub(0.5)
-        .mul(2)
-        .add(vec2(noise(groundN.mul(1400)), noise(groundN.mul(1400).add(9.1))).sub(0.5).mul(0.8))
-        .mul(field.texel)
-        .div(fieldSize);
-      const lod = max(0, log2(px.div(field.texel)));
-      const cov = sharedTexture(map, fU.add(wob), { level: lod }).a;
-      // The parcel here: of the four texels blended in `cov`, the one that
-      // counts most in it. With the nearest texel alone a field ended (where
-      // that one was empty) or gave way to its neighbour in the texels' own
-      // 4 m steps, seen from near; this follows the blend's smooth line.
-      const info: N = vec4(0).toVar();
-      If(cov.greaterThan(0.004), () => {
-        const spot: N = fU.add(wob).mul(BUDGET.fieldMask).sub(0.5).toVar();
-        const part: N = fract(spot);
-        const most: N = float(0).toVar();
-        for (let k = 0; k < 4; k++) {
-          const c = vec2(k & 1, k >> 1);
-          const t: N = ((textureLoad(map.value, ivec2(clamp(floor(spot).add(c), vec2(0), vec2(BUDGET.fieldMask - 1)))) as N).onRenderUpdate(() => map.value) as N).toVar();
-          const counts: N = t.a.mul(k & 1 ? part.x : part.x.oneMinus()).mul(k >> 1 ? part.y : part.y.oneMinus()).toVar();
-          If(counts.greaterThan(most), () => {
-            most.assign(counts);
-            info.assign(t);
-          });
-        }
-      });
-      const kind = info.r.mul(255).div(16).add(0.01).floor().toVar();
-      If(kind.greaterThan(0.5), () => {
-        const rnd = info.g;
-        const b = info.b.mul(255);
-        const terr = step(127.5, b);
-        const ang = b.mod(128).div(128).mul(Math.PI);
-        const dirV = vec2(sin(ang).negate(), cos(ang));
-        const vM = dot(ground.sub(field.box.xy), dirV).div(METER);
-        const uM = dot(ground.sub(field.box.xy), vec2(dirV.y, dirV.x.negate())).div(METER);
-        const pxM = px.div(METER);
-        const n1 = noise(groundN.mul(600).add(rnd.mul(31)));
-        const n2 = noise(groundN.mul(4000).add(2.7));
-        const season = field.season.add(rnd.sub(0.5).mul(0.06));
-        const soil = mix(vec3(0.19, 0.12, 0.07), vec3(0.29, 0.2, 0.12), n1);
-        const col: N = soil.toVar();
-        const rowSp: N = float(0.5).toVar();
-        const rowK: N = float(0.1).toVar();
-        If(kind.lessThan(1.5), () => {
-          col.assign(mix(vec3(0.12, 0.22, 0.05), vec3(0.46, 0.37, 0.16), smoothstep(0.28, 0.45, season)));
-          rowK.assign(0.06);
-        })
-          .ElseIf(kind.lessThan(2.5), () => {
-            const c = mix(vec3(0.11, 0.21, 0.05), vec3(0.52, 0.42, 0.19), smoothstep(0.45, 0.65, season));
-            col.assign(mix(c, vec3(0.26, 0.3, 0.1), smoothstep(0.3, 0.45, season).mul(smoothstep(0.5, 0.62, season).oneMinus())));
+      const lod = max(0, log2(px.div(field.texel))).toVar();
+      // No field within reach of the ragged edge (a coarser level of the
+      // mask, eight texels a texel): nothing more to work out.
+      const around: N = sharedTexture(map, fU, { level: lod.add(3) }).a;
+      If(around.greaterThan(0), () => {
+        const wob = vec2(noise(groundN.mul(300)), noise(groundN.mul(300).add(4.3)))
+          .sub(0.5)
+          .mul(2)
+          .add(vec2(noise(groundN.mul(1400)), noise(groundN.mul(1400).add(9.1))).sub(0.5).mul(0.8))
+          .mul(field.texel)
+          .div(fieldSize);
+        const cov = sharedTexture(map, fU.add(wob), { level: lod }).a;
+        // The parcel here: of the four texels blended in `cov`, the one that
+        // counts most in it. With the nearest texel alone a field ended (where
+        // that one was empty) or gave way to its neighbour in the texels' own
+        // 4 m steps, seen from near; this follows the blend's smooth line.
+        const info: N = vec4(0).toVar();
+        If(cov.greaterThan(0.004), () => {
+          const spot: N = fU.add(wob).mul(BUDGET.fieldMask).sub(0.5).toVar();
+          const part: N = fract(spot);
+          const most: N = float(0).toVar();
+          for (let k = 0; k < 4; k++) {
+            const c = vec2(k & 1, k >> 1);
+            const t: N = ((textureLoad(map.value, ivec2(clamp(floor(spot).add(c), vec2(0), vec2(BUDGET.fieldMask - 1)))) as N).onRenderUpdate(() => map.value) as N).toVar();
+            const counts: N = t.a.mul(k & 1 ? part.x : part.x.oneMinus()).mul(k >> 1 ? part.y : part.y.oneMinus()).toVar();
+            If(counts.greaterThan(most), () => {
+              most.assign(counts);
+              info.assign(t);
+            });
+          }
+        });
+        const kind = info.r.mul(255).div(16).add(0.01).floor().toVar();
+        If(kind.greaterThan(0.5), () => {
+          const rnd = info.g;
+          const b = info.b.mul(255);
+          const terr = step(127.5, b);
+          const ang = b.mod(128).div(128).mul(Math.PI);
+          const dirV = vec2(sin(ang).negate(), cos(ang));
+          const vM = dot(ground.sub(field.box.xy), dirV).div(METER);
+          const uM = dot(ground.sub(field.box.xy), vec2(dirV.y, dirV.x.negate())).div(METER);
+          const pxM = px.div(METER);
+          const n1 = noise(groundN.mul(600).add(rnd.mul(31)));
+          const n2 = noise(groundN.mul(4000).add(2.7));
+          const season = field.season.add(rnd.sub(0.5).mul(0.06));
+          const soil = mix(vec3(0.19, 0.12, 0.07), vec3(0.29, 0.2, 0.12), n1);
+          const col: N = soil.toVar();
+          const rowSp: N = float(0.5).toVar();
+          const rowK: N = float(0.1).toVar();
+          If(kind.lessThan(1.5), () => {
+            col.assign(mix(vec3(0.12, 0.22, 0.05), vec3(0.46, 0.37, 0.16), smoothstep(0.28, 0.45, season)));
             rowK.assign(0.06);
           })
-          .ElseIf(kind.lessThan(3.5), () => {
-            const bloom = smoothstep(0.3, 0.42, season).mul(smoothstep(0.52, 0.6, season).oneMinus());
-            // Flax in flower: a pale blue haze over the green. (Bluer and
-            // thicker, a field by the shore at Cesarea read as a pond.)
-            col.assign(mix(vec3(0.14, 0.25, 0.09), vec3(0.27, 0.33, 0.44), bloom.mul(n2.mul(0.45).add(0.12))));
-          })
-          .ElseIf(kind.lessThan(4.5), () => {
-            const r1 = sin(vM.mul(6.2832)).mul(0.5).add(0.5);
-            col.assign(mix(soil.mul(0.9), vec3(0.1, 0.2, 0.05), smoothstep(0.35, 0.7, r1).mul(0.85)));
-            rowSp.assign(1);
-            rowK.assign(0);
-          })
-          .ElseIf(kind.lessThan(5.5), () => {
-            const c = mix(soil, vec3(0.27, 0.27, 0.11), n1.mul(0.4).add(0.45));
-            // Poppies and anemones: single blooms of a hand's width gathered in
-            // drifts, seen from close by; past a few pixels they are only a
-            // breath of red. (Painted a drift at a time, 2.5 m of flat red over
-            // the green, they were salmon patches.)
-            const drift = smoothstep(0.6, 0.85, n2);
-            const near = smoothstep(0.05, 0.2, pxM).oneMinus();
-            const bloom = smoothstep(0.8, 0.88, noise(groundN.mul(50000).add(5.9))).mul(near).mul(0.8);
-            col.assign(mix(c, vec3(0.5, 0.09, 0.05), drift.mul(max(bloom, near.oneMinus().mul(0.05)))));
-            rowK.assign(0);
-          })
-          .ElseIf(kind.lessThan(6.5), () => {
-            col.assign(soil.mul(0.85));
-            rowSp.assign(0.6);
-            rowK.assign(0.35);
-          })
-          .ElseIf(kind.lessThan(7.5), () => {
-            col.assign(mix(soil, vec3(0.48, 0.4, 0.23), 0.7));
-            rowSp.assign(0.35);
-            rowK.assign(0.15);
-          })
-          .ElseIf(kind.lessThan(8.5), () => {
-            col.assign(mix(soil, vec3(0.33, 0.3, 0.16), n1.mul(0.35).add(0.4)));
-            rowK.assign(0);
-          })
-          .ElseIf(kind.lessThan(9.5), () => {
-            const r3 = sin(vM.mul(6.2832 / 3)).mul(0.5).add(0.5);
-            col.assign(mix(soil, vec3(0.13, 0.18, 0.06), smoothstep(0.55, 0.85, r3).mul(0.7)));
-            rowSp.assign(3);
-            rowK.assign(0);
-          })
-          .Else(() => {
-            col.assign(mix(soil, vec3(0.16, 0.24, 0.07), 0.55));
-            rowK.assign(0);
+            .ElseIf(kind.lessThan(2.5), () => {
+              const c = mix(vec3(0.11, 0.21, 0.05), vec3(0.52, 0.42, 0.19), smoothstep(0.45, 0.65, season));
+              col.assign(mix(c, vec3(0.26, 0.3, 0.1), smoothstep(0.3, 0.45, season).mul(smoothstep(0.5, 0.62, season).oneMinus())));
+              rowK.assign(0.06);
+            })
+            .ElseIf(kind.lessThan(3.5), () => {
+              const bloom = smoothstep(0.3, 0.42, season).mul(smoothstep(0.52, 0.6, season).oneMinus());
+              // Flax in flower: a pale blue haze over the green. (Bluer and
+              // thicker, a field by the shore at Cesarea read as a pond.)
+              col.assign(mix(vec3(0.14, 0.25, 0.09), vec3(0.27, 0.33, 0.44), bloom.mul(n2.mul(0.45).add(0.12))));
+            })
+            .ElseIf(kind.lessThan(4.5), () => {
+              const r1 = sin(vM.mul(6.2832)).mul(0.5).add(0.5);
+              col.assign(mix(soil.mul(0.9), vec3(0.1, 0.2, 0.05), smoothstep(0.35, 0.7, r1).mul(0.85)));
+              rowSp.assign(1);
+              rowK.assign(0);
+            })
+            .ElseIf(kind.lessThan(5.5), () => {
+              const c = mix(soil, vec3(0.27, 0.27, 0.11), n1.mul(0.4).add(0.45));
+              // Poppies and anemones: single blooms of a hand's width gathered in
+              // drifts, seen from close by; past a few pixels they are only a
+              // breath of red. (Painted a drift at a time, 2.5 m of flat red over
+              // the green, they were salmon patches.)
+              const drift = smoothstep(0.6, 0.85, n2);
+              const near = smoothstep(0.05, 0.2, pxM).oneMinus();
+              const bloom = smoothstep(0.8, 0.88, noise(groundN.mul(50000).add(5.9))).mul(near).mul(0.8);
+              col.assign(mix(c, vec3(0.5, 0.09, 0.05), drift.mul(max(bloom, near.oneMinus().mul(0.05)))));
+              rowK.assign(0);
+            })
+            .ElseIf(kind.lessThan(6.5), () => {
+              col.assign(soil.mul(0.85));
+              rowSp.assign(0.6);
+              rowK.assign(0.35);
+            })
+            .ElseIf(kind.lessThan(7.5), () => {
+              col.assign(mix(soil, vec3(0.48, 0.4, 0.23), 0.7));
+              rowSp.assign(0.35);
+              rowK.assign(0.15);
+            })
+            .ElseIf(kind.lessThan(8.5), () => {
+              col.assign(mix(soil, vec3(0.33, 0.3, 0.16), n1.mul(0.35).add(0.4)));
+              rowK.assign(0);
+            })
+            .ElseIf(kind.lessThan(9.5), () => {
+              const r3 = sin(vM.mul(6.2832 / 3)).mul(0.5).add(0.5);
+              col.assign(mix(soil, vec3(0.13, 0.18, 0.06), smoothstep(0.55, 0.85, r3).mul(0.7)));
+              rowSp.assign(3);
+              rowK.assign(0);
+            })
+            .Else(() => {
+              col.assign(mix(soil, vec3(0.16, 0.24, 0.07), 0.55));
+              rowK.assign(0);
+            });
+          const nP = noise(groundN.mul(170).add(rnd.mul(13)));
+          col.assign(mix(col, soil.mul(1.05), smoothstep(0.55, 0.85, nP).mul(0.35)));
+          col.mulAssign(rnd.mul(0.28).add(0.86).mul(n1.mul(0.3).add(0.85)));
+          // Olive and palm crowns painted in their rows.
+          If(kind.greaterThan(7.5).and(kind.lessThan(8.5)).or(kind.greaterThan(9.5)), () => {
+            const palms = kind.greaterThan(9.5);
+            const sp = select(palms, float(8), float(13));
+            const cell = fract(vec2(uM, vM).div(sp)).sub(0.5);
+            const crown = smoothstep(0.2, 0.32, length(cell)).oneMinus();
+            const sharp = smoothstep(sp.mul(0.15), sp.mul(0.4), pxM).oneMinus();
+            const far = smoothstep(0.8, 2, pxM);
+            const leaf = select(palms, vec3(0.08, 0.13, 0.04), vec3(0.11, 0.13, 0.07));
+            col.assign(mix(col, leaf, mix(0.25, crown.mul(0.75), sharp).mul(far)));
           });
-        const nP = noise(groundN.mul(170).add(rnd.mul(13)));
-        col.assign(mix(col, soil.mul(1.05), smoothstep(0.55, 0.85, nP).mul(0.35)));
-        col.mulAssign(rnd.mul(0.28).add(0.86).mul(n1.mul(0.3).add(0.85)));
-        // Olive and palm crowns painted in their rows.
-        If(kind.greaterThan(7.5).and(kind.lessThan(8.5)).or(kind.greaterThan(9.5)), () => {
-          const palms = kind.greaterThan(9.5);
-          const sp = select(palms, float(8), float(13));
-          const cell = fract(vec2(uM, vM).div(sp)).sub(0.5);
-          const crown = smoothstep(0.2, 0.32, length(cell)).oneMinus();
-          const sharp = smoothstep(sp.mul(0.15), sp.mul(0.4), pxM).oneMinus();
-          const far = smoothstep(0.8, 2, pxM);
-          const leaf = select(palms, vec3(0.08, 0.13, 0.04), vec3(0.11, 0.13, 0.07));
-          col.assign(mix(col, leaf, mix(0.25, crown.mul(0.75), sharp).mul(far)));
+          const rowFade = smoothstep(rowSp.mul(0.2), rowSp.mul(0.5), pxM).oneMinus();
+          col.mulAssign(sin(vM.mul(6.2832).div(rowSp)).mul(rowK).mul(rowFade).add(1));
+          If(terr.greaterThan(0.5), () => {
+            const fl = fract(world.y.mul(field.meters).div(TERRACE_STEP));
+            const show = smoothstep(0.2, 0.5, fieldDl).oneMinus();
+            const wall = smoothstep(0, max(0.12, fieldDl.mul(1.5)), fl).oneMinus();
+            const stoneC = mix(vec3(0.36, 0.33, 0.28), vec3(0.5, 0.46, 0.39), n2);
+            col.mulAssign(mix(0.92, fl.mul(0.16).add(0.9), show));
+            col.assign(mix(col, stoneC, wall.mul(show).mul(0.85)));
+          });
+          const edge = smoothstep(0.1, 0.4, cov).mul(smoothstep(0.4, 0.75, cov).oneMinus()).mul(step(0.45, rnd));
+          col.assign(mix(col, vec3(0.3, 0.28, 0.22).mul(n2.mul(0.4).add(0.8)), edge.mul(0.6)));
+          // Lit like the ground round it, by the sun of the hour.
+          const lit = col.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.5)));
+          color.assign(mix(color, lit, smoothstep(0, 0.6, cov).mul(0.9).mul(wayAll.oneMinus())));
         });
-        const rowFade = smoothstep(rowSp.mul(0.2), rowSp.mul(0.5), pxM).oneMinus();
-        col.mulAssign(sin(vM.mul(6.2832).div(rowSp)).mul(rowK).mul(rowFade).add(1));
-        If(terr.greaterThan(0.5), () => {
-          const fl = fract(world.y.mul(field.meters).div(TERRACE_STEP));
-          const show = smoothstep(0.2, 0.5, fieldDl).oneMinus();
-          const wall = smoothstep(0, max(0.12, fieldDl.mul(1.5)), fl).oneMinus();
-          const stoneC = mix(vec3(0.36, 0.33, 0.28), vec3(0.5, 0.46, 0.39), n2);
-          col.mulAssign(mix(0.92, fl.mul(0.16).add(0.9), show));
-          col.assign(mix(col, stoneC, wall.mul(show).mul(0.85)));
-        });
-        const edge = smoothstep(0.1, 0.4, cov).mul(smoothstep(0.4, 0.75, cov).oneMinus()).mul(step(0.45, rnd));
-        col.assign(mix(col, vec3(0.3, 0.28, 0.22).mul(n2.mul(0.4).add(0.8)), edge.mul(0.6)));
-        // Lit like the ground round it, by the sun of the hour.
-        const lit = col.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.5)));
-        color.assign(mix(color, lit, smoothstep(0, 0.6, cov).mul(0.9).mul(wayAll.oneMinus())));
       });
     });
 
     // The territories of the year (territories.ts): the four ids round the
     // point, read texel by texel; the share that matches the point's own gives
     // a soft edge and, where it crosses one half, a line about a pixel wide.
-    // No branch on the point's own values: derivatives need uniform flow.
-    If(terr.on.greaterThan(0.5), () => {
+    // Not close up, where neither the wash nor the line shows. No other branch
+    // on the point's own values: derivatives need uniform flow (at this one's
+    // edge the line has faded to nothing).
+    If(terr.on.greaterThan(0.5).and(px.greaterThan(0.0003)), () => {
       const dU = inBox(ground, terr.detailBox);
       const tIn = inside01(dU);
       const size: N = select(tIn, terr.size.zw, terr.size.xy);
@@ -1080,10 +1188,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // The wadis running after rain (webgpu/wadis.ts): not through a river, the sea or a town.
     wadiWater(color, groundN, world, demN, px, sun, () => {
       const open: N = float(1).sub(clamp(max(water, sea).mul(4), 0, 1)).toVar();
-      for (let i = 0; i < TOWN_ZONES; i++) {
-        const z: N = townZones.element(i);
+      zonesAt(ground, false, (z) => {
         open.mulAssign(smoothstep(z.z.sub(METER * 60), z.z.sub(METER * 150).max(0), length(ground.sub(z.xy))).mul(step(0, z.z)).oneMinus());
-      }
+      });
       return open;
     });
 
