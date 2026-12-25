@@ -1912,8 +1912,12 @@ export async function createMapScene(
     // Nothing is drawn past the point where the fog is complete: it would
     // only be sky colour. The far plane follows the fog, and the terrain
     // chunks and models beyond it are skipped.
+    // (Moved by half a per cent at least, well inside those two: the haze
+    // eases for about a minute until its last digit, and each new far plane,
+    // centimetres off the last, counted as a move of the camera: the map did
+    // not come to rest.)
     const far = fog.far * 1.02;
-    if (camera.near !== near || camera.far !== far) {
+    if (camera.near !== near || Math.abs(far / camera.far - 1) > 0.005) {
       camera.near = near;
       camera.far = far;
       camera.updateProjectionMatrix();
