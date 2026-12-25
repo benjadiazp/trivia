@@ -1568,6 +1568,8 @@ export async function createMapScene(
       prof.newSize();
     }
     tick();
+    // The picture left standing is the still one, at full sharpness.
+    if (!on) settleSoon();
   };
   // The journeys' lines shown and the places each hop goes between, to move
   // them with the ground without making them again (standRoutes).
@@ -1698,7 +1700,9 @@ export async function createMapScene(
     // frame before this one. (Soon after an input only: the last of the
     // controls' glide also moves the camera, in a map that has come to rest.)
     const dragged = !lifeOn && movedAt === now && lastFrame > 0 && now - lastFrame < 200 && now - gripAt < 500 && passScaled();
-    if (!lifeOn && (timed || dragged) && passScaled()) {
+    // A story's or a creative day's people move under a still camera too.
+    const playing = !lifeOn && (storyRunning || creationRunning) && lastFrame > 0 && now - lastFrame < 200 && passScaled();
+    if (!lifeOn && (timed || dragged || playing) && passScaled()) {
       if (lastFrame) picture.screenFrame(now - lastFrame);
       if (atRest) {
         atRest = false;
@@ -2047,35 +2051,10 @@ export async function createMapScene(
     prof.end("inspect");
     prof.frame();
     requestStream();
-    if (flight || moving || dragged) {
+    if (flight || moving || dragged || playing) {
       if (slowDevice && !pinnedRatio && !passScaled()) setRatio(MOVING_RATIO);
-      clearTimeout(settle);
-      // Once still, draw once more at full sharpness.
-      const settled = () => {
-        const paced = !lifeOn && passScaled();
-        // Not between two moves of one drag, which a full card spreads out:
-        // its frames are still being timed. Nor before a frame already asked
-        // for, which would leave the rest again with no timer after it.
-        if (paced && (chained || performance.now() - inputAt < 600)) {
-          settle = window.setTimeout(settled, 200);
-          return;
-        }
-        lastFrame = 0;
-        // Nothing moves until the next touch, so the card has all the time it needs.
-        if (paced && picture.scale < 1) {
-          atRest = true;
-          setRatio(FULL_RATIO);
-          prof.newSize();
-          requestRender();
-          return;
-        }
-        if (renderer.getPixelRatio() !== bestRatio) {
-          setRatio(bestRatio);
-          requestRender();
-        }
-      };
-      settle = window.setTimeout(settled, 180);
-      // (A dragged frame has nothing more to draw until the pointer moves again.)
+      settleSoon();
+      // (A dragged frame has nothing more to draw until the pointer moves again, and a story asks for its own.)
       if (flight || moving) {
         requestRender();
         chained = true;
@@ -2089,6 +2068,36 @@ export async function createMapScene(
   const requestRender = (quiet = false) => {
     if (!quiet) changed = true;
     if (!frame) frame = requestAnimationFrame(render);
+  };
+  // Once still, draw once more at full sharpness.
+  const settled = () => {
+    const paced = !lifeOn && passScaled();
+    const now = performance.now();
+    // Not between two moves of one drag, which a full card spreads out:
+    // its frames are still being timed. Nor before a frame already asked
+    // for, which would leave the rest again with no timer after it. Nor
+    // while a story's people move, whatever the camera does.
+    if (paced && (chained || now - inputAt < 600 || ((storyRunning || creationRunning) && now - lastDrawn < 250))) {
+      settle = window.setTimeout(settled, 200);
+      return;
+    }
+    lastFrame = 0;
+    // Nothing moves until the next touch, so the card has all the time it needs.
+    if (paced && picture.scale < 1) {
+      atRest = true;
+      setRatio(FULL_RATIO);
+      prof.newSize();
+      requestRender();
+      return;
+    }
+    if (renderer.getPixelRatio() !== bestRatio) {
+      setRatio(bestRatio);
+      requestRender();
+    }
+  };
+  const settleSoon = () => {
+    clearTimeout(settle);
+    settle = window.setTimeout(settled, 180);
   };
   // Masonry's pictures are drawn in a worker: show them when they come.
   onMasonryMaps(() => requestRender());
