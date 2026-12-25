@@ -65,7 +65,7 @@ import {
 import { modelLoader, pictureLoader } from "../gltf";
 import CARDS from "@/data/cards.json";
 import { BUDGET } from "../memory";
-import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_LATER, WARM_NOW, WARM_STORY } from "../sceneWarm";
+import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_KNOWN, WARM_LATER, WARM_NOW, WARM_STORY } from "../sceneWarm";
 
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
@@ -75,9 +75,9 @@ import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { CAST_LAYER, type CastBoxes } from "./shadows";
 import { facade } from "./blocks";
-import { bundleTint, cardCode, cardColours, cardDress, dressAlbedo, dressCode, dressable, kitOf, lookOfCode } from "./dress";
+import { bundleTint, cardCode, cardColours, cardDress, dressAlbedo, dressCode, dressable, kitOf, lookOfCode, zoneOf } from "./dress";
 import { kitPart, kitShown } from "./kit";
-import { wornPart } from "./garments";
+import { sewSteps } from "./garments";
 import { baseOf } from "../aliases";
 import { u } from "./common";
 import { PROCEDURAL } from "../buildings";
@@ -86,7 +86,7 @@ import { LEG_JOINTS, type Legs } from "../mixamo";
 import { LOOKERS, LOOK_ROWS, createGaze } from "../gaze";
 import { OFF_MIDDLE, boneStaff } from "../staff";
 import { METER } from "../units";
-import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
+import { likeNodeMaterial, masonryNodeMaterial, standardNodeMaterial } from "./materials";
 import { snowLies } from "./weather";
 import { HOISTED, SAIL_DEEP, YARD, fillSails, frondGreen, plantSway, setSail, windMove, type WindMove } from "./sway";
 import { reflectUniforms } from "./reflections";
@@ -163,6 +163,25 @@ const flagsOf = (inst: ModelInstance) =>
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
 
+/** The stand-in for a kind's bones (animation.ts halfTexture: read by the texel, unfiltered). */
+const noBones = new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType, undefined, undefined, undefined, THREE.NearestFilter, THREE.NearestFilter);
+noBones.needsUpdate = true;
+/**
+ * A picture's coordinates in full numbers: the lighter levels of some people
+ * have them in 16 bits and of others in 32, and a pipeline takes one or the
+ * other. The same values once read.
+ */
+const wideUv = (g: THREE.BufferGeometry) => {
+  const at = g.getAttribute("uv");
+  if (!at?.normalized) return;
+  const wide = new Float32Array(at.count * 2);
+  for (let i = 0; i < at.count; i++) {
+    wide[i * 2] = at.getX(i);
+    wide[i * 2 + 1] = at.getY(i);
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(wide, 2));
+};
+
 export function createGpuModels(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
@@ -237,10 +256,43 @@ export function createGpuModels(
   const drawCounter = new THREE.StorageBufferAttribute(new Uint32Array(MAX_DRAWS), 1);
   const args = new THREE.IndirectStorageBufferAttribute(new Uint32Array(MAX_DRAWS * 5), 5);
   // Per draw of a model's part: its transform (rows 0-3), inverse (4-7),
-  // normal matrix (8-10, padded), then list start (row 12).
+  // normal matrix (8-10, padded), then list start, where its kind's rows are
+  // (kindRow) and 1 for smooth poses between frames (row 12).
   const DRAW_ROWS = 13;
-  const drawData = new THREE.StorageBufferAttribute(new Float32Array(MAX_DRAWS * DRAW_ROWS * 4), 4);
-  const drawStore: N = storage(drawData, "vec4", MAX_DRAWS * DRAW_ROWS).toReadOnly();
+  // After the draws, what tells one kind of person or beast from another in
+  // the shader (kindRow): in numbers read there, not in its text, so all of
+  // them are drawn with one pipeline a level of detail. As text, each kind
+  // had its own, 0.15-0.4 s of the GPU driver each, and a story's step waited
+  // for them all.
+  const MAX_KINDS = 512;
+  const KIND_ROWS = 4;
+  const KINDS_AT = MAX_DRAWS * DRAW_ROWS;
+  const drawData = new THREE.StorageBufferAttribute(new Float32Array((KINDS_AT + MAX_KINDS * KIND_ROWS) * 4), 4);
+  const drawStore: N = storage(drawData, "vec4", KINDS_AT + MAX_KINDS * KIND_ROWS).toReadOnly();
+  const kindRows = new Map<string, number>();
+  /**
+   * The rows of a kind, written once: [walk's first row, its frames, idle's
+   * first row, its frames], [idle's seconds, its colours (dress.ts zoneOf),
+   * 1: feet on hills], then each bone's part of the body (makeIk), 4 bits
+   * each, 4 bones to a number (exact in a float), 32 bones.
+   */
+  const kindRow = (data: AnimData, texture: THREE.DataTexture, model: string) => {
+    const zone = dressable(model) ? zoneOf(model) : -1;
+    const key = `${texture.id}|${zone}`;
+    let row = kindRows.get(key);
+    if (row === undefined) {
+      if (kindRows.size >= MAX_KINDS) throw new Error("too many kinds of people");
+      row = KINDS_AT + kindRows.size * KIND_ROWS;
+      kindRows.set(key, row);
+      const walk = data.clips.walk;
+      const idle = data.clips.idle ?? walk;
+      const groups = (texture.userData.legs as Legs | undefined)?.groups;
+      const packs = Array.from({ length: 8 }, (_, w) => (groups ?? []).slice(w * 4, w * 4 + 4).reduce((sum, g, b) => sum + g * 2 ** (4 * b), 0));
+      (drawData.array as Float32Array).set([walk.start, walk.frames, idle.start, idle.frames, idle.seconds, zone, groups ? 1 : 0, 0, ...packs], row * 4);
+      drawData.needsUpdate = true;
+    }
+    return row;
+  };
   const writeDraw = (d: number, mesh: THREE.Mesh) => {
     const a = drawData.array as Float32Array;
     const o = d * DRAW_ROWS * 4;
@@ -256,6 +308,10 @@ export function createGpuModels(
       }
     }
     a[o + 48] = ud.listBase;
+    if (ud.anim) {
+      a[o + 49] = ud.anim.kind;
+      a[o + 50] = ud.anim.smooth ? 1 : 0;
+    }
     drawData.needsUpdate = true;
   };
   const draws: Draw[] = [];
@@ -1202,12 +1258,19 @@ export function createGpuModels(
    * then the part's own transform, the animation, its size, facing and place.
    * The per-part values come from the mesh (one material serves many parts).
    * `picked`: that one copy instead of the list's (pickGlow.ts).
+   * `anim`: the bones' texture, or "own": each draw's own (its userData.anim),
+   * for a shader many kinds share.
    */
-  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, wind: WindMove | null = null, picked?: N) => {
+  const placeCopy = (anim: { texture: THREE.DataTexture } | "own" | null, wind: WindMove | null = null, picked?: N) => {
     // The part's values come from the draws' storage buffer (drawData), by
     // one per-object number: three updated four uniforms (three of them
     // matrices) per draw per render, each compared and written on its own.
-    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
+    // (A shared shader's bones change with the draw, in the same call. The stand-in is of the same kind as the real ones.)
+    const bones: N = anim ? texture(anim === "own" ? noBones : anim.texture, ivec2(0, 0)).setSampler(false) : null;
+    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => {
+      if (anim === "own") bones.value = object.userData.anim.texture;
+      return object.userData.draw;
+    });
     const row = (k: number): N => drawStore.element(at.mul(DRAW_ROWS).add(k));
     return Fn((builder: N) => {
       const listBase: N = uint(row(12).x);
@@ -1230,16 +1293,20 @@ export function createGpuModels(
       const tg: N = tangents ? vec3(tangentLocal).toVar() : null;
       if (anim) {
         // animation.ts, in TSL: the bones of the frame each copy is at.
-        const walk = anim.data.clips.walk;
-        const idle = anim.data.clips.idle ?? walk;
+        const kindAt: N = uint(row(12).y).toVar();
+        const smooth: N = row(12).z.greaterThan(0.5);
+        const clips: N = drawStore.element(kindAt).toVar();
+        const more: N = drawStore.element(kindAt.add(1)).toVar();
+        const walk = { start: clips.x, frames: clips.y };
+        const idle = { start: clips.z, frames: clips.w, seconds: more.x };
         const state = vertex.anim.element(idx);
         const skinIndex: N = attribute("skinIndex", "uvec4");
         const skinWeight: N = attribute("skinWeight", "vec4");
         const bone = (b: N, row: N) => {
           const x = int(b).mul(3);
-          const a = textureLoad(anim.texture, ivec2(x, row)) as N;
-          const bb = textureLoad(anim.texture, ivec2(x.add(1), row)) as N;
-          const c = textureLoad(anim.texture, ivec2(x.add(2), row)) as N;
+          const a = bones.load(ivec2(x, row)) as N;
+          const bb = bones.load(ivec2(x.add(1), row)) as N;
+          const c = bones.load(ivec2(x.add(2), row)) as N;
           return mat4(a.x, bb.x, c.x, 0, a.y, bb.y, c.y, 0, a.z, bb.z, c.z, 0, a.w, bb.w, c.w, 1);
         };
         const pose = (row: N) =>
@@ -1248,16 +1315,14 @@ export function createGpuModels(
             .add(bone(skinIndex.y, row).mul(skinWeight.y))
             .add(bone(skinIndex.z, row).mul(skinWeight.z))
             .add(bone(skinIndex.w, row).mul(skinWeight.w));
-        const clip = (phase: N, start: number, frames: number) => {
+        const clip = (phase: N, start: N, frames: N) => {
           const f = phase.fract().mul(frames);
           const f0 = f.floor();
-          const m: N = pose(int(f0).add(start)).toVar();
-          if (anim.smooth) {
-            const t = f.sub(f0);
-            If(t.greaterThan(0.01), () => {
-              m.assign(m.mul(t.oneMinus()).add(pose(int(f0.add(1).mod(frames)).add(start)).mul(t)));
-            });
-          }
+          const m: N = pose(int(f0.add(start))).toVar();
+          const t = f.sub(f0);
+          If(smooth.and(t.greaterThan(0.01)), () => {
+            m.assign(m.mul(t.oneMinus()).add(pose(int(f0.add(1).mod(frames).add(start))).mul(t)));
+          });
           return m;
         };
         // A copy's own clip from its start: played once and held at its last
@@ -1273,13 +1338,11 @@ export function createGpuModels(
           const f: N = select(loops, along.fract().mul(frames), along.clamp(0, 1).mul(last));
           const f0 = f.floor();
           const m: N = pose(int(f0.add(own.x))).toVar();
-          if (anim.smooth) {
-            const t = f.sub(f0);
-            If(t.greaterThan(0.01), () => {
-              const next: N = select(loops, f0.add(1).mod(frames), f0.add(1).min(last));
-              m.assign(m.mul(t.oneMinus()).add(pose(int(next.add(own.x))).mul(t)));
-            });
-          }
+          const t = f.sub(f0);
+          If(smooth.and(t.greaterThan(0.01)), () => {
+            const next: N = select(loops, f0.add(1).mod(frames), f0.add(1).min(last));
+            m.assign(m.mul(t.oneMinus()).add(pose(int(next.add(own.x))).mul(t)));
+          });
           return m;
         };
         const animM: N = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).toVar();
@@ -1301,27 +1364,23 @@ export function createGpuModels(
           // Feet on hills (makeIk): a person near the camera has a slot,
           // and each bone's part of the body its correction, blended by
           // the vertex's weights and put in front of the clip's pose.
-          const groups = (anim.texture.userData.legs as Legs | undefined)?.groups;
-          if (groups) {
-            const lean0: N = vertex.tilt.element(idx);
-            If(lean0.z.greaterThan(0.5), () => {
-              const at: N = uint(lean0.z).sub(1).mul(IK_ROWS);
-              // Each bone's group, 4 bits each, 8 bones to a number.
-              const packs = [0, 1, 2, 3].map((c) => groups.slice(c * 8, c * 8 + 8).reduce((sum, g, b) => sum + g * 2 ** (4 * b), 0));
-              const rows = [vec4(0).toVar(), vec4(0).toVar(), vec4(0).toVar()];
-              const weights = [skinWeight.x, skinWeight.y, skinWeight.z, skinWeight.w];
-              [skinIndex.x, skinIndex.y, skinIndex.z, skinIndex.w].forEach((b: N, k: number) => {
-                const bi: N = uint(b);
-                const word: N = select(bi.lessThan(8), uint(packs[0]), select(bi.lessThan(16), uint(packs[1]), select(bi.lessThan(24), uint(packs[2]), uint(packs[3]))));
-                const g: N = word.shiftRight(bi.bitAnd(uint(7)).mul(4)).bitAnd(uint(15));
-                const o: N = at.add(g.mul(3));
-                for (let r = 0; r < 3; r++) rows[r].addAssign(ikRead.element(o.add(r)).mul(weights[k]));
-              });
-              const sum: N = skinWeight.x.add(skinWeight.y).add(skinWeight.z).add(skinWeight.w).max(1e-4);
-              const [a, b, c] = rows.map((r) => r.div(sum));
-              m.assign(mat4(a.x, b.x, c.x, 0, a.y, b.y, c.y, 0, a.z, b.z, c.z, 0, a.w, b.w, c.w, 1).mul(m));
+          const lean0: N = vertex.tilt.element(idx);
+          If(lean0.z.greaterThan(0.5).and(more.z.greaterThan(0.5)), () => {
+            const at: N = uint(lean0.z).sub(1).mul(IK_ROWS);
+            const rows = [vec4(0).toVar(), vec4(0).toVar(), vec4(0).toVar()];
+            const weights = [skinWeight.x, skinWeight.y, skinWeight.z, skinWeight.w];
+            [skinIndex.x, skinIndex.y, skinIndex.z, skinIndex.w].forEach((b: N, k: number) => {
+              const bi: N = uint(b);
+              // (Each bone's group: kindRow.)
+              const four: N = drawStore.element(kindAt.add(2).add(bi.shiftRight(uint(4)))).element(bi.shiftRight(uint(2)).bitAnd(uint(3)));
+              const g: N = uint(four).shiftRight(bi.bitAnd(uint(3)).mul(4)).bitAnd(uint(15));
+              const o: N = at.add(g.mul(3));
+              for (let r = 0; r < 3; r++) rows[r].addAssign(ikRead.element(o.add(r)).mul(weights[k]));
             });
-          }
+            const sum: N = skinWeight.x.add(skinWeight.y).add(skinWeight.z).add(skinWeight.w).max(1e-4);
+            const [a, b, c] = rows.map((r) => r.div(sum));
+            m.assign(mat4(a.x, b.x, c.x, 0, a.y, b.y, c.y, 0, a.z, b.z, c.z, 0, a.w, b.w, c.w, 1).mul(m));
+          });
           // The bone matrices work in the model's metres.
           animM.assign(localInverse.mul(m).mul(local));
         });
@@ -1416,7 +1475,7 @@ export function createGpuModels(
     const light: N = smoothstep(0.1, 0.32, rgb.dot(vec3(0.2126, 0.7152, 0.0722)));
     return rgb.mul(mix(vec3(1), mix(plaster, roof, roofness), light));
   };
-  /** The copy's second tint as it is (a person's dress code when negative: webgpu/dress.ts). */
+  /** The copy's second tint as it is (a person's dress code when negative: webgpu/dress.ts), and its kind's colours there. */
   const copyDress = () => {
     const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
     const row = (k: number): N => drawStore.element(at.mul(DRAW_ROWS).add(k));
@@ -1425,36 +1484,64 @@ export function createGpuModels(
       // Flat: blended across a face, a number this long loses its last bits,
       // and the cloth came out speckled with other people's colours.
       code: (varying(vertex.tilt.element(copyAt(uint(row(12).x))).w) as N).setInterpolation(THREE.InterpolationSamplingType.FLAT),
+      zone: (varying(drawStore.element(uint(row(12).y).add(1)).y) as N).setInterpolation(THREE.InterpolationSamplingType.FLAT),
       // Where on the body, in the model's metres and its own pose (the face is not dyed).
       at: varying(local.mul(vec4(positionGeometry, 1)).xyz),
     };
   };
-  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string, fade = false, wind: WindMove | null = null) => {
+  // The people's and beasts' materials (all that have bones): one set of
+  // nodes for those with the same kinds of pictures, so one shader and one
+  // pipeline; a kind's pictures are its own material's, its bones and clips
+  // the draw's (placeCopy "own", kindRow).
+  const bodies = new Map<string, THREE.NodeMaterial>();
+  const bodyMaterial = (source: THREE.MeshStandardMaterial, fade: boolean) => {
+    const kit = source.userData.kit === true;
+    const { map, normalMap, roughnessMap, metalnessMap, aoMap, emissiveMap, alphaMap, alphaTest, vertexColors, side, transparent } = source;
+    // (Two maps in one picture are one binding in the shader.)
+    const shape = [kit, fade, !!map, !!normalMap, !!roughnessMap, !!metalnessMap, roughnessMap === metalnessMap, vertexColors, side, transparent].join();
+    // Pictures none of them has today would be read as the first one's: its own nodes then.
+    const plain = !aoMap && !emissiveMap && !alphaMap && !(alphaTest > 0);
+    const known = plain ? bodies.get(shape) : undefined;
+    if (known) return likeNodeMaterial(source, known);
+    const albedo = kit ? kitCloth() : bodyDress();
+    const node = standardNodeMaterial(source, albedo);
+    node.positionNode = placeCopy("own");
+    if (fade) node.maskNode = drawFade();
+    if (plain) bodies.set(shape, node);
+    return node;
+  };
+  /** Each person's own bundle cloth (its vertices are white). */
+  const kitCloth = () => {
+    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
+    const cloth: N = varying(bundleTint(vertex.tilt.element(copyAt(uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x))).w, uint(attribute("kit", "float"))));
+    return (rgb: N) => rgb.mul(cloth);
+  };
+  const bodyDress = () => {
+    const dress = copyDress();
+    return (rgb: N) => dressAlbedo(dress.zone, rgb, dress.code, dress.at);
+  };
+  const drawFade = () => {
+    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
+    return fadeKeep(uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x));
+  };
+  const materialFor = (source: THREE.Material, boned: boolean, tinted = false, fade = false, wind: WindMove | null = null) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
-    // What people carry has one material for every kind, but a kind's pose is
-    // read from its own bones' texture: a material a texture (the same shader).
-    const bones = source.userData.kit && anim ? `-b${anim.texture.id}` : "";
-    const key = `${id}${bones}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}${wind ? `-w${wind.kind === "plant" ? wind.height : ""}` : ""}`;
+    const key = `${id}-${boned ? "a" : "s"}${tinted ? "-t" : ""}${fade ? "-f" : ""}${wind ? `-w${wind.kind === "plant" ? wind.height : ""}` : ""}`;
     let m = nodeMaterials.get(key);
+    if (!m && boned) nodeMaterials.set(key, (m = bodyMaterial(source as THREE.MeshStandardMaterial, fade)));
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
-      // Only the houses carry a tint: people's and trees' pipelines stay as they were.
+      // Only the houses carry a tint: trees' pipelines stay as they were.
       const tint = tinted ? copyTint() : null;
-      const dress = dressed ? copyDress() : null;
-      // Each person's own bundle cloth (its vertices are white).
-      const cloth: N = source.userData.kit ? varying(bundleTint(vertex.tilt.element(copyAt(uint(drawStore.element((uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw) as N).mul(DRAW_ROWS).add(12)).x))).w, uint(attribute("kit", "float")))) : null;
-      const albedo = cloth ? (rgb: N) => rgb.mul(cloth) : tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : source.userData.fronds ? frondGreen : undefined;
+      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : source.userData.fronds ? frondGreen : undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant");
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
         node.colorNode = vec4(albedo(c.rgb), c.a);
       }
-      node.positionNode = placeCopy(anim, wind);
-      if (fade) {
-        const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
-        node.maskNode = fadeKeep(uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x));
-      }
+      node.positionNode = placeCopy(null, wind);
+      if (fade) node.maskNode = drawFade();
       nodeMaterials.set(key, (m = node));
     }
     return m;
@@ -1492,12 +1579,31 @@ export function createGpuModels(
   };
   const loadAsked = () => {
     if (capacity) for (const [model, level] of early.splice(0)) load(model, level);
-    for (const [model, turn] of asked)
-      for (const level of turn === WARM_CAST ? [L - 1] : !MODELS[model]?.anim ? [0, L - 1] : [L - 1, 0])
-        if (capacity) load(model, level);
-        else if (MODELS[model] && !PROCEDURAL[model]) loadedParts(baseOf(model), level).catch(() => {});
+    const get = (model: string, level: number) => {
+      if (capacity) load(model, level);
+      else if (MODELS[model] && !PROCEDURAL[model]) loadedParts(baseOf(model), level).catch(() => {});
+    };
+    // Whom the step names, in one level each before anybody's second, then the crowd.
+    const named = [...asked.keys()].filter((model) => asked.get(model) !== WARM_CAST);
+    for (const model of named) get(model, MODELS[model]?.anim ? L - 1 : 0);
+    for (const model of named) get(model, MODELS[model]?.anim ? 0 : L - 1);
+    for (const [model, turn] of asked) if (turn === WARM_CAST) get(model, L - 1);
   };
-  const warmDraws = (meshes: THREE.Mesh[], turn?: number | (() => number)): Promise<unknown> => {
+  /**
+   * What the pipelines of these draws are told apart by: materials of the same
+   * nodes (bodyMaterial), and the same kinds of numbers for each vertex.
+   */
+  const sameAs = (meshes: THREE.Mesh[]) =>
+    meshes.map(
+      ({ geometry, material }) =>
+        `${(material as THREE.NodeMaterial).positionNode?.id}|${Object.entries(geometry.attributes)
+          .map(([name, a]) => `${name}:${a.array.constructor.name}${a.itemSize}${a.normalized}`)
+          .sort()}`
+    );
+  /** Those whose warm has begun: another like them need not wait its turn. */
+  const begun = new Set<string>();
+  const warmDraws = (meshes: THREE.Mesh[], turn: () => number, capMs = 10000): Promise<unknown> => {
+    const same = sameAs(meshes);
     const holder = new THREE.Group();
     holder.matrixWorldAutoUpdate = false;
     holder.children = meshes.map((mesh) => {
@@ -1510,17 +1616,23 @@ export function createGpuModels(
       c.matrixWorldAutoUpdate = false;
       return c;
     });
+    holder.userData.begun = () => same.forEach((k) => begun.add(k));
     const ready = () => {
       for (const mesh of meshes) {
         const d = draws[mesh.userData.draw as number];
-        if (d?.mesh === mesh) d.ready = true;
+        if (d?.mesh !== mesh) continue;
+        d.ready = true;
+        // Shown from now: the cull puts the copies in this level's list with
+        // the next frame, and a draw made more than 2 s ago was taken for an
+        // empty one till a read-back found them: gone meanwhile.
+        d.seen = performance.now() / 1000;
       }
     };
     // A warm that never settles must not keep them hidden for good: past
     // 10 s they are drawn anyway (built in the frame, as before). The fades,
     // last in line and missed by nobody, may wait for all the others.
-    const late = new Promise((resolve) => lates.push(window.setTimeout(resolve, turn === WARM_FADE ? 40000 : 10000)));
-    return Promise.race([Promise.all([warm!(holder, undefined, turn)]), late]).catch(() => {}).finally(ready);
+    const late = new Promise((resolve) => lates.push(window.setTimeout(resolve, capMs)));
+    return Promise.race([Promise.all([warm!(holder, undefined, () => (same.every((k) => begun.has(k)) ? WARM_KNOWN : turn()))]), late]).catch(() => {}).finally(ready);
   };
   /**
    * The draws that cast a part's shadow: one per cascade this level casts
@@ -1573,11 +1685,9 @@ export function createGpuModels(
       args.array.set([count, 0, 0, 0, 0], d * 5);
       g.setIndirect(args, d * 20);
       drawCounter.array[d] = m * S + slot;
-      const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
-      const tinted = tintable(model);
-      const dressed = !tinted && !p.material.userData.kit && dressable(model) ? baseOf(model) : undefined;
+      const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, kind: kindRow(lvl.anim, lvl.texture, model), smooth: level === 0 } : null;
       const wind = windMove(model);
-      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade, wind));
+      const mesh = new THREE.Mesh(g, materialFor(p.material, !!anim, tintable(model), fade, wind));
       mesh.frustumCulled = false;
       // Its shadow is cast by the draws of the cascades' own lists (below).
       mesh.castShadow = false;
@@ -1636,7 +1746,7 @@ export function createGpuModels(
     };
     if (!FADES) {
       // No fade draws: the cull never finds this level's fade bit.
-    } else if (warm && fades.length) void warmDraws(fades, WARM_FADE).finally(fadeReady);
+    } else if (warm && fades.length) void warmDraws(fades, () => WARM_FADE, 40000).finally(fadeReady);
     else fadeReady();
     if (level === L - 1 && cardWanted.has(model)) cardFor(model, lvl.parts);
     requestRender();
@@ -1877,7 +1987,7 @@ export function createGpuModels(
       let mat = bakeMaterials.get(p.material);
       if (code && !p.material.userData.kit) {
         const at: N = varying((uniform(p.local.clone()) as N).mul(vec4(positionGeometry, 1)).xyz);
-        own.push((mat = standardNodeMaterial(p.material as THREE.MeshStandardMaterial, (rgb: N) => dressAlbedo(model, rgb, float(code), at))));
+        own.push((mat = standardNodeMaterial(p.material as THREE.MeshStandardMaterial, (rgb: N) => dressAlbedo(float(zoneOf(model)), rgb, float(code), at))));
       } else if (!mat) {
         const masonry = p.material.userData.masonry as number | undefined;
         mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material.userData.fronds ? frondBake(p.material as THREE.MeshStandardMaterial) : p.material;
@@ -1996,15 +2106,23 @@ export function createGpuModels(
         if (disposed) return;
         if (texture && anim) addLegs(indexOf(model), anim, texture);
         const parts = [...body];
-        // What a generic person may carry, on the near levels (webgpu/kit.ts), or an alias wears on all of them.
-        if (texture && dressable(model)) {
-          const height = MODELS[model].meters[1];
-          const kit = baseOf(model) !== model ? wornPart(model, height, body, level) : level < L - 1 ? kitPart(height, body, false, OFF_MIDDLE[model]) : null;
+        const put = (kit: Part | null) => {
+          if (disposed) return;
           if (kit) parts.push(kit);
-        }
-        const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
-        list[level] = lvl;
-        addDraws(model, level, lvl);
+          const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
+          list[level] = lvl;
+          addDraws(model, level, lvl);
+        };
+        // What a generic person may carry, on the near levels (webgpu/kit.ts), or an alias wears on all of them.
+        if (!texture || !dressable(model)) return put(null);
+        const height = MODELS[model].meters[1];
+        if (baseOf(model) === model) return put(level < L - 1 ? kitPart(height, body, false, OFF_MIDDLE[model]) : null);
+        // Before the towns' own work: somebody is waiting to be seen.
+        const sew = function* () {
+          put(yield* sewSteps(model, height, body, level));
+        };
+        if (work) work.add(`sew ${model}`, sew(), { priority: -2, drawless: true });
+        else runAll(sew());
       },
       () => (list[level] = "failed")
     );
@@ -2038,6 +2156,7 @@ export function createGpuModels(
             if (model === "date-palm") material.userData.fronds = true;
             if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
             boneStaff(model, mesh.geometry, mesh.matrixWorld);
+            if (anim && level > 0) wideUv(mesh.geometry);
             parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
           });
           return { parts, texture };
@@ -2529,6 +2648,8 @@ export function createGpuModels(
         const ud = d.mesh.userData;
         const slot = ud.level as number;
         if (slot >= VIEW_LISTS ? want[ud.model * W + WANTS + slot - VIEW_LISTS] : slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) d.seen = at;
+        // And a level some copy is fading into or out of: it is the one drawn as the fade ends.
+        else if (slot < L && (want[ud.model * W + L + 1 + slot] || drawn[ud.model * S + FADE + slot])) d.seen = at;
       }
       for (const d of draws) {
         const n = d.counter < drawn.length ? drawn[d.counter] : 0;

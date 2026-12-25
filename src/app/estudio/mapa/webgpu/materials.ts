@@ -55,6 +55,39 @@ import { withGi } from "./gi"; // [gi hook, row 48]
 /** How deep the masonry's stones stand out, read from its picture (metres per unit of brightness). */
 const MASONRY_COURSE_DEPTH = 0.08;
 
+/** A node material with a glTF material's own values and pictures. */
+function withValues(src: THREE.MeshStandardMaterial) {
+  const m = new THREE.MeshStandardNodeMaterial();
+  const keys = [
+    "color", "map", "roughness", "metalness", "roughnessMap", "metalnessMap", "normalMap", "normalScale", "emissive", "emissiveMap",
+    "emissiveIntensity", "aoMap", "aoMapIntensity", "alphaMap", "vertexColors", "side", "transparent", "opacity", "alphaTest",
+    "envMapIntensity", "flatShading", "depthWrite",
+  ] as const;
+  const values: Record<string, unknown> = {};
+  for (const k of keys) if (k in src) values[k] = (src as unknown as Record<string, unknown>)[k];
+  m.setValues(values as THREE.MeshStandardNodeMaterialParameters);
+  return m;
+}
+
+/**
+ * Another glTF material drawn with the nodes `made` (standardNodeMaterial)
+ * already has: its own values and pictures, the same shader (three reads
+ * those from the material of what it draws). Only for one with the same
+ * kinds of pictures.
+ */
+export function likeNodeMaterial(src: THREE.MeshStandardMaterial, made: THREE.NodeMaterial) {
+  const m = withValues(src);
+  m.colorNode = made.colorNode;
+  m.roughnessNode = (made as THREE.MeshStandardNodeMaterial).roughnessNode;
+  m.positionNode = made.positionNode;
+  m.maskNode = made.maskNode;
+  m.aoNode = made.aoNode;
+  // (The probes' light, webgpu/gi.ts withGi: set on the material itself.)
+  if (Object.hasOwn(made, "setupLightMap")) (m as unknown as { setupLightMap: unknown }).setupLightMap = (made as unknown as { setupLightMap: unknown }).setupLightMap;
+  Object.assign(m.userData, made.userData);
+  return m;
+}
+
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
 /**
  * A model's material as a node material, with the weather on it. `albedo`
@@ -65,15 +98,7 @@ const MASONRY_COURSE_DEPTH = 0.08;
  * beasts don't.
  */
 export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (rgb: N) => N, roofs = false, plant = false) {
-  const m = new THREE.MeshStandardNodeMaterial();
-  const keys = [
-    "color", "map", "roughness", "metalness", "roughnessMap", "metalnessMap", "normalMap", "normalScale", "emissive", "emissiveMap",
-    "emissiveIntensity", "aoMap", "aoMapIntensity", "alphaMap", "vertexColors", "side", "transparent", "opacity", "alphaTest",
-    "envMapIntensity", "flatShading", "depthWrite",
-  ] as const;
-  const values: Record<string, unknown> = {};
-  for (const k of keys) if (k in src) values[k] = (src as unknown as Record<string, unknown>)[k];
-  m.setValues(values as THREE.MeshStandardNodeMaterialParameters);
+  const m = withValues(src);
   // The weather: wet surfaces darker and glossier, snow on what faces up
   // (webgpu/weather.ts). The map's own colour and alpha are kept.
   // How far the face itself looks up, without its normal picture. The
