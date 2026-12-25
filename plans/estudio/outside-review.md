@@ -132,7 +132,7 @@ the same as mattering: several are small, and some were known. The rows are in
 | `jesus:4` Bautismo | bushes at 0.4 s, trees and both men at ~2.5 s, all at once; Jesús inside a bush from 18.9 s with his label left; the dove behind Juan's label at 14.7 s; Juan's label over Jesús' head at 3.9 and 17 s | |
 | `pablo-roma:2` Mira | ships at ~2 s, all at once; oars moving by themselves; the boat's ropes end in the air; the black coast | |
 | `pablo-roma:6` Cauda | the ship at ~1.9 s, once with two loops of rope before it; rain rings floating over deck and heads; clothes drawn into spikes on bent people; a pale flat strip with a jagged edge at the shore 12-20 s; the dark seam at the horizon; the added ropes appear whole | |
-| `jesus:3:cold` temple | bare hill for 6 to 13 s; bushes on it; everybody at once; two teachers gone at 10.4 s and back at 10.6; a broken white robe close to; the label over Jesús' head | seated people's legs cut by the floor |
+| `jesus:3:cold` temple | bare hill until 8.8 s; bushes popping up on it; everybody at once; two teachers gone at 10.4 s and back at 10.6; a broken white robe close to; the label over Jesús' head | seated people's legs cut by the floor |
 | `jonas:1` | the fish without a mouth; the label over the far ship | Jonás through the rail at 11.6 s |
 
 ## Good at, bad at
@@ -190,7 +190,25 @@ asks, 68 million tokens: some seven windows of 55. Every story step blind only:
 
 ## The clips waiting (recorded 2026-12-24, not asked about)
 
-@@CLIPS@@
+In the main folder's `bench/results/outside-review/clips/` (not in git), with
+the build above. **The reviewer has said nothing about any of these.** I looked
+at the twelve stills of each to see that the script did what it says; that is
+not a review.
+
+| Kind | Clips | Ask |
+|---|---|---|
+| 12 story steps, one a story | `creacion:3`, `abrahan:10`, `jacob:1`, `jose:2`, `exodo:5`, `gabaon:3`, `elias:2`, `jonas:2`, `babilonia-539:3`, `jesus:16`, `pablo-2:11`, `pablo-roma:7` | blind and text |
+| 10 of the map and the pages | `mapa-tocar`, `mapa-lugar`, `mapa-tiempo`, `mapa-territorios`, `mapa-paneles`, `mapa-historia`, `persona-enlace`, `genealogia-familia`, `genealogia-arbol`, `inicio` | text |
+| 8 of the games | `trivia-premio`, `trivia-comodines`, `trivia-equipos`, `rosco-jugar`, `rosco-tiempo`, `rosco-final`, `quien-ver`, `quien-pistas` | text |
+| Spare | `mapa-clima`, `mapa-mover`, `mapa-hoy`, `mapa-menu`, `vista-jerusalen`, `vista-anos`, `trivia-empezar`, `trivia-ganar`, `trivia-tiempo`, `rosco-equipos`, `quien-yalose`, `quien-equipos`, `pablo-1:7` | text |
+
+`ask.mjs` skips an answer already kept, so the run can be cut at any point and
+taken up again. Pablo's first and third journeys have no staged scene, only the
+map and the route (`pablo-1:7`), so no step of theirs is among the twelve.
+
+Seen while recording, by me: with the window at 1280x720 (a small laptop) the
+trivia's options C and D are cut off by the foot of the screen
+(`trivia-comodines`), so the games are recorded at 1920x1080 and scaled.
 
 ## Sound
 

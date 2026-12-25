@@ -119,23 +119,18 @@ export const CLIPS = {
   "mapa-tocar": {
     path: MAP,
     secs: 20,
-    expect: "In a street of Jerusalén a person is tapped (magenta ring): the person is marked and a card says what kind of person it is. The card is closed with its X at about 7 s. Then something else is tapped (a building, a gate or another thing of the street), and its own card opens with its name and a short text.",
-    setup: async (p) => {
-      await go(p, 30, "jerusalen", 0.1);
-      // Beside one of the town's people, tried until one can be tapped: the place's own point is the bare court of the temple.
-      for (let i = 0; i < 12; i++) {
-        await p.js(`const { towns, controls: c, camera, groundAt } = mapa.scene.debug(); const all = towns.people("jerusalen"); const a = all[Math.floor(all.length * ${(i + 0.5) / 12})]; if (!a) throw new Error("no people"); const y = groundAt(a.x, a.z) ?? a.inst.position.y; c.target.set(a.x, y + 0.0001, a.z); camera.position.set(a.x, y + 0.0008, a.z + 0.0018); c.update(); await sleep(4000);`);
-        if ((await pointOf(p, "kind")) && ((await pointOf(p, "landmark")) || (await pointOf(p, "gate")))) break;
-      }
-      await p.settle(60000);
-    },
+    expect: "Over Jerusalén one of its great buildings is tapped (magenta ring): it is marked and a card opens with its name and a short text. The card is closed with its X at about 7 s. Then another building is tapped, and its own card opens, with another name.",
+    // From here only the great buildings can be tapped: the camera never comes near enough for a person.
+    setup: (p) => go(p, 30, "jerusalen", 0.25),
     run: async (p) => {
+      const points = await p.js(`const seen = {}; for (let x = 330; x < 1180; x += 8) for (let y = 110; y < 590; y += 8) { const t = document.elementFromPoint(x, y)?.tagName === "CANVAS" && mapa.scene.inspect.peekAt(x, y); if (t?.type === "landmark") (seen[t.id] ??= []).push([x, y]); } return Object.values(seen).sort((a, b) => b.length - a.length).map((l) => l[l.length >> 1]);`);
+      if (points.length < 2) throw new Error("fewer than two buildings in view");
       await p.sleep(1000);
-      await tapA(p, "kind");
+      await p.tap(...points[0]);
       await p.sleep(6000);
       await p.press(/^Cerrar$/);
       await p.sleep(2000);
-      await tapA(p, "landmark").catch(() => tapA(p, "gate")).catch(() => tapA(p, "kind"));
+      await p.tap(...points[1]);
     },
   },
   "mapa-lugar": {
