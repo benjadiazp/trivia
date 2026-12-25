@@ -1778,6 +1778,7 @@ export async function createMapScene(
         }
         else slots[i].set(0, 0, -1, 1);
       }
+      gpu.gridZones();
       moistTask?.cancel();
       moistTask = work.add("town soil", moistSteps(near.slice(0, gpu.TOWN_ZONES)), { drawless: true });
       requestRender();
