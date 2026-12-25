@@ -88,7 +88,8 @@ in budgeted steps, the WebGL path's leftovers).
 - After a year change the old town is held till the new one's fields are laid out: some 0.2-0.6 s more on a desktop, but 3.5-6 s more on the phone proxy (shown at 9.4-11.7 s, before 5.7-6.1 s, when its fields then took till after 13 s). Seen 2026-12-24. The fields laid out in a worker, or their share of a frame raised while nothing moves, would shorten it. M. `farmland.ts` `aheadSteps`, `frameWork.ts` `budget`.
 - Doors' paths: wider than a 2.5 m street on the 1.71 m ring, and gone at once past 720 m. Give the painted way its true share of a texel and let it fade over the last ring instead of the cut at `texel < 2 * METER` (towns-and-buildings.md, thirteenth round). S. `roads.ts`, `webgpu/ground.ts`.
 - A walker goes through the walls of shared courtyards (`blockedIn` passes over every footing, and those walls are footings). S. `townQueries.ts`, `townBuild.ts`.
-- 11 more doors' paths have a spot too tight for a walker since houses stop him by their own walls (Rabá 12 of 1,024, Jerusalén 4 of 871): lay the path clear of the house's box. S. `townStreets.ts`.
+- Ten more doors' paths and one more street have a spot too tight for a walker since houses stop him by their own walls (paths: Rabá 12 of 1,024, 4 before; Jerusalén 3 of 871, 1 before; streets: Babilonia 6 of 1,402, 5 before): lay them clear of the house's box. S. `townStreets.ts`.
+- Four doors have steps and no path, since theirs would have begun through a yard's wall and no clear way was found: Rabá (-1000 and -539), Laquis (-300) and two at Mahanaim (30). Give the yard's wall a gap there. S. `townYards.ts`.
 - `wallBlocks` looks through all of a great wall's parts on every question: most of what a walker's step still costs at Babilonia. S. `cityWalls.ts`.
 
 ### People and crowds

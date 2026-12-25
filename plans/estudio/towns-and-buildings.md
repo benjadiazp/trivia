@@ -846,7 +846,8 @@ All measured in Node, on the page's own tiles and relief.
   the streets, deepest into a house and share of the houses reached that he
   entered over 0.3 m: Rabá 2.89 m, 67 %; Jerusalén 2.23 m, 60 %; Capernaúm
   1.66 m, 56 %; Babilonia 2.98 m, 66 %. Now 0 at all four, nobody stuck.
-  The story's camera keeps its 3.4 m circle, so its shots are as they were set.
+  The story's camera keeps its 3.4 m circle, so its shots stay as they were set (0-13 of 20,000
+  points answer otherwise: thin walls the old test missed).
 - `blocked` looks in squares of 12 m listed once a town (5-26 ms): 100,000
   questions at Rabá 4.6 s to 0.14 s, Jerusalén 14.8 to 0.37, Capernaúm 0.50 to
   0.02, Babilonia 27.5 to 1.7 (the rest is `wallBlocks`).
@@ -861,3 +862,6 @@ All measured in Node, on the page's own tiles and relief.
   Steps beside a door ended against a yard's wall and the way from their foot to the
   path's first point was never tested. Six are left to the front now; five have no
   clear way and no path. Houses, yards, blocks and streets are the same in every town.
+- Seen once in the browser (`bench/results/towns14`): at Rabá he walks at the end of a
+  12.4 m wide house, stops 0.30 m from its wall (his body's radius) and slides
+  along it; a story step opened at once on a fresh page, no errors.
