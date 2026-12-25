@@ -27,7 +27,7 @@
 //   npm run bench:mapa -- --compare bench/baseline.json   exit 1 on a regression (--threshold 10 %),
 //                                 or when a row's runs drew different views (camera distance, fine tiles wanted)
 //   npm run bench:mapa -- --save-baseline   also write bench/baseline.json
-//   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (no GPU timestamps)
+//   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (GPU timestamps only when the sharpness is not held: --nitidez, --display)
 //   npm run bench:mapa -- --uncapped        frames not held to 60 a second (headroom)
 //   --memoria baja                the phones' memory budget (memory.ts, ?memoria=baja)
 //   npm run bench:mapa -- --params "post=0"   extra URL parameters (an effect off, for its cost)

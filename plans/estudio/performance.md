@@ -912,7 +912,8 @@ compares inside itself is to be trusted.
   events (`scratchpad/main/w13-owner.mjs`, card at 98 % from others): 0.5 four
   seconds after flying there, 0.67 from 30 s on, every offered frame drawn
   (55-57 a second): the half frame rate of a device found slow
-  (`slowDevice`, scene.ts) did not come on in two openings.
+  (`slowDevice`, scene.ts) did not come on in two openings. (That does not
+  follow: a moving map draws every frame with the flag on; see wave 13.)
 - **At the screen's full sharpness the card is short.** Sharpness held at
   1.5 (`--probe ... --params "&nitidez=1.5"`, frames held to the screen,
   the owner's game on the card): Jerusalén 1 km 26 fps, 34.9 ms of GPU; the
@@ -922,7 +923,8 @@ compares inside itself is to be trusted.
   The same view uncapped on a card with less beside it: 18.3 ms. So the scene
   pass has to cost about half of what it does for the map to hold 60 at full
   sharpness there.
-- **The rule that picks the scale is timid upward**: it steps up only while
+- **The rule that picks the scale is timid upward** (only with `?depurar`: a
+  visitor had another rule; replaced, see wave 13): it steps up only while
   the GPU's time is under 9 ms, a quarter of a pixel ratio at a time (the
   scale goes 0.5, 0.67, 0.83, 1: each step 1.4 to 1.8 times the pixels), and
   steps down when a frame takes over 20 ms. At 0.5 with 7.3 ms of GPU it had
@@ -948,6 +950,180 @@ compares inside itself is to be trusted.
 - Wave 13, started 2026-12-25: the ground's shader at half its cost
   (`webgpu/ground.ts`, and whether it runs under the houses for nothing), and
   the rule for the scale. After them: the towns' blocks and walls.
+
+### The picture's scale, wave 13 (2026-12-25)
+
+What picks the share of the canvas the scene is drawn at (`post.passScale`) on
+a screen over 1x: `pictureScale.ts`, new, called from `pace` in `scene.ts`.
+
+**What the old rule did.** Two things made it other than it read:
+
+- **A visitor never had the GPU's time.** The timestamps came only with
+  `?depurar` (`graphics.stats`), so the "up while the GPU is under 9 ms" half
+  ran in the benchmarks and never for the owner. They had the other half: up
+  0.17 every 6 s whenever frames came on time, down 0.17 when they did not.
+  The two runs of the section above that disagreed (0.5 for 40 s, 0.67 after
+  30) were probably one of each kind.
+- **It stopped 1.5 s after the last touch** (`idleGap`), so a view left still
+  kept the scale it happened to have.
+
+So the picture pumped. A visit at 2560x1440 at 1.5 (`?medir`, half-second
+readings; opening, flight to Jerusalén, drag, still, zoom to the street, drag,
+still, a story step, back to the wide view), main: 9 changes in one 8 s drag
+at Jerusalén 1 km (0.5 and 0.67 by turns), 4 in the street's 6 s.
+
+**The rule now.** (Its edges were changed after a review: see the end of this section.)
+
+- The GPU is timed for every visitor except phones (`timestamp-query`, there
+  in a Chrome opened with no flags). With no such time (Safari, Firefox) the
+  frames' own times are used as before, in smaller steps, and a step up that
+  fails makes the next one wait twice as long.
+- It aims at 75 % of a frame: 12.5 ms at 60 Hz. On a faster screen the frame is
+  the multiple of the screen's own nearest 60 a second (120 Hz: every second
+  one); a 30 Hz television is not taken for a slow card.
+- It goes to the size that fits at once. Cost is a line in the pixels with a
+  fixed part of about a quarter of the full-size cost (measured at 0.5, 0.7,
+  0.85 and 1 at Jerusalén).
+- Down when three readings in a row are 10 % over the frame (seven, about half
+  a second, once a view has been looked at for 4 s: another program's hiccup
+  is not worth a change of sharpness), or the median of fourteen or more is
+  over 90 % of it, or frames come late with the median over 82 %. Up after
+  1.5 s with sixteen readings that leave room and frames on time, at most a
+  quarter more at once; a step up taken back within 8 s doubles the wait (to
+  48 s at most), a flight forgets it.
+- It goes on while the view is still.
+
+**`slowDevice`** is never set where the scene is upscaled: a slow card gets a
+coarser picture there. The flag also forced the scale to 0.67 while moving,
+whatever the rule had chosen, and could leave it there. Elsewhere (screens at
+1x) it is lifted after 10 s, then 20, 40...: with the processor slowed 10 times
+for 6 s, it came on and was off again within 20 s. Phones: as it was. Beware of
+judging it from a drag: a moving map asks for its own frames, so every one is
+drawn with the flag on (59 of 59 a second).
+
+**What a change looks like** (34 of the canvas's own frames round a forced
+change, crops at device pixels). At Jerusalén from 1 km: no flash, no empty or
+blurred frame; the names, drawn over the picture, don't change. From 1 to 0.6
+fine detail softens by an eighth in the first frame and by a quarter over 25;
+from 0.6 to 0.85 it sharpens over as many. TAAU's history is the canvas's size,
+so it is kept. A change makes 7 textures and no pipeline. One fault, not
+mended: in a wide view (80 km) the ground's dark facets, drawn at 1, are gone
+in one frame at 0.6 (the mean light goes from 119 to 122): detail chosen by the
+size of a pixel, most likely in `ground.ts`.
+
+**Before and after.** Main here is 82d61c8, and the new build is from before
+main's wave 12 was merged in. The same visit by turns, one Chrome at a time, under the
+bench lock, card at 0-2 % before each (`n8`, `m9`, `n9`; the pair before them,
+one version of the rule earlier, agrees). Mean scale, changes of scale, frames
+a second, frames over 20 ms. The screen gave 56-60 frames a second.
+
+| Stretch | main (m9) | new (n8) | new (n9) |
+|---|---|---|---|
+| Flight to Jerusalén, 9 s | 0.54, 5, 47, 12 % | 0.82, 1, 42, 25 % | 0.81, 2, 44, 21 % |
+| Drag at 1 km, 8 s | 0.59, 9, 55, 2 % | 0.77, 0, 59, 2 % | 0.76, 0, 53, 4 % |
+| Still, 8 s | 0.50, 1, 55, 1 % | 0.77, 0, 57, 2 % | 0.76, 0, 54, 2 % |
+| Zoom to the street, 6 s | 0.50, 0, 56, 1 % | 0.77, 0, 59, 0 % | 0.78, 1, 56, 1 % |
+| Drag in the street, 6 s | 0.51, 2, 56, 0 % | 0.77, 0, 60, 0 % | 0.88, 0, 56, 0 % |
+| Still there, 6 s | 0.51, 2, 56, 0 % | 0.84, 1, 60, 0 % | 0.88, 0, 56, 0 % |
+| Story step, 17 s | 0.67, 1, 46, 17 % | 0.74, 5, 49, 17 % | 0.76, 5, 47, 17 % |
+| Back to the wide view, 5 s | 0.55, 1, 55, 1 % | 0.90, 1, 59, 1 % | 0.85, 2, 56, 1 % |
+| Drag there, 5 s | 0.50, 0, 56, 0 % | 0.87, 0, 60, 0 % | 0.85, 0, 57, 0 % |
+
+The flight looked worse (it was not in the later runs below): 21-25 % late against 12 % here,
+but 21 % on main in the pair before. The town arriving is the processor's work;
+not settled. In the story step the scale dips to 0.55 for about 4 s as the step
+loads, then climbs to 1; main stays at 0.67. (Now one drop at most.)
+
+The benchmark's scenes, the map's own scale (`--display 2560x1440@1.5
+--no-profiler`, 20 s warm, one pair, every run marked noisy: the processor was
+busy with others' work; the new street run had one script of 133 ms):
+
+| Scene | main: fps, p95, scale | new |
+|---|---|---|
+| Jerusalén 1 km | 55.0, 18.5 ms, 0.67 | 56.4, 18.1 ms, 0.72 |
+| The street | 56.4, 18.1 ms, 0.5 | 55.8, 18.1 ms, 1 |
+| The storm | 56.3, 18.1 ms, 0.5 | 56.1, 18.1 ms, 0.78 |
+| The Mediterranean | 56.4, 18.1 ms, 1 | 56.4, 18.1 ms, 1 |
+
+**Another program on the card** (a second Chrome with the map, drawing beside
+it for 25 s). New: 0.77 to 0.6 and 0.5 as it opens, 2 changes in a 13 s drag, 48
+frames a second with 17 % late; once it is gone, 0.6 after some 10 s and 0.72 by
+the end. Main: 14 changes in that drag, 32 a second with 56 % late, and 11 more
+changes after it. One pair.
+
+**A card with nothing left** (99 %): neither build holds 60. Four early visits of
+the new one gave 38-47 frames a second with 26-42 % late in the town, two of
+main 49-60 with 0-14 %, so it was tried on purpose: a second Chrome drawing the
+town at full sharpness without a frame limit, Jerusalén 1 km, 15 s a turn, both
+at 0.5 throughout, nine turns each in three sets. Main 30.4-37.0 frames a
+second, mean 33.8; new 27.4-35.5, mean 32.7: main ahead in the first two sets,
+the new one in the third, so no difference to be told, and one of a frame a
+second not ruled out. (The screen's frames, not those drawn.) Not the timing:
+on and off by turns, ten pairs, 46.8 and 47.0 a second; and a build that never
+asks for it gave 32.6-37.9. The early visits' gap stays unexplained; other
+programs' load was not held then.
+
+**What the timing costs**: 0.1 ms a frame at Jerusalén and nothing to be told
+from noise at sea (on and off by turns every 3 s in one tab, ten pairs, uncapped).
+
+**After a rest** the first 30 frames after a press took 16.5-16.8 ms each on
+both builds, wide and at the town, and the scale did not move. In three later
+runs of the merged build the same but for one frame of 989 ms, the 16th after a
+press in the wide view (1 of 3, no change of scale, cause not looked for).
+
+**Phones** keep the old rule and are not timed (`BUDGET.tier === "low"`). `--phone --no-profiler`, one pair, with other programs holding 85-91 % of the card, so it only says that nothing is plainly worse: Jerusalén 1 km 31.7 fps, p95 36.5 ms on main, 34.1 and 36.4 new; the street 29.4 and 54.1, 28.1 and 54.0.
+
+Not checked: Safari, Firefox and Apple's GPUs (the rule without a GPU time was
+only simulated, and `timestamp-query` is coarse there), and a real 120 or 144 Hz
+screen (simulated). A trap met: two servers can hold one port, one on
+`127.0.0.1` and one on every address, and `localhost` reaches the other's build:
+check the page served before believing a comparison.
+
+#### After a review of the rule (2026-12-25)
+
+A review ran `pictureScale.ts` in Node and found the steady rule sound and its
+edges not. Mended (the model is the review's, with readings every 5th frame):
+
+- **«Animación» off** (or a system that asks for less motion): nothing lowered
+  the picture, as only the loop of a living map called the rule. Now the frames
+  of a moving map do, and once the hand has stopped for 0.6 s the still picture
+  is drawn whole. In a tab, card shared: a 6 s drag at Jerusalén at 0.5, one
+  change at its start and one after its end (one more in the first drag).
+- **A story's shots**: one drop at most in a step, on half a second of readings,
+  and no step up until it ends.
+- **The opening, and shaders being compiled**: nothing is read (4 s at most for
+  compiles that let frames go on). The scale stayed at 1 to the first picture.
+- **The screen's frame** is the shortest of the last 10 s, not of the visit: from
+  165 to 60 Hz the scale ends at 0.94 (it stuck at 0.68).
+- **No GPU time**: a step up that fails goes back to the size before it, and the
+  wait grows: 1.1 changes a minute at most in the 60 Hz cases, was 10. Where smaller is no
+  faster (a screen held at 30 a second, a busy processor) it goes back up after
+  1.6 s and holds that frame. Used only when the renderer has no timestamps, or
+  300 frames went by without one.
+- **A hiccup** of up to 0.4 s changes nothing in a settled view, moving or not
+  (at 0.5 s, 0 to 3 of 20 runs).
+- **The GPU is read every 5th frame**, not 4th: in step with the water's mirror
+  the scale hung on the phase.
+- **`?nitidez`** (and so the benchmarks that hold the sharpness) asks for no
+  timestamps, as before this wave.
+
+Steady scenes, 666 weights: 632 without a change after 30 s (626 before).
+
+The same visit on the merged build, main cc3e576a (with the cheaper ground) and
+new by turns, card at 0-1 % before each, a screen of 56 a second. Mean scale,
+changes, frames a second, frames over 20 ms:
+
+| Stretch | main (M1) | main (M2) | new (N1) | new (N2) |
+|---|---|---|---|---|
+| Flight to Jerusalén | 0.66, 6, 42, 23 % | 0.59, 5, 40, 25 % | 0.90, 1, 41, 26 % | 0.90, 1, 40, 26 % |
+| Drag at 1 km | 0.58, 11, 54, 1 % | 0.59, 7, 54, 1 % | 0.84, 0, 54, 1 % | 0.83, 0, 54, 1 % |
+| Still | 0.51, 1, 55, 0 % | 0.50, 1, 55, 0 % | 0.84, 0, 56, 0 % | 0.83, 0, 56, 0 % |
+| Drag in the street | 0.53, 3, 56, 0 % | 0.53, 3, 56, 0 % | 0.97, 1, 56, 0 % | 0.91, 1, 56, 0 % |
+| Story step | 0.67, 1, 52, 7 % | 0.67, 1, 51, 9 % | 0.79, 1, 52, 7 % | 0.82, 1, 51, 9 % |
+| Back to the wide view | 0.55, 1, 56, 0 % | 0.53, 1, 56, 0 % | 0.97, 2, 56, 0 % | 0.94, 1, 56, 0 % |
+| Drag there | 0.52, 2, 56, 0 % | 0.50, 0, 56, 0 % | 1.00, 0, 56, 0 % | 0.94, 0, 56, 0 % |
+
+The step's one drop, to 0.73-0.75, then stays to the end of its shots.
 
 ### The ground's shader at 4K, wave 13 (2026-12-25, owner's Windows PC)
 
@@ -1085,3 +1261,55 @@ readers in Node, each finding run again by a second agent):
 
   The merged build's p95 stays near 32 ms at Jerusalén, Rabá and the storm with
   a mean of 16: frames of one and of two refreshes, not looked into.
+
+#### The picture's scale: checked by the main session on the merged build (2026-12-25)
+
+Merged after the ground's shader. Two code reviews (the rule run in Node by
+two readers, each finding run again by a second agent) and three rounds of
+checks on the fixes; the Node models are in the scratch folders `rule-review`,
+`rule-review-2`, `refute14-*` and `check5-rule`.
+
+- The first review found the steady, GPU-timed rule sound (no change after
+  30 s in 626 of 666 scene weights) and nine faults at its edges; the agent's
+  fix round answered all nine (632 of 666).
+- The second review found twelve smaller things, several brought by that
+  round. Fixed by the main session, each confirmed in the models:
+  - A story step: after its one drop, another is allowed when four or more
+    readings in a row stay over a whole frame for a second (a step growing to
+    twice its cost over 2-8 s ran its last 10 s at 50 fps, now 59-60; a cost
+    arriving at once is still one change; hiccups up to 0.9 s cost none). The
+    step counts as filmed only while the camera is the story's: not after the
+    user takes it, nor on a walk. `reset()` forgets the step's used-up drop.
+  - A settled view: far over the frame, the drop comes after seven readings
+    in a row or four spanning 550 ms (a cost tripling took 1.0-1.5 s to
+    answer, now 0.85-1.0; hiccups up to 0.4 s still change nothing). A run of
+    readings stops where two are 2.5 s apart.
+  - «Animación» off: a drag moves the camera from the pointer's own events,
+    so the rule was fed one frame in 5 to 50 and took the time between its
+    calls for frame times (a false drop in 19 of 72 smooth pans, now 0 of
+    1,440; a real overload during a pan is now seen in 16 of 16 cases, 3-10
+    of them missed before). Those frames are paced, only soon after a wheel or
+    a pressed pointer on the map itself, and the timer that puts the still
+    picture back at full size is armed by them too and waits for a frame
+    already asked for (a late frame in the glide left it coarse in 6-12 of
+    982 runs, now 0 of 1,030).
+  - Turning «Animación» on from the still, full-size picture no longer hands
+    its GPU times to the smaller scale.
+- Withdrawn: two attempts to mend the path without GPU times (Safari,
+  Firefox), where a slow desktop can settle near 30 fps at a large size.
+  Both left a 30 Hz screen or a busy opening at half size for good in the
+  model. That path is the branch's again, to the number (0 of 6,000 runs
+  differ); the weakness is a row in open-map-work.md.
+- Seen at the owner's size (2560x1440 at 1.5, nothing held, one headless tab
+  under the bench lock, `scratchpad/main/w14-scale.mjs`, four runs): the scale
+  stays 1 from the first frame to 6 s after the map and through a wide drag;
+  one drop to 0.82-0.83 on the flight to Jerusalén 1 km (10.7-11 ms of GPU),
+  held through two drags and 30 s still at 56 frames a second (the headless
+  screen's rate); with «Animación» off, drags change nothing. In a story
+  step (Babilonia 539, step 3) two runs dropped to 0.66 as the step loaded
+  and kept it to the step's end with the GPU at 7 ms, two did not drop. With
+  another program on the card (the same view at 14.6 ms) it went 0.83, 0.69,
+  0.65, one change at a time, at 56. No page errors.
+- Not seen in a browser: the still picture at full size with «Animación» off
+  at a scale under 1. At Jerusalén the map never rests with it off (an older
+  row), so that part stands on the model with the real MapControls.

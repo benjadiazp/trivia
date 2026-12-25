@@ -435,6 +435,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     scenePass.setResolutionScale(want);
     velocity.setResolutionScale(want);
     built?.aoBase?.setResolutionScale(want);
+    // A still view gathers its detail again at the new size.
+    settle = SETTLE_FRAMES_UP;
   };
 
   const build = (): Built => {

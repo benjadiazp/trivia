@@ -48,6 +48,7 @@ import { createCinema } from "./cinema";
 import { releaseLoader } from "./gltf";
 import { masonryStatus, onMasonryMaps } from "./masonry";
 import { buildTerrainOff, disposeTerrainPaint, paintStatus, startTerrainPaint } from "./terrainPaint";
+import { createPictureScale } from "./pictureScale";
 import { BUDGET } from "./memory";
 import { createFrameWork, type WorkHandle } from "./frameWork";
 import { groundPatchSteps } from "./crowdGround";
@@ -186,7 +187,7 @@ export async function createMapScene(
     const adapter = await navigator.gpu.requestAdapter().catch(() => null);
     if (!adapter) return null;
     const gpuModule = await chunk;
-    const r = await gpuModule.createRenderer(graphics.stats);
+    const r = await gpuModule.createRenderer(graphics.stats || (BUDGET.tier !== "low" && !graphics.sharpness));
     return r ? { module: gpuModule, renderer: r } : null;
   })().catch(() => null);
   // The ground's painting worker loads while the files download.
@@ -338,8 +339,48 @@ export async function createMapScene(
   let frameCount = 0;
   let lastLife = 0;
   let lastProbe = 0;
-  const pace = (now: number) => {
+  // With the upscaling the canvas stays whole and the scene's share of it
+  // follows the card (pictureScale.ts); without it (phones, other smoothings)
+  // the canvas itself changes size, by the rule below.
+  const picture = createPictureScale(gpu.MIN_RENDER_SCALE, prof.timing);
+  const passScaled = () => !!post?.upscaling && !pinnedRatio;
+  let compilingSince = 0;
+  let compiledAt = 0;
+  // The last story step whose shots directed the camera.
+  let shotStep: unknown = null;
+  const pace = (now: number, resting: boolean) => {
+    const times = prof.takeGpuTimes();
+    if (cinema.directing) shotStep = lastPlayed;
     if (prof.busy() || pinnedRatio) return;
+    quicken(now, times);
+    if (passScaled()) {
+      // Set while the map was opening, before there was an upscaling.
+      slowDevice = false;
+      // Opening, or shaders being compiled: the frames and the GPU are busy
+      // with that. (Compiled while frames go on, 4 s at most, one batch after
+      // another counted together: on a full card it can take long, just when
+      // a coarser picture helps.)
+      if (post?.compiling) {
+        compilingSince ||= now;
+        compiledAt = now;
+      } else if (now - compiledAt > 2000) compilingSince = 0;
+      if (!pictured || post?.warming || (post?.compiling && now - compilingSince < 4000)) return picture.pause();
+      for (const ms of times) picture.gpuTime(ms, now);
+      picture.view(camera.position.distanceTo(controls.target), !!flight, now);
+      // A step counts as filmed while its camera is the story's: not once the
+      // user has taken it (shots let go, a drag, a walk).
+      const filming = storyRunning && !userMoved && !walking && (cinema.directing || shotStep !== lastPlayed) ? lastPlayed : null;
+      if (!picture.frame(now, resting, filming)) return;
+      bestRatio = FULL_RATIO * picture.scale;
+      setRatio(bestRatio);
+      prof.newSize();
+      return;
+    }
+    // Reads the frame rate: not while frames are let go on purpose.
+    if (resting) {
+      lastLife = 0;
+      return;
+    }
     if (lastLife && now - lastLife < 100) {
       frameSum += now - lastLife;
       frameCount++;
@@ -349,22 +390,32 @@ export async function createMapScene(
     const mean = frameSum / frameCount;
     frameSum = frameCount = 0;
     // Frames held to the display (~16.7 ms) say nothing about room to spare:
-    // the GPU's own time does, where the browser reports it; otherwise try a
-    // little sharper now and then, and step back if it doesn't hold.
-    const gpu = prof.gpuTime();
-    const room = gpu !== null ? gpu < 9 : mean < 12 || (mean < 18 && now - lastProbe > 6000);
-    if (room && gpu === null && mean >= 12) lastProbe = now;
-    // Down to one pixel per point; with the upsampling on («Reescalado»
-    // automático, the default on screens over 1×), to half the canvas
-    // (webgpu/post.ts MIN_RENDER_SCALE), the canvas itself staying sharp.
-    // Twice the step when frames are far too slow (under ~30 a second).
-    const floor = post?.upscaling && !pinnedRatio ? FULL_RATIO * 0.5 : 1;
-    const next = mean > 20 ? Math.max(floor, bestRatio - (mean > 33 ? 0.5 : 0.25)) : room ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
+    // try a little sharper now and then, and step back if it doesn't hold.
+    const room = mean < 12 || (mean < 18 && now - lastProbe > 6000);
+    if (room && mean >= 12) lastProbe = now;
+    // Down to one pixel per point. Twice the step when frames are far too
+    // slow (under ~30 a second).
+    const next = mean > 20 ? Math.max(1, bestRatio - (mean > 33 ? 0.5 : 0.25)) : room ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
     if (next !== bestRatio) {
       bestRatio = next;
       setRatio(bestRatio);
       lastLife = 0;
     }
+  };
+  // A device found slow is given another chance, except the phones: the page
+  // may have opened while the machine was busy. After 10 s, twice as long
+  // each time it proves slow again, and not while the GPU still needs more
+  // than half a frame.
+  let slowSince = 0;
+  let slowWait = 10000;
+  const quicken = (now: number, times: number[]) => {
+    if (!slowDevice || BUDGET.tier === "low") return;
+    slowSince ||= now;
+    if (times.some((ms) => ms > 9)) slowSince = Math.max(slowSince, now - slowWait + 2000);
+    if (now - slowSince < slowWait) return;
+    slowDevice = false;
+    slowFrames = slowSince = 0;
+    slowWait *= 2;
   };
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
@@ -1457,6 +1508,7 @@ export async function createMapScene(
   const drawnFrom = new THREE.Vector3();
   const drawnTurn = new THREE.Quaternion();
   let inputAt = 0;
+  let gripAt = 0;
   let vfxBusy = false;
   // The display's own frame interval, measured (16.7 ms at 60 Hz, 8.3 at 120).
   let displayFrame = 1000 / 60;
@@ -1476,21 +1528,26 @@ export async function createMapScene(
     const moving = near || birds.mesh.visible || travel.instances().length > 0 || vfxBusy;
     return moving || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
   };
-  const onInput = () => (inputAt = performance.now());
+  // The last input of any kind, and the last that moves the map itself (a
+  // wheel, a pointer with a button or a finger down).
+  const onInput = (e: Event) => {
+    inputAt = performance.now();
+    // (On the map only, where the controls listen: a click or a wheel on a panel moves nothing.)
+    if (e.target === renderer.domElement && (e.type === "wheel" || (e.type === "pointermove" && (e as PointerEvent).buttons))) gripAt = inputAt;
+  };
   const INPUTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
   for (const type of INPUTS) window.addEventListener(type, onInput, { capture: true, passive: true });
   disposables.push({ dispose: () => INPUTS.forEach((type) => window.removeEventListener(type, onInput, { capture: true })) });
   const lifeLoop = (t: number) => {
     lifeFrame = requestAnimationFrame(lifeLoop);
+    if (lastRaf) picture.screenFrame(t - lastRaf);
     if (lastRaf && t - lastRaf < 50) displayFrame = displayFrame * 0.95 + (t - lastRaf) * 0.05;
     lastRaf = t;
     lifeSkip = !lifeSkip;
     if (slowDevice && lifeSkip && !pinnedRatio) return;
     if (document.visibilityState === "visible") {
       const now = performance.now();
-      // Dynamic resolution reads the frame rate: not while frames are let go on purpose.
-      if (idleGap(now)) lastLife = 0;
-      else pace(now);
+      pace(now, idleGap(now) > 0);
       tick();
     }
   };
@@ -1500,6 +1557,12 @@ export async function createMapScene(
     cancelAnimationFrame(lifeFrame);
     lifeFrame = on ? requestAnimationFrame(lifeLoop) : 0;
     birds.mesh.visible = on;
+    if (atRest) {
+      atRest = false;
+      setRatio(bestRatio);
+      // (The still picture's full-size times are not this scale's.)
+      prof.newSize();
+    }
     tick();
   };
   // The journeys' lines shown and the places each hop goes between, to move
@@ -1570,6 +1633,10 @@ export async function createMapScene(
   // Whether this frame was asked for by the one before it (the map moving):
   // only those come as fast as the device can draw, so only those are timed.
   let chained = false;
+  // When the scale's rule last ran from a drawn frame («Animación» off).
+  let pacedAt = 0;
+  // «Animación» off and the map still: drawn at full sharpness, whatever the scale while it moves.
+  let atRest = false;
   const setRatio = (ratio: number) => {
     // Upsampling (webgpu/post.ts, «Reescalado» automático): the canvas stays
     // at full sharpness and the scene pass takes the lower ratio, rebuilt by
@@ -1617,7 +1684,25 @@ export async function createMapScene(
     chained = false;
     if (timed && lastFrame && now - lastFrame < 200) {
       slowFrames = now - lastFrame > 22 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-      if (slowFrames > 8) slowDevice = true;
+      // With the upscaling a slow card gets a coarser picture (pictureScale.ts), not half the frames.
+      if (slowFrames > 8 && !passScaled()) slowDevice = true;
+    }
+    // With «Animación» off no loop runs: the frames of a moving map pace it.
+    // A drag moves the camera from the pointer's own events, which the
+    // controls then have nothing to add to, so those frames count too. The
+    // time since the last paced frame is a frame's own only when that was the
+    // frame before this one. (Soon after an input only: the last of the
+    // controls' glide also moves the camera, in a map that has come to rest.)
+    const dragged = !lifeOn && movedAt === now && lastFrame > 0 && now - lastFrame < 200 && now - gripAt < 500 && passScaled();
+    if (!lifeOn && (timed || dragged) && passScaled()) {
+      if (lastFrame) picture.screenFrame(now - lastFrame);
+      if (atRest) {
+        atRest = false;
+        setRatio(bestRatio);
+        prof.newSize();
+      }
+      pace(now, pacedAt !== lastFrame);
+      pacedAt = now;
     }
     lastFrame = now;
     // Shots direct the camera: no flight pulls it elsewhere.
@@ -1953,19 +2038,39 @@ export async function createMapScene(
     prof.end("inspect");
     prof.frame();
     requestStream();
-    if (flight || moving) {
-      if (slowDevice && !pinnedRatio) setRatio(MOVING_RATIO);
+    if (flight || moving || dragged) {
+      if (slowDevice && !pinnedRatio && !passScaled()) setRatio(MOVING_RATIO);
       clearTimeout(settle);
       // Once still, draw once more at full sharpness.
-      settle = window.setTimeout(() => {
+      const settled = () => {
+        const paced = !lifeOn && passScaled();
+        // Not between two moves of one drag, which a full card spreads out:
+        // its frames are still being timed. Nor before a frame already asked
+        // for, which would leave the rest again with no timer after it.
+        if (paced && (chained || performance.now() - inputAt < 600)) {
+          settle = window.setTimeout(settled, 200);
+          return;
+        }
         lastFrame = 0;
+        // Nothing moves until the next touch, so the card has all the time it needs.
+        if (paced && picture.scale < 1) {
+          atRest = true;
+          setRatio(FULL_RATIO);
+          prof.newSize();
+          requestRender();
+          return;
+        }
         if (renderer.getPixelRatio() !== bestRatio) {
           setRatio(bestRatio);
           requestRender();
         }
-      }, 180);
-      requestRender();
-      chained = true;
+      };
+      settle = window.setTimeout(settled, 180);
+      // (A dragged frame has nothing more to draw until the pointer moves again.)
+      if (flight || moving) {
+        requestRender();
+        chained = true;
+      }
     }
   };
   const requestRender = () => {
@@ -2324,6 +2429,9 @@ export async function createMapScene(
       prof.setVisible(g.stats);
       pinnedRatio = g.sharpness;
       bestRatio = pinnedRatio || FULL_RATIO;
+      picture.reset();
+      prof.newSize();
+      if (passScaled()) slowDevice = false;
       setRatio(bestRatio);
       weatherFx.setGraphics(g);
       gi?.setSettings(g); // [gi hook, row 48]
@@ -2387,7 +2495,7 @@ export async function createMapScene(
         requestRender();
       },
       hidden: hiddenReport,
-      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, wadis, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), names: () => names.debug(), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, wadis, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), names: () => names.debug(), profile: () => prof.snapshot(), pace: () => ({ ...picture.debug(), slowDevice }), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

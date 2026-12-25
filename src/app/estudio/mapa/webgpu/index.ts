@@ -23,7 +23,7 @@ export { vfxNodeMaterial } from "./vfx";
 export { labelNodeMaterial } from "./labels";
 export { blockNodeMaterial } from "./blocks";
 export { createShadows, shadowQuality, type Shadows } from "./shadows";
-export { createPost, type Post } from "./post";
+export { createPost, MIN_RENDER_SCALE, type Post } from "./post";
 export { createGi, GI_BUILT, PROBES_BUILT, type Gi } from "./gi"; // row 48
 export { createReflections, mirrorWaterMaterial, REFLECT_BUILT, type Reflections } from "./reflections"; // row 48
 
@@ -78,7 +78,7 @@ export { createPickGlow } from "./pickGlow";
 /**
  * A WebGPURenderer on the WebGPU backend (three would silently fall back to
  * WebGL 2 otherwise: then this refuses, and the map shows its message).
- * `timing`: GPU timestamps for the profiler (?depurar).
+ * `timing`: GPU timestamps, for the picture's scale (pictureScale.ts) and the profiler.
  */
 export async function createRenderer(timing: boolean) {
   if (!("gpu" in navigator)) return null;
