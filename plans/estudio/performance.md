@@ -961,17 +961,15 @@ other programs drew). Numbers are medians of 450-1,700 frames; the 10th
 percentile says the same to 0.5 ms. The first tries, with other agents'
 pages on the card, were thrown away.
 
-| Whole frame, GPU ms (3840x2160) | Before | After | Without the ground |
-| --- | --- | --- | --- |
-| Jerusalén 30 E.C., 1 km | 21.5 | 12.3 | 5.4 |
-| The temple's court (`jerusalen-calle`) | 13.3 | 12.1 | 9.9 (tiles only) |
-| The storm, same view | 23.8 | 15.0 | 6.9 (tiles only) |
-| The whole land from 300 km | 9.4 | 7.2 | - |
+| GPU ms at 3840x2160 | Frame before | Frame after | Without the ground | The ground |
+| --- | --- | --- | --- | --- |
+| Jerusalén 30 E.C., 1 km | 21.5 | 12.3 | 5.4 | 16.1 to 7.0 |
+| The temple's court (`jerusalen-calle`) | 10.0 | 9.1 | 8.8 | 1.2 to 0.3 |
+| The storm, same view | 23.4 | 13.2 | 5.6 | 17.8 to 7.7 |
+| The whole land from 300 km | 9.6 | 7.1 | 5.1 | 4.5 to 2.0 |
 
-So at Jerusalén the ground went from 16.1 to 7.0 ms (57 % less). The court
-and the storm had other programs beside them: by the 10th percentile 11.8 to
-9.3 and 14.3 to 13.0, so the storm's gain is the least sure of the four. In
-the court most of the picture is paving, not ground.
+Less than half in all four. In the court most of the picture is paving, not
+ground, so the frame gains little there.
 
 **What each change buys** (Jerusalén, its old form put back alone):
 
@@ -982,16 +980,22 @@ the court most of the picture is paving, not ground.
 | Fields: a coarse level of the mask says first whether any is near | 0.5 |
 | Roads: the regions' mask and the ring read only where they show, the ring's four texels once for ways, streets and "across" | 0.3 |
 | Light of the land: the far windows only where the near ones end (`giGroundPixel`) | 0.2 |
-| Fine noise, cloud's noise, territories: only where they show | under 0.1 each |
-| The ground drawn after the other solid things (`GROUND_ORDER`) | under 0.1 here, about 0.5 in the court |
+| Fine noise and cloud's noise: only where they show | under 0.1 each |
+| Territories: not close up | not priced alone |
+| The ground drawn after the other solid things (`GROUND_ORDER`) | about 0.1 |
 
 (They add up to about 7 of the 9.2: the compiler shares work between them.)
 
 **What is left of the ground's 7.0 ms** (made without the term): the whole
-close-up layer 4.7, of which the detail pictures 1.8; all its noise 1.0; the
-light of the land 1.0; the fields, the city grey and the clouds 0.2-0.3 each.
-The photo alone, with nothing painted on it, costs about 0.1. A next step
-would be the noises read from a small picture, but that changes the look.
+close-up layer 4.7, of which the detail pictures 1.8; the roads and streets
+with all that is painted on them 2.1 (the near ways' materials 0.9); all the
+noise 1.0; the light of the land 1.0; the towns' colours 0.7; the fields, the
+city grey, the clouds, and hills, oasis, rivers and dunes together 0.2-0.3
+each. Inside the noise of 0.1-0.3: the ruts, the shrubs' dots, the far ways,
+the territories (not selected), the wadis; and in the storm the weather 0.4 and
+the wadis 0.5. The photo alone, with nothing painted on it, costs about 0.1. A
+next step would be the noises read from a small picture, but that changes the
+look.
 
 **The overdraw was small.** With the ground hidden behind the towns' houses
 no longer painted, the frame gained almost nothing at 1 km: the houses cover
@@ -1002,10 +1006,10 @@ test build and swapped in one tab with its clock stopped, at 3840x2160 with
 no antialiasing over time (`&post=0`). Largest and mean difference, of 255:
 Jerusalén 7 and 0.00005; the court 1 and 0; Jericó's fields 19 and 0.0004
 (0.0001 % of the samples over 8); the south of the Mar Salado 12 and 0.0009;
-its shore 4 and 0.00003; the whole land 0; a territory selected 0. What
-differs is the detail pictures' filter at the edge of where they are read. A
-viewer who did not know the work saw no difference in six pairs (the shore and
-a selected territory, taken again afterwards, were compared by numbers only).
+its shore 4 and 0.00003; the whole land 0; a territory selected 0. Nearly
+all that differs is the detail pictures' filter at the edge of where they are
+read; the fields' early test alone moves nothing by more than 1. Two viewers
+who did not know the work saw no difference in the eight pairs.
 Pictures: `bench/results/ground13/`.
 
 **The far land's lift from low** (its own commit, changes the picture): only
@@ -1018,4 +1022,13 @@ the branch. Off, before and after: `bench/results/ground13/lift-sheet.jpg`.
 others, the processor 70-80 % busy with them, so marked noisy, but the two
 pairs agree): Jerusalén at 1 km 40.6 to 68.5 fps, 24.5 to 13.7 ms of GPU
 (+10.1 and +11.5 pair by pair); the court 62 to 86 fps, 11.5 to 10.6 ms.
-@@MORE@@
+The storm 40 to 67 fps, 24.1 to 14.1 ms; the Mediterranean 108 to 128 fps,
+8.4 to 6.9 ms.
+
+**The opening is no longer**: five openings each in turns, 127 pipelines in
+the first 25 s on both, the map there after 2.8 s (medians), the slowest
+pipeline 1.26 s before and 0.83 s after. A story opened at once, the shadows
+(`?sombras=1`), `?terreno=lotes` and `?memoria=baja` drew with no error; a tap
+on the temple's court still glows and opens its card.
+
+@@PHONE@@
