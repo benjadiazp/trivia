@@ -820,6 +820,18 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
             return Math.abs(dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw)) < b.hw + reach && Math.abs(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw)) < b.hd + reach;
           });
         };
+        // Nor right before a door: a house moved a little off the yard's line
+        // had the wall across its doorway, half a metre from it.
+        const atDoor = (lx: number, lz: number) => {
+          const [x, z] = at(lx, lz);
+          return beside.some((h) => {
+            const b = homeBox(h);
+            const dx = x - b.x;
+            const dz = z - b.z;
+            const before = dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw) - b.hd;
+            return before > -0.3 * METER && before < 1.4 * METER && Math.abs(dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw)) < 0.8 * METER;
+          });
+        };
         const steps = Math.round((k.half * 2) / (0.25 * METER));
         for (let side = 0; side < 4; side++) {
           // (0 the street's, 1 the back, 2 and 3 the left and right.)
@@ -828,14 +840,15 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           let from: number | null = null;
           for (let n = 0; n <= steps + 1; n++) {
             const t = -k.half + (k.half * 2 * n) / steps;
-            const bare = n <= steps && !(side === 0 && Math.abs(t) < gap) && !atHouse(...spot(t));
+            const bare = n <= steps && !(side === 0 && Math.abs(t) < gap) && !atHouse(...spot(t)) && !atDoor(...spot(t));
             if (bare) from ??= t;
             else if (from != null) {
-              // Into the house that stopped it, or to the corner; not over the way in.
-              const to = t - (k.half * 2) / steps;
-              const more = (end: number) => (side === 0 && Math.abs(end) <= gap + 0.3 * METER ? 0 : k.half - Math.abs(end) < 0.1 * METER ? 0.25 : 0.6) * METER;
-              const a = from - more(from);
-              const b = to + more(to);
+              // Into the house that stopped it, or to the corner; not over the way in, nor before a door.
+              const every = (k.half * 2) / steps;
+              const to = t - every;
+              const more = (end: number, next: number) => (side === 0 && Math.abs(end) <= gap + 0.3 * METER ? 0 : k.half - Math.abs(end) < 0.1 * METER ? 0.25 : atDoor(...spot(next)) ? 0 : 0.6) * METER;
+              const a = from - more(from, from - every);
+              const b = to + more(to, t);
               if (to - from > 0.3 * METER) yardWall(...spot((a + b) / 2), b - a, side < 2 ? 0 : Math.PI / 2);
               from = null;
             }
