@@ -890,3 +890,54 @@ Back, and by reload: the map came back each time, nothing off the ground, no
 wrong slots or walks. With `?depurar` two console errors come as the device
 is freed (three's GPU timer: "Error resolving queries ... Buffer was
 unmapped"); none without it was looked for.
+
+## The first seconds, wave 12 (2026-12-24)
+
+- **People of a level share one pipeline.** Each kind of person had its own
+  shader text (its colours, clips and bones written in it). They are numbers in
+  a buffer now (`models.ts` `kindRow`, `dress.ts` `zoneOf`), so people and
+  beasts with the same kinds of pictures share the nodes (`bodyMaterial`). Apart
+  still: one for each level of detail (the vertex layouts differ), the fades,
+  what people carry (`kit`), the shadow passes, and anyone with a different set
+  of maps. Houses and trees keep their own.
+- **A story's people go in the loose list** (`scene.ts` `pushLoose`): they
+  are placed at once, without placing the whole city again. A step's named
+  people have their first level asked for before the crowd's, and a draw whose
+  pipeline is already being made doesn't wait in line (`WARM_KNOWN`).
+- **Long frames cut into steps**: a garment is sewn in about half the time and
+  over frames (`garments.ts` `sewSteps`; 138 models sewn with the old code and
+  the new give the same 3.2 million numbers), workplaces are looked for in steps
+  (`countryside.ts` `search`), Babilonia's feast is laid a table a frame.
+- A fault on the way: a crew standing still, kept through a new choice of
+  workers, was posed again with the list unchanged, so nobody wrote it to the
+  GPU (99 copies at the temple). The search in steps chooses again, which
+  showed it. Only new crews are posed there now.
+
+**What the people wait for now is the temple's court**, in either build
+(`tableau.ts` `footing().built`), read from the towns' own log
+(`towns.workStats().log`), PC loaded:
+
+1. Jerusalén is asked of the towns' worker 0.6-1.3 s after the step opens and
+   takes it 3.0-5.7 s (`towns.ts`, "post build" to "got built jerusalen").
+2. If a ground tile came in meanwhile ("other ground now", 5 of 8 openings),
+   `groundIn` holds the early showing up to `TILES_WAIT_MS` (3 s from the
+   job's start) more, or the town is built again: "early: begun" at 8.1-8.8 s,
+   against 4.6-6.3 when no tile came.
+3. Shown 0.2-0.5 s after that.
+
+So the gain is seen only from the court on. Seconds from the court (its copy
+there) to each one's first frame, builds in turns, PC loaded (GPU 50-98 %).
+Phone: `?memoria=baja`, 402 wide. Openings where the court never came in the
+12.5 s are left out:
+
+| Size, openings | Who | Before | After |
+|---|---|---|---|
+| Phone, 5 and 5 | the boy | 0.43, 0.50, 0.76, 0.99, 0.42 | 0.27, 0.48, 0.34, 0.30, 0.51 |
+| | teachers | 0.43, 1.76, 3.02, 1.84, 2.50 | the same as the boy |
+| | elder | 0.43, 2.62, 4.24, 2.91, 3.54 | the same as the boy |
+| 1280x800, 3 of 5 and 4 of 5 | all | 0.70, 0.77, 0.76 | 0.56, 0.47, 0.55, 0.51 |
+| 2560x1440 at 1.5, 6 of 7 and 5 of 7 | all | 0.47-0.73 | 0.43-0.68 |
+
+From the step's cut they are no sooner on this loaded PC, as the court comes
+when it comes: at 2560x1440 people at 7.3-10.4 s before, 6.5-10.3 after; phone,
+teachers 7.6-9.0 before, 4.2-10.0 after. The 3 s goal is not met.
