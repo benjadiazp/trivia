@@ -717,3 +717,41 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
 - A far town dips while a page arrives (Betel's houses ~20 m under the drawn
   ground for 6-12 s, then right): on the build before this round too. Its
   row is in open-map-work.md.
+
+### Towns and buildings, twelfth round: a hill town of more than one house (2026-12-24)
+
+- **Houses** (`townSlopes.ts`, `townData.ts` `localHousesFor`): Greek and Roman
+  towns of the land of Israel and round it mix in the country's own flat-roofed
+  houses (half, a guess, said so in the code), deep kinds are drawn a little
+  smaller, and on a steep slope a second house stands wall to wall with the
+  first. Rabá: `house-cla-m1` 1,566 of 2,296 before, 856 of 2,482 after, the
+  rest of five other kinds. Wider plaster and roof tints for all classical towns.
+- **Streets** (`townStreets.ts`, new): loose ends cut back to the last house or
+  crossing and drawn narrowing; stairs where they climb over 0.2; worn edges,
+  smaller stones, earth over the flags. Paths 1.3 m wide from the foot of the
+  doors' steps to the street, where one can be reached within 26 m.
+- **Terraces**: a shape of their own (`bank`, `cities.ts`): leaning wall, uneven
+  top. Earth piled at the foot was tried and taken out: a viewer took it
+  for the underside of a floating plinth.
+- **Jerusalén's south slope**: a house's grey slab is sunk or earth-coloured; a
+  yard's store has a plank door, lintel and beam ends; jars and barrels stand on
+  the terrace by a door or are left out.
+- **Walking** (`townQueries.ts` `terraceAt`, `blockedIn` with the feet's height):
+  up the steps onto a terrace. Browser, Rabá: 141 of 151 flights tried climbed, 10
+  stopped by something beside them.
+- **Towns under or over the ground** (`towns.ts` `sunk`): a town shown early
+  on coarse ground was not stood on the finer tiles until all ~150 towns were
+  built (15-25 s): up to 14,890 models off, Rabá 80 m under or 400 m over. Now
+  mended 0.4 s after the tiles rest near the camera, 1.5 s farther off.
+- **The worker under `npm run dev`** (`bundledWorker.ts`): there every chunk takes
+  its name from the list in turn, and our start dropped the first. 152 towns
+  now come from it, none built on the page.
+- **Houses at 30 E.C.**: 118,973 on grids (116,160 before) and 16,991 grown
+  (16,484); Jerusalén 4,079 by the check. The rise is the second
+  houses, not overlap (`check:casas --all --max 0`: 0 overlaps, 0 in a street).
+- **Fresh viewer**, pictures only, before the last changes: Rabá "partly, closer
+  to no" (floating plinths with "brown undersides", emptiness, "the same three-storey,
+  red-tiled block everywhere"), Jerusalén "partly" ("far too sparse", terraces and
+  stairs "look attached to the slope", copy-paste houses). After it: the brown
+  band out, treads lighter, a path stairs all along or not at all. Not shown to
+  a viewer again.

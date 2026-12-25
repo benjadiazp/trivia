@@ -818,12 +818,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         // Earth streets: trodden darker than the roads, with the town's litter.
         // Its grain: the soil's pebbles pressed into it, and some litter.
         layer(lane.x, troddenC, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(mix(0.25, 0.55, reliefOn.ruts.min(1))) }, 0.9);
-        const laneAll = lane.x.add(lane.y);
         // Where a street climbs steeply it is a stair: low steps level across
-        // the slope, each with an edge of stone, a shadow at the next one's foot.
+        // the slope, each with an edge of stone, a shadow at the next one's foot (fainter in earth: a wide one read as ploughed).
         const down = length(demN.xz).div(max(demN.y, 0.2));
         const RISE = 0.3;
-        const treads = smoothstep(0.5, 0.2, px.mul(down).div(METER * RISE)).mul(laneStairs).mul(laneAll).mul(smoothstep(0.02, 0.25, inLane)).mul(smoothstep(0.1, 0.2, down)).toVar();
+        const treads = smoothstep(0.5, 0.2, px.mul(down).div(METER * RISE)).mul(laneStairs).mul(lane.y.add(lane.x.mul(0.5))).mul(smoothstep(0.02, 0.25, inLane)).mul(smoothstep(0.1, 0.2, down)).toVar();
         If(treads.greaterThan(0.01), () => {
           const f = fract(world.y.div(METER * RISE).add(n3.sub(0.5).mul(0.3)).add(n10.mul(1.5))).toVar();
           const edge = smoothstep(0.3, 0.16, f);
