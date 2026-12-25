@@ -905,39 +905,49 @@ agent; scratch folders `rev14-walker`, `rev14-doorpaths`):
 
 Worked in Node only; nothing here was seen in a browser. Counts are of the
 towns of -1000, -539, -300 and 30 (463 town-years) unless a town is named.
-Houses, streets, people and animals are the same as before in every one.
+Houses, streets, people and animals are the same as on main in every one. The
+first version left too many doors bare and drew 11.6 % more blocks; a review
+found that, and this is what stands after the second.
 
 - **Doors' steps** (`townDoors.ts`, new) are laid last, when all they could
-  run into stands: along the front, else on the door's other side, else
-  steeper, else straight out, each with a clear landing. Of 13,529 doors that
-  need them 9,550 stay on their side, 1,617 are mirrored, 241 steeper, 1,081
-  straight out and 1,040 left out. Terraces' steps: 170 fewer. Roughly one
-  flight in four ran into something before; now no low end is in a wall or a house.
-- **Paths**: 9,124 to 9,443. From the steps to the path's first point 63
-  passed a courtyard's wall, 4 a yard's and 106 a house: 0 now; 109 began in
-  a house: 0. The five doors walled in without a path: at three (Rabá -1000
-  and -539, Laquis -300) the steps are clear now and the way on is built over;
-  at Mahanaim one is left without steps and one goes down over its terrace.
-  One more has steps with every way on closed right before them: Guézer (30), at -2.61015, 1.57299.
+  run into stands: along the front, else on the door's other side, steeper,
+  narrower (0.8 m, nearer the door), straight out (3 m high at most, twice the
+  door's rise at most), then without room to step off, then only a stone
+  landing. None is steeper than 52 degrees (7 before). Of 13,531 doors that need them
+  9,842 stay on their side, 1,921 are mirrored, 311 steeper, 567 narrow, 216
+  straight, 319 have a landing, 355 are bare (1,040 in the first version). Of the
+  bare, 84 are 1.5 m or more over what is before them, 7 of those with 3 m open:
+  Azecá and Rama of Samuel and Anatot (-1000 and -539), Maón (30); a street
+  or a house is right there.
+- **Terraces** try the same, and one less deep where only so its steps find room.
+  Those of main that kept their terrace and lost their steps: 1 (Mahanaim
+  -1000 and -539). Terrace groups without steps 1,970 to 472. As a last
+  resort a flight reaches over a street's edge (339; 120 on main) or into a wall (26; 25).
+- **Shared courtyards' walls stop a walker**, not the story's camera. A wall
+  is left out only at a door it would run nearer to than 0.85 m, and then the
+  shorter piece beside the door goes too, so no block is added: pieces 129,911
+  on main, 176,320 in the first version, 129,890 now; all blocks 382,083,
+  426,228, 382,508; Babilonia -539 12,329, 17,236, 12,333; Menfis 3,560 to
+  3,561. The walls are about a third shorter in all (736 to some 496 km): the
+  houses' fronts close the yards there. No slit under 0.6 m, no loose piece under 1 m.
+- **The way into a courtyard** moves to where there is room behind it, on another side if need
+  be. Courtyards nobody can enter: 12 in the first version, 3 now (Hazor
+  -1000 and -539, Laquis 30: no room on any side).
+- **Doors a walker cannot reach**, main and now: Rabá -1000 97 and 148 of
+  1,187, Belén 30 2 and 6 of 189; better at Rabá 30 (74 to 31), Mahanaim 30 (12 to 9)
+  and Betania 30 (4 to 1); the same within 400 m of Babilonia's middle (12).
+- **Paths**: 9,124 to 9,119; none through a wall or a house (63 a courtyard's
+  wall, 4 a yard's and 106 a house before), none too tight (103 before).
+- **Streets too tight**: 196 to 20; 176 had a yard's wall across their last
+  stretch. The yards and terraces ask the street every 2 m now, and lost what stood in it.
+- **Household things** in a street: 570 on main, 0 (asked after the draws). In
+  all 254,379 of 256,216: those touching a street's edge or a flight are gone too.
+- **Steps through a market stall or a wood pile**: 82 on main, 1.
 - **«Caminar aquí»** passes over points where the walker is blocked (45 of
-  1,213,578 street points, in six towns); it starts at most 4.5 m further on.
-- **Shared courtyards' walls stop a walker**, not the story's camera (same
-  answers to 226,848 questions). They leave a house's doorway open. Path
-  starts he cannot get 3 m away from: 0 at Rabá (-1000 and 30), Jerusalén
-  and Mahanaim. Babilonia's gate: 141 of 147 each way, as before.
-- **Tight spots**: paths 103 to 0 (Rabá 12, Jerusalén 3 before). Streets 196
-  to 20: 176 had a yard's wall across their last stretch, which may be 15 m
-  without a point, and the yards asked only at its ends and middle. 482 pieces of yard
-  wall fewer in 111 town-years (507.8 to 505.1 km). Babilonia's are still 5, all at walls and gates.
-  The terraces ask the same: 472 of 61,948 fewer (0.6 % of their ground) and 103 of their steps.
+  1,213,578 street points, in six towns). Babilonia's gate: 141 of 147 each way, as before.
 - **`wallBlocks`** asks only the parts in the squares beside him: 100,000
-  questions at Babilonia 1,274 ms to 16, Jerusalén 225 to 11, Rabá 107 to 12.
-  0 answers differ (300,000 points, four radii, eight towns).
-- **Build in Node**, medians of two runs of six, before and after: Jerusalén
-  842/872 and 834/914 ms, Rabá 306/322 and 343/351 (some 30 ms more),
-  Babilonia 2,351/2,343 and 2,423/2,339.
+  questions at Babilonia 1,274 ms to 16; 0 answers differ.
+- **Build in Node**, medians of two runs of six, main and now: Jerusalén
+  717/796 and 815/807 ms, Rabá 303/291 and 412/350, Babilonia 2,107/2,134 and
+  2,384/2,197. The doors' stage at Babilonia 2.7 and 3.1 ms, the courtyards' some 88 and 111, the yards' 37 and 58.
 - **The Ishtar gate** was only looked into (open-map-work.md): nothing changed.
-- Still weak: the doors without steps or path, and the doors at Rabá (-1000)
-  and Mahanaim closed in behind courtyard walls (open-map-work.md). Yards also
-  lost some plants and jars that stood on the new steps' and paths' ground
-  (26 vines, 14 olive trees, 49 jars, 8 woodpiles, a loom).

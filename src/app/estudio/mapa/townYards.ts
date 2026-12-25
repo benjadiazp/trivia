@@ -34,7 +34,8 @@ const DOORWAY = 1.05 * METER;
 type YardOptions = {
   homes: Home[];
   ground: (x: number, z: number) => number;
-  streets: Street[];
+  /** Whether a street runs there (`streetsIn`). */
+  inStreet: (box: Box) => boolean;
   /** Whether something else stands there (great buildings, pools, stairs, the town's walls, a shared courtyard). */
   taken: (box: Box) => boolean;
   color: string;
@@ -74,12 +75,15 @@ const APRON_RISE = 2;
 const LENGTH = 2.4 * METER;
 const LENGTHS = 7;
 
+/** A terrace's steps, where one steps off them, and the room kept free there. */
+type Way = { st: Box; foot: Foot; off?: Box; poor?: boolean };
+
 /** The room to step off a flight at its low end: how far on, and half how wide (a walker's body and a little more). */
 const LANDING = 0.9 * METER;
 const LANDING_HALF = 0.35 * METER;
-export const landingOf = (steps: Box): Box => {
-  const lx = steps.hw + LANDING / 2;
-  return { x: steps.x + lx * Math.cos(steps.yaw), z: steps.z - lx * Math.sin(steps.yaw), yaw: steps.yaw, hw: LANDING / 2, hd: LANDING_HALF };
+export const landingOf = (steps: Box, long = LANDING): Box => {
+  const lx = steps.hw + long / 2;
+  return { x: steps.x + lx * Math.cos(steps.yaw), z: steps.z - lx * Math.sin(steps.yaw), yaw: steps.yaw, hw: long / 2, hd: LANDING_HALF };
 };
 
 /** How thick a shared courtyard's wall is (townBuild.ts). */
@@ -99,13 +103,12 @@ export type Foot = { from: [number, number]; at: [number, number]; aside?: Foot 
  * as loose beams.)
  */
 export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; colorOf: (h: Home) => string; /** The walls of the yards and the shared courtyards: none of the steps ends against one. */ walls: Box[] }): Generator<string, { blocks: Instance[]; /** Where each door's way down reaches the hill, or the house itself where its door has no terrace: its steps are laid last (townDoors.ts). */ feet: (Foot | Fronted)[]; /** The level before a door, where the household's things stand: x, z, its height and the house's turn. */ sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] }, undefined> {
-  const { homes, ground } = o;
+  const { homes, ground, inStreet } = o;
   const out: Instance[] = [];
   const feet: (Foot | Fronted)[] = [];
   const sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] = [];
   const boxes = homes.map(homeBox);
   const grid = pointGrid([{ points: boxes.map((b) => [b.x, b.z]), width: 0 }]);
-  const inStreet = streetsIn(o.streets);
   // The terraces laid already, by squares of ground: none runs into another.
   const CELL = 6 * METER;
   const laid = new Map<number, Box[]>();
@@ -158,8 +161,63 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
     const at = (lx: number, lz: number): [number, number] => [a.x + lx * c + lz * s, a.z - lx * s + lz * c];
     const [px, pz] = at(0, a.hd + 0.4 * METER);
     const own = new Set<Box>();
-    let level = false;
     const color = o.colorOf(h);
+    // (At the end away from the steps, against the house.)
+    const first = hashOf(a.x, a.z, 201) < 0.5 ? -1 : 1;
+    /** Steps down along a terrace's wall, from one end (the other where something stands in the way), then steeper or narrower, then straight out. */
+    const wayDown = (b: Box, edge: number): Way | null => {
+      const end = b.hw - 0.6 * METER;
+      const along = (side: number, pitch: number, half: number): Way => {
+        const lz = edge + half + 0.1 * METER;
+        const run = Math.min(b.hw * 1.4, (h.floor - ground(...at(0, lz))) * pitch);
+        const [x, z] = at(side * (b.hw - run / 2), lz);
+        const last = at(side * (b.hw - run), lz);
+        return {
+          st: { x, z, yaw: a.yaw + (side > 0 ? Math.PI : 0), hw: run / 2, hd: half },
+          foot: { from: last, at: at(side * (b.hw - run - 0.9 * METER), lz + 0.5 * METER), aside: { from: last, at: at(side * (b.hw - run - 0.6 * METER), lz) } },
+        };
+      };
+      const straight = (lx: number, pitch: number): Way | null => {
+        let run = 0;
+        for (let k = 0; k < 6; k++) run = (h.floor - ground(...at(lx, edge + run))) * pitch;
+        if (run < 0.3 * METER || run > 4 * METER) return null;
+        const [x, z] = at(lx, edge + run / 2);
+        const last = at(lx, edge + run);
+        return { st: { x, z, yaw: a.yaw - Math.PI / 2, hw: run / 2, hd: 0.4 * METER }, foot: { from: last, at: at(lx, edge + run + 0.6 * METER), aside: { from: last, at: at(lx + first * 0.9 * METER, edge + run - 0.35 * METER) } } };
+      };
+      const tries = function* (): Generator<Way | null, undefined> {
+        for (const [pitch, half] of [[1.2, 0.5], [1, 0.5], [1.2, 0.4], [1, 0.4]]) for (const side of [first, -first]) yield along(side, pitch, half * METER);
+        for (const lx of [0, first * end, -first * end]) for (const pitch of [1.2, 1]) yield straight(lx, pitch);
+      };
+      // Where none has room to step off its low end, one that ends close
+      // before something; then, rather than a terrace nobody can climb, one
+      // whose side is over the street's edge or that ends in a wall.
+      let close: Way | null = null;
+      let kerb: Way | null = null;
+      let last: Way | null = null;
+      for (const t of tries()) {
+        if (!t) continue;
+        if (!free(t.st, own, h)) {
+          const { st } = t;
+          if (!kerb && !inStreet({ ...st, hw: st.hw - 0.3 * METER, hd: 0 }) && !o.taken(st) && !stands(st, own, h) && !atWall(st)) kerb = t;
+          continue;
+        }
+        if (atWall(t.st)) {
+          last ??= t;
+          continue;
+        }
+        const off = landingOf(t.st);
+        if (stands(off, own, h) || atWall(off)) {
+          close ??= t;
+          continue;
+        }
+        return { ...t, off };
+      }
+      const poor = kerb ?? last;
+      return close ?? (poor && { ...poor, poor: true });
+    };
+    // As deep as there is room for; but less deep where only so its steps find room.
+    let set: { b: Box; low: number; deep: number; way: Way | null } | null = null;
     for (const deep of h.floor - ground(px, pz) > APRON_RISE * METER ? [] : APRON) {
       let done = false;
       for (const wide of [1, 0]) {
@@ -168,47 +226,37 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
         const b: Box = { x, z, yaw: a.yaw, hw: a.hw + wide * METER, hd: ((deep + SET_BACK) / 2) * METER };
         const f = sampleFootprint(ground, x, z, b.yaw, b.hw, b.hd, 3);
         if (h.floor - f.min > APRON_HIGH * METER || !free(b, own, h)) continue;
-        done = true;
-        // (At the end away from the steps, against the house.)
-        const first = hashOf(a.x, a.z, 201) < 0.5 ? -1 : 1;
-        const sill = at(-first * (a.hw - 0.9 * METER), a.hd + 0.35 * METER);
-        const low = h.floor - f.min < 0.25 * METER;
-        if (!low) sills.push({ inst: h.inst, x: sill[0], z: sill[1], y: h.floor, yaw: a.yaw });
-        // (Over its edge: in the middle, or nearer one end where something stands before that.)
-        const over = (lx: number, aside?: Foot): Foot => ({ from: at(lx, a.hd + deep * METER), at: at(lx, a.hd + (deep + 0.6) * METER), aside });
-        const end = b.hw - 0.6 * METER;
-        feet.push(over(0, over(first * end, over(-first * end))));
-        if (low) break;
-        lay(b, f.min, h.floor, color, own);
-        begun.push({ h, b, own });
-        // Steps down along its wall, from one end (the other where something stands in the way).
-        const lz = a.hd + (deep + 0.6) * METER;
-        const rise = h.floor - ground(...at(0, lz));
-        if (rise < 0.4 * METER) break;
-        const run = Math.min(b.hw * 1.4, rise * 1.2);
-        for (const side of [first, -first]) {
-          const [sx, sz] = at(side * (b.hw - run / 2), lz);
-          const st: Box = { x: sx, z: sz, yaw: a.yaw + (side > 0 ? Math.PI : 0), hw: run / 2, hd: 0.5 * METER };
-          // (With room to step off them.)
-          const off = landingOf(st);
-          if (!free(st, own, h) || stands(off, own, h) || atWall(st) || atWall(off)) continue;
-          const g = sampleFootprint(ground, sx, sz, st.yaw, st.hw, st.hd, 2);
-          out.push({ part: "steps", x: sx, z: sz, y: g.min - 0.1 * METER, w: run, h: h.floor - g.min + 0.1 * METER, d: 1 * METER, yaw: st.yaw, color, kind: KIND.steps });
-          keep(st, own);
-          // (No lane is laid there later, its own no more than another's.)
-          keep(off);
-          const last = at(side * (b.hw - run), lz);
-          feet[feet.length - 1] = { from: last, at: at(side * (b.hw - run - 0.9 * METER), lz + 0.5 * METER), aside: { from: last, at: at(side * (b.hw - run - 0.6 * METER), lz) } };
-          break;
-        }
-        break;
+        const edge = a.hd + deep * METER;
+        const none = h.floor - f.min < 0.25 * METER || h.floor - ground(...at(0, edge + 0.6 * METER)) < 0.4 * METER;
+        const way = none ? null : wayDown(b, edge);
+        done = none || (!!way && !way.poor);
+        if (done || !set || (way && !set.way)) set = { b, low: f.min, deep, way };
+        if (done) break;
       }
-      if (done) {
-        level = true;
-        break;
-      }
+      if (done) break;
     }
-    if (!level) feet.push(h);
+    if (!set) {
+      feet.push(h);
+      continue;
+    }
+    const { b, low, deep, way } = set;
+    const sill = at(-first * (a.hw - 0.9 * METER), a.hd + 0.35 * METER);
+    const level = h.floor - low < 0.25 * METER;
+    if (!level) sills.push({ inst: h.inst, x: sill[0], z: sill[1], y: h.floor, yaw: a.yaw });
+    // (Over its edge: in the middle, or nearer one end where something stands before that.)
+    const over = (lx: number, aside?: Foot): Foot => ({ from: at(lx, a.hd + deep * METER), at: at(lx, a.hd + (deep + 0.6) * METER), aside });
+    const end = b.hw - 0.6 * METER;
+    feet.push(way?.foot ?? over(0, over(first * end, over(-first * end))));
+    if (level) continue;
+    lay(b, low, h.floor, color, own);
+    begun.push({ h, b, own });
+    if (!way) continue;
+    const { st, off } = way;
+    const g = sampleFootprint(ground, st.x, st.z, st.yaw, st.hw, st.hd, 2);
+    out.push({ part: "steps", x: st.x, z: st.z, y: g.min - 0.1 * METER, w: st.hw * 2, h: h.floor - g.min + 0.1 * METER, d: st.hd * 2, yaw: st.yaw, color, kind: KIND.steps });
+    keep(st, own);
+    // (No lane is laid there later, its own no more than another's.)
+    if (off) keep(off);
   }
   // On along the slope, on the line where the ground lies as far under the terrace's top as at its wall.
   for (const [n, { h, b: from, own }] of begun.entries()) {
@@ -250,11 +298,10 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
 }
 
 export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefined> {
-  const { homes, ground } = o;
+  const { homes, ground, inStreet } = o;
   const out: Instance[] = [];
   const boxes = homes.map(homeBox);
   const grid = pointGrid([{ points: boxes.map((b) => [b.x, b.z]), width: 0 }]);
-  const inStreet = streetsIn(o.streets);
   const done = new Set<number>();
   for (const [i, a] of boxes.entries()) {
     if (i % 64 === 63) yield "yards";

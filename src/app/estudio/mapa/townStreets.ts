@@ -129,7 +129,7 @@ export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; w
     // (A neighbour's path counts as a little farther than it is: the street first.)
     pathGrid.near(x, z, 14 * METER, (st, i, d) => ends.push({ at: paths[st].points[i], d: d + 3 * METER }));
     ends.sort((a, b) => a.d - b.d);
-    for (const { at } of ends.slice(0, 5)) if (clear(foot, at) && !throughWall(foot, at)) return [foot, at];
+    for (const { at } of ends.slice(0, 5)) if (clear(foot, at) && !throughWall(foot, at, false, 0.2 * METER)) return [foot, at];
     // Round one corner: first along the hill or down it, then to the street.
     const start = hashOf(x, z, 250) * Math.PI * 2;
     for (let k = 0; k < 8 && ends.length; k++) {
@@ -138,7 +138,7 @@ export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; w
       const by: XZ = [x + Math.sin(a) * r, z + Math.cos(a) * r];
       if (!clear(foot, by)) continue;
       const near = ends.map((q) => ({ at: q.at, d: Math.hypot(q.at[0] - by[0], q.at[1] - by[1]) })).sort((p, q) => p.d - q.d);
-      for (const { at } of near.slice(0, 3)) if (clear(by, at) && !throughWall(foot, by)) return [foot, by, at];
+      for (const { at } of near.slice(0, 3)) if (clear(by, at) && !throughWall(foot, by, false, 0.2 * METER)) return [foot, by, at];
     }
     return null;
   };
