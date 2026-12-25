@@ -806,6 +806,41 @@ crowd somebody is always out of the picture, so the looking never ended.
   map at Mira and Cauda before 175 / 1.7 and 28 / 0.4; Malta 65 / 0.6 to 67 /
   0.7; the baptism, the lake and Jonás the same as before.
 
+### The moments on water, wave 12 (2026-12-24)
+
+- **The storm on the lake** (`tales.ts`, `storyTimes.ts`), in the order of Marcos
+  4:35-41: the crossing at evening; Jesús asleep on the planked stern, his head
+  on a cushion; the waves over the side and water in the boat; Pedro and Juan
+  bend over him; he stands, his hand raised; the calm. Not told: who woke him
+  and which cushion (the study note on 4:38 gives a helmsman's fleece or a
+  sandbag).
+- **The baptism** (`stages.ts`): the two stand apart as he is laid back, and the
+  water darkens round each body in place of a hard cut.
+- **The dark band**: `terrain.ts` paints linear light and `scene.ts` reads the
+  picture as sRGB, so the whole painted map is drawn darker than its photo (a
+  hill of 0.10 at 0.01). The atlas was tuned that way, so the paint stays; the
+  far land's darkness is lifted only from a low camera (`webgpu/ground.ts`,
+  `FAR_LAND`). `groundView(6)` turns the lift off to compare.
+- **Pablo's ships** (`voyage.ts`): Mira, the boat goes from one ship to the other
+  and they climb a ladder; Cnido, the wind on her bow, her sail half gathered,
+  a pennant; Siracusa and Regio, a town on the shore made of the map's own
+  houses (its shape is not from a source), and at Regio the sail is gathered up.
+  Nobody is seen to land at Regio. A ship within about 500 m of the coarse
+  coast floats over shallow ground painted as sand: keep her further out.
+- **Jonás's fish** (`greatFish.ts`): made in code, with jaws that open, an eye, a
+  gill and fins. Jonás 1:17 says only "un gran pez".
+- **Cost** at 2560x1440 by 1.5 (the owner's game and other agents running, so
+  pairs only). The far land's lift, on and off in one page at full sharpness,
+  GPU ms: Cauda +0.1 of 12.3, Mira +0.5 of 14.5 (3.4 %, 10 pairs of 12 slower),
+  Regio and the storm over Jerusalén nothing measurable. It works by the
+  camera's height over the sea (whole under 500 m, gone at 3 km), so far hills
+  in low views of the land are lighter too. At the map's own scale (it stayed
+  at 0.667) the GPU time is as before: the lake storm 10.5-10.8 ms, now
+  10.3-10.5; Cauda 8.9 (and one disturbed 15.5), now 9.0-9.2. The lake storm
+  makes some 40 % more draw calls (128 against 90 on average, 259 at 13.5 s,
+  as he stands); its triangles are the same but for that second. Its frames:
+  18.9 and 21.3 ms before, 21.4 and 21.2 now: not settled.
+
 ## The first seconds, wave 11 (2026-12-24)
 
 Why models of the temple step were "drawn late", per model. Two causes:
@@ -890,6 +925,51 @@ Back, and by reload: the map came back each time, nothing off the ground, no
 wrong slots or walks. With `?depurar` two console errors come as the device
 is freed (three's GPU timer: "Error resolving queries ... Buffer was
 unmapped"); none without it was looked for.
+
+### The moments on water: the main session's review before merging (2026-12-25)
+
+Merged build (82d61c8 plus the branch), five reviewers and a second agent to
+refute each code finding; pictures in `bench/results/merge-water12/`. Types,
+lint, `check:mapa`, `check:casas -- --all --max 0` and the build pass; the 366
+titles and texts of `journeys.json` are identical; the voice dry run is still
+1 clip. No uncaught error on a step opened as the page starts (lake, Mira).
+
+Gone, of what the outside reviewer held on the old build: the camera through
+the lake boat at 13 s, Jesús inside the stern bench, the reflection's straight
+edge, the black band of land (dark olive and flat at Cnido still).
+
+New with the branch, to fix:
+- Pedro and Juan jump 1.4-1.7 m in one frame at 9.4 s of the lake step, in
+  plain view (tales.ts places them at the stern from `C.wake - 1`; the shot
+  cuts at 10 s), and slide back in the last tenth before the cut at 12.7 s.
+- On a page just opened the stern planks and the pillow are drawn before the
+  boat's model has come: Jesús lies on loose boards on the open lake for about
+  a second. The same for Pablo's ships: pennant, ropes and ladder in the air,
+  named people on the sea, up to 5 s after opening.
+- `untagged` also takes the person out of tapping (inspect.ts storyTargets).
+- The far land's lift: far land already bright turns greyer (Moab from
+  Jericó), the drifting cloud shadows are lost on lifted land, and the bank's
+  `fwidth` now sits inside an `If` and is worked out twice.
+- Small: the water in the boat and the baptism's collars are drawn twice
+  (transparent, double-sided, no `forceSinglePass`); the fish is 14 draws.
+
+The lake step's draw calls, settled: the 259 at 13.5 s are the far shore and
+26 far towns drawn in the view and again in the water's mirror (119 + 98 + 26
++ 16 models), not the boat's new things (4 draws). What the branch does add:
+four hard cuts instead of one, and each wakes the models' empty draws for 2 s
+(webgpu/models.ts, the jump rule): 230-390 model draws a frame after a cut
+against 75-105. Not timed on a quiet PC.
+
+Still there from before, not this branch's: oars that move with nobody at
+them (lake, Mira); boats, ships, trees and people that arrive 0.5-2 s into a
+played step; at the baptism Jesús behind the reeds from 19.5 s with his name
+over the bush, and the dove behind Juan's name from 14.7 s; at Cauda the rain
+rings on the deck and the men (8.5-12 s), the hauling men's cloaks drawn into
+spikes, a water-coloured patch on the deck at 10.5 s; names bigger than the
+boat at Mira, Cauda and Jonás's storm; Jonás upright on the water in one of
+two plays at 13 s; the fish's upper jaw an open tube and the sea seen between
+the jaws at 16.25 s; Regio's sail over the people in the deck shot; a pale
+band of still water with a straight edge before Siracusa and Regio.
 
 ## The first seconds, wave 12 (2026-12-24)
 
