@@ -40,6 +40,12 @@ const DUG = 3;
 export const SET_BACK = 0.8;
 /** One turned to face down the slope (townSlopes.ts) is dug in up to this share of its height: its door is on the open side, whatever the hill behind it. */
 export const DIG_SHARE = 0.62;
+/**
+ * Models with the ground they were made on still under them: a slab of grey
+ * earth as wide as the house, its top this high (m) over their foot. They
+ * stand that much deeper, the slab in the hill or in their terrace.
+ */
+export const SLAB: Record<string, number> = { "house-jud-m2": 0.16, "house-isr-m2": 0.16 };
 /** Models whose own yard lies in the middle of the house (the open spots measured near the ground; `house-cla-m0`'s is paved with a pool, so none was measured). */
 const courts = new Map<string, boolean>([["house-cla-m0", true]]);
 export const hasCourt = (id: string) => {

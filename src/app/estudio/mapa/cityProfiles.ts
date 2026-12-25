@@ -138,7 +138,8 @@ const PALETTES: Record<string, { plaster: Swatch[]; roof: Swatch[] }> = {
   egypt: { plaster: [[0.95, 0.92, 0.86], [1.04, 1.03, 1.0], [1.0, 0.96, 0.89], [0.93, 0.9, 0.85]], roof: [[0.93, 0.9, 0.85], [0.97, 0.94, 0.88]] },
   mesopotamia: { plaster: [[1.0, 0.95, 0.87], [0.95, 0.9, 0.83], [1.02, 0.98, 0.92]], roof: [[0.8, 0.77, 0.74], [0.92, 0.88, 0.82], [0.95, 0.91, 0.85]] },
   coastClassical: { plaster: [[1.04, 0.99, 0.91], [1.02, 0.96, 0.87], [1.05, 1.02, 0.96], [1.03, 0.97, 0.9]], roof: [[1.04, 0.94, 0.88], [0.98, 0.92, 0.88], [1.0, 0.9, 0.84]] },
-  classical: { plaster: [[1.05, 1.03, 0.99], [1.03, 0.97, 0.88], [1.02, 0.95, 0.92], [1.04, 1.02, 0.97]], roof: [[1.04, 0.94, 0.88], [0.98, 0.92, 0.88], [1.0, 0.9, 0.84]] },
+  // (Limewash, ochre, rose and bare stone; tiles new, sun-bleached and dark with age: a street of one house, in one colour, read as copies.)
+  classical: { plaster: [[1.12, 1.12, 1.1], [1.06, 0.95, 0.78], [1.08, 0.9, 0.84], [0.95, 0.95, 0.93], [1.04, 1.02, 0.97]], roof: [[1.04, 0.94, 0.88], [0.92, 1.12, 1.18], [0.78, 0.86, 0.9], [1.0, 1.05, 1.0], [0.86, 0.84, 0.82]] },
   levant: { plaster: [[1.0, 0.98, 0.95], [0.97, 0.94, 0.89], [1.02, 1.0, 0.97]], roof: [[0.95, 0.92, 0.87], [0.92, 0.9, 0.86]] },
 };
 /** A house's land: its model's style where that is foreign (Egypt, Mesopotamia, Greek and Roman), else its town's. */

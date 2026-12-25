@@ -717,3 +717,117 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
 - A far town dips while a page arrives (Betel's houses ~20 m under the drawn
   ground for 6-12 s, then right): on the build before this round too. Its
   row is in open-map-work.md.
+
+### Towns and buildings, twelfth round: a hill town of more than one house (2026-12-24)
+
+- **Houses** (`townSlopes.ts`, `townData.ts` `localHousesFor`): Greek and Roman
+  towns of the land of Israel and round it mix in the country's own flat-roofed
+  houses (half, a guess, said so in the code), deep kinds are drawn a little
+  smaller, and on a steep slope a second house stands wall to wall with the
+  first. Rabá: `house-cla-m1` 1,566 of 2,296 before, 856 of 2,482 after, the
+  rest of five other kinds. Wider plaster and roof tints for all classical towns.
+- **Streets** (`townStreets.ts`, new): loose ends cut back to the last house or
+  crossing and drawn narrowing; worn edges, smaller stones, earth over the
+  flags. Steps painted where they climb were tried and taken out: about 2 of the
+  3 ms the new streets cost at 4K, and a viewer took them for paint. Paths 1.3 m wide from the foot of the
+  doors' steps to the street, where one can be reached within 26 m.
+- **Terraces**: a shape of their own (`bank`, `cities.ts`): leaning wall, uneven
+  top. Earth piled at the foot was tried and taken out: a viewer took it
+  for the underside of a floating plinth.
+- **Jerusalén's south slope**: a house's grey slab is sunk or earth-coloured; a
+  yard's store has a plank door, lintel and beam ends; jars and barrels stand on
+  the terrace by a door or are left out.
+- **Walking** (`townQueries.ts` `terraceAt`, `blockedIn` with the feet's height):
+  up the steps onto a terrace. Browser, Rabá: 141 of 151 flights tried climbed, 10
+  stopped by something beside them.
+- **Towns under or over the ground** (`towns.ts` `sunk`): a town shown early
+  on coarse ground was not stood on the finer tiles until all ~150 towns were
+  built (15-25 s): up to 14,890 models off, Rabá 80 m under or 400 m over. Now
+  mended 0.4 s after the tiles rest near the camera, 1.5 s farther off, on a
+  timer of its own: asked only as a town came from the worker, it waited 8 s
+  behind Jerusalén on a busy PC. Left: towns 3 km and more from Betel are off
+  for 3-4 s.
+- **First houses** (`showBlocks`): a town shows once half of its *houses* can be
+  drawn, not half of its kinds, and its commonest kinds are asked for first. With
+  six kinds for three Rabá came 0.7 s later in five pairs of five.
+  After: medians of five in turns, busy PC, main and this: Rabá 4.05 and 3.99 s,
+  Jerusalén 4.13 and 4.11 s.
+- **Cost at 4K** (3840x2160, scale held at 1.5, main and this in turns, PC busy,
+  GPU ms). First build, in a quiet hour: Rabá from close 21.4 to 24.5, Jerusalén 22.0 to 24.2.
+  Final, lowest of two runs each beside main's: Rabá from close 21.2 to 22.1, Rabá wider
+  23.2 to 23.3, Jerusalén 21.8 on this against 21.5-21.8 of main's quiet runs.
+  So Rabá from close may still cost some 4 %; the noise is larger than that.
+- **After a code review** (2026-12-25; counts from Node, 30 E.C.):
+  - A walker who stepped off a terrace stood with half a body in its wall and could
+    not move again. He may now go along it or away, never deeper; cracks of up to
+    18 cm between two terraces are closed, and he does not step down into a slot
+    with no way on. 0 stuck of 960 walk-offs over 0.6 m at Rabá and Jerusalén (all
+    of 999 before), nobody up a wall or into a house. Flights climbed 264 of 274
+    (263 before); why ten are not was not looked at.
+  - The streets' worn edge is worked out only where the mask has a street.
+  - Terraces have a back again. A second house keeps 1.6 m clear before doors:
+    houses with another within 1.2 m of the door, Jerusalén 111 to 2, Rabá 82 to
+    52, Belén 16 to 8. Fewer second houses: Jerusalén 3,871 (3,436 without any),
+    all houses 117,969 on grids and 16,768 grown.
+  - Paths keep off shared courtyards' walls (Belén 18 and Betania 12 to 0), and are
+    laid only while a texel is under 2 m. The paved bit only from half coverage.
+    Sunk towns are mended with none by the view's aim, or one still to build. These
+    last three by reading, not measured.
+  - Rabá from close at 4K, two turns each, PC very busy (GPU ms, lowest): main 35.7
+    and 34.1, this 28.4 and 29.0; medians 36.2 and 34.5, 32.9 and 34.3. But the
+    95th percentile of the frames was worse both times: 48.5 and 49.6 to 70.5 and
+    71.5 ms. Not explained; to time again on a quiet PC.
+- **The worker under `npm run dev`** (`bundledWorker.ts`): there every chunk takes
+  its name from the list in turn, and our start dropped the first. 152 towns
+  now come from it, none built on the page.
+- **Houses at 30 E.C.**: 118,973 on grids (116,160 before) and 16,991 grown
+  (16,484); Jerusalén 4,079 by the check. The rise is the second
+  houses, not overlap (`check:casas --all --max 0`: 0 overlaps, 0 in a street).
+- **Fresh viewer**, pictures only, before the last changes: Rabá "partly, closer
+  to no" (floating plinths with "brown undersides", emptiness, "the same three-storey,
+  red-tiled block everywhere"), Jerusalén "partly" ("far too sparse", terraces and
+  stairs "look attached to the slope", copy-paste houses). With the brown band
+  out, a second one: Rabá "no" ("isolated houses on separate plinths, with empty dirt
+  between", the red-roofed block "wrong for the period", "stairs, painted steps and
+  streets that connect to nothing"), Jerusalén "partly; good from afar, weak close up"
+  (on pictures framed wrongly). The painted steps went after it; no third viewer.
+
+#### Checked by the main session on the merged build (2026-12-25)
+
+The first review of the merged tree (three readers in Node, each finding run
+again by a second agent) sent the branch back with one blocker and six faults;
+the second, on the fix round, found nothing that blocks. What it leaves:
+
+- The walker. The author's test walked off terraces in the four square
+  directions only, on Node's ground (see below): 0 stuck of 960. On the page's
+  own tiles and relief, in eight directions, 17 of 1,822 walk-offs at Rabá and
+  19 of 2,079 at Jerusalén still ended stuck for good, in a gap aslant between
+  a terrace's foot and a house: each axis alone went deeper into one of them.
+  Fixed here by the main session (`walk.ts`: the whole step first, then one
+  axis at a time): 1 and 6 stuck, 0 and 1 of them for good, by the reader's
+  test on the real file. Left: `pit()` probes a 0.5 m jump the walker cannot
+  make.
+- Older, shown more by the walkable terraces: a house stops a walker only as a
+  3.7 m circle, and two thirds of Rabá's houses are over 7.4 m wide, so he goes
+  up to 2.8 m into their ends (120 of 1,688 walks over 1 m at Rabá).
+- `check:casas` and every Node count of this round build towns on the coarse
+  map at full relief, hills 4.67 times steeper than the page draws near a town
+  (relief 1.5/7 on the fine tiles): Rabá 5,708 terraces there, 3,114 on the
+  page; Jerusalén 9,970 against 2,965, and 3,871 houses against 3,565. The
+  check should load the fine tiles and the near relief.
+- Paths: still wider than a 2.5 m street on the 1.71 m ring (camera 480-720 m),
+  and all gone at once past 720 m. Five paths still start through a courtyard
+  wall (Meguido, Magadán, Corazín, Jabés-Galaad, Anatot), of 351 before.
+- A mend while a year change is still building can show a near town in the new
+  year beside a neighbour in the old one (`showEarly` no longer waits for all).
+- The slow frames at Rabá (p95 70 against 49 ms in the author's two pairs) did
+  not come back: `bench:mapa`, raba-calle, 3840x2160 held, uncapped, main
+  (2b32388a) and the merged build in turns, three pairs, PC busy: mean 32.6 /
+  29.4 / 24.3 ms on main against 25.0 / 27.9 / 23.9; p95 57.1 / 49.5 / 39.6
+  against 41.5 / 49.4 / 28.0. A reader found nothing in the branch that runs
+  at rest and could take 20 ms.
+- Looks (1280x720, `bench/results/merge-towns12b`): Rabá from the street, 80 m
+  to 1.2 km, from behind and straight down: mixed houses, streets that arrive,
+  no terrace open at the back, no errors. Open ground east of Jericó: no street
+  spots; pale patches at 300 m that the street code can no longer paint.
+  Jerusalén's south slope was not framed.

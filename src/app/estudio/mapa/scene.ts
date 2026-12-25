@@ -2015,11 +2015,11 @@ export async function createMapScene(
   let lastWalk = 0;
   // Walking stands on the highest of: the ground's samples, the ground as it
   // is drawn there (a chunk can stand above its samples), and a town's
-  // platforms, courts and steps.
+  // platforms, courts and steps, or a hill house's terrace.
   const walker = createWalk({
     dom: renderer.domElement,
-    groundAt: (x, z) => Math.max(groundXZ(x, z), drawnGround(x, z).at(x, z), towns.surfaceAt(x, z)),
-    blocked: (x, z, r) => towns.blocked(x, z, r),
+    groundAt: (x, z) => Math.max(groundXZ(x, z), drawnGround(x, z).at(x, z), towns.surfaceAt(x, z), towns.terraceAt(x, z)),
+    blocked: (x, z, r, feet, from) => towns.blocked(x, z, r, feet, from),
   });
   let walkListener: ((on: boolean) => void) | null = null;
   let beforeWalk: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;

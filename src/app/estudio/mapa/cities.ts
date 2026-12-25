@@ -98,7 +98,7 @@ export function onLand(cx: number, cz: number, radius: number, waterAt?: (x: num
 
 // One shape per part, 1 unit in size, standing on the ground.
 /** The shapes the real-size towns are made of (townBuild.ts, townYards.ts). */
-const TOWN_SHAPES = ["box", "steps", "yard"];
+const TOWN_SHAPES = ["box", "steps", "yard", "bank"];
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
   // The same without the underside, which nobody sees (townYards.ts; thousands).
@@ -108,6 +108,32 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
     const at = Array.from(g.index!.array);
     g.setIndex([...at.slice(0, 18), ...at.slice(24)]);
     g.clearGroups();
+    return g;
+  },
+  // A terrace's wall (townYards.ts bankSteps): leaning a little into the hill,
+  // its top uneven. No underside; a back, for from uphill one
+  // looked into those standing over the ground behind them. (Earth piled along its foot was
+  // tried: a brown band with a straight lower edge, which a fresh viewer took
+  // for the underside of a floating plinth.)
+  bank: () => {
+    const at: number[] = [];
+    const quad = (a: number[], b: number[], c: number[], d: number[]) => at.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const xs = [-0.5, -0.27, -0.04, 0.21, 0.5];
+    const top = [1, 0.965, 0.99, 0.955, 1];
+    const face = [0.47, 0.455, 0.475, 0.46, 0.47];
+    for (let i = 0; i < 4; i++) {
+      const [x0, x1] = [xs[i], xs[i + 1]];
+      quad([x0, 0, 0.5], [x1, 0, 0.5], [x1, top[i + 1], face[i + 1]], [x0, top[i], face[i]]);
+      quad([x0, top[i], face[i]], [x1, top[i + 1], face[i + 1]], [x1, 1, -0.5], [x0, 1, -0.5]);
+    }
+    quad([-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0.47], [-0.5, 1, -0.5]);
+    quad([0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, -0.5], [0.5, 1, -0.5]);
+    quad([0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.47]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+    g.computeVertexNormals();
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    g.setIndex(Array.from({ length: at.length / 3 }, (_, i) => i));
     return g;
   },
   // A pitched tiled roof (classical houses): a prism along x.

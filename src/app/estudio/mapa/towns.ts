@@ -30,63 +30,17 @@ import type { GpuCrowds } from "./webgpu/crowd";
 import type { TerrainMeta, FineGround } from "./terrain";
 import type { TownsAnswer, TownsAsk } from "./towns.worker";
 import { createTownWalls } from "./townWalls";
-import { blockedIn, countrysideOf, paintableOf } from "./townQueries";
+import { blockedIn, countrysideOf, paintableOf, terraceAt } from "./townQueries";
 import { createTownMonuments } from "./townMonuments";
 import { createTownCrowds } from "./townCrowds";
+import { bundledWorker } from "./bundledWorker";
 import { crossingsOf, stepWalkers } from "./townWalkers";
 import { fingerprintTowns, offGroundOf, watchCrowd } from "./townsDebug";
 
 export { REAL_TOWNS, type TownPlace } from "./townBuild";
 
-/**
- * The towns' worker, started from a Blob. The bundler's own way (a shared
- * entry script, `turbopack-worker-….js#params=…`, that reads which chunks to
- * load from its URL's fragment) ran the wrong worker here: a second worker
- * made that way started the masonry worker's code (the first one made),
- * whose answers never came for the towns. That is very likely what kept the
- * terrain's bundled worker from ever answering too (package 0). So the
- * bundler is asked for the worker as usual, but with a stand-in Worker that
- * only keeps the URL it is given; the chunk list is read from it and loaded
- * by a few lines of our own (the entry's own steps) in a Blob worker. The
- * chunks are the same files, named by their content.
- */
-function townsWorker(): Worker {
-  let asked = "";
-  const Real = globalThis.Worker;
-  class Keep {
-    constructor(url: string | URL) {
-      asked = String(url);
-    }
-  }
-  (globalThis as { Worker: unknown }).Worker = Keep;
-  try {
-    new Worker(new URL("./towns.worker.ts", import.meta.url), { type: "module" });
-  } finally {
-    (globalThis as { Worker: unknown }).Worker = Real;
-  }
-  const at = asked.indexOf("#params=");
-  // Not the bundler's entry (another bundler, the dev server): as it is.
-  if (at < 0) return new Real(asked, { type: "module" });
-  const params = decodeURIComponent(asked.slice(at + 8));
-  const program = `(() => {
-    const i = ${params};
-    const origin = ${JSON.stringify(location.origin)};
-    const t = Array.isArray(i[0]) ? i[0] : [];
-    const n = (k) => (typeof i[k] === "string" ? i[k] : "");
-    const a = t.length > 0 ? t.shift() : undefined;
-    // The page's modules ask window (memory.ts reads window.screen):
-    // \`typeof window\` checks are compiled away in the page's bundle, so a
-    // worker without it failed while evaluating them, silently.
-    self.window = self;
-    self.screen = ${JSON.stringify({ width: screen.width, height: screen.height })};
-    Object.assign(self, { TURBOPACK_NEXT_CHUNK_URLS: t, TURBOPACK_ASSET_SUFFIX: n(1), TURBOPACK_CHUNK_BASE_PATH: n(2), NEXT_DEPLOYMENT_ID: n(3), NEXT_CLIENT_ASSET_SUFFIX: n(4) });
-    const urls = t.map((u) => new URL(u, origin).toString());
-    t.reverse();
-    if (a) urls.push(new URL(a, origin).toString());
-    importScripts(...urls);
-  })();`;
-  return new Real(URL.createObjectURL(new Blob([program], { type: "text/javascript" })));
-}
+/** The towns' worker, started from a Blob (bundledWorker.ts says why). */
+const townsWorker = () => bundledWorker(() => new Worker(new URL("./towns.worker.ts", import.meta.url), { type: "module" }));
 
 export type TownContext = Omit<BuildContext, "crowdCap"> & {
   scene: THREE.Scene;
@@ -830,7 +784,23 @@ export function createTowns(ctx: TownContext) {
   const broughtBy = new WeakMap<Built, () => boolean>();
   const FILES_WAIT_MS = 5000;
   const bringTown = (b: Built) => {
-    if (ctx.bring && isNear(b) && aimAway() < EARLY_AWAY) broughtBy.set(b, ctx.bring(b.models.filter((m) => m.model.startsWith("house-") || MODELS[m.model]?.kind === "hero")));
+    if (!ctx.bring || !isNear(b) || aimAway() >= EARLY_AWAY) return;
+    // The kinds most of its houses are of first: the town shows once half of
+    // its houses can be drawn (showBlocks).
+    const kinds = houseKinds(b);
+    const wanted = b.models.filter((m) => m.model.startsWith("house-") || MODELS[m.model]?.kind === "hero");
+    broughtBy.set(b, ctx.bring(wanted.sort((m, n) => (kinds.get(n.model) ?? 0) - (kinds.get(m.model) ?? 0))));
+  };
+  /** How many houses of each model a town has. */
+  const kindsOf = new WeakMap<Built, Map<string, number>>();
+  const houseKinds = (b: Built) => {
+    let kinds = kindsOf.get(b);
+    if (!kinds) {
+      kinds = new Map();
+      for (const { model } of b.models) if (model.startsWith("house-")) kinds.set(model, (kinds.get(model) ?? 0) + 1);
+      kindsOf.set(b, kinds);
+    }
+    return kinds;
   };
   /** The same for its great buildings, known before the town is built. */
   const bringGreat = (t: Todo) => {
@@ -919,6 +889,32 @@ export function createTowns(ctx: TownContext) {
     const kept = cache.get(t.id);
     return j.done.get(t.id) ?? (performance.now() - j.since > EARLY_WAIT_MS ? j.old.get(t.id) : undefined) ?? (kept?.key === t.key ? kept : undefined);
   };
+  // Finer ground drawn while the rest of the map's towns are still being built
+  // (15-20 s on a fresh page) left those already shown on the coarser one until
+  // the last was in: Jerusalén's houses 50 m inside its hill, its Temple in the
+  // air. They are stood on it as soon as the tiles rest: the town looked at
+  // first, those farther off a little later.
+  let epochAt = 0;
+  let restoodAt = 0;
+  const RESTAND_MS = { near: 400, far: 1500 };
+  /** Whether towns on screen stand on ground no longer the one drawn, and it is time to mend it. */
+  const sunk = () => {
+    const now = performance.now();
+    if (now - epochAt < RESTAND_MS.near || now - restoodAt < RESTAND_MS.far) return false;
+    const off = built.filter((b) => b.epoch !== epoch && focusTo(b) < FAR);
+    return off.some(isNear) || (off.length > 0 && now - epochAt > RESTAND_MS.far);
+  };
+  // Asked again until they stand: a town coming in from the worker asks too, but
+  // on a busy PC one of them (Jerusalén) took 8 s, and Rabá waited 80 m under.
+  let mendTimer = 0;
+  const mendSoon = () => {
+    clearTimeout(mendTimer);
+    mendTimer = window.setTimeout(() => {
+      if (!job || !built.some((b) => b.epoch !== epoch && focusTo(b) < FAR)) return;
+      if (sunk()) showEarly(job);
+      mendSoon();
+    }, RESTAND_MS.near + 20);
+  };
   /**
    * Shows the towns round the camera once they are all in, without waiting
    * for the rest of the map's: until then the far ones stay as they were.
@@ -928,12 +924,16 @@ export function createTowns(ctx: TownContext) {
     // Nothing left but the finish: it shows them all.
     if (!j.todo.length && !j.inline.length && !j.current && !inflight && !unpacking.size) return;
     const around = j.list.filter((t) => awayOf(t) < REACH);
-    if (!around.length) return;
-    const now = around.map((t) => soFar(j, t));
-    if (now.some((b) => !b) || now.every((b) => built.includes(b!))) return;
+    const mend = sunk();
+    // (To mend those shown, whatever is in so far does: with no town by the
+    // view's aim, or one of them still to build, the rest stood sunk until the last.)
+    if (!around.length && !mend) return;
+    const now = around.map((t) => soFar(j, t)).filter((b): b is Built => !!b);
+    if (!mend && (now.length < around.length || now.every((b) => built.includes(b)))) return;
     const fields = fieldsIn(j, true);
-    if (!groundIn(j, now as Built[]) || !filesIn(j, now as Built[]) || !fields) return;
-    note("early: begun");
+    if (!groundIn(j, now) || !filesIn(j, now) || !fields) return;
+    note(mend ? "early: begun, ground changed under those shown" : "early: begun");
+    if (mend) restoodAt = performance.now();
     const handle: WorkHandle = ctx.work.add("towns early", timed("towns early", showSteps(j, true)), {
       drawless: true,
       // Before the far towns still coming from the worker, as their fields
@@ -1335,13 +1335,20 @@ export function createTowns(ctx: TownContext) {
       if (near) for (const b of built) if (!broughtBy.has(b)) bringTown(b);
       wallDetail();
     },
-    /** Each frame, until the blocks show: with the houses of the town nearest the view (`ready`: these models can be drawn, most of them). */
+    /** Each frame, until the blocks show: with the houses of the town nearest the view (`ready`: these models can be drawn). */
     showBlocks(ready: (models: Set<string>) => boolean) {
       if (blockGroup.visible || !built.length) return;
       blocksSince ||= performance.now();
       const town = built.reduce((a, b) => (b.houses.length && focusTo(b) < focusTo(a) ? b : a));
-      const houses = new Set(town.models.map((m) => m.model as string).filter((m) => m.startsWith("house-")));
-      blockGroup.visible = ready(houses) || performance.now() - blocksSince > BLOCKS_ALONE_MS;
+      // Half of its houses, not half of its kinds: a town of six kinds waited for
+      // a third and fourth model when two were most of what one sees.
+      let all = 0;
+      let drawable = 0;
+      for (const [model, n] of houseKinds(town)) {
+        all += n;
+        if (ready(new Set([model]))) drawable += n;
+      }
+      blockGroup.visible = drawable * 2 >= all || performance.now() - blocksSince > BLOCKS_ALONE_MS;
     },
     /** The ground is drawn at another height: the towns follow it at once, stretched, until they are set on it (reground). */
     setRelief(k: number) {
@@ -1438,9 +1445,11 @@ export function createTowns(ctx: TownContext) {
     /**
      * For the walk: whether a body of radius r (world units) at x, z would be
      * inside a house, a great building, a wall or a tower (a gate lets
-     * people through, its sides don't).
+     * people through, its sides don't); `feet`: the height it stands at, `from`: where.
      */
-    blocked: (x: number, z: number, r: number) => blockedIn(built, x, z, r),
+    blocked: (x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) => blockedIn(built, x, z, r, feet, from),
+    /** For the walk: the top of a house's terrace or of its steps at a point, or -Infinity. */
+    terraceAt: (x: number, z: number) => terraceAt(built, x, z),
     /** For the walk: the street point nearest x, z in a town close by, if any. */
     streetNear(x: number, z: number) {
       flush();
@@ -1574,6 +1583,7 @@ export function createTowns(ctx: TownContext) {
      */
     reground(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[], renewed = areas) {
       epoch++;
+      epochAt = performance.now();
       const on = (list: NonNullable<typeof areas>, b: Built) => {
         const r = extentOf(b);
         return list.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);
@@ -1618,12 +1628,14 @@ export function createTowns(ctx: TownContext) {
         if (!job && (coming?.built ?? built).every((b) => b.epoch === epoch)) return;
       }
       if (near) rebuild();
+      mendSoon();
     },
     dispose() {
       stopJob();
       blocksTask?.cancel();
       clearTimeout(readyTimer);
       clearTimeout(filesTimer);
+      clearTimeout(mendTimer);
       coming = null;
       clearTimeout(lateTimer);
       worker?.terminate();
