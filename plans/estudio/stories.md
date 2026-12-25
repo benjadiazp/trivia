@@ -970,3 +970,53 @@ boat at Mira, Cauda and Jonás's storm; Jonás upright on the water in one of
 two plays at 13 s; the fish's upper jaw an open tube and the sea seen between
 the jaws at 16.25 s; Regio's sail over the people in the deck shot; a pale
 band of still water with a straight edge before Siracusa and Regio.
+
+### The moments on water: the review's points, second round (2026-12-25)
+
+Seen at 1280x720 in a headless Chrome of its own: pages just opened with the
+step chosen at once, and played steps. Pictures in
+`bench/results/water12b/`. Nothing was timed.
+
+Fixed:
+- Lake: Pedro and Juan change places on the two cuts (10 and 12.7 s, `C.there`
+  and `C.stands`), no longer in view.
+- What is made in code (stern, pillow, bilge, oars, ropes, ladder, pennant,
+  crates, bow spray) and whoever rides a hull wait until that hull's model has
+  been on screen (`voyage.ts` `drawnModels`, filled by `inspect.ts` `setStory`
+  from the list `scene.ts` already makes with `gpuModels.seen`). This holds
+  for the first time a model comes; see "Not fixed" for the second.
+- `untagged` keeps the person tappable; only the tag goes (Juan tapped at
+  14.8 s of the baptism opens his card).
+- `forceSinglePass` on the bilge and the collars; the fish is 5 meshes, not
+  14; stern and pillow are one.
+- Fish: snout closed, a tongue fills the back of the mouth, the floor is
+  nearly flat (the sea lay in it as if through a hole).
+- Jonás in the water: he stood on the bare wave, but the drawn sea is lowered
+  round a hull (`waterCuts`). `seaBy` in `tales.ts` lowers his the same way.
+- Baptism: Juan has no tag while Jesús passes behind him or the dove comes;
+  the growth on Jesús's way down the bank was moved aside.
+- Cauda: the hull's cut in the waves is wider in the deck shot (the sea came
+  through by the step to the bow), and the bow spray starts outside the planks.
+- Aboard, people under 60 px tall: one name a boat, 26 px higher
+  (`inspect.ts` `SMALL_ABOARD`).
+
+Not fixed, `webgpu/models.ts`: **a model vanishes as it changes level of
+detail.** A draw whose list was empty for 2 s is hidden, and when the cull
+moves the copy to that level nothing is drawn until the next read-back.
+Logged on Jesús at the baptism: level 1 to 0 at 2.4 s and 0 to 1 at 18.7-18.9
+s, him gone and his name left (`play2-bautismo/p18.80.jpg`, `watch.json`).
+The review's lake hull at 2.3-2.7 s fits it (2 s after the cut); that one did
+not come back in two plays here. On a page just opened the same happens when
+the finer level comes in: `seen` is set when the draw is made, and its shaders
+can take over 2 s, so it arrives already "empty for 2 s". The hull is drawn,
+goes for some 0.3-1 s, and returns, with the crew left on the sea
+(`fresh-cauda-1`, `fresh-cauda-2`, `fresh-lago-1`). Suggested, not tried: set
+`d.seen` to now where `warmDraws` marks a draw ready, and keep the main draws
+of the levels next to the one shown.
+
+Not fixed, `webgpu/weather.ts`: the rain's rings lie on the ground's height,
+which over the sea is still water; a deck in a trough is under it. Suggested,
+not tried: no rings where that height is the sea's.
+
+Seen once, cause not looked for: at 7 s of a played Mira every person drawn
+black in one still (`play-mira/p07.01.jpg`); not in a second play.
