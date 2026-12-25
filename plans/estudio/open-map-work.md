@@ -58,7 +58,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Terrain, ground and roads
 
-- The frame at 3840x2160 over Jerusalén is 13.6 ms of GPU (was 14.4), the aim 12.5: left are the ground (8.1, next row), the upscaler's resolve (1.05, three's `TAAUNode`) and its two untimed copies (about 0.3), and the models' placement (0.59). performance.md, "What is left of the frame at 4K, wave 14", 2026-12-25. M. `webgpu/post.ts`, `webgpu/models.ts`.
+- The frame at 3840x2160 over Jerusalén is 13.6 ms of GPU (was 14.4), the aim 12.5: left are the ground (8.1 by hiding it, which also counts what it covers; the next row's 7.0 was read another way), the upscaler's resolve (1.05, three's `TAAUNode`) and its two untimed copies (about 0.3), and the models' placement (0.59). performance.md, "What is left of the frame at 4K, wave 14", 2026-12-25. M. `webgpu/post.ts`, `webgpu/models.ts`.
 - The ground's shader costs 7.0 ms at 3840x2160 over Jerusalén (was 16.1; performance.md, "The ground's shader at 4K, wave 13", 2026-12-25). Left in it: the detail pictures 1.8, the noises 1.0, the light of the land 1.0. Noise read from a small picture would be cheaper but looks different: the owner's or a viewer's eye first. M. `webgpu/ground.ts`.
 - Low over the Mar de Galilea the far shore is drawn twice, in the view and in the water's mirror: 42 terrain draws and 29 batched, and 26 far towns' meshes (a reviewer's count, 2026-12-25; its time not measured). Leave the far towns, or the coarse terrain's detail, out of the mirror. S-M. `webgpu/reflections.ts`.
 - The far land's lift from low works out the camera's height for every pixel: a uniform a frame, tested first, would skip it from above. S, small. `webgpu/ground.ts` (`fromLow`).

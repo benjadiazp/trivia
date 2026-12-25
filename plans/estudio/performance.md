@@ -1401,8 +1401,12 @@ Where main's four pictures agree, this build differs by over 8 of 255 in 0 to
 0.14 % of the pixels, all of them walkers, leaves, labels or ground; at
 Jerusalén 1 km in 1.7 %, all in the orchards outside the walls, whose
 shader is the same to the byte. Babilonia's street: not one pixel. Snow on a
-town and Jerusalén at 22 h among them. No town house has lit windows at night
-on main either; only Belsasar's hall does.
+town and Jerusalén at 22 h among them. No house was lit at night in either
+build, and no town's material glows (`userData.glow`): the only lit windows found
+are Belsasar's hall. The snow gate's margin is sums, not a picture: the ragged
+edge moves the line by 162.5 m at most, the gate allows 163; a town that
+straddles the line was not photographed. The "before" column is from an earlier
+sitting of the same day.
 
 **The frames "of two refreshes" are the uncapped bench's own, not the map's.**
 The final build at 3840x2160, 9 s still, then 9 s turning:
@@ -1430,4 +1434,6 @@ The final build at 3840x2160, 9 s still, then 9 s turning:
 - Uncapped and turning there are callbacks of 80-280 ms (13-21 in 9 s); capped,
   none at Jerusalén or Rabá and one of 114 ms in the storm. Probably the full
   queue again; not proved.
+- Rabá's street is 15.6 ms with the compute, some 16 with the copies: on a real
+  60 Hz screen that leaves almost nothing over, so frames may be missed there.
 - For p95, run capped; uncapped is for the mean. Not checked on a real screen.
