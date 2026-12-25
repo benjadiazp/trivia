@@ -33,7 +33,7 @@ import styles from "./map.module.css";
 import { springPop } from "../../ui/motion";
 import { ADAN_YEAR, CREATION_START, formatYear } from "../years.mjs";
 import { loadPeople, loadPeopleWhenIdle, personNameOf, usePeople } from "./people";
-import { events, eventsOf, existsAt, isApprox, journeys, placeById, places, storyStep, whenNote, whenText } from "./atlas.mjs";
+import { events, eventsOf, existsAt, isApprox, isStop, journeys, placeById, places, storyStep, whenNote, whenText } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
 import type { Picked } from "./inspect";
@@ -166,6 +166,8 @@ export default function BibleMap() {
 
   const journey = journeys.find((j) => j.id === journeyId) ?? null;
   const personEvents = useMemo(() => (personId ? eventsOf(personId) : []), [personId]);
+  // Those with a place on the map: the ark was built nobody knows where.
+  const personPlaced = useMemo(() => personEvents.filter((e) => e.place), [personEvents]);
 
   // Build the scene once; dispose it on leaving (the dev server remounts).
   // The page itself can be left too, without React knowing (a reload, the
@@ -279,7 +281,7 @@ export default function BibleMap() {
     const scene = sceneRef.current;
     if (!scene) return;
     const states = new Map<string, MarkerState>();
-    const focus = journey ? new Set(journey.steps.map((s) => s.place)) : personId ? new Set(personEvents.map((e) => e.place)) : null;
+    const focus = journey ? new Set(journey.steps.map((s) => s.place)) : personId ? new Set(personPlaced.map((e) => e.place)) : null;
     // On a journey, what counts is the step, not the year: several stops
     // can share one year.
     const journeySteps = journey ? events.filter((e) => e.journey === journey.id) : null;
@@ -312,7 +314,7 @@ export default function BibleMap() {
     scene.setMarkers(states);
     scene.setYear(year);
     scene.setToday(today);
-  }, [ready, year, journey, step, placeId, personId, personEvents, today, showPlaces]);
+  }, [ready, year, journey, step, placeId, personId, personPlaced, today, showPlaces]);
 
   // Capas › Personas (scene.ts setPeople).
   useEffect(() => {
@@ -344,8 +346,8 @@ export default function BibleMap() {
       routes.push({
         id: `persona-${personId}`,
         color: "#7c3aed",
-        points: personEvents.map((e) => e.place),
-        visibleSegments: Math.max(0, reached(personEvents)),
+        points: personPlaced.map((e) => e.place),
+        visibleSegments: Math.max(0, reached(personPlaced)),
         emphasis: true,
       });
     }
@@ -353,7 +355,7 @@ export default function BibleMap() {
     const only = journeyId ?? (personId ? `persona-${personId}` : null);
     // Capas: without the routes, only an open story's own line stays.
     scene.setRoutes(today ? [] : only ? routes.filter((r) => r.id === only && (showRoutes || r.id === journeyId)) : showRoutes ? routes : []);
-  }, [ready, year, journeyId, step, personId, personEvents, today, showRoutes]);
+  }, [ready, year, journeyId, step, personId, personPlaced, today, showRoutes]);
 
   // Choosing a journey: fly over it and go to its first step.
   const chooseJourney = (id: string | null) => {
@@ -472,10 +474,10 @@ export default function BibleMap() {
   // Following a person: fly over all their places.
   useEffect(() => {
     if (!ready || !personId || !personEvents.length) return;
-    sceneRef.current?.flyTo(personEvents.map((e) => e.place));
+    sceneRef.current?.flyTo(personPlaced.map((e) => e.place));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- start at the person's first event
     setYear(personEvents[0].when);
-  }, [ready, personId, personEvents]);
+  }, [ready, personId, personEvents, personPlaced]);
 
   // The next or previous event (or journey step). Events that share a year
   // are visited one by one, thanks to the last one shown (`played`).
@@ -486,7 +488,7 @@ export default function BibleMap() {
       goToStep(target);
       return true;
     }
-    const list = personId ? personEvents : events;
+    const list = (personId ? personEvents : events).filter(isStop);
     const last = list.findIndex((e) => e.id === played.current);
     const onIt = last >= 0 && list[last].when === year;
     let target: AtlasEvent | undefined;
@@ -555,7 +557,7 @@ export default function BibleMap() {
     const soon = (personId ? personEvents : events).filter((e) => e.when >= eraYear && e.when < eraYear + ACTIVE_YEARS);
     // The creative days: the first one's own view, not a place.
     if (soon[0] && isCreation(soon[0].when)) frameStep(soon[0]);
-    else if (soon.length) sceneRef.current?.flyTo(soon.map((e) => e.place));
+    else if (soon.length) sceneRef.current?.flyTo(soon.map((e) => e.place).filter(Boolean));
   };
 
   // Today: the map of now over the same land.
@@ -855,8 +857,8 @@ export default function BibleMap() {
 
   const recent = journey
     ? events.filter((e) => e.journey === journey.id && (e.step ?? 0) <= step)
-    : (personId ? personEvents : events).filter((e) => e.when <= year && e.when > year - ACTIVE_YEARS);
-  const personPlaces = new Set(personEvents.map((e) => e.place)).size;
+    : (personId ? personEvents : events).filter((e) => !e.toldBy && e.when <= year && e.when > year - ACTIVE_YEARS);
+  const personPlaces = new Set(personPlaced.map((e) => e.place)).size;
   const place = placeId ? placeById.get(placeId) ?? null : null;
   const placeEvents = place ? events.filter((e) => e.place === place.id && !isCreation(e.when)) : [];
   const placeStories = place ? storiesAt(place.id) : [];

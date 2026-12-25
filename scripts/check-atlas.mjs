@@ -87,6 +87,8 @@ for (const e of events) {
     problems.push(`${where}: span needs [first year, last year] with "around" between them`);
   if (e.span && !(existsAt(placeById.get(e.place) ?? {}, e.span[0]) && existsAt(placeById.get(e.place) ?? {}, e.span[1]))) problems.push(`${where}: ${e.place} isn't there during its whole span`);
   if (!e.refs?.length) problems.push(`${where}: no Bible reference`);
+  // The timeline passes over it, so the journey must stop at its place in its year.
+  if (e.toldBy && !events.some((s) => s.journey === e.toldBy && s.place === e.place && s.when === e.when)) problems.push(`${where}: "toldBy" needs a step of ${e.toldBy} at ${e.place} in the same year`);
   for (const id of e.people) {
     const p = people.get(id);
     if (!p) { problems.push(`${where}: unknown person ${id}`); continue; }
