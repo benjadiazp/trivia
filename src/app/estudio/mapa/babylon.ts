@@ -626,9 +626,17 @@ export function createBabylon(ctx: BabylonContext) {
   // What stands in it, seen only from inside: 600 pieces, most of the time
   // the hall took to make (56 ms), so a table a step (story.ts `hall`), after
   // the journey has opened with a step that shows the city from outside.
-  let furniture: THREE.Mesh | null = null;
+  let laid: THREE.Mesh[] = [];
   function* furnishSteps(): Generator<unknown, void, undefined> {
     const inner: THREE.BufferGeometry[] = [];
+    // Each table in the hall as soon as it is made (a page opened straight
+    // into the feast plays while they are), then all of them one mesh.
+    const lay = () => {
+      const m = new THREE.Mesh(mergeGeometries(inner), innerMat);
+      inner.length = 0;
+      laid.push(m);
+      hall.add(m);
+    };
     /** A long table: its board on trestles, a cloth over it hanging at the sides with a coloured hem. */
     const table = (x: number, z: number, w: number, d: number, floor: number, linen: string, hem: string) => {
       const box = (bw: number, bh: number, bd: number, at: THREE.Vector3, c: string) => inner.push(lampLit(new THREE.BoxGeometry(bw, bh, bd), at, c));
@@ -674,6 +682,7 @@ export function createBabylon(ctx: BabylonContext) {
           for (const side of [-1, 1]) vessel(k + i + (side > 0 ? 2 : 0), px + jitter * 0.12, 1.2, z + side * (0.42 + jitter * 0.08));
           if (k % 3 === 1) vessel(k % 2 ? 7 : 6, px, 1.2, z);
         }
+        lay();
         yield;
       }
     // The king's table across the west end, on a dais.
@@ -683,11 +692,14 @@ export function createBabylon(ctx: BabylonContext) {
     // The lampstand by the south wall, opposite the writing (Daniel 5:5).
     inner.push(lampLit(lathe([[0, 0], [0.5, 0], [0.5, 0.06], [0.18, 0.16], [0.07, 0.4], [0.07, 1.2], [0.13, 1.28], [0.07, 1.36], [0.07, 2.2], [0.16, 2.36], [0, 2.4]], 14), v(2, 0.3, HD - 1.5), "#d9ac3e", 0.8));
     inner.push(colorBox(1.4, 0.12, 0.3, v(2, 2.6, HD - 1.5), "#c9a548"));
+    lay();
     yield;
-    furniture = new THREE.Mesh(mergeGeometries(inner), innerMat);
+    const all = new THREE.Mesh(mergeGeometries(laid.map((m) => m.geometry)), innerMat);
+    hall.remove(...laid);
     // Merged: let go of (7.6 MB).
-    inner.length = 0;
-    hall.add(furniture);
+    for (const m of laid) m.geometry.dispose();
+    laid = [all];
+    hall.add(all);
   }
   let furnishing: Generator<unknown, void, undefined> | null = furnishSteps();
   /** One step of it; true when it is all there. */
@@ -1163,7 +1175,7 @@ export function createBabylon(ctx: BabylonContext) {
       this.clear();
       ctx.scene.remove(group);
       for (const m of [shellMesh, innerMesh, windows, flames, writing, hand]) m.geometry.dispose();
-      furniture?.geometry.dispose();
+      for (const m of laid) m.geometry.dispose();
       for (const m of [outerMat, innerMat, windowMat, flameMat, handMat]) m.dispose();
       letters.dispose();
     },

@@ -287,8 +287,8 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
         const g: N = group(k).toVar();
         const role: N = g.w;
         const past: N = distance(g).sub(near).toVar();
-        // A group this far from the texel adds nothing that can be seen (its weight under 1e-5).
-        If(past.lessThan(0.046), () => {
+        // A group this far from the texel adds nothing that can be seen (its weight under 1e-8), not even on a face, where the nearer groups' weights are cut to almost nothing.
+        If(past.lessThan(0.075), () => {
           const w: N = past.div(-0.004).exp().toVar();
           const garment: N = table.element(from.add(uint(3)).add(k.mul(uint(2)))).toVar();
           const row: N = looks.element(look.add(k)).toVar();

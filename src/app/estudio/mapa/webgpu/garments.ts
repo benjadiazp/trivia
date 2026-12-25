@@ -677,7 +677,7 @@ const MAKE: Record<string, Make> = {
 
 /** An alias's own part for a level of its base (null when it wears nothing of its own there), sewn in one go. */
 export const wornPart = (alias: string, height: number, parts: Part[], level: number) => runAll(sewSteps(alias, height, parts, level));
-/** The same, a garment a step: a scene's people come together, and each took 10-40 ms of one frame. */
+/** The same, a garment of a look a step: a scene's people come together, and each took 10-40 ms of one frame. */
 export function* sewSteps(alias: string, height: number, parts: Part[], level: number): Generator<unknown, Part | null, undefined> {
   const a = ALIASES[alias];
   const out: THREE.BufferGeometry[] = [];
@@ -689,7 +689,11 @@ export function* sewSteps(alias: string, height: number, parts: Part[], level: n
       yield;
       // A colour named after a garment: that garment's in each look, a piece for each.
       if (w.colour.startsWith("#")) out.push(...MAKE[w.piece](fit, dyed(w.colour), 0, light));
-      else a.looks.forEach((look, i) => out.push(...MAKE[w.piece](fit, dyed(look[w.colour] as string), LOOK_PIECE + lookOf(alias) + i, light)));
+      else
+        for (const [i, look] of a.looks.entries()) {
+          if (i) yield;
+          out.push(...MAKE[w.piece](fit, dyed(look[w.colour] as string), LOOK_PIECE + lookOf(alias) + i, light));
+        }
     }
   // The kit any of the crowd may carry (webgpu/kit.ts), or a bag that is always there.
   const satchel = wears.length !== (a.wears?.length ?? 0);
