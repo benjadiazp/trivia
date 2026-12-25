@@ -1528,4 +1528,8 @@ eslint, check:mapa and the build pass, and the voice dry run says 255 lines,
   letter), but one about 7 % faster (most likely step 2, 19.3 s for 20.7),
   and each at least 2 s shorter than its scene. So no cue was moved. Nobody
   has listened to them.
-
+- **Outside its story** (2026-12-25): the timeline, event by event, no longer
+  stops at a step without a place, nor at «El arca se detiene», which the
+  journey's steps tell (`toldBy` in events.json, `isStop` in atlas.mjs; its
+  text is untouched, and Ararat's card and the tick keep it); a person's
+  count, route and first view use only the events with a place (Noé: 1).

@@ -17,8 +17,9 @@ import { ADAN_YEAR, formatYear, stageYear } from "../years.mjs";
  * (Génesis 1:1, 2), 1 to 6.99 the creative days (years.mjs).
  * `span`: when the sources only settle the years it happened between, the
  * first and the last; `around` is then just where it stands on the timeline.
+ * `toldBy`: the journey whose steps tell this single event in full.
  * @typedef {{ place: string, year?: number, around?: number, span?: [number, number], period?: number, source?: string, note?: string,
- *   title: string, text: string, people: string[], refs: string[], scene?: SceneData }} EventData
+ *   title: string, text: string, people: string[], refs: string[], scene?: SceneData, toldBy?: string }} EventData
  * @typedef {EventData & { id: string, when: number, exact: boolean, journey?: string,
  *   step?: number }} AtlasEvent
  * @typedef {{ id: string, title: string, color: string, people: string[],
@@ -137,6 +138,14 @@ export const events = [
 
 /** The events a person takes part in, in time order. */
 export const eventsOf = (/** @type {string} */ personId) => events.filter((e) => e.people.includes(personId));
+
+/**
+ * Whether the timeline stops at an event, going event by event outside a
+ * story. Not at a step with no place (the ark was built nobody knows where:
+ * only its own story can show it), nor at an event a journey's steps tell.
+ * @param {AtlasEvent} e
+ */
+export const isStop = (e) => e.place !== "" && !e.toldBy;
 
 /** The journeys that follow a person. */
 export const journeysOf = (/** @type {string} */ personId) => journeys.filter((j) => j.people.includes(personId));
