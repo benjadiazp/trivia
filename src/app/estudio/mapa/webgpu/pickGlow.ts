@@ -25,7 +25,7 @@ export type GlowThing = {
   shape?: { geometry: THREE.BufferGeometry; scale: number };
 };
 
-type Anim = { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null;
+type Anim = { texture: THREE.DataTexture } | null;
 /** What models.ts gives of a copy: the parts of a loaded level, and the vertex stage that places it. */
 export type PickedCopies = {
   group: THREE.Object3D;
@@ -73,7 +73,7 @@ export function createPickGlow(ctx: Context) {
   const materialFor = (anim: Anim, source: THREE.Material | null, placed: boolean) => {
     // Leaves and cloth are cut out by their picture; the rest needs none.
     const cut = source && source.alphaTest > 0 ? (source as THREE.MeshStandardMaterial).map : null;
-    const key = `${placed}|${idOf(anim?.texture)}|${anim?.smooth}|${idOf(cut)}`;
+    const key = `${placed}|${idOf(anim?.texture)}|${idOf(cut)}`;
     let m = materials.get(key);
     if (m) return m;
     m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false });

@@ -7,6 +7,7 @@
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ALIASES, lookOf, type Worn } from "../aliases";
+import { runAll } from "../frameWork";
 import { worn } from "./dress";
 import { KIT_MATERIAL, LOOK_PIECE, band, bodyOf, kitPart, piece, torsoOf, type Body, type Part } from "./kit";
 
@@ -16,6 +17,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const DEG = Math.PI / 180;
 type Shade = (around: number, up: number) => number | THREE.Color;
 
+const BIN = 0.02;
 /** The body measured: points spread over its surface, its torso and its head. */
 function measure(parts: Part[], H: number) {
   const body = bodyOf(parts);
@@ -32,16 +34,26 @@ function measure(parts: Part[], H: number) {
     const index = g.index;
     const tris = (index ? index.count : n) / 3;
     const at = (i: number) => base + (index ? index.getX(i) : i);
+    const { pos } = body;
+    // Plain numbers: with vectors and small arrays for each of ~8,000
+    // triangles this alone took 15 ms, in the frame a person's file came.
     for (let t = 0; t < tris; t++) {
-      const c = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)];
-      const p = c.map((v) => V(body.pos[v * 3], body.pos[v * 3 + 1], body.pos[v * 3 + 2]));
-      const area = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).length() / 2;
+      const [c0, c1, c2] = [at(t * 3) * 3, at(t * 3 + 1) * 3, at(t * 3 + 2) * 3];
+      const [ax, ay, az] = [pos[c0], pos[c0 + 1], pos[c0 + 2]];
+      const [bx, by, bz] = [pos[c1], pos[c1 + 1], pos[c1 + 2]];
+      const [cx, cy, cz] = [pos[c2], pos[c2 + 1], pos[c2 + 2]];
+      const [ux, uy, uz] = [bx - ax, by - ay, bz - az];
+      const [vx, vy, vz] = [cx - ax, cy - ay, cz - az];
+      const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+      const area = Math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
       const m = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(area / 0.0002))));
       for (let a = 0; a <= m; a++)
         for (let b = 0; a + b <= m; b++) {
-          const w = [a / m, b / m, (m - a - b) / m];
-          pts.push(p[0].x * w[0] + p[1].x * w[1] + p[2].x * w[2], p[0].y * w[0] + p[1].y * w[1] + p[2].y * w[2], p[0].z * w[0] + p[1].z * w[1] + p[2].z * w[2]);
-          own.push(c[w.indexOf(Math.max(...w))]);
+          const w0 = a / m;
+          const w1 = b / m;
+          const w2 = (m - a - b) / m;
+          pts.push(ax * w0 + bx * w1 + cx * w2, ay * w0 + by * w1 + cy * w2, az * w0 + bz * w1 + cz * w2);
+          own.push((w0 >= w1 && w0 >= w2 ? c0 : w1 >= w2 ? c1 : c2) / 3);
         }
     }
     base += n;
@@ -57,7 +69,11 @@ function measure(parts: Part[], H: number) {
     z1 = Math.max(z1, z);
   }
   const head = V((x0 + x1) / 2, 0.95 * H, (z0 + z1) / 2);
-  return { body, torso, pts, own, H, k, head };
+  // The torso's points by height, a step of BIN each: `surface` asks for a
+  // hand's breadth of them, hundreds of times a garment.
+  const bins: number[][] = [];
+  for (let i = 0; i < own.length; i++) if (torso[own[i]]) (bins[Math.max(0, Math.floor(pts[i * 3 + 1] / BIN))] ??= []).push(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
+  return { body, torso, pts, own, bins, H, k, head };
 }
 type Fit = NonNullable<ReturnType<typeof measure>>;
 
@@ -98,23 +114,34 @@ function shell(fit: Fit, o: Shell, kit: number) {
   const cols = n + 1;
   const pos: THREE.Vector3[] = [];
   const radii: number[][] = [];
+  const from = a0 * DEG;
+  const step = ((a1 - a0) / n) * DEG;
+  const wide = Math.max((a1 - a0) / n, 14) * 0.6 * DEG;
+  const reach = Math.ceil(wide / step) + 1;
+  const turn = (2 * Math.PI) / step;
+  const far = new Float64Array(cols);
   for (const [up] of o.rows) {
     const y = up * H;
-    const row = new Array<number>(cols).fill(0);
-    const wide = Math.max((a1 - a0) / n, 14) * 0.6 * DEG;
+    far.fill(0);
     for (let i = 0; i < own.length; i++) {
-      if (o.torso && !torso[own[i]]) continue;
       if (Math.abs(pts[i * 3 + 1] - y) > 0.018 * k) continue;
+      if (o.torso && !torso[own[i]]) continue;
       const dx = pts[i * 3] - axis.x;
       const dz = pts[i * 3 + 2] - axis.z;
-      const d = Math.hypot(dx, dz);
+      const d = dx * dx + dz * dz;
       const a = Math.atan2(dx, dz);
-      for (let j = 0; j < cols; j++) {
-        let off = Math.abs(a - (a0 + ((a1 - a0) * j) / n) * DEG) % (2 * Math.PI);
-        if (off > Math.PI) off = 2 * Math.PI - off;
-        if (off < wide) row[j] = Math.max(row[j], d);
-      }
+      // Only the columns near it, where the sheet closes on itself too: every
+      // point against every column took most of a garment's 25-40 ms.
+      const at = (a - from) / step;
+      for (let c = at - Math.floor(at / turn) * turn - turn; c < cols + reach; c += turn)
+        for (let j = Math.max(0, Math.floor(c) - reach); j <= Math.min(cols - 1, Math.ceil(c) + reach); j++) {
+          if (d <= far[j]) continue;
+          let off = Math.abs(a - (a0 + ((a1 - a0) * j) / n) * DEG) % (2 * Math.PI);
+          if (off > Math.PI) off = 2 * Math.PI - off;
+          if (off < wide) far[j] = d;
+        }
     }
+    const row = Array.from(far, Math.sqrt);
     const known = row.filter((r) => r > 0);
     const above = radii[radii.length - 1];
     const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : above ? above.reduce((a, b) => a + b, 0) / cols : 0.1 * k;
@@ -200,9 +227,13 @@ const softly = ({ body, torso }: Fit, p: THREE.Vector3) => nearest(body, p, tors
 function nearest(body: Body, p: THREE.Vector3, only?: Uint8Array) {
   let best = 0;
   let bestD = Infinity;
-  for (let v = 0; v < body.count; v++) {
-    if (only && !only[v]) continue;
-    const d = (body.pos[v * 3] - p.x) ** 2 + (body.pos[v * 3 + 1] - p.y) ** 2 + (body.pos[v * 3 + 2] - p.z) ** 2;
+  const { pos, count } = body;
+  const { x, y, z } = p;
+  for (let v = 0; v < count; v++) {
+    // By height first: most of the body is already too far.
+    const dy = pos[v * 3 + 1] - y;
+    if (dy * dy >= bestD || (only && !only[v])) continue;
+    const d = (pos[v * 3] - x) ** 2 + dy ** 2 + (pos[v * 3 + 2] - z) ** 2;
     if (d < bestD) {
       bestD = d;
       best = v;
@@ -244,9 +275,14 @@ const seg = (light: boolean, n = 22) => (light ? 9 : n);
 /** The torso's surface in front (1) or behind (-1) at a height, near x. */
 function surface(fit: Fit, x: number, y: number, dir: number) {
   let best = 0;
-  for (let i = 0; i < fit.own.length; i++) {
-    if (!fit.torso[fit.own[i]] || Math.abs(fit.pts[i * 3] - x) > 0.035 * fit.k || Math.abs(fit.pts[i * 3 + 1] - y) > 0.03 * fit.k) continue;
-    best = dir > 0 ? Math.max(best, fit.pts[i * 3 + 2]) : Math.min(best, fit.pts[i * 3 + 2]);
+  const [wide, tall] = [0.035 * fit.k, 0.03 * fit.k];
+  for (let i = Math.max(0, Math.floor((y - tall) / BIN)); i <= Math.floor((y + tall) / BIN); i++) {
+    const bin = fit.bins[i];
+    if (!bin) continue;
+    for (let v = 0; v < bin.length; v += 3) {
+      if (Math.abs(bin[v] - x) > wide || Math.abs(bin[v + 1] - y) > tall) continue;
+      best = dir > 0 ? Math.max(best, bin[v + 2]) : Math.min(best, bin[v + 2]);
+    }
   }
   return best;
 }
@@ -639,8 +675,10 @@ const MAKE: Record<string, Make> = {
   },
 };
 
-/** An alias's own part for a level of its base (null when it wears nothing of its own there). */
-export function wornPart(alias: string, height: number, parts: Part[], level: number): Part | null {
+/** An alias's own part for a level of its base (null when it wears nothing of its own there), sewn in one go. */
+export const wornPart = (alias: string, height: number, parts: Part[], level: number) => runAll(sewSteps(alias, height, parts, level));
+/** The same, a garment a step: a scene's people come together, and each took 10-40 ms of one frame. */
+export function* sewSteps(alias: string, height: number, parts: Part[], level: number): Generator<unknown, Part | null, undefined> {
   const a = ALIASES[alias];
   const out: THREE.BufferGeometry[] = [];
   const light = level >= 2;
@@ -648,12 +686,14 @@ export function wornPart(alias: string, height: number, parts: Part[], level: nu
   const fit = wears.length ? measure(parts, height) : null;
   if (fit)
     for (const w of wears) {
+      yield;
       // A colour named after a garment: that garment's in each look, a piece for each.
       if (w.colour.startsWith("#")) out.push(...MAKE[w.piece](fit, dyed(w.colour), 0, light));
       else a.looks.forEach((look, i) => out.push(...MAKE[w.piece](fit, dyed(look[w.colour] as string), LOOK_PIECE + lookOf(alias) + i, light)));
     }
   // The kit any of the crowd may carry (webgpu/kit.ts), or a bag that is always there.
   const satchel = wears.length !== (a.wears?.length ?? 0);
+  yield;
   if ((a.carries && !light) || satchel) {
     const kit = kitPart(height, parts, satchel);
     if (kit) out.push(kit.geometry);

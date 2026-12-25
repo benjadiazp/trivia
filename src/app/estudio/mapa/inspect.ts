@@ -27,6 +27,7 @@ import { textWidth } from "./labels";
 import { runAll } from "./frameWork";
 import { GATES, LANDMARKS, MODEL_LANDMARKS, GROUPS, gateKey, kindOf, personOfModel, shortName } from "./landmarks";
 import type { GlowRole, GlowThing } from "./webgpu/pickGlow";
+import { drawnModels } from "./voyage";
 import styles from "./inspect.module.css";
 
 /** What a tag or a click points at. */
@@ -103,6 +104,8 @@ type Target = {
   flat?: boolean;
   /** A story's named person: tagged however small, so the viewer can follow them. */
   story?: boolean;
+  /** Can be tapped, but has no tag now (ModelInstance.untagged). */
+  untagged?: boolean;
 };
 
 type Building = { id: string; name: string; lat: number; lon: number; model?: string; flat?: boolean; from?: number; until?: number; w: number; d: number };
@@ -128,6 +131,11 @@ const NAME_ROWS = 3;
 // A story's people at one spot have their tags one over the other, each with
 // a line down to its own: as many as this (the transfiguration names six).
 const STORY_ROWS = 7;
+// People aboard a boat, drawn smaller than this (pixels tall): the first of
+// them alone is named, over the boat and not on it, until they are nearer.
+const SMALL_ABOARD = 60;
+const ONE_BOAT = 90;
+const CLEAR_OF_BOAT = 26;
 // How far a tag stands over what it names (its stem), and off the screen's edges.
 const STEM = 6;
 const EDGE = 4;
@@ -422,12 +430,12 @@ export function createInspect(ctx: InspectContext) {
       // Followed from afar in a story, like the place names. Those the step
       // names come before the rest, whoever stands nearer.
       const target = personTarget(inst, id);
-      list.push({ ...target, priority: target.priority + (named < 0 ? 0 : Math.max(1, 20 - named)), story: true, range: 2500 * METER * Math.max(1, inst.scale) });
+      list.push({ ...target, priority: target.priority + (named < 0 ? 0 : Math.max(1, 20 - named)), story: true, untagged: inst.untagged, range: 2500 * METER * Math.max(1, inst.scale) });
     };
     for (const inst of storyModels) {
       const id = personOf(inst.model);
       // One not on stage yet, or gone from it, has no name over an empty place.
-      if (!id || seen.has(id) || inst.visible === false || inst.untagged) continue;
+      if (!id || seen.has(id) || inst.visible === false) continue;
       add(inst, id);
     }
     // A voyage draws the ship and nobody on it: its travellers are named over it.
@@ -852,8 +860,9 @@ export function createInspect(ctx: InspectContext) {
     for (const t of [chosen, hovered]) if (helper && t?.kind === "kind" && !current.some((c) => c.key === t.key)) current.push(t);
     // Which tags: the chosen and hovered ones first, then people, then by
     // importance and nearness; none overlapping, at most a handful.
-    const scored: { t: Target; x: number; y: number; d: number; fade: number; score: number }[] = [];
+    const scored: { t: Target; x: number; y: number; d: number; fade: number; score: number; small: boolean }[] = [];
     for (const t of current) {
+      if (t.untagged) continue;
       const b = t.box();
       anchor.set(b.x, b.y + b.h, b.z);
       const d = anchor.distanceTo(eye);
@@ -883,15 +892,19 @@ export function createInspect(ctx: InspectContext) {
       }
       const fade = pinned ? 1 : 1 - smooth(t.range * 0.7, t.range, d);
       const score = (pinned ? 1000 : 0) + t.priority * 10 - d / t.range;
-      scored.push({ t, x, y, d, fade, score });
+      // Aboard, and small: the names of all of them hid the boat.
+      const small = !pinned && !!t.story && !!t.inst?.ride && (b.h / Math.max(1e-9, d)) * pixels < SMALL_ABOARD;
+      scored.push({ t, x, y, d, fade, score, small });
     }
     scored.sort((a, b) => b.score - a.score);
     stats.candidates = scored.length;
     const limit = helper ? MAX_HELPER_TAGS : MAX_TAGS;
     taken.length = room.length = 0;
     let n = 0;
+    const alone: number[] = [];
     for (const s of scored) {
       if (n >= limit) break;
+      if (s.small && alone.some((x) => Math.abs(x - s.x) < ONE_BOAT)) continue;
       const width = widthOf(s.t);
       const height = heightOf(s.t);
       // Moved in from the edge of the screen, to be read whole.
@@ -903,7 +916,7 @@ export function createInspect(ctx: InspectContext) {
         box[1] = y - STEM - height - 2;
         box[3] = y - STEM + 2;
       };
-      stand(s.y);
+      stand(s.small ? s.y - CLEAR_OF_BOAT : s.y);
       // The map's names keep their spot (a town's name is fixed to its dot);
       // a tag in the way goes up over them, or leaves if that is too far. What
       // was tapped stays even so, and a story's people side by side have their
@@ -932,6 +945,7 @@ export function createInspect(ctx: InspectContext) {
         room.push(box[0], box[1], box[2], box[3]);
         if (from - box[3] > 4) room.push(s.x - 4, box[3], s.x + 4, from);
       }
+      if (s.small) alone.push(s.x);
       const tag = tags[n++];
       tag.target = s.t;
       tag.x = x;
@@ -988,6 +1002,9 @@ export function createInspect(ctx: InspectContext) {
     },
     setStory(list: ModelInstance[]) {
       storyModels = list;
+      // Those drawn (scene.ts nameStory): what is made in code waits for its hull.
+      drawnModels.names ??= new Set();
+      for (const o of list) drawnModels.names.add(o.model);
       if (open?.type === "person") checkSoon();
     },
     /** The people the step playing names (journeys.json), the most important first. */

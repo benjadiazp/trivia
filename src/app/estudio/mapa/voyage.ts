@@ -22,6 +22,15 @@ export const isVoyage = (s: string): s is VoyageScene => (VOYAGE_SCENES as strin
 export const yawOf = (bearing: number) => Math.PI - THREE.MathUtils.degToRad(bearing);
 export const windToward = (bearing: number) => THREE.MathUtils.degToRad(bearing - 90);
 
+/**
+ * The models of a story that have been on screen, told by inspect.ts as it
+ * names them; null where nobody tells (scripts/check-houses.mjs). What is made
+ * in code and who rides wait for their hull: on a page just opened its model
+ * comes seconds later, and they lay and stood on the open sea.
+ */
+export const drawnModels: { names: Set<string> | null } = { names: null };
+export const isDrawn = (hull: ModelInstance) => !drawnModels.names || drawnModels.names.has(hull.model);
+
 type Leg = {
   /** Where the ship is as the step opens: open water, in sight of the land. */
   at: [number, number];

@@ -970,3 +970,174 @@ boat at Mira, Cauda and Jonás's storm; Jonás upright on the water in one of
 two plays at 13 s; the fish's upper jaw an open tube and the sea seen between
 the jaws at 16.25 s; Regio's sail over the people in the deck shot; a pale
 band of still water with a straight edge before Siracusa and Regio.
+
+## The first seconds, wave 12 (2026-12-24)
+
+- **People of a level share one pipeline.** Each kind of person had its own
+  shader text (its colours, clips and bones written in it). They are numbers in
+  a buffer now (`models.ts` `kindRow`, `dress.ts` `zoneOf`), so people and
+  beasts with the same kinds of pictures share the nodes (`bodyMaterial`). Apart
+  still: one for each level of detail (the vertex layouts differ), the fades,
+  what people carry (`kit`), the shadow passes, and anyone with a different set
+  of maps. Houses and trees keep their own.
+- **A story's people go in the loose list** (`scene.ts` `pushLoose`): they
+  are placed at once, without placing the whole city again. A step's named
+  people have their first level asked for before the crowd's, and a draw whose
+  pipeline is already being made doesn't wait in line (`WARM_KNOWN`).
+- **Long frames cut into steps**: a garment is sewn in about half the time and
+  over frames (`garments.ts` `sewSteps`; 138 models sewn with the old code and
+  the new give the same 3.2 million numbers), workplaces are looked for in steps
+  (`countryside.ts` `search`), Babilonia's feast is laid a table a frame.
+- A fault on the way: a crew standing still, kept through a new choice of
+  workers, was posed again with the list unchanged, so nobody wrote it to the
+  GPU (99 copies at the temple). The search in steps chooses again, which
+  showed it. Only new crews are posed there now.
+
+**What the people wait for now is the temple's court**, in either build
+(`tableau.ts` `footing().built`), read from the towns' own log
+(`towns.workStats().log`), PC loaded:
+
+1. Jerusalén is asked of the towns' worker 0.6-1.3 s after the step opens and
+   takes it 3.0-5.7 s (`towns.ts`, "post build" to "got built jerusalen").
+2. If a ground tile came in meanwhile ("other ground now", 5 of 8 openings),
+   `groundIn` holds the early showing up to `TILES_WAIT_MS` (3 s from the
+   job's start) more, or the town is built again: "early: begun" at 8.1-8.8 s,
+   against 4.6-6.3 when no tile came.
+3. Shown 0.2-0.5 s after that.
+
+So the gain is seen only from the court on. Seconds from the court (its copy
+there) to each one's first frame, builds in turns, PC loaded (GPU 50-98 %).
+Phone: `?memoria=baja`, 402 wide. Openings where the court never came in the
+12.5 s are left out:
+
+| Size, openings | Who | Before | After |
+|---|---|---|---|
+| Phone, 5 and 5 | the boy | 0.43, 0.50, 0.76, 0.99, 0.42 | 0.27, 0.48, 0.34, 0.30, 0.51 |
+| | teachers | 0.43, 1.76, 3.02, 1.84, 2.50 | the same as the boy |
+| | elder | 0.43, 2.62, 4.24, 2.91, 3.54 | the same as the boy |
+| 1280x800, 3 of 5 and 4 of 5 | all | 0.70, 0.77, 0.76 | 0.56, 0.47, 0.55, 0.51 |
+| 2560x1440 at 1.5, 11 of 12 and 10 of 12 | all but one opening | 0.45-1.20 | 0.25-0.75 |
+| | elder, that opening | 2.16 (the boy 0.63) | - |
+
+From the step's cut they are no sooner on this loaded PC, as the court comes
+when it comes: at 2560x1440 people at 5.6-10.4 s before, 4.9-11.8 after; phone,
+teachers 7.6-9.0 before, 4.2-10.0 after. The 3 s goal is not met.
+
+**What the shared shader costs to draw: nothing that can be measured.** The
+temple's crowd paused, 3840x2160 drawn (`--nitidez 1.5` at 2560x1440 at 1.5),
+quiet PC, GPU ms, median of 20 half seconds, three rounds in turns: main 27.5,
+27.4, 27.7; shared, its table in a storage buffer 27.6, 27.5, 28.1; in a
+uniform buffer (kept) 27.8, 27.0, 27.4; nobody dressed at all 27.0, 27.0, 26.8,
+so all the dyeing is ~0.5 ms. (Two rounds on a busy PC had said +10 %.) The
+bench at the same size had one pair a scene, noisy: street 35.6 ms a frame, p95
+62.9, against main's 37.9 and 76.7; the feast 19.8 and 42.2 against 35.8 and
+49.3, unsettled.
+
+**A level just made ready is drawn at once.** The cull puts the copies in a
+level as soon as it is ready, but by the code a draw made more than 2 s earlier
+stayed hidden until a read-back found them. A level's draws are awake now from
+the moment it is ready, and while a copy fades into or out of it (`models.ts`).
+Found by reading, not proven by a test: the script that looked for blinks (one
+play a step and build) can't tell a new draw from a hidden one for up to a
+second. The lake boat's hull, which the review of the water stories saw vanish,
+was not caught vanishing in either build: its cause is still open.
+
+"Is this copy there and its kind drawn?": `models.seen(inst)` (`scene.ts` asks
+it for the name tags). It stays true once a kind has been on screen, so on a
+replay it says yes before the new copy is drawn; it is a read-back late, and a
+card counts as drawn.
+
+### The first seconds, wave 12: the main session's review before merging (2026-12-25)
+
+Merged build (3bc8422 plus the branch). Types, lint, `check:mapa`,
+`check:casas -- --all --max 0` and the build pass; the voice dry run is still
+1 clip. Looks in one tab (`bench/results/merge-people12/`): the temple at 12
+opened as the page starts has its court, teachers and Jesús by 6 s; the feast
+frozen at second 10 has its tables on the first picture; no uncaught error.
+Three readers of the code and a second agent to refute each finding, in Node,
+no browser:
+- The garments' "identical output" holds: 264 cases (44 kinds, 3 levels, both
+  picture sets), 1,044 buffers, 6,023,808 numbers, 0 differences.
+- **The shared pipeline reaches only the far level.** Every person's and
+  beast's levels 0 and 1 carry an occlusion map (62 of 62 materials, the same
+  picture as roughness; level 2 has none), and `bodyMaterial` shares nodes
+  only when there is none (`plain`, webgpu/models.ts ~1503). So near levels
+  still build their shader text per kind and still wait their turn.
+- **A level just made ready can leave its copies undrawn for up to 1.5 s**
+  (older than the branch; 2bc698b does not cover it): the draw's own warm sets
+  the level's bit for the cull while sceneWarm.ts still hides its meshes
+  (`userData.waits`, up to WARM_DRAWS_FOR) for everything the water mirrors
+  (boats, ships, houses) and every model the step did not ask for. This fits
+  the lake boat's hull vanishing. The water agent found a second way to the
+  same picture: a draw whose list was empty for 2 s is hidden, and a copy that
+  changes level into it is not drawn until the next read-back (Jesús at the
+  baptism at 2.4 and 18.7-18.9 s); on a fresh page `seen` is set when the draw
+  is made, so a shader that takes over 2 s arrives already counted as empty.
+- New with the branch, small: a town's workplaces vanish and come back when
+  its fields change twice before the stepped search has run (countryside.ts
+  ~936: Jerusalén 30 went 2, 0, 1 where it was 2, 1); kept still crews stay
+  frozen up to 1.4 s after a cut close to them when the ground arrived just
+  before (the crew fix 0e0cf1f); the feast plays its first 9 frames without
+  furniture if its idle task has not run; `loadAsked` puts the next step's
+  people ahead of this step's crowd when a page opens straight into a story;
+  one sewing step is still up to 27 ms in Node (every look of a kind in one
+  step); the colours' new weight cut changes 41 of 348,000 face texels.
+
+### The moments on water: the review's points, second round (2026-12-25)
+
+Seen at 1280x720 in a headless Chrome of its own: pages just opened with the
+step chosen at once, and played steps. Pictures in
+`bench/results/water12b/`. Nothing was timed.
+
+Fixed:
+- Lake: Pedro and Juan change places on the two cuts (10 and 12.7 s, `C.there`
+  and `C.stands`), no longer in view.
+- What is made in code (stern, pillow, bilge, oars, ropes, ladder, pennant,
+  crates, bow spray) and whoever rides a hull wait until that hull's model has
+  been on screen (`voyage.ts` `drawnModels`, filled by `inspect.ts` `setStory`
+  from the list `scene.ts` already makes with `gpuModels.seen`). This holds
+  for the first time a model comes; see "Not fixed" for the second.
+- `untagged` keeps the person tappable; only the tag goes (Juan tapped at
+  14.8 s of the baptism opens his card).
+- `forceSinglePass` on the bilge and the collars; the fish is 5 meshes, not
+  14; stern and pillow are one.
+- Fish: snout closed, a tongue fills the back of the mouth, the floor is
+  nearly flat (the sea lay in it as if through a hole).
+- Jonás in the water: he stood on the bare wave, but the drawn sea is lowered
+  round a hull (`waterCuts`). `seaBy` in `tales.ts` lowers his the same way.
+- Baptism: Juan has no tag while Jesús passes behind him or the dove comes;
+  the growth on Jesús's way down the bank was moved aside.
+- Cauda: the hull's cut in the waves is wider in the deck shot (the sea came
+  through by the step to the bow), and the bow spray starts outside the planks.
+- Aboard, people under 60 px tall: one name a boat, 26 px higher
+  (`inspect.ts` `SMALL_ABOARD`).
+
+Not fixed, `webgpu/models.ts`: **a model vanishes as it changes level of
+detail.** A draw whose list was empty for 2 s is hidden, and when the cull
+moves the copy to that level nothing is drawn until the next read-back.
+Logged on Jesús at the baptism: level 1 to 0 at 2.4 s and 0 to 1 at 18.7-18.9
+s, him gone and his name left (`play2-bautismo/p18.81.jpg`, `watch.json`).
+The review's lake hull at 2.3-2.7 s fits it (2 s after the cut); that one did
+not come back in two plays here. On a page just opened the same happens when
+the finer level comes in: `seen` is set when the draw is made, and its shaders
+can take over 2 s, so it arrives already "empty for 2 s". The hull is drawn,
+goes for some 0.3-1 s, and returns, with the crew left on the sea
+(`fresh-cauda-1`, `fresh-cauda-2`, `fresh-lago-1`). Suggested, not tried: set
+`d.seen` to now where `warmDraws` marks a draw ready, and keep the main draws
+of the levels next to the one shown.
+
+Not fixed, `webgpu/weather.ts`: the rain's rings lie on the ground's height,
+which over the sea is still water; a deck in a trough is under it. Suggested,
+not tried: no rings where that height is the sea's.
+
+Seen once, cause not looked for: at 7 s of a played Mira every person drawn
+black in one still (`play-mira/p07.01.jpg`); not in a second play.
+
+Checked by the main session on the merged build (ce3d379 plus this round,
+2026-12-25, one tab, `bench/results/merge-water12b/`): types, lint,
+`check:mapa`, `check:casas` and the voice dry run as before. The lake step and
+Cauda each opened once on a page just started, a still every half second: bare
+sea, then the boat or ship with everything aboard; no boards, ropes or people
+without a hull, and no hull seen to vanish (one opening each, so the fault the
+agent saw in two of four openings is not ruled out). Pedro and Juan are by the
+mast at 9.3 and 9.6 s and at the stern at 10.1 s. No uncaught error.

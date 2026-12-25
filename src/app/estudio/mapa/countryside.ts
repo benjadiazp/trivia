@@ -46,6 +46,7 @@ import { createHamlets, type Hamlet, type HamletContext } from "./hamlets";
 import { QUARRY_FLOOR } from "./buildings";
 import { BUDGET } from "./memory";
 import { drawnSea } from "./water";
+import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 import { MODELS, type ModelInstance } from "./models";
 
 export type CountrysideContext = {
@@ -58,6 +59,8 @@ export type CountrysideContext = {
   ecology: Ecology;
   /** What the hamlets' places are worked out from (hamlets.ts). */
   hamlets: Pick<HamletContext, "unproject" | "coarseHeight" | "land" | "inWater">;
+  /** Where the workplaces are looked for, in steps (none: at once). */
+  work?: FrameWork;
   /** The view: which crews are on screen and how big they look. */
   camera: THREE.PerspectiveCamera;
 };
@@ -453,7 +456,9 @@ export function createCountryside(ctx: CountrysideContext) {
    * presses, folds), another town or water, and fairly level. Tried round the
    * town from `start`, further out each turn; null if there is none.
    */
-  const freeSpot = (town: CountryTown, towns: CountryTown[], start: number, from: number, want: { size?: number; tries?: number; water?: number; fits?: (g: Fields) => boolean; taken?: { x: number; z: number }[] } = {}) => {
+  type Want = { size?: number; tries?: number; water?: number; fits?: (g: Fields) => boolean; taken?: { x: number; z: number }[] };
+  type Spot = { x: number; z: number; a: number; up: number };
+  function* freeSpot(town: CountryTown, towns: CountryTown[], start: number, from: number, want: Want = {}): Generator<unknown, Spot | null, undefined> {
     const size = (want.size ?? 0) * METER;
     for (let k = 0; k < (want.tries ?? 40); k++) {
       // The golden angle round the town, from `start`; a ring further out every 8 tries.
@@ -462,6 +467,8 @@ export function createCountryside(ctx: CountrysideContext) {
       const x = town.x + Math.cos(a) * d;
       const z = town.z + Math.sin(a) * d;
       if (ctx.farmland.parcelAt(x, z) || wet(x, z)) continue;
+      // The ecology works out a whole tile at its first point: a step each.
+      yield;
       const g = ctx.ecology.sample(x, z);
       if (g.water > (want.water ?? 0.1) || g.slope > (want.fits ? 0.45 : 0.3) || (want.fits && !want.fits(g))) continue;
       if (want.taken?.some((o) => Math.hypot(o.x - x, o.z - z) < 40 * METER)) continue;
@@ -479,15 +486,72 @@ export function createCountryside(ctx: CountrysideContext) {
       if (!blocked) return { x, z, a, up: Math.atan2(-g.gx, -g.gz) };
     }
     return null;
-  };
+  }
   /** A place found on coarser ground: still level and dry on the ground there is now? */
   const stillFits = (s: { x: number; z: number }) => {
     const g = ctx.ecology.sample(s.x, s.z);
     return g.water <= 0.35 && g.slope <= 0.5 && !wet(s.x, s.z);
   };
-  // Workplaces found, by town and kind (the search reads the ecology: once a year's layout).
+  // Workplaces found, by town and kind, and on which layout of the towns
+  // (the search reads the ecology: once a layout). It ran in the frame that
+  // cut to a town, 30 ms in ground nobody had read: now in steps, and the
+  // town's workers come a few frames after. Meanwhile the ones found on the
+  // layout before stay.
   let spotsOf = -1;
-  const spotCache = new Map<string, { x: number; z: number; a: number; up: number } | null>();
+  const spotCache = new Map<string, { spot: Spot | null; layout: number }>();
+  const searches = new Map<string, WorkHandle>();
+  const search = (town: CountryTown, towns: CountryTown[]) => {
+    const name = `${town.id}:${town.key}`;
+    if (searches.has(name)) return;
+    const layout = spotsOf;
+    const steps = function* () {
+      const taken: { x: number; z: number }[] = [];
+      for (const s of kindsOf(town)) {
+        const key = spotKey(s, town);
+        const known = spotCache.get(key);
+        const spot = known?.layout === layout ? known.spot : yield* freeSpot(town, towns, s.start, s.from, s.want && { ...s.want, taken });
+        spotCache.set(key, { spot, layout });
+        if (spot) taken.push(spot);
+      }
+      searches.delete(name);
+      // Chosen again, with them.
+      at.version = NaN;
+    };
+    if (ctx.work) searches.set(name, ctx.work.add(`workplaces ${town.id}`, steps(), { drawless: true }));
+    else runAll(steps());
+  };
+  const dropSearches = () => {
+    for (const h of searches.values()) h.cancel();
+    searches.clear();
+  };
+
+  type Kind = { model: string; id?: string; worker: string; start: number; from: number; stand?: [number, number, number, number?]; upslope?: boolean; want?: Want };
+  /** What is worked at outside a walled town, in the order it is looked for. */
+  const kindsOf = (town: CountryTown): Kind[] => {
+    const seed = hash2(Math.round(town.x / METER), Math.round(town.z / METER), 5);
+    const year = ctx.farmland.year();
+    const [lat, lon] = ctx.hamlets.unproject(town.x, town.z);
+    const israel = lat > 30.9 && lat < 33.4 && lon > 34.9 && lon < 36.3;
+    // Off its water, on ground level enough for a house.
+    const level = (g: Fields) => g.slope < 0.13;
+    // `stand`: where its worker is, metres in the model's own frame, and which way he looks (0: out of the front); last, how high over the ground of the model's middle he stands (else: on the ground).
+    return [
+      { model: "lime-kiln", worker: PEOPLE.man, start: seed * Math.PI * 2, from: 45 },
+      // Jerusalén's potters worked toward the Hinnom valley, by the
+      // Potsherd Gate (Jeremías 19:2): south of the city (+z).
+      { model: "potter-yard", worker: PEOPLE.potter, start: town.id === "jerusalen" ? Math.PI / 2 : seed * Math.PI * 2 + 1.3, from: 65 },
+      // No smith in all of Israel in Saúl's time; the Philistines, on the
+      // coast, had them (1 Samuel 13:19, 20).
+      ...(israel && year >= -1117 && year <= -1078 ? [] : [{ model: "smithy", worker: PEOPLE.man, start: seed * Math.PI * 2 + 2.6, from: 30, stand: [0.2, 1.1, Math.PI] as [number, number, number], want: { size: 5, tries: 64, fits: level } }]),
+      // By water: the tanner steeps and rinses the hides (wet: ~1 at the water, 0.6 some 250 m off;
+      // the photo's water fades in over the last 300 m of dry land).
+      { model: "tannery", worker: PEOPLE.elder, start: seed * Math.PI * 2 + 3.9, from: 40, stand: [-5.8, 2.2, Math.PI / 2], upslope: true, want: { size: 8, tries: 240, water: 0.3, fits: (g) => g.slope < 0.2 && g.wet > 0.6 } },
+      // In a hillside's rock.
+      { model: "quarry", worker: PEOPLE.man, start: seed * Math.PI * 2 + 5.1, from: 130, stand: [0.7, 0.9, Math.PI, QUARRY_FLOOR], upslope: true, want: { size: 9, tries: 96, fits: (g) => g.slope > 0.24 && g.sand < 0.6 } },
+      ...[0, 1].map((i) => ({ model: "farmstead", id: `farmstead${i}`, worker: i ? PEOPLE.woman : PEOPLE.farmer, start: seed * Math.PI * 2 + 0.7 + i * 2.9, from: 260 + i * 130, stand: [0, 2.2, 0.6] as [number, number, number], want: { size: 9, tries: 96, fits: level } })),
+    ];
+  };
+  const spotKey = (s: Kind, town: CountryTown) => `${s.id ?? s.model}:${town.id}:${town.key}`;
 
   // --- By the towns: threshing floors, kilns, potters ---------------------------------
   const townCrews = (x: number, z: number, season: number): Crew[] => {
@@ -507,35 +571,11 @@ export function createCountryside(ctx: CountrysideContext) {
         }
       // A lime kiln and a potter's yard outside a walled town, on open ground.
       if (town.poly && town.r > 60 * METER) {
-        const seed = hash2(Math.round(town.x / METER), Math.round(town.z / METER), 5);
-        const year = ctx.farmland.year();
-        const { lat, lon } = ctx.ecology.sample(town.x, town.z);
-        const israel = lat > 30.9 && lat < 33.4 && lon > 34.9 && lon < 36.3;
-        // Off its water, on ground level enough for a house.
-        const level = (g: Fields) => g.slope < 0.13;
-        // `stand`: where its worker is, metres in the model's own frame, and which way he looks (0: out of the front); last, how high over the ground of the model's middle he stands (else: on the ground).
-        const kinds: { model: string; id?: string; worker: string; start: number; from: number; stand?: [number, number, number, number?]; upslope?: boolean; want?: Parameters<typeof freeSpot>[4] }[] = [
-          { model: "lime-kiln", worker: PEOPLE.man, start: seed * Math.PI * 2, from: 45 },
-          // Jerusalén's potters worked toward the Hinnom valley, by the
-          // Potsherd Gate (Jeremías 19:2): south of the city (+z).
-          { model: "potter-yard", worker: PEOPLE.potter, start: town.id === "jerusalen" ? Math.PI / 2 : seed * Math.PI * 2 + 1.3, from: 65 },
-          // No smith in all of Israel in Saúl's time; the Philistines, on the
-          // coast, had them (1 Samuel 13:19, 20).
-          ...(israel && year >= -1117 && year <= -1078 ? [] : [{ model: "smithy", worker: PEOPLE.man, start: seed * Math.PI * 2 + 2.6, from: 30, stand: [0.2, 1.1, Math.PI] as [number, number, number], want: { size: 5, tries: 64, fits: level } }]),
-          // By water: the tanner steeps and rinses the hides (wet: ~1 at the water, 0.6 some 250 m off;
-          // the photo's water fades in over the last 300 m of dry land).
-          { model: "tannery", worker: PEOPLE.elder, start: seed * Math.PI * 2 + 3.9, from: 40, stand: [-5.8, 2.2, Math.PI / 2], upslope: true, want: { size: 8, tries: 240, water: 0.3, fits: (g) => g.slope < 0.2 && g.wet > 0.6 } },
-          // In a hillside's rock.
-          { model: "quarry", worker: PEOPLE.man, start: seed * Math.PI * 2 + 5.1, from: 130, stand: [0.7, 0.9, Math.PI, QUARRY_FLOOR], upslope: true, want: { size: 9, tries: 96, fits: (g) => g.slope > 0.24 && g.sand < 0.6 } },
-          ...[0, 1].map((i) => ({ model: "farmstead", id: `farmstead${i}`, worker: i ? PEOPLE.woman : PEOPLE.farmer, start: seed * Math.PI * 2 + 0.7 + i * 2.9, from: 260 + i * 130, stand: [0, 2.2, 0.6] as [number, number, number], want: { size: 9, tries: 96, fits: level } })),
-        ];
-        const taken: { x: number; z: number }[] = [];
+        const kinds = kindsOf(town);
+        if (kinds.some((s) => spotCache.get(spotKey(s, town))?.layout !== spotsOf)) search(town, towns);
         for (const s of kinds) {
           const id = s.id ?? s.model;
-          const key = `${id}:${town.id}:${town.key}`;
-          if (!spotCache.has(key)) spotCache.set(key, freeSpot(town, towns, s.start, s.from, s.want && { ...s.want, taken }));
-          const spot = spotCache.get(key);
-          if (spot) taken.push(spot);
+          const spot = spotCache.get(spotKey(s, town))?.spot;
           if (!spot || Math.hypot(spot.x - x, spot.z - z) > RANGE) continue;
           const { x: sx, z: sz, a } = spot;
           const prop = inst(s.model);
@@ -719,10 +759,12 @@ export function createCountryside(ctx: CountrysideContext) {
       const key = `${p.id}:${work}`;
       add(crews.get(key) ?? crewFor(p, work));
     }
+    const before = crews;
     crews = next;
-    // The new crews: still or moving by how big they look now.
-    for (const c of crews.values())
-      if (c.every === 0 && c.next === 0) {
+    // The new crews: still or moving by how big they look now. Not the still
+    // ones kept: posed again with the list unchanged, nobody would write them.
+    for (const [key, c] of crews)
+      if (!before.has(key)) {
         c.px = pxOf(c);
         setFixed(c, !c.always && c.px < FIX_BELOW, t);
       }
@@ -790,9 +832,9 @@ export function createCountryside(ctx: CountrysideContext) {
     // A kiln's place was found on the ground there was then: one now on a
     // steep or wet spot is looked for again.
     let moved = false;
-    for (const [key, s] of spotCache)
-      if (!s) spotCache.delete(key); // none found then: looked for again with the next choice
-      else if (!stillFits(s)) {
+    for (const [key, { spot }] of spotCache)
+      if (!spot) spotCache.delete(key); // none found then: looked for again with the next choice
+      else if (!stillFits(spot)) {
         spotCache.delete(key);
         moved = true;
       }
@@ -888,7 +930,11 @@ export function createCountryside(ctx: CountrysideContext) {
       if (near !== at.near || (near && (Math.hypot(target.x - at.x, target.z - at.z) > RANGE * 0.25 || version !== at.version || season !== at.season))) {
         const before = list;
         // A new layout of the fields: the workplaces are looked for again.
-        if (spotsOf !== ctx.farmland.townsVersion()) spotCache.clear();
+        if (spotsOf !== ctx.farmland.townsVersion()) {
+          dropSearches();
+          // Shown till the new ones are found; those of layouts before that, let go.
+          for (const [key, s] of spotCache) if (s.layout !== spotsOf) spotCache.delete(key);
+        }
         spotsOf = ctx.farmland.townsVersion();
         if (near) {
           view();
@@ -990,6 +1036,7 @@ export function createCountryside(ctx: CountrysideContext) {
       list = [];
       homes = [];
       homesKey = "";
+      dropSearches();
       spotCache.clear();
     },
   };
