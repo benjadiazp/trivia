@@ -515,6 +515,10 @@ export default function BibleMap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when Play is pressed
   }, [playing]);
 
+  useEffect(() => {
+    sceneRef.current?.setWatched(playing);
+  }, [playing]);
+
   // Play tells the story at its own pace: the narrator reads each step
   // while its scene plays, and the next step waits for both to end. With the
   // voice off, the step stays up long enough to be read.

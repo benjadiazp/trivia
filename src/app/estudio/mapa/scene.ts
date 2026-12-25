@@ -78,6 +78,8 @@ export type MapScene = {
   setToday: (on: boolean) => void;
   /** The hour of the day (0–24), and whether it moves on by itself. */
   setTime: (hour: number, flowing: boolean) => void;
+  /** Play tells the events: the map keeps its full rate though nobody touches it. */
+  setWatched: (on: boolean) => void;
   /** Hears the hour as it moves on. */
   onHour: (fn: (hour: number) => void) => void;
   /** Lowers the sounds of the land while the narrator speaks. */
@@ -1507,6 +1509,7 @@ export async function createMapScene(
   // open kept the card busy for people nobody was following).
   // Any touch or camera move brings the full rate back on the next frame.
   const LEFT_ALONE = 10000;
+  let watched = false;
   let lastDrawn = 0;
   let storyRunning = false;
   let creationRunning = false;
@@ -1532,7 +1535,8 @@ export async function createMapScene(
     // fly at 60 too while they show; so do travellers on the roads.
     const moving = near || birds.mesh.visible || travel.instances().length > 0 || vfxBusy;
     const gap = moving || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
-    if (now - movedAt < LEFT_ALONE || now - inputAt < LEFT_ALONE) return gap;
+    // (Play and the running day are watched, touched or not.)
+    if (watched || timeFlowing || now - movedAt < LEFT_ALONE || now - inputAt < LEFT_ALONE) return gap;
     return document.hasFocus() ? gap * 2 : 1000 / 12;
   };
   // The last input of any kind, and the last that moves the map itself (a
@@ -2569,6 +2573,9 @@ export async function createMapScene(
     duck(on) {
       ambience.duck(on);
       score.duck(on);
+    },
+    setWatched(on) {
+      watched = on;
     },
     setTime(hour, flowing) {
       sky.setHour(hour);
