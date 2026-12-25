@@ -936,13 +936,15 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const [lat, lon] = latLon(target.x, target.z);
       const goal = seaWeatherAt(here.id, lat, lon, ctx.hour());
       const now = performance.now();
-      // Cut to a water far away, seen close: it has its own weather at once.
-      // Eased, the storm of Malta went on over Siracusa's still harbour, and
-      // its waves hid the ship. (For a moment: the story's weather may come a
-      // frame or two after the camera.)
+      // Cut to a calmer water far away, seen close: it is calm at once. Eased,
+      // the storm of Malta went on over Siracusa's still harbour, and its waves
+      // hid the ship. (For a moment: the story's weather may come a frame or
+      // two after the camera.) A sea that rises still takes its time: at Cauda
+      // the whole gale at once hid the ship too.
       if (Math.hypot(target.x - lastTarget.x, target.z - lastTarget.y) > FAR_CUT && cam.position.distanceTo(target) < FAR_CUT) cutAt = now;
       lastTarget.set(target.x, target.z);
-      const k = weather && now - cutAt > 300 ? 1 - Math.exp(-Math.min(0.5, (now - lastClock) / 1000) / 1.5) : 1;
+      const calmed = now - cutAt < 300 && !!weather && goal.wind < weather.wind;
+      const k = weather && !calmed ? 1 - Math.exp(-Math.min(0.5, (now - lastClock) / 1000) / 1.5) : 1;
       lastClock = now;
       if (!weather) weather = { ...goal };
       else {
