@@ -911,14 +911,16 @@ Houses, streets, people and animals are the same as before in every one.
   run into stands: along the front, else on the door's other side, else
   steeper, else straight out, each with a clear landing. Of 13,529 doors that
   need them 9,550 stay on their side, 1,617 are mirrored, 241 steeper, 1,081
-  straight out and 1,040 left out. Terraces' steps: 273 fewer. Roughly one
+  straight out and 1,040 left out. Terraces' steps: 170 fewer. Roughly one
   flight in four ran into something before; now no low end is in a wall or a house.
 - **Paths**: 9,124 to 9,443. From the steps to the path's first point 63
   passed a courtyard's wall, 4 a yard's and 106 a house: 0 now; 109 began in
-  a house: 0. The five doors walled in without a path are still without one:
-  at three the steps are clear and the way on is built over, two (Mahanaim) have no steps.
+  a house: 0. The five doors walled in without a path: at three (Rabá -1000
+  and -539, Laquis -300) the steps are clear now and the way on is built over;
+  at Mahanaim one is left without steps and one goes down over its terrace.
+  One more has steps with every way on closed right before them: Guézer (30), at -2.61015, 1.57299.
 - **«Caminar aquí»** passes over points where the walker is blocked (45 of
-  1,213,578 street points, in seven towns); it starts at most 4.5 m further on.
+  1,213,578 street points, in six towns); it starts at most 4.5 m further on.
 - **Shared courtyards' walls stop a walker**, not the story's camera (same
   answers to 226,848 questions). They leave a house's doorway open. Path
   starts he cannot get 3 m away from: 0 at Rabá (-1000 and 30), Jerusalén
@@ -927,6 +929,7 @@ Houses, streets, people and animals are the same as before in every one.
   to 20: 176 had a yard's wall across their last stretch, which may be 15 m
   without a point, and the yards asked only at its ends and middle. 482 pieces of yard
   wall fewer in 111 town-years (507.8 to 505.1 km). Babilonia's are still 5, all at walls and gates.
+  The terraces ask the same: 472 of 61,948 fewer (0.6 % of their ground) and 103 of their steps.
 - **`wallBlocks`** asks only the parts in the squares beside him: 100,000
   questions at Babilonia 1,274 ms to 16, Jerusalén 225 to 11, Rabá 107 to 12.
   0 answers differ (300,000 points, four radii, eight towns).
