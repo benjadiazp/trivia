@@ -788,3 +788,163 @@ next, on both builds.
   links: 60 frames a second after each, one canvas, no errors; at home no
   canvas and no `window.mapa`. The memory figures above are the agent's; the
   main session did not measure them.
+
+### An opening that never starts (2026-12-24, wave 12)
+
+The page stayed on «Cargando el mapa…» for good, with no error. GTX 1080 Ti,
+the benchmarks' headless Chrome 159; the raw logs are in `bench/results/start12/`.
+
+- **Why it is silent.** Next starts a page only when every script named in its
+  HTML has run. Its runtime neither retries one that failed nor listens for it
+  (`turbopack-*.js`: a chunk of the page is a promise nobody rejects). One
+  script lost is enough, on any page of the site. The first harness saw "no
+  error" because a `<script>`'s error does not bubble: it takes a listener
+  with `capture`.
+- **What a stuck map page said** (1 of 81 openings, three tabs at once): 7 of
+  its 14 scripts had an `error` in the same 4 ms, 0 bytes, no `workerStart`.
+  The service worker, made to keep a diary, had answered all 14 with a 200 from
+  its saved copies and rejected none. Asked again a moment later the same files
+  came whole, and a reload opened the map. So here the browser lost answers the
+  worker had given: not the map, the GPU, the server or a bad copy. Why Chrome
+  lost them is not known.
+- **`public/sw.js` could do the same by itself, every time**: it waited for a
+  file's copy to be written before giving the file to the page, so a write
+  refused failed a file that had arrived. With the device's storage full (CDP
+  `overrideQuotaForOrigin`) and a script not saved yet, as after a deploy:
+  stuck in 4 of 4 before, 0 of 4 after (the final worker again, with every
+  write made to fail: 0 of 4). Any visitor's browser can do this. It is a fault
+  of its own, not the one the benchmarks met: there no write was refused.
+- **A script "not found" once was lost for a year**: a 404 under
+  `/_next/static/` is cached as immutable like the rest (`_headers`), and a
+  reload met it again.
+
+What changed:
+
+- `src/app/ScriptRetry.tsx`, inline in the layout: a page script that fails is
+  asked for again, past the browser's cache, up to three times (at once, 0.5 s,
+  3 s); and 1 s after `load`, a page that hasn't started asks for them all,
+  since React puts this script after the stylesheets and the others' tags, and
+  one can fail before it listens (`/rosco` did, when tried). On every page,
+  because the games stall the same way: with each script made to fail once,
+  `/rosco` and the map started in 0 of 4 before, 4 of 4 after. It has not yet
+  met the real loss: the one page that lost scripts by itself on the new build
+  (`/rosco`) lost two that Next loads later and asks for again itself.
+- `public/sw.js`: the file goes to the page at once and its copy is written
+  behind it, one at a time; a copy that can't be read counts as not saved; the
+  store is opened once; terrain files with a hash are no longer fetched and
+  written again at every visit.
+- `StartLimit.tsx`, the map only: 15 s after the window's `load` event, if the
+  app has not started, «No se pudo cargar el mapa. Vuelve a cargar la página; si
+  sigue igual, revisa la conexión a internet.» with a button. `load` waits for
+  every script to arrive or fail, so a slow download can't bring it: on Slow 3G
+  with the processor 6x slower the app started at 45 s, `load` came at 77 s, and
+  it never showed. With the files saved and the processor 20x slower the app
+  started 0.9 s after `load`; in 128 timed openings, at most 0.5 s. A request that never ends at all still waits for the browser
+  to give up on it.
+
+How often, today: with the worker in control 2 openings of 2,055 lost scripts
+(1 of 181 of the map, stuck; 1 of 1,874 of `/rosco`, not stuck); with no worker
+0 of 959. The main session's 9 in 200 did not come back, and this is too few
+to say by the count alone that the worker is part of it: the diary above is
+what points there. One tab opened 155 times in a row, as a visitor would, lost none. Both
+cases came with several tabs and another Chrome playing a story. In 12 more
+openings of the last run, in every arm, all four tabs paused in the same
+instant with their pages started: a busy PC, not this fault; three on main in
+an earlier run were not asked and are likely the same.
+
+Time to open the map, 1280x720, ten openings a cell in turns, median (range),
+the card 24-99 % busy with others' work before each:
+
+| | App starts | Map usable | First picture |
+| --- | --- | --- | --- |
+| First visit, main | 0.65 s | 8.7 s | 12.3 s (8.3-14.8) |
+| First visit, new | 1.07 s | 7.6 s | 11.2 s (10.0-20.8) |
+| Second visit, main | 0.57 s | 7.8 s | 11.5 s (9.5-27.6) |
+| Second visit, new | 0.44 s | 8.0 s | 11.3 s (6.2-17.4) |
+
+No slower, and too noisy to call faster. An earlier version, with every copy
+written at once, had the map usable later than main in 8 of 10 first visits
+(8.5 s against 7.1), so copies are written one at a time; twelve openings of
+each worker on a busier PC could not tell them apart (11.1 s main, 11.6 both
+new ones, 10.1 with no worker). `/rosco` on a second visit, 40 each, one tab at
+a time: 282 ms on main, 241 new, 239 with no worker, so the saved copies no
+longer cost time against the local server.
+
+Offline (the new worker, the server stopped after both save buttons): the six
+pages start, a recorded clip answers in parts, the map draws. The times above
+are from before two last changes (the asking after `load`, one clone less in
+the worker).
+
+Not checked: Safari and Firefox; a real visitor's Chrome (what would tell: the
+number of times `ScriptRetry` acts there, which nothing counts now); the live
+site.
+- Checked by the main session on the merged build (2026-12-25, a small
+  headless test Chrome, the service worker and cache bypassed so the failures
+  reach the page): with every page script failing on its first request (39
+  failed) the map started and showed no message; with one page script that
+  never arrives the app did not start, the message was hidden at 12 s and
+  shown at 20 s; `/rosco` with every script failing once (16 failed) started
+  and its buttons were alive. A plain opening: no message, the box marked
+  started. Offline was the agent's test, not repeated.
+- A risk left: copies are now written behind the answer, one at a time, so on
+  a first visit to the map hundreds of files wait in memory for their turn
+  (before, a file was held back until its copy was written, which bounded
+  it). Not measured on a phone.
+
+### The owner's screen: what the map really draws there (2026-12-24/25, main session)
+
+The owner's PC is the machine that counts (estudio.md, "Map engine"): a GTX
+1080 Ti on a 4K screen at 150 %, so a 2560x1440 page at pixel ratio 1.5 and a
+canvas of 3840x2160. Every number before this was taken at 1470x745, a
+seventh of those pixels. All of the below on main (9742a86 to 1c0fad8), the
+benchmarks' Chrome 159, with four agents' work and at times the owner's game
+on the card: single readings wander by a factor of two, so only what one run
+compares inside itself is to be trusted.
+
+- **Left to itself the map does not hold the screen's sharpness.** With the
+  upscaling on (screens over 1x), dynamic resolution takes the scene pass
+  down to half the canvas at Jerusalén and the storm (`post.passScale` 0.5,
+  a quarter of the pixels, rebuilt by TAAU) and keeps 57-60 frames a second;
+  the open sea stays at 1. `--display 2560x1440@1.5`, 30 s warm:
+  Jerusalén 1 km 60 fps at 0.5, the street 56.8 at 0.5, the storm 56.7 at
+  0.5, the Mediterranean 56.7 at 1, GPU 7.3-8.0 ms (frames held to the
+  screen, so a low GPU clock). Dragging the view at Jerusalén by real mouse
+  events (`scratchpad/main/w13-owner.mjs`, card at 98 % from others): 0.5 four
+  seconds after flying there, 0.67 from 30 s on, every offered frame drawn
+  (55-57 a second): the half frame rate of a device found slow
+  (`slowDevice`, scene.ts) did not come on in two openings.
+- **At the screen's full sharpness the card is short.** Sharpness held at
+  1.5 (`--probe ... --params "&nitidez=1.5"`, frames held to the screen,
+  the owner's game on the card): Jerusalén 1 km 26 fps, 34.9 ms of GPU; the
+  storm 32 fps, 26.4 ms; the Mediterranean 60 fps, 10.3 ms. One pass is
+  nearly all of it: the scene pass at 3840x2160 (27.5, 23.9 and 7.3 ms);
+  TAAU's resolve 1.1 ms, the compute passes 0.5-2 ms, the rest under 0.3.
+  The same view uncapped on a card with less beside it: 18.3 ms. So the scene
+  pass has to cost about half of what it does for the map to hold 60 at full
+  sharpness there.
+- **The rule that picks the scale is timid upward**: it steps up only while
+  the GPU's time is under 9 ms, a quarter of a pixel ratio at a time (the
+  scale goes 0.5, 0.67, 0.83, 1: each step 1.4 to 1.8 times the pixels), and
+  steps down when a frame takes over 20 ms. At 0.5 with 7.3 ms of GPU it had
+  not moved up after 40 s in one run and had reached 0.67 after 30 s in
+  another.
+- **The bench held the sharpness at 1 with `--display`** (2560x1440 drawn, 44 %
+  of the pixels) though its note said the map's own: fixed in 9742a86. To
+  compare two builds hold it at the screen's: `--nitidez 1.5`.
+- Next (wave 13): what each layer of the scene pass costs at 3840x2160 (the
+  ground's shader, the towns, the plants, the water; `w13-layers.mjs` hides
+  one at a time), then the cheapest halves; a rule for the scale that aims at
+  a GPU time instead of waiting for 9 ms, in finer steps; and whether
+  `slowDevice` should ever stay on for a desktop card.
+- **What each layer costs at 3840x2160** (2026-12-25, `w13-layers.mjs`, one
+  tab, Jerusalén 30 E.C. from 1 km, sharpness held at 1.5, uncapped, each
+  kind hidden for 3 s with base readings between; a reading wanders by about
+  2.8 ms): all of it 22.3-23.1 ms of GPU. Without the ground (22 meshes,
+  742 k triangles) 7.2 ms: **the ground's shader is about 15.9 ms, 70 % of
+  the frame.** The towns' instanced blocks (`aKind,aSize`) 3.9 ms, the walls
+  (`aAO,aDelay,aStub`) 2.8 ms, three meshes with tangents 2.0 ms; everything
+  else inside the noise. By pixels, the same view: 3840x2160 22.7 ms,
+  2560x1440 11.8 ms, 1920x1080 9.9 ms.
+- Wave 13, started 2026-12-25: the ground's shader at half its cost
+  (`webgpu/ground.ts`, and whether it runs under the houses for nothing), and
+  the rule for the scale. After them: the towns' blocks and walls.

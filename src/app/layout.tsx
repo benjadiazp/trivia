@@ -4,6 +4,7 @@ import GameNav from "./GameNav";
 import Stage from "./ui/Stage";
 import MotionProvider from "./ui/MotionProvider";
 import { ServiceWorker } from "./OfflineSupport";
+import ScriptRetry from "./ScriptRetry";
 
 // Rounded, friendly faces: Baloo 2 for titles and buttons (readable from
 // across the room), Nunito for everything else.
@@ -27,6 +28,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${display.variable} ${body.variable}`}>
       <head>
+        <ScriptRetry />
         <meta charSet="utf-8" />
         <title>{metadata.title}</title>
         <meta name="description" content={metadata.description} />

@@ -15,29 +15,55 @@ const CACHE = "trivia-v1";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+// Opened once while the worker runs, not again for each of a page's files.
+let opened = null;
+const openCache = () => (opened ??= caches.open(CACHE).catch((error) => {
+  opened = null;
+  throw error;
+}));
+
 const isImmutable = (url) =>
   url.pathname.startsWith("/_next/static/") ||
   url.pathname.startsWith("/audio/") ||
-  /^\/terrain\/.*\.[0-9a-f]{10}\.bin$/.test(url.pathname) ||
+  /^\/terrain\/.*\.[0-9a-f]{10}\.(bin|jpg)$/.test(url.pathname) ||
   // The map's models: named with a hash of their content too.
   // (Perf package 1: the cards baked offline are .ktx2.)
   /^\/models\/[^/]+-[0-9a-f]{12}\.(glb|bin|ktx2)$/.test(url.pathname);
-const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/") || url.pathname.startsWith("/terrain/");
+const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/") || url.pathname === "/terrain/terrain.json";
 
 // Full responses only: a partial (206) answer can't be stored or sliced.
+const canSave = (response) => response.status === 200 && response.type === "basic";
+// Uses the response up: give it a clone if the page needs it too.
 const save = async (request, response) => {
-  if (response.status === 200 && response.type === "basic") {
-    const cache = await caches.open(CACHE);
-    await cache.put(request, response.clone());
-  }
+  if (canSave(response)) await (await openCache()).put(request, response);
+};
+
+// The answer goes to the page at once and its copy is written behind it. A
+// copy that can't be written (the device's storage is full) must not cost the
+// page a file that did arrive: one script failed that way left the map on
+// «Cargando el mapa…» for good (2026-12-24). One copy at a time: a first visit
+// to the map brings hundreds of files while it is being made.
+let writing = Promise.resolve();
+const saveBehind = (event, request, response) => {
+  if (!canSave(response)) return response;
+  const copy = response.clone();
+  writing = writing.then(() => save(request, copy)).catch(() => {});
+  event.waitUntil(writing);
   return response;
 };
 
-const fromCache = async (request) => (await caches.open(CACHE)).match(request, { ignoreVary: true });
-
-const networkFirst = async (request) => {
+// Saved copies that can't be read count as not saved: the network is asked.
+const fromCache = async (request) => {
   try {
-    return await save(request, await fetch(request));
+    return await (await openCache()).match(request, { ignoreVary: true });
+  } catch {
+    return undefined;
+  }
+};
+
+const networkFirst = async (event, request) => {
+  try {
+    return saveBehind(event, request, await fetch(request));
   } catch (error) {
     const saved = await fromCache(request);
     if (saved) return saved;
@@ -54,13 +80,13 @@ const networkFirst = async (request) => {
   }
 };
 
-const cacheFirst = async (request, refresh) => {
+const cacheFirst = async (event, request, refresh) => {
   const saved = await fromCache(request);
   if (saved) {
-    if (refresh) fetch(request).then((response) => save(request, response)).catch(() => {});
+    if (refresh) event.waitUntil(fetch(request).then((response) => save(request, response)).catch(() => {}));
     return saved;
   }
-  return save(request, await fetch(request));
+  return saveBehind(event, request, await fetch(request));
 };
 
 // Audio elements ask for byte ranges. Answer them from the full saved file,
@@ -99,9 +125,9 @@ self.addEventListener("fetch", (event) => {
 
   if (isImmutable(url) || isRefreshable(url)) {
     const full = request.headers.has("range") ? fullRequest(request) : request;
-    event.respondWith(cacheFirst(full, isRefreshable(url)).then((response) => withRange(request, response)));
+    event.respondWith(cacheFirst(event, full, isRefreshable(url)).then((response) => withRange(request, response)));
   } else {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(event, request));
   }
 });
 
@@ -116,7 +142,7 @@ const pageAssets = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\s)\\]
 const lazyChunks = (js) => [...new Set(js.match(/static\/chunks\/[A-Za-z0-9_.-]+\.js/g) ?? [])].map((path) => `/_next/${path}`);
 
 const saveAll = async ({ pages, files, prune = [] }, report) => {
-  const cache = await caches.open(CACHE);
+  const cache = await openCache();
   let assets = [];
   for (const page of pages) {
     const response = await fetch(page, { cache: "no-store" });
@@ -169,7 +195,7 @@ const saveAll = async ({ pages, files, prune = [] }, report) => {
 
 // How many of the files are not saved yet.
 const countMissing = async ({ pages, files }) => {
-  const cache = await caches.open(CACHE);
+  const cache = await openCache();
   let missing = 0;
   for (const path of [...pages, ...files]) if (!(await cache.match(path, { ignoreVary: true }))) missing++;
   return missing;
