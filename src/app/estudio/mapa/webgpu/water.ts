@@ -68,7 +68,7 @@ import {
 } from "three/tsl";
 import { METER } from "../units";
 import { RIFT_COAST } from "../lakes";
-import { LAKES, LAKE_RAISE, drawnSea, jonswap, seaBrewing, seaWeatherAt, setSeaWeather, nearShips, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
+import { LAKES, LAKE_RAISE, drawnSea, jonswap, justCutFar, seaWeatherAt, setSeaWeather, nearShips, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { weatherUniforms } from "../weather";
@@ -91,8 +91,6 @@ export const RINGS = 10;
 export const SKIRT = 256;
 /** Samples across the shallows picture. */
 const NEAR = 256;
-/** The camera's look moved this far in one frame (world units, 20 km) is a cut, not a flight. */
-const FAR_CUT = 2;
 
 /**
  * The rings in cell units: `position` is (column, ring, row). The finest is
@@ -892,9 +890,6 @@ export function createGpuWater(ctx: GpuWaterContext) {
   // The weather moves toward what it should be over some seconds.
   let weather: SeaWeather | null = null;
   let lastClock = performance.now();
-  /** Where the camera looked the frame before (world x/z), and when it was last cut to another water. */
-  const lastTarget = new THREE.Vector2();
-  let cutAt = -Infinity;
 
   return {
     group,
@@ -939,12 +934,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const now = performance.now();
       // Cut to a calmer water far away, seen close: it is calm at once. Eased,
       // the storm of Malta went on over Siracusa's still harbour, and its waves
-      // hid the ship. (For a moment: the story's weather may come a frame or
-      // two after the camera.) A sea that rises still takes its time: at Cauda
+      // hid the ship. A sea that rises still takes its time: at Cauda
       // the whole gale at once hid the ship too.
-      if (Math.hypot(target.x - lastTarget.x, target.z - lastTarget.y) > FAR_CUT && cam.position.distanceTo(target) < FAR_CUT) cutAt = now;
-      lastTarget.set(target.x, target.z);
-      const calmed = now - cutAt < 300 && !!weather && goal.wind < weather.wind && !seaBrewing();
+      const calmed = !!weather && goal.wind < weather.wind && justCutFar();
       const k = weather && !calmed ? 1 - Math.exp(-Math.min(0.5, (now - lastClock) / 1000) / 1.5) : 1;
       lastClock = now;
       if (!weather) weather = { ...goal };

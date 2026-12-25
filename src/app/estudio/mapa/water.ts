@@ -107,7 +107,26 @@ export const setSeaWeather = (w: Partial<SeaWeather> | null, rising = false) => 
  * jumps to the calm a far cut would give it: from Cauda's gale to the wreck
  * at Malta it fell flat for a second and swelled again under the ship.
  */
-export const seaBrewing = () => brewing;
+const seaBrewing = () => brewing;
+
+/** A jump of the view farther than this in one frame (world units: 20 km) is a cut to another place; a water seen from farther than it is not seen close. */
+const FAR_CUT = 2;
+/** For how long a cut counts (ms): the story's weather may come a frame or two after the camera. */
+const CUT_LASTS = 300;
+const lastLook = { x: 0, z: 0 };
+let cutAt = -Infinity;
+/** Once a frame, before the weather and the water: where the camera looks (world x/z), and from how far. */
+export const watchCuts = (target: { x: number; z: number }, distance: number) => {
+  if (Math.hypot(target.x - lastLook.x, target.z - lastLook.z) > FAR_CUT && distance < FAR_CUT) cutAt = performance.now();
+  lastLook.x = target.x;
+  lastLook.z = target.z;
+};
+/**
+ * Whether the view has just cut to a place far away, seen close: what is
+ * calmer there (the sea, the rain, the grey sky, the wind) is so at once, not
+ * eased from the storm of the place left. Never with a storm still to rise.
+ */
+export const justCutFar = () => performance.now() - cutAt < CUT_LASTS && !seaBrewing();
 
 // The map's weather (weather.ts): its wind raises the waves when it is
 // stronger than the water's usual one; a storm darkens and whips them.

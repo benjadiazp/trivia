@@ -1473,12 +1473,15 @@ recorded. Two of its points I fixed in the merge, the rest are rows.
   4.5 s the ropes run to the masthead and no oar swings; at Mira at 5 s the
   ropes meet at the masthead and the boat has neither sail nor oars out.
   Not looked at by me: Cauda's deck for rings, the names over the seated.
-- **Left, as rows in open-map-work.md**: rain, grey sky and the gale's sound
-  still fade over 3-5 s on Siracusa's calm harbour; a low camera on a thin
-  strip of shore that the coarse data calls sea loses its rain rings; the
-  small boat at Siracusa never finishes furling (the step ends at 14 s, the
-  furl at 15.4 s); on the lake the three boats drift on at 0.6 m/s after the
-  sails come in, with no oars; Mira's glide runs 3.6-9.4 s by the code.
+- **Left, as a row in open-map-work.md**: Mira's glide runs 3.6-9.4 s by the
+  code.
+- **Done later (2026-12-25)**: the rain, clouds, storm and wind of the place
+  left are over at once after a far cut, by the sea's own signal (`water.ts`
+  `watchCuts`, `justCutFar`; Malta to Siracusa: rain 0.89 to 0 and wind 23.8
+  to 2.5 m/s by 60 ms); the rain's rings are hidden only where the drawn
+  ground too lies under the water; Siracusa's small boat has her sail in at
+  13.4 s and lies alongside at 14; the lake's boats slow from 0.6 to 0.2 m/s
+  on the calm.
 
 ## The Flood: checked by the main session before the merge (2026-12-25)
 

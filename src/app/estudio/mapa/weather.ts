@@ -431,14 +431,16 @@ const wind2 = new THREE.Vector2();
  * each frame. `place`: lat, lon and the ground's height (m) at the view's
  * target; `hour`; `lowGround`: the lowest ground near (world y) for the
  * mist; `yPerMeter`; `off`: before Adán (creation.ts has its own sky).
+ * `cut`: the view has just cut to a place far away (water.ts justCutFar).
  * Returns true while something moves (rain, snow, lightning, easing).
  */
-export function updateWeather(dt: number, seconds: number, place: Place, hour: number, lowGround: number, yPerMeter: number, off = false, still = false): boolean {
+export function updateWeather(dt: number, seconds: number, place: Place, hour: number, lowGround: number, yPerMeter: number, off = false, still = false, cut = false): boolean {
   // A new day when the clock passes midnight.
   if (hour < lastHour - 12) dayOfMonth = (dayOfMonth + 1) % 30;
   else if (hour > lastHour + 12) dayOfMonth = (dayOfMonth + 29) % 30;
   lastHour = hour;
-  if (seconds - lastDraw > 0.25 || lastDraw > seconds) {
+  // (Every frame just after a cut: the last one drawn is the place left's.)
+  if (cut || seconds - lastDraw > 0.25 || lastDraw > seconds) {
     lastDraw = seconds;
     target = draw(place, hour);
     if (!enabled || off) target = { ...FAIR, temp: target.temp, snowLine: off ? 9000 : target.snowLine, wet: 0, run: 0 };
@@ -451,6 +453,15 @@ export function updateWeather(dt: number, seconds: number, place: Place, hour: n
   // How near counts as there: a last hundredth, or 5 m of snow line, is not seen.
   const near = still ? 5 : 1;
   for (const key of ["cover", "overcast", "rain", "snow", "hail", "storm", "wind", "fog", "haze", "dust", "snowLine", "temp", "dew", "wet"] as const) {
+    // After a far cut the storm of the place left is over at once, as on the
+    // sea (webgpu/water.ts): Malta's rain fell on over Siracusa's still
+    // harbour for seconds. (`cover` too: with the rest gone its clouds alone
+    // kept the sky grey.) What rises still takes its time.
+    if (cut && (key === "cover" || key === "rain" || key === "overcast" || key === "storm" || key === "wind") && target[key] < now[key]) {
+      now[key] = target[key];
+      moving = true;
+      continue;
+    }
     const d = target[key] - now[key];
     if (Math.abs(d) > near * (key === "snowLine" ? 1 : key === "wind" || key === "temp" ? 0.05 : 0.002)) moving = true;
     else if (still) {
