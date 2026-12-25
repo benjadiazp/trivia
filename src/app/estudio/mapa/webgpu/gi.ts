@@ -30,7 +30,7 @@
 // only; GTAO, when shadows are on, on top in screen space. Direct sunlight
 // is never touched (the shadow maps do that).
 import * as THREE from "three/webgpu";
-import { If, float, materialReference, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
+import { Fn, If, float, materialReference, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
 import { giWorkerProgram, type GiAnswer, type GiAsk, type GiLight } from "./giWorker";
 import { currentGraphics } from "../graphics";
 import { skyColor, skyHemi, skyMood, skyUniforms } from "../sky";
@@ -180,12 +180,13 @@ export function giGround(n: N, p: N): { factor: N; skyNormal: N } {
 }
 
 /**
- * The same as `giGround`, for the fragment stage: the far window is read only
- * where the near one doesn't cover the point (its middle is most of a view
- * near the ground), and nothing where neither does.
+ * The fields at a pixel, for the fragment stage and inside an Fn: the far
+ * window is read only where the near one doesn't cover the point (its middle
+ * is most of a view near the ground), and nothing where neither does. `f` is
+ * the sky field (visibility, bent normal), `light` the probes' light (x, y, z)
+ * and their own sky visibility (w), as giField and giProbe work them out.
  */
-export function giGroundPixel(n: N, p: N): { factor: N; skyNormal: N } {
-  if (!GI_BUILT) return { factor: vec3(1), skyNormal: n };
+function giPixel(n: N, p: N): { f: N; light: () => N } {
   /** `far`, then `near` over it, each where it counts. */
   const over = (value: N, farBox: N, nearBox: N, far: (at: N) => N, near: (at: N) => N) => {
     const window = (box: N) => {
@@ -203,20 +204,30 @@ export function giGroundPixel(n: N, p: N): { factor: N; skyNormal: N } {
   };
   const f: N = vec4(1, 0.5, 0.5, 1).toVar();
   over(f, giUniforms.visFar, giUniforms.visNear, (at) => visTexture(at, 1), (at) => visTexture(at, 0));
+  const light = () => {
+    const e: N = vec4(hemiAt(n), 1).toVar();
+    const probe = (base: number) => (at: N) => {
+      const a: N = probeTexture(at, base).toVar();
+      const sum = a.rgb.add(probeTexture(at, base + 1).rgb.mul(n.x)).add(probeTexture(at, base + 2).rgb.mul(n.y)).add(probeTexture(at, base + 3).rgb.mul(n.z));
+      return vec4(max(sum, giUniforms.hemiGround.mul(0.7)).mul(giUniforms.flash).mul(u.skyK), a.a);
+    };
+    over(e, giUniforms.probeFar, giUniforms.probeNear, probe(4), probe(0));
+    return e;
+  };
+  return { f, light };
+}
+
+/** The same as `giGround`, for the fragment stage (giPixel). */
+export function giGroundPixel(n: N, p: N): { factor: N; skyNormal: N } {
+  if (!GI_BUILT) return { factor: vec3(1), skyNormal: n };
+  const { f, light } = giPixel(n, p);
   const bx = f.y.mul(2).sub(1);
   const bz = f.z.mul(2).sub(1);
   const bent = vec3(bx, max(0.05, float(1).sub(bx.mul(bx)).sub(bz.mul(bz))).sqrt(), bz);
   const vs = mix(float(1), f.x, giUniforms.sky);
   const skyNormal = mix(n, bent, giUniforms.sky.mul(0.6)).normalize();
   if (!PROBES_BUILT) return { factor: vec3(vs), skyNormal };
-  // The probes' light (x, y, z) and their own sky visibility (as giProbe).
-  const e: N = vec4(hemiAt(n), 1).toVar();
-  const probe = (base: number) => (at: N) => {
-    const a: N = probeTexture(at, base).toVar();
-    const light = a.rgb.add(probeTexture(at, base + 1).rgb.mul(n.x)).add(probeTexture(at, base + 2).rgb.mul(n.y)).add(probeTexture(at, base + 3).rgb.mul(n.z));
-    return vec4(max(light, giUniforms.hemiGround.mul(0.7)).mul(giUniforms.flash).mul(u.skyK), a.a);
-  };
-  over(e, giUniforms.probeFar, giUniforms.probeNear, probe(4), probe(0));
+  const e = light();
   const fine = mix(float(1), min(f.x.div(max(e.w, 0.05)), 1.5), giUniforms.sky);
   const ratio = e.xyz.mul(fine).div(max(hemiAt(n), vec3(1e-4)));
   return { factor: mix(vec3(vs), min(ratio, vec3(2.5)), giUniforms.probes).toVar(), skyNormal };
@@ -231,19 +242,28 @@ export function giGroundPixel(n: N, p: N): { factor: N; skyNormal: N } {
 export function withGi(m: THREE.NodeMaterial, ao?: N) {
   if (!GI_BUILT) return m;
   const p = positionWorld.xz;
-  const g = giAt(normalWorld, p);
+  // One read of the fields for both uses: the probes' light over the open
+  // hemisphere's (x, y, z), and the sky visibility (w).
+  const g: N = Fn(() => {
+    const { f, light } = giPixel(normalWorld, p);
+    const vs: N = mix(float(1), f.x, giUniforms.sky);
+    if (!PROBES_BUILT) return vec4(0, 0, 0, vs);
+    const e = light();
+    return vec4(e.xyz.mul(mix(float(1), min(f.x.div(max(e.w, 0.05)), 1.5), giUniforms.sky)), vs);
+  })();
+  const vs: N = g.w;
   const aoMap = (m as unknown as { aoMap?: THREE.Texture | null }).aoMap;
   const intensity = (m as unknown as { aoMapIntensity?: number }).aoMapIntensity ?? 1;
   // (three's materialAO, which TSL doesn't export: the map's red, by its intensity.)
   // The map of the material drawn, not this one's: people share these nodes (webgpu/models.ts bodyMaterial).
   const own: N = ao ?? (aoMap ? (materialReference("aoMap", "texture") as N).r.sub(1).mul(intensity).add(1) : null);
-  m.aoNode = own ? own.mul(g.vs) : g.vs;
+  m.aoNode = own ? own.mul(vs) : vs;
   m.userData.gi = true;
   if (!PROBES_BUILT) return m;
   // The probes in the hemisphere's place: their light, less the hemisphere's
   // (still in the scene for everything else), divided by the occlusion
   // that the AO above will apply to it (the probes carry their own).
-  const swap: N = g.e.div(max(g.vs, 0.05)).sub(hemiAt(normalWorld)).mul(giUniforms.probes);
+  const swap: N = g.xyz.div(max(vs, 0.05)).sub(hemiAt(normalWorld)).mul(giUniforms.probes);
   (m as unknown as { setupLightMap: () => unknown }).setupLightMap = () => new THREE.IrradianceNode(swap);
   m.userData.gi = true;
   return m;
