@@ -361,7 +361,7 @@ export function createStages(ctx: StageContext) {
     return g;
   };
   const collars = [0, 1].map(() => {
-    const m = make(collarGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    const m = make(collarGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     m.castShadow = m.receiveShadow = false;
     return m;
   });
@@ -409,6 +409,9 @@ export function createStages(ctx: StageContext) {
     ...Array.from({ length: 9 }, (_, i): [string, number, number, number] => ["tamarisk", -26 + i * 6.2 + hash(i, 27) * 3, 8 + hash(i, 28) * 9, 0.9 + hash(i, 29) * 0.5]),
     ...Array.from({ length: 5 }, (_, i): [string, number, number, number] => [`poplar-${i % 2}`, -30 + i * 14 + hash(i, 30) * 6, 17 + hash(i, 31) * 12, 0.8 + hash(i, 32) * 0.4]),
   ];
+  // The way down to the water is clear: in the growth, Jesús was hidden as he
+  // came and as he left.
+  for (const b of BANK) if (b[1] > 0.5 && b[1] < 5 && b[2] < 7) b[1] += 3.6;
   const cast: Record<StageScene, string[]> = {
     ladder: ["jacob"],
     chariot: ["chariot-egypt", "jose-gobernante", ...Array.from({ length: 6 }, () => "egyptian-man"), ...Array.from({ length: ONLOOKERS }, (_, i) => (i % 3 === 1 ? "egyptian-woman" : "egyptian-man"))],
@@ -504,6 +507,8 @@ export function createStages(ctx: StageContext) {
       const holds = smooth(J.under - 0.6, J.under + 0.2, t) * (1 - smooth(J.up - 0.2, J.up + 0.6, t));
       if (holds > 0.3 && has(juan, "carry")) juan.clip = { name: "carry", start: 9 };
       juan.tilt = holds > 0 ? [0.5 * holds, 0] : undefined;
+      // His name lay over Jesús as he passes behind him, and over the dove as it comes.
+      juan.untagged = (t > 3 && t < 5) || (t > J.dove + 1.6 && t < J.on + 4.4);
       BANK.forEach(([, x, z, size], i) => {
         put(scene, next(), x, SHORE + z, i * 1.3).scale = size;
       });

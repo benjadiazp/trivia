@@ -4,6 +4,7 @@
 // fins, so that it is read as a fish at a glance and never as a whale or a
 // shark. In metres, its head toward +x, its back up.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** Where the jaws turn, and the middle of the open mouth ahead of it. */
 const HINGE = 4.6;
@@ -11,7 +12,10 @@ export const MOUTH = 6.2;
 // Along it, from the snout to the root of the tail: x, how high its back is,
 // how deep its belly, half its breadth.
 const SHAPE: [number, number, number, number][] = [
-  [7.4, 0.3, 0.25, 0.4],
+  // (Closed at the end: cut off, its jaws were open tubes.)
+  [7.66, 0, 0, 0],
+  [7.6, 0.16, 0.13, 0.2],
+  [7.4, 0.32, 0.26, 0.42],
   [6.9, 0.8, 0.65, 0.85],
   [6, 1.25, 1.05, 1.15],
   [4.6, 1.65, 1.5, 1.4],
@@ -65,17 +69,34 @@ function skinOf(x0: number, x1: number, a0: number, a1: number, rows: number, ac
   g.computeVertexNormals();
   return g;
 }
-/** The roof or the floor of its mouth: from side to side along a jaw, back into the dark of the throat. */
+/** The roof or the floor of its mouth: from side to side along a jaw, back into the dark of the throat. (The floor nearly flat: hollow, the sea lay in it as if through a hole.) */
 function mouthOf(sign: number) {
   const g = new THREE.PlaneGeometry(1, 1, 8, 10);
   const p = g.getAttribute("position");
   const colours = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
-    const x = mix(7.35, HINGE - 1.4, Math.floor(i / 9) / 10);
+    const x = mix(7.62, HINGE - 1.4, Math.floor(i / 9) / 10);
     const q = (i % 9) / 4 - 1;
     const [top, bottom, half] = shapeAt(x);
-    p.setXYZ(i, x, sign * (0.02 + 0.5 * (sign > 0 ? top : bottom) * (1 - q * q)), q * half * 0.97);
+    p.setXYZ(i, x, sign * (0.02 + (sign > 0 ? 0.5 * top : 0.12 * bottom) * (1 - q * q)), q * half * 0.97);
     skin.copy(THROAT).multiplyScalar(mix(0.12, 1, smooth(HINGE - 0.6, 7, x))).toArray(colours, i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  g.computeVertexNormals();
+  return g;
+}
+/** Its tongue, filling the back of its mouth from side to side: between the jaws half closed, the sea was seen on the other side. */
+function tongueOf() {
+  const g = new THREE.PlaneGeometry(1, 1, 10, 12);
+  const p = g.getAttribute("position");
+  const colours = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = mix(7.25, HINGE - 1, Math.floor(i / 11) / 12);
+    const a = ((i % 11) / 10) * Math.PI;
+    const [, , half] = shapeAt(x);
+    const high = 0.75 * smooth(7.3, 5.4, x);
+    p.setXYZ(i, x, Math.sin(a) * high - 0.2, Math.cos(a) * half * 0.86);
+    skin.copy(THROAT).multiplyScalar(mix(0.12, 1.25, smooth(HINGE - 0.6, 7, x))).toArray(colours, i * 3);
   }
   g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
   g.computeVertexNormals();
@@ -110,31 +131,34 @@ export function createGreatFish() {
   const material = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 24, specular: "#27302f" });
   const eyeMaterial = new THREE.MeshPhongMaterial({ color: "#d9b65a", shininess: 90, specular: "#ffffff" });
   const pupilMaterial = new THREE.MeshPhongMaterial({ color: "#0b0d0e", shininess: 120, specular: "#ffffff" });
-  const mesh = (g: THREE.BufferGeometry, m: THREE.Material = material) => new THREE.Mesh(g, m);
+  // One draw for each part that moves by itself, and one for each other material.
+  const mesh = (parts: THREE.BufferGeometry[], m: THREE.Material = material) => {
+    const one = new THREE.Mesh(mergeGeometries(parts)!, m);
+    for (const g of parts) g.dispose();
+    return one;
+  };
   const group = new THREE.Group();
   const jaw = (sign: number) => {
-    const turn = new THREE.Group();
+    const turn = mesh([skinOf(7.66, HINGE - 0.5, sign > 0 ? 0 : -Math.PI, sign > 0 ? Math.PI : 0, 22, 28), mouthOf(sign), ...(sign < 0 ? [tongueOf()] : [])].map((g) => g.translate(-HINGE, 0, 0)));
     turn.position.x = HINGE;
-    const g = [skinOf(7.4, HINGE - 0.5, sign > 0 ? 0 : -Math.PI, sign > 0 ? Math.PI : 0, 16, 28), mouthOf(sign)];
-    for (const one of g) turn.add(mesh(one.translate(-HINGE, 0, 0)));
     group.add(turn);
     return turn;
   };
   const [upper, lower] = [jaw(1), jaw(-1)];
-  for (const s of [1, -1]) {
-    const eye = mesh(new THREE.SphereGeometry(0.27, 18, 12), eyeMaterial);
-    eye.position.set(5.75 - HINGE, 0.62, s * 0.92);
-    const pupil = mesh(new THREE.SphereGeometry(0.16, 14, 10), pupilMaterial);
-    pupil.position.set(5.79 - HINGE, 0.63, s * 1.07);
-    upper.add(eye, pupil);
-  }
+  const both = (make: (s: number) => THREE.BufferGeometry) => [1, -1].map(make);
+  upper.add(
+    mesh(both((s) => new THREE.SphereGeometry(0.27, 18, 12).translate(5.75 - HINGE, 0.62, s * 0.92)), eyeMaterial),
+    mesh(both((s) => new THREE.SphereGeometry(0.16, 14, 10).translate(5.79 - HINGE, 0.63, s * 1.07)), pupilMaterial),
+  );
   group.add(
-    mesh(skinOf(HINGE + 0.15, -8.4, 0, Math.PI * 2, 90, 48)),
-    // The tail, upright and forked, as a fish's is and a whale's is not.
-    mesh(finOf([[-8.2, 0.5, 0], [-8.4, 0, 0], [-8.2, -0.5, 0]], [[-11.6, 3, 0], [-9.9, 0, 0], [-11.4, -2.7, 0]], 12)),
-    mesh(finOf([[2.4, 1.85, 0], [-1, 1.75, 0], [-4.4, 1.1, 0]], [[1.4, 3.5, 0], [-2.4, 3, 0], [-5.8, 1.7, 0]], 13)),
-    mesh(finOf([[-3, -1.5, 0], [-5.4, -0.9, 0]], [[-4.4, -2.7, 0], [-6.4, -1.5, 0]], 7)),
-    ...[1, -1].map((s) => mesh(finOf([[2.5, -0.35, s * 1.42], [2.1, -1.1, s * 1.3]], [[-0.6, -0.4, s * 2.9], [0.6, -2.3, s * 2.3]], 8))),
+    mesh([
+      skinOf(HINGE + 0.15, -8.4, 0, Math.PI * 2, 90, 48),
+      // The tail, upright and forked, as a fish's is and a whale's is not.
+      finOf([[-8.2, 0.5, 0], [-8.4, 0, 0], [-8.2, -0.5, 0]], [[-11.6, 3, 0], [-9.9, 0, 0], [-11.4, -2.7, 0]], 12),
+      finOf([[2.4, 1.85, 0], [-1, 1.75, 0], [-4.4, 1.1, 0]], [[1.4, 3.5, 0], [-2.4, 3, 0], [-5.8, 1.7, 0]], 13),
+      finOf([[-3, -1.5, 0], [-5.4, -0.9, 0]], [[-4.4, -2.7, 0], [-6.4, -1.5, 0]], 7),
+      ...both((s) => finOf([[2.5, -0.35, s * 1.42], [2.1, -1.1, s * 1.3]], [[-0.6, -0.4, s * 2.9], [0.6, -2.3, s * 2.3]], 8)),
+    ]),
   );
   return {
     group,
