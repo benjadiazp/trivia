@@ -30,7 +30,7 @@
 // only; GTAO, when shadows are on, on top in screen space. Direct sunlight
 // is never touched (the shadow maps do that).
 import * as THREE from "three/webgpu";
-import { float, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
+import { float, materialReference, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
 import { giWorkerProgram, type GiAnswer, type GiAsk, type GiLight } from "./giWorker";
 import { currentGraphics } from "../graphics";
 import { skyColor, skyHemi, skyMood, skyUniforms } from "../sky";
@@ -192,7 +192,8 @@ export function withGi(m: THREE.NodeMaterial, ao?: N) {
   const aoMap = (m as unknown as { aoMap?: THREE.Texture | null }).aoMap;
   const intensity = (m as unknown as { aoMapIntensity?: number }).aoMapIntensity ?? 1;
   // (three's materialAO, which TSL doesn't export: the map's red, by its intensity.)
-  const own: N = ao ?? (aoMap ? (texture(aoMap, uv(aoMap.channel)) as N).r.sub(1).mul(intensity).add(1) : null);
+  // The map of the material drawn, not this one's: people share these nodes (webgpu/models.ts bodyMaterial).
+  const own: N = ao ?? (aoMap ? (materialReference("aoMap", "texture") as N).r.sub(1).mul(intensity).add(1) : null);
   m.aoNode = own ? own.mul(g.vs) : g.vs;
   m.userData.gi = true;
   if (!PROBES_BUILT) return m;
