@@ -890,3 +890,49 @@ site.
   a first visit to the map hundreds of files wait in memory for their turn
   (before, a file was held back until its copy was written, which bounded
   it). Not measured on a phone.
+
+### The owner's screen: what the map really draws there (2026-12-24/25, main session)
+
+The owner's PC is the machine that counts (estudio.md, "Map engine"): a GTX
+1080 Ti on a 4K screen at 150 %, so a 2560x1440 page at pixel ratio 1.5 and a
+canvas of 3840x2160. Every number before this was taken at 1470x745, a
+seventh of those pixels. All of the below on main (9742a86 to 1c0fad8), the
+benchmarks' Chrome 159, with four agents' work and at times the owner's game
+on the card: single readings wander by a factor of two, so only what one run
+compares inside itself is to be trusted.
+
+- **Left to itself the map does not hold the screen's sharpness.** With the
+  upscaling on (screens over 1x), dynamic resolution takes the scene pass
+  down to half the canvas at Jerusalén and the storm (`post.passScale` 0.5,
+  a quarter of the pixels, rebuilt by TAAU) and keeps 57-60 frames a second;
+  the open sea stays at 1. `--display 2560x1440@1.5`, 30 s warm:
+  Jerusalén 1 km 60 fps at 0.5, the street 56.8 at 0.5, the storm 56.7 at
+  0.5, the Mediterranean 56.7 at 1, GPU 7.3-8.0 ms (frames held to the
+  screen, so a low GPU clock). Dragging the view at Jerusalén by real mouse
+  events (`scratchpad/main/w13-owner.mjs`, card at 98 % from others): 0.5 four
+  seconds after flying there, 0.67 from 30 s on, every offered frame drawn
+  (55-57 a second): the half frame rate of a device found slow
+  (`slowDevice`, scene.ts) did not come on in two openings.
+- **At the screen's full sharpness the card is short.** Sharpness held at
+  1.5 (`--probe ... --params "&nitidez=1.5"`, frames held to the screen,
+  the owner's game on the card): Jerusalén 1 km 26 fps, 34.9 ms of GPU; the
+  storm 32 fps, 26.4 ms; the Mediterranean 60 fps, 10.3 ms. One pass is
+  nearly all of it: the scene pass at 3840x2160 (27.5, 23.9 and 7.3 ms);
+  TAAU's resolve 1.1 ms, the compute passes 0.5-2 ms, the rest under 0.3.
+  The same view uncapped on a card with less beside it: 18.3 ms. So the scene
+  pass has to cost about half of what it does for the map to hold 60 at full
+  sharpness there.
+- **The rule that picks the scale is timid upward**: it steps up only while
+  the GPU's time is under 9 ms, a quarter of a pixel ratio at a time (the
+  scale goes 0.5, 0.67, 0.83, 1: each step 1.4 to 1.8 times the pixels), and
+  steps down when a frame takes over 20 ms. At 0.5 with 7.3 ms of GPU it had
+  not moved up after 40 s in one run and had reached 0.67 after 30 s in
+  another.
+- **The bench held the sharpness at 1 with `--display`** (2560x1440 drawn, 44 %
+  of the pixels) though its note said the map's own: fixed in 9742a86. To
+  compare two builds hold it at the screen's: `--nitidez 1.5`.
+- Next (wave 13): what each layer of the scene pass costs at 3840x2160 (the
+  ground's shader, the towns, the plants, the water; `w13-layers.mjs` hides
+  one at a time), then the cheapest halves; a rule for the scale that aims at
+  a GPU time instead of waiting for 9 ms, in finer steps; and whether
+  `slowDevice` should ever stay on for a desktop card.
