@@ -1055,7 +1055,9 @@ one pair, which the two turns' different load may explain).
 from noise at sea (on and off by turns every 3 s in one tab, ten pairs, uncapped).
 
 **After a rest** the first 30 frames after a press took 16.5-16.8 ms each on
-both builds, wide and at the town, and the scale did not move: nothing to mend.
+both builds, wide and at the town, and the scale did not move. In three later
+runs of the merged build the same but for one frame of 989 ms, the 16th after a
+press in the wide view (1 of 3, no change of scale, cause not looked for).
 
 **Phones** keep the old rule and are not timed (`BUDGET.tier === "low"`). `--phone --no-profiler`, one pair, with other programs holding 85-91 % of the card, so it only says that nothing is plainly worse: Jerusalén 1 km 31.7 fps, p95 36.5 ms on main, 34.1 and 36.4 new; the street 29.4 and 54.1, 28.1 and 54.0.
 
