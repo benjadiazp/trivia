@@ -1031,4 +1031,12 @@ pipeline 1.26 s before and 0.83 s after. A story opened at once, the shadows
 (`?sombras=1`), `?terreno=lotes` and `?memoria=baja` drew with no error; a tap
 on the temple's court still glows and opens its card.
 
-@@PHONE@@
+**Phones** (`?memoria=baja`, 402x874 at 3, main's shader and the new one in
+one tab, 10th percentile; the bench's own `--phone` run would not start, the
+processor being at 100 %): the whole land 1.37 to 1.13 ms. Jerusalén, each
+taken twice: 2.9 and 3.3 before, 2.1 and 2.2 after. An earlier, shorter try
+at Jerusalén gave the opposite (3.4 against 4.4), with the card full and the
+map changing its own drawing size between readings, so this is "no worse", not
+a measured gain. That tab, which made the shader again dozens of times, once
+logged a pipeline refused for want of a depth format; eight openings at phone
+size, four of each build, had none.
