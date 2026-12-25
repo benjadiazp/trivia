@@ -1343,8 +1343,12 @@ tab's share of the GPU's 3D engine (Windows' counter). Before is main
   drew, 2-21 % of the card.
 - «Animación» on: half the frames after 10 s without a touch, 12 a second
   while another window has the keyboard (this last not measured). Stories,
-  films and walks are left out of it.
+  films, walks, Play and the running day are left out of it.
 - The scale's hold while shaders compile, timed on main: at most 4 s in the
   opening (GPU 7 ms), 2.9 s flying into Jerusalén, 1.9 s in a step of
-  Babilonia 539, 0.8 s into Babilonia, 0.3 s into Rabá. No frame took over
-  14.2 ms of GPU, so the hold cost nothing and stays as it was.
+  Babilonia 539, 0.8 s into Babilonia, 0.3 s into Rabá. Batches follow one
+  another, so the one drop came 6.6 s after the flight to Jerusalén began.
+  No frame took over 14.2 ms of GPU, which fits a 60 Hz frame: no reason to
+  shorten the hold here. A slower card may give one.
+- A scale of 1 at Jerusalén is the rule's own: it drops when the middle
+  reading passes 15 ms, and that run read 13.9-14.2.
