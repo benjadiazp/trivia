@@ -120,7 +120,7 @@ export const CLIPS = {
     path: MAP,
     secs: 20,
     expect: "Over Jerusalén one of its great buildings is tapped (magenta ring): it is marked and a card opens with its name and a short text. The card is closed with its X at about 7 s. Then another building is tapped, and its own card opens, with another name.",
-    // From here only the great buildings can be tapped: the camera never comes near enough for a person.
+    // Great buildings only: a person or a thing of the street found no tap here (it may need «¿Qué es esto?» on).
     setup: (p) => go(p, 30, "jerusalen", 0.25),
     run: async (p) => {
       const points = await p.js(`const seen = {}; for (let x = 330; x < 1180; x += 8) for (let y = 110; y < 590; y += 8) { const t = document.elementFromPoint(x, y)?.tagName === "CANVAS" && mapa.scene.inspect.peekAt(x, y); if (t?.type === "landmark") (seen[t.id] ??= []).push([x, y]); } return Object.values(seen).sort((a, b) => b.length - a.length).map((l) => l[l.length >> 1]);`);

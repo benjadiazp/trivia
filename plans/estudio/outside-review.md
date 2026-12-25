@@ -184,7 +184,7 @@ the same as mattering: several are small, and some were known. The rows are in
 **Estimates**, at the prices above: the 30 clips agreed (12 story steps asked
 both ways, 18 other clips against their text) are 42 asks, about 7.3 million
 tokens: less than this calibration, so within one window if nothing else uses
-it. Everything (176 story steps both ways, 31 scripted clips once) is about 383
+it. Everything (176 story steps both ways, 30 scripted clips once) is about 382
 asks, 68 million tokens: some seven windows of 55. Every story step blind only:
 176 asks, 34 million, a little over three.
 
@@ -199,12 +199,14 @@ not a review.
 |---|---|---|
 | 12 story steps, one a story | `creacion:3`, `abrahan:10`, `jacob:1`, `jose:2`, `exodo:5`, `gabaon:3`, `elias:2`, `jonas:2`, `babilonia-539:3`, `jesus:16`, `pablo-2:11`, `pablo-roma:7` | blind and text |
 | 10 of the map and the pages | `mapa-tocar`, `mapa-lugar`, `mapa-tiempo`, `mapa-territorios`, `mapa-paneles`, `mapa-historia`, `persona-enlace`, `genealogia-familia`, `genealogia-arbol`, `inicio` | text |
-| 8 of the games | `trivia-premio`, `trivia-comodines`, `trivia-equipos`, `rosco-jugar`, `rosco-tiempo`, `rosco-final`, `quien-ver`, `quien-pistas` | text |
-| Spare | `mapa-clima`, `mapa-mover`, `mapa-hoy`, `mapa-menu`, `vista-jerusalen`, `vista-anos`, `trivia-empezar`, `trivia-ganar`, `trivia-tiempo`, `rosco-equipos`, `quien-yalose`, `quien-equipos`, `pablo-1:7` | text |
+| 8 of the games | `trivia-ganar`, `trivia-comodines`, `trivia-equipos`, `rosco-jugar`, `rosco-tiempo`, `rosco-final`, `quien-ver`, `quien-pistas` | text |
+| Spare | `mapa-clima`, `mapa-mover`, `mapa-hoy`, `mapa-menu`, `vista-jerusalen`, `vista-anos`, `trivia-empezar`, `trivia-premio` (captured 1216 wide, so slightly stretched: record it again first), `trivia-tiempo`, `rosco-equipos`, `quien-yalose`, `quien-equipos`, `pablo-1:7` | text |
 
 `ask.mjs` skips an answer already kept, so the run can be cut at any point and
 taken up again. Pablo's first and third journeys have no staged scene, only the
-map and the route (`pablo-1:7`), so no step of theirs is among the twelve.
+map and the route (`pablo-1:7`), so no step of theirs is among the twelve. Not
+recorded: tapping a person or a thing of the street (`mapa-tocar` taps two great
+buildings; the rest may need «¿Qué es esto?» on).
 
 Seen while recording, by me: with the window at 1280x720 (a small laptop) the
 trivia's options C and D are cut off by the foot of the screen
