@@ -231,6 +231,7 @@ export function createWadis(o: { work: FrameWork; /** The ground's height (any u
   /** Where the picture (or the one being made) is centred. */
   let at: [number, number] | null = null;
   let staleAt = 0;
+  let staleTimer: ReturnType<typeof setTimeout> | undefined;
   const stats = { made: 0, beds: 0 };
 
   function* build(cx: number, cz: number): Generator<string, void, undefined> {
@@ -279,9 +280,14 @@ export function createWadis(o: { work: FrameWork; /** The ground's height (any u
       if (!at) return;
       const [x, z] = at;
       const r = NEAR_SIZE / 2;
-      if (areas.some((b) => b.min.x < x + r && b.max.x > x - r && b.min.z < z + r && b.max.z > z - r)) staleAt = performance.now() + 1500;
+      if (!areas.some((b) => b.min.x < x + r && b.max.x > x - r && b.min.z < z + r && b.max.z > z - r)) return;
+      staleAt = performance.now() + 1500;
+      // `update` looks at it in a frame: a map at rest («Animación» off) draws none by then.
+      clearTimeout(staleTimer);
+      staleTimer = setTimeout(o.requestRender, 1550);
     },
     dispose() {
+      clearTimeout(staleTimer);
       job?.cancel();
       texture?.dispose();
       wadiUniforms.wadiMap.value = null;
