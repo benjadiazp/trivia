@@ -25,5 +25,5 @@ export const CUES = {
   ground: { wind: 5, touch: 9.4, peaks: 15.2 },
   /** The first flight, back; the second; at dusk with the leaf; «Así Noé sabe». */
   dove: { first: 2.2, back: 8.6, second: 9.8, dusk: 12.7, leaf: 12.9, home: 17.2, knows: 18.4 },
-  rainbow: { out: 0.9, animals: 6.9, altar: 9, promise: 12, bow: 17.8 },
+  rainbow: { out: 0.9, animals: 6.9, altar: 9, fire: 12.4, promise: 12, bow: 17.8 },
 } as const;

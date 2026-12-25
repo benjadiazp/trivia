@@ -258,6 +258,10 @@ export function createVfx(scene: THREE.Scene, gpu: Gpu) {
       write();
       return particles.length > 0;
     },
+    /** What is in the air now is gone; the lasting sources go on (a step's smoke must not drift into the next). */
+    sweep() {
+      particles.length = 0;
+    },
     clear() {
       particles.length = 0;
       emitters.clear();

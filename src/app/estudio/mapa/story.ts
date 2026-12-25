@@ -123,6 +123,8 @@ export type StoryContext = {
   cue: (name: string, options?: { at?: number; fade?: number }) => void;
   /** Particles (vfx.ts): a burst at a point, `spread` metres across, sized by `scale`. */
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
+  /** What drifts in the air now, gone (vfx.ts). */
+  sweep?: () => void;
   /** The ground as drawn at a world x, z (can stand above the samples groundAt reads). */
   standAt?: (x: number, z: number) => number;
   /** The same on what a town built there: its courts, steps and platforms (towns.ts surfaceAt). */

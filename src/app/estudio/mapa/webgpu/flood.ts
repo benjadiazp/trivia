@@ -287,13 +287,13 @@ function springMaterial(force: N) {
   const fall: N = noise(vec2(x.mul(9).sub(seed), y.mul(3).add(t.mul(2.4)))).mul(0.6).add(noise(vec2(x.mul(19), y.mul(6).add(t.mul(3.3)))).mul(0.4));
   const wide: N = mix(float(0.2), float(0.72), pow(y, 1.5));
   // A column torn at its edges, out of a heap of foam where it breaks the ground.
-  const heap: N = under(0.02, 0.2, y.add(x.mul(x).mul(0.16))).mul(under(0.45, 0.95, abs(x)));
+  const heap: N = under(0.01, 0.12, y.add(x.mul(x).mul(0.5))).mul(under(0.2, 0.5, abs(x)));
   const core: N = under(wide.mul(0.25), wide.mul(rise.mul(0.9).add(0.55)), abs(x));
   const crown: N = under(0.42, 0.98, y.add(rise.sub(0.5).mul(0.95)).add(abs(x).mul(0.2)));
   const body: N = mix(rise, fall, smoothstep(0.35, 0.8, abs(x).div(wide.add(0.01))));
   const a: N = core.mul(crown).mul(smoothstep(0.24, 0.6, body.add(core.mul(0.22)))).add(heap.mul(fall.mul(0.6).add(0.5))).min(1).mul(smoothstep(0, 0.1, force));
   const lit: N = u.sunColor.mul(clamp(u.sunDirection.y.mul(1.5).add(0.25), 0.05, 1)).mul(0.62).add(0.16).mul(u.tint);
-  m.colorNode = vec4(mix(vec3(0.5, 0.47, 0.42), vec3(0.95, 0.96, 0.95), smoothstep(0.35, 0.8, body)).mul(lit), a.mul(0.9));
+  m.colorNode = vec4(mix(vec3(0.36, 0.38, 0.38), vec3(0.74, 0.8, 0.83), smoothstep(0.35, 0.8, body)).mul(lit), a.mul(0.9));
   return m as THREE.Material;
 }
 
@@ -369,7 +369,7 @@ function rainbowOf() {
  * as rods of water, over the map's own. `amount` 0-1.
  */
 function downpourOf() {
-  const COUNT = 2600;
+  const COUNT = 4600;
   const [BOX, HIGH] = [64, 30];
   const amount: N = uniform(0);
   const seeds = new Float32Array(COUNT * 16);
@@ -406,7 +406,7 @@ function downpourOf() {
     return cameraPosition.add(p.mul(METER));
   })();
   const soft: N = smoothstep(0, 0.4, c.x).mul(under(0.7, 1, c.x)).mul(float(1).sub(abs(c.y.sub(0.5)).mul(2)));
-  m.colorNode = vec4(vec3(0.74, 0.78, 0.82).mul(u.tint), soft.mul(shown).mul(0.46));
+  m.colorNode = vec4(vec3(0.74, 0.78, 0.82).mul(u.tint), soft.mul(shown).mul(0.55));
   const mesh = new THREE.Mesh(g, m);
   mesh.name = "flood-downpour";
   mesh.frustumCulled = false;

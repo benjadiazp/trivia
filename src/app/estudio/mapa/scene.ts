@@ -2463,6 +2463,7 @@ export async function createMapScene(
     sound: (name, volume) => void ambience.play(name, volume),
     cue: (name, options) => score.cue(name, options),
     emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
+    sweep: () => vfx.sweep(),
     // The ground as drawn (a chunk can stand above its samples, so armies set
     // on the samples alone sink out of sight), one chunk lookup per 50 m cell
     // and tenth of a second.
