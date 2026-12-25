@@ -1040,7 +1040,8 @@ the moment it is ready, and while a copy fades into or out of it (`models.ts`).
 Found by reading, not proven by a test: the script that looked for blinks (one
 play a step and build) can't tell a new draw from a hidden one for up to a
 second. The lake boat's hull, which the review of the water stories saw vanish,
-was not caught vanishing in either build: its cause is still open.
+was not caught vanishing in either build (found and mended since: "the
+review's points, second round", below).
 
 "Is this copy there and its kind drawn?": `models.seen(inst)` (`scene.ts` asks
 it for the name tags). It stays true once a kind has been on screen, so on a
@@ -1141,3 +1142,132 @@ sea, then the boat or ship with everything aboard; no boards, ropes or people
 without a hull, and no hull seen to vanish (one opening each, so the fault the
 agent saw in two of four openings is not ruled out). Pedro and Juan are by the
 mast at 9.3 and 9.6 s and at the stern at 10.1 s. No uncaught error.
+
+### The first seconds, wave 12: the review's points, second round (2026-12-25)
+
+One headless tab at 1280x720, main (a930fbd) against the branch, other
+programs on the PC's graphics card; stills in `bench/results/people12/`
+(`r2-*.jpg`). No bench.
+
+- **Nothing vanishes as it changes level of detail.** The cull is told which
+  levels are shown in this very frame (`LEVEL_SHOWN` in the loaded mask,
+  worked out before the cull, not after), and a draw the scene still hides for
+  its warm (`userData.waits`) does not count. A copy whose level is not shown
+  asks for it (`ASK_SHOW`) and stays in one that is: the next lighter, else a
+  finer one, else its card. Seen, one opening each a
+  build, looked at some nine times a second: the lake opened on a fresh page, the hull
+  gone 255 ms before and never after; Cauda, 164 ms and never. The baptism's
+  own changes did not blink in two plays of either build, so they were forced
+  (`setLodScale`, Jesús between levels 0 and 2): gone 226-286 ms in each of
+  three changes before, in none after. It was both faults of the review.
+- **A cut wakes the empty draws only until two read-backs have told which are
+  needed**, not for 2 s; a step's own models keep the 2 s. Model draws shown on
+  the lake after the cut at 12.7 s: ~110 before, ~66 after. Frame time not
+  measured. A copy that comes into view later in a shot, of a kind nobody else
+  shows, comes a read-back late, as it always did after the 2 s.
+- **Near levels share the people's pipeline.** The occlusion map is read
+  through the drawn material (`gi.ts` `materialReference`) and counts in
+  `shape` only when it is the roughness picture. Sets of nodes for the lake's,
+  the baptism's and Cauda's people: level 0, 6 and 9 kinds in 2 (body and kit),
+  level 1, 8 kinds in 2. On the temple step the near levels of the kinds that
+  come after the first three are ready 0.7-1.2 s sooner (4.2-4.8 s against
+  5.4-5.6; those with a kit 0.3-0.7 s), three openings each. The people are
+  first seen no sooner (3.9-4.4 s in both; María and José in one of the three
+  new openings only at 9.8 and 10.2 s, the first shot missed): that is the far
+  level, and the court. Pipelines made in the 12.5 s did not fall (141-153
+  against 127-144): more of the later warms (the fades) get done in that time,
+  which may not be all of it. Ten kinds from close by, a fresh viewer: "no clear
+  renderer difference in any pair".
+- Workplaces stay through any number of layouts of the fields, until their town
+  goes (Node: Jerusalén 30 goes 2, 1; it went 2, 0, 1).
+- Still crews a cut comes close to move from the same frame (Node: 50 copies
+  frozen for 85 frames before, none after).
+- The feast lays each table as it is made, and joins them at the end (Node: all
+  there by the 9th frame, the first in the 1st; before, nothing till the 10th).
+- `loadAsked`: the step's named, its crowd, then the next step's.
+- Garments: a step is one garment of one look (Node: the girl's longest 6.9 ms,
+  27.5 before; the 264 cases still identical). The longest left is one garment,
+  Lázaro's windings, 13 ms.
+- The dyes' weight cut is at 0.075: 0 of 174,000 samples differ by 1/255 or more
+  (1,873 at 0.046, the same samples).
+
+A correction: the look of the first round called "the lake" was
+`goToStep(9)`, the widow's son of Naín; the lake is 10.
+
+Checked by the main session on the merged build (a930fbd plus this round,
+2026-12-25): types, lint, `check:mapa`, `check:casas`, the voice dry run as
+before. Looks in one tab (`bench/results/merge-people12b/`): the temple at 12
+on a page just opened (people and court together from 4 s, each kind in its
+own colours and clothes), the baptism played, a still a second (Jesús and Juan
+in every one); no uncaught error. Two readers of the code in Node, each
+finding checked by a second agent; the near levels' sharing was found sound
+(every picture read by the drawn material's reference). Left, all small:
+- New: what only the water's mirror sees (a level out of the main view) now
+  wakes, shows 2 s, sleeps and asks again, so its reflection blinks about
+  every 2 s where before it was gone for good after 2 s (the read-back takes
+  the main cull's counts only; models.ts ~2689, cullFor ~2972).
+- New: with life off (reduced motion) a copy can rest at the wrong level:
+  ASK_SHOW wakes the draw but asks for no frame (the settle frames of the
+  antialiasing hide most of it).
+- Older, now a visible mismatch: a copy's shadow still moves to the new
+  level's caster while that is asleep or waits (`by` from the loaded bits,
+  ~1153); and past the last level a copy goes into a card that is loaded but
+  still hidden by sceneWarm (~1060: CARD, not CARD_SHOWN).
+- The still-crew fix works only when a cut moves the target over 250 m
+  (countryside.ts ~771: inside choose()); a closer cut can still show frozen
+  workers up to 1.4 s.
+
+### The first seconds, wave 12: the leftovers, third round (2026-12-25)
+
+In Node, `readBack` and the mask code of main (5cf12da) and of the branch as
+they are, the cull ported by hand; then two openings of the new build in one
+tab (`bench/results/people12/r3-*.jpg`). Nothing was timed.
+
+- The water's mirror: its cull (`mirrored`) asks for the levels it uses even
+  when shown, and for the fade draws. Node: a boat only the mirror sees went
+  every 2 s for 0.2 s, now never. On screen only a boat the main view
+  sees too was looked at (lake, forced levels): its reflection stays. A
+  stand-in only the mirror sees still sleeps after 2 s.
+- A still map (life off): waking a sleeping draw asks for a frame. Node: a copy
+  that crossed to level 0 rested at level 1, now reaches 0 in 0.3 s.
+- Found on the way: a draw's 2 s ran on while the map rested, so the first
+  frame after a rest had no models at all until the read-back (Node: 0.07 s
+  with none, now none missing). They count time with frames now
+  (so after any frame over 0.5 s they also sleep that much later).
+- Shadows: a bit a cast list (`CAST_SHOWN`), as for the levels; meanwhile a
+  shown level casts. Node: the shadow gone 0.13 s at a change, now never. Shadow
+  maps are off by default, so this shows only with `?sombras=1|2`: looked at
+  with 2 at the temple, a teacher through four forced changes: no shadow list in use was
+  hidden, and he is in every still looked at (in the first change the log lost
+  his body, drawn by something made after it listed the draws). Main was not
+  looked at with shadows on, so the screen shows no harm, not the cure.
+- Cards: past the last level a copy goes into a card only when it is shown.
+  Till then one just past the limit (1.5 times) stays in the last level, the
+  rest keep their stand-in. Node: 1.5 s with nothing before, now none.
+- Still crews: a cut is told by the camera's own jump, at any distance (Node,
+  a cut to a kiln 68 m away: 6 copies frozen for 85 frames, now none).
+
+#### Checked by the main session on the merged build (2026-12-25)
+
+A code-only review (one reader in Node, each finding run again by a second
+agent) found the bits sound (highest used 18 of 32, never through a float), the
+mirror's flag reset, no endless asking for frames, and the crews' cut rule not
+firing on a push-in or once a frame in a flight. Three small points:
+
+- Fixed here by the main session: the sleep clock moved every draw's `seen` by a
+  whole long frame but not the jump's mark, so one frame over 0.5 s after a cut
+  left every draw the cut woke awake for 2 s; and with every frame over 0.5 s no
+  draw ever slept. Now a long frame counts for half a second and the mark moves
+  with its draws. The reader's Node run on the fixed file gives main's figures
+  again (0.26 s, 0.06 s, 0.55 s; 1 of 11 awake at the end).
+- Left: the mirror's cull keeps awake the levels of models it never draws
+  (people, animals, trees: `reflects()`), wherever a camera under 600 m looks
+  across water. A `REFLECTS` bit a model in the mask would cure it.
+- Looks (1280x720, a fresh page each): the lake step played twice, a still every
+  0.7 s and every 1.5 s: boat, sleeper, Pedro and Juan in every still from the
+  first with a boat, no errors. Jerusalén with `?sombras=2` from 6 km to 200 m
+  and back: houses, temple and walls in every still, no errors.
+- Not new, found on the way: with «Animación» off the map never rests at
+  Jerusalén or Hebrón (about 57 frames a second for 30 s with nothing moving);
+  it rests after 11 s at Capernaúm. The build before this round does the same,
+  frame for frame.

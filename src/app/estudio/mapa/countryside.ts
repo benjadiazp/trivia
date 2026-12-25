@@ -498,10 +498,11 @@ export function createCountryside(ctx: CountrysideContext) {
   // town's workers come a few frames after. Meanwhile the ones found on the
   // layout before stay.
   let spotsOf = -1;
-  const spotCache = new Map<string, { spot: Spot | null; layout: number }>();
+  const spotCache = new Map<string, { spot: Spot | null; layout: number; town: string }>();
   const searches = new Map<string, WorkHandle>();
+  const townKey = (t: CountryTown) => `${t.id}:${t.key}`;
   const search = (town: CountryTown, towns: CountryTown[]) => {
-    const name = `${town.id}:${town.key}`;
+    const name = townKey(town);
     if (searches.has(name)) return;
     const layout = spotsOf;
     const steps = function* () {
@@ -510,7 +511,7 @@ export function createCountryside(ctx: CountrysideContext) {
         const key = spotKey(s, town);
         const known = spotCache.get(key);
         const spot = known?.layout === layout ? known.spot : yield* freeSpot(town, towns, s.start, s.from, s.want && { ...s.want, taken });
-        spotCache.set(key, { spot, layout });
+        spotCache.set(key, { spot, layout, town: name });
         if (spot) taken.push(spot);
       }
       searches.delete(name);
@@ -809,6 +810,8 @@ export function createCountryside(ctx: CountrysideContext) {
   const pxOf = (c: Crew) => pixels / Math.max(METER, Math.hypot(eye.x - c.x, eye.y - c.y, eye.z - c.z) - c.r);
   /** A crew's copies still (placed once at second t, plain copies) or moving. */
   let lastLook = -Infinity;
+  /** Where the camera was at the last update. */
+  const from = new THREE.Vector3(Infinity, 0, 0);
   const allStill = () => {
     for (const c of crews.values()) if (!c.fixed) return false;
     return true;
@@ -932,8 +935,10 @@ export function createCountryside(ctx: CountrysideContext) {
         // A new layout of the fields: the workplaces are looked for again.
         if (spotsOf !== ctx.farmland.townsVersion()) {
           dropSearches();
-          // Shown till the new ones are found; those of layouts before that, let go.
-          for (const [key, s] of spotCache) if (s.layout !== spotsOf) spotCache.delete(key);
+          // Shown till the new ones are found, however many layouts come
+          // meanwhile (while the fields are laid out); let go with their town.
+          const here = new Set(ctx.farmland.towns().map(townKey));
+          for (const [key, s] of spotCache) if (!here.has(s.town)) spotCache.delete(key);
         }
         spotsOf = ctx.farmland.townsVersion();
         if (near) {
@@ -948,7 +953,19 @@ export function createCountryside(ctx: CountrysideContext) {
         at = { x: target.x, z: target.z, version, season, near };
         changed = before.length !== list.length || before.some((m, i) => m !== list[i]);
       }
+      // A cut to somewhere else, or closer to the same place.
+      const cut = from.distanceTo(ctx.camera.getWorldPosition(eye)) > Math.max(20 * METER, cameraDistance * 0.25);
+      from.copy(eye);
       if (!list.length) return changed;
+      if (cut) {
+        // A still crew it comes close to moves with this update, not after
+        // RESTATE, whose turn the ground's arrival may just have used.
+        view();
+        if ([...crews.values()].some((c) => c.fixed && pxOf(c) > MOVE_ABOVE)) {
+          restate = true;
+          lastRestate = -Infinity;
+        }
+      }
       // The relief changed: the ground is read again everywhere. Not on a
       // few centimetres: where loaded tiles overlap, the ground read at one
       // point differs a little by which tile answered first (scene.ts
