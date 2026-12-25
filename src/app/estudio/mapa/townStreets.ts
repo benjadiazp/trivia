@@ -58,8 +58,8 @@ const PATH_WIDTH = 1.3 * METER;
  * The paths people have worn from the foot of each house's steps to the
  * street, or to a neighbour's path on the way: without them the steps of a
  * steep quarter ended on the bare hill. `feet`: where each begins. Round the
- * houses and terraces (`solid`), or none. None begins through a yard's wall
- * (`walls`, among the `solid`): steps that end against one are left to the front.
+ * houses and terraces (`solid`), or none. None begins through a yard's wall or
+ * a house (`walls`, among the `solid`), from the last of the steps on: those are left to the side.
  */
 export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; walls: Box[]; free: (x: number, z: number) => boolean }): Generator<string, Street[], undefined> {
   const { feet, streets, solid } = o;
@@ -85,11 +85,11 @@ export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; w
   };
   const wallGrid = pointGrid([{ points: o.walls.map((b): XZ => [b.x, b.z]), width: 0 }]);
   const longest = o.walls.reduce((r, b) => Math.max(r, Math.hypot(b.hw, b.hd)), 0);
-  /** Whether a foot's way to its first point goes through a wall: `clear` keeps its distance from the first point on, not before. */
+  /** Whether a foot's way to its first point goes through a wall (`all`: to its end): `clear` keeps its distance from the first point on, not before. */
   let walled = false;
-  const throughWall = (a: XZ, b: XZ) => {
+  const throughWall = (a: XZ, b: XZ, all = false) => {
     let hit = false;
-    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (1.2 * METER)));
+    const n = all ? 1 : Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (1.2 * METER)));
     const [ux, uz] = [(b[0] - a[0]) / n / 12, (b[1] - a[1]) / n / 12];
     wallGrid.near(a[0], a[1], longest + 1.3 * METER, (_, i) => {
       const w = o.walls[i];
@@ -113,7 +113,7 @@ export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; w
     return true;
   };
   /** The way from a foot to the street, `there` if it is on one already, or null. */
-  const wayFrom = (foot: XZ): XZ[] | "there" | null => {
+  const wayFrom = ({ from, at: foot }: Foot): XZ[] | "there" | null => {
     const [x, z] = foot;
     const ends: { at: XZ; d: number }[] = [];
     let there = false;
@@ -122,6 +122,8 @@ export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; w
       ends.push({ at: streets[st].points[i], d });
     });
     if (there) return "there";
+    // (From the last of the steps on, not from where the path begins: that is past what stands before them.)
+    if (throughWall(from, foot, true)) return null;
     // (A neighbour's path counts as a little farther than it is: the street first.)
     pathGrid.near(x, z, 14 * METER, (st, i, d) => ends.push({ at: paths[st].points[i], d: d + 3 * METER }));
     ends.sort((a, b) => a.d - b.d);
@@ -141,8 +143,8 @@ export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; w
   for (const [n, foot] of feet.entries()) {
     if (n % 24 === 23) yield "paths";
     walled = false;
-    let way = wayFrom(foot.at);
-    if (walled && foot.aside) way = wayFrom(foot.aside);
+    let way = wayFrom(foot);
+    for (let by = foot.aside; !way && walled && by; by = by.aside) way = wayFrom(by);
     if (!way || way === "there") continue;
     // Points every 3 m, wandering a little, as feet do.
     const points: XZ[] = [way[0]];
