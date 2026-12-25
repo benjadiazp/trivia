@@ -972,7 +972,7 @@ readings; opening, flight to Jerusalén, drag, still, zoom to the street, drag,
 still, a story step, back to the wide view), main: 9 changes in one 8 s drag
 at Jerusalén 1 km (0.5 and 0.67 by turns), 4 in the street's 6 s.
 
-**The rule now.**
+**The rule now.** (Its edges were changed after a review: see the end of this section.)
 
 - The GPU is timed for every visitor except phones (`timestamp-query`, there
   in a Chrome opened with no flags). With no such time (Safari, Firefox) the
@@ -1029,10 +1029,10 @@ a second, frames over 20 ms. The screen gave 56-60 frames a second.
 | Back to the wide view, 5 s | 0.55, 1, 55, 1 % | 0.90, 1, 59, 1 % | 0.85, 2, 56, 1 % |
 | Drag there, 5 s | 0.50, 0, 56, 0 % | 0.87, 0, 60, 0 % | 0.85, 0, 57, 0 % |
 
-The flight is the one stretch that may be worse: 21-25 % late against 12 % here,
+The flight looked worse (it was not in the later runs below): 21-25 % late against 12 % here,
 but 21 % on main in the pair before. The town arriving is the processor's work;
 not settled. In the story step the scale dips to 0.55 for about 4 s as the step
-loads, then climbs to 1; main stays at 0.67.
+loads, then climbs to 1; main stays at 0.67. (Now one drop at most.)
 
 The benchmark's scenes, the map's own scale (`--display 2560x1440@1.5
 --no-profiler`, 20 s warm, one pair, every run marked noisy: the processor was
@@ -1078,6 +1078,52 @@ only simulated, and `timestamp-query` is coarse there), and a real 120 or 144 Hz
 screen (simulated). A trap met: two servers can hold one port, one on
 `127.0.0.1` and one on every address, and `localhost` reaches the other's build:
 check the page served before believing a comparison.
+
+#### After a review of the rule (2026-12-25)
+
+A review ran `pictureScale.ts` in Node and found the steady rule sound and its
+edges not. Mended (the model is the review's, with readings every 5th frame):
+
+- **«Animación» off** (or a system that asks for less motion): nothing lowered
+  the picture, as only the loop of a living map called the rule. Now the frames
+  of a moving map do, and once the hand has stopped for 0.6 s the still picture
+  is drawn whole. In a tab, card shared: a 6 s drag at Jerusalén at 0.5, one
+  change at its start and one after its end (one more in the first drag).
+- **A story's shots**: one drop at most in a step, on half a second of readings,
+  and no step up until it ends.
+- **The opening, and shaders being compiled**: nothing is read (4 s at most for
+  compiles that let frames go on). The scale stayed at 1 to the first picture.
+- **The screen's frame** is the shortest of the last 10 s, not of the visit: from
+  165 to 60 Hz the scale ends at 0.94 (it stuck at 0.68).
+- **No GPU time**: a step up that fails goes back to the size before it, and the
+  wait grows: 1.1 changes a minute at most in the 60 Hz cases, was 10. Where smaller is no
+  faster (a screen held at 30 a second, a busy processor) it goes back up after
+  1.6 s and holds that frame. Used only when the renderer has no timestamps, or
+  300 frames went by without one.
+- **A hiccup** of up to 0.4 s changes nothing in a settled view, moving or not
+  (at 0.5 s, 0 to 3 of 20 runs).
+- **The GPU is read every 5th frame**, not 4th: in step with the water's mirror
+  the scale hung on the phase.
+- **`?nitidez`** (and so the benchmarks that hold the sharpness) asks for no
+  timestamps, as before this wave.
+
+Steady scenes, 666 weights: 632 without a change after 30 s (626 before).
+
+The same visit on the merged build, main cc3e576a (with the cheaper ground) and
+new by turns, card at 0-1 % before each, a screen of 56 a second. Mean scale,
+changes, frames a second, frames over 20 ms:
+
+| Stretch | main (M1) | main (M2) | new (N1) | new (N2) |
+|---|---|---|---|---|
+| Flight to Jerusalén | 0.66, 6, 42, 23 % | 0.59, 5, 40, 25 % | 0.90, 1, 41, 26 % | 0.90, 1, 40, 26 % |
+| Drag at 1 km | 0.58, 11, 54, 1 % | 0.59, 7, 54, 1 % | 0.84, 0, 54, 1 % | 0.83, 0, 54, 1 % |
+| Still | 0.51, 1, 55, 0 % | 0.50, 1, 55, 0 % | 0.84, 0, 56, 0 % | 0.83, 0, 56, 0 % |
+| Drag in the street | 0.53, 3, 56, 0 % | 0.53, 3, 56, 0 % | 0.97, 1, 56, 0 % | 0.91, 1, 56, 0 % |
+| Story step | 0.67, 1, 52, 7 % | 0.67, 1, 51, 9 % | 0.79, 1, 52, 7 % | 0.82, 1, 51, 9 % |
+| Back to the wide view | 0.55, 1, 56, 0 % | 0.53, 1, 56, 0 % | 0.97, 2, 56, 0 % | 0.94, 1, 56, 0 % |
+| Drag there | 0.52, 2, 56, 0 % | 0.50, 0, 56, 0 % | 1.00, 0, 56, 0 % | 0.94, 0, 56, 0 % |
+
+The step's one drop, to 0.73-0.75, then stays to the end of its shots.
 
 ### The ground's shader at 4K, wave 13 (2026-12-25, owner's Windows PC)
 
