@@ -936,3 +936,15 @@ compares inside itself is to be trusted.
   one at a time), then the cheapest halves; a rule for the scale that aims at
   a GPU time instead of waiting for 9 ms, in finer steps; and whether
   `slowDevice` should ever stay on for a desktop card.
+- **What each layer costs at 3840x2160** (2026-12-25, `w13-layers.mjs`, one
+  tab, Jerusalén 30 E.C. from 1 km, sharpness held at 1.5, uncapped, each
+  kind hidden for 3 s with base readings between; a reading wanders by about
+  2.8 ms): all of it 22.3-23.1 ms of GPU. Without the ground (22 meshes,
+  742 k triangles) 7.2 ms: **the ground's shader is about 15.9 ms, 70 % of
+  the frame.** The towns' instanced blocks (`aKind,aSize`) 3.9 ms, the walls
+  (`aAO,aDelay,aStub`) 2.8 ms, three meshes with tangents 2.0 ms; everything
+  else inside the noise. By pixels, the same view: 3840x2160 22.7 ms,
+  2560x1440 11.8 ms, 1920x1080 9.9 ms.
+- Wave 13, started 2026-12-25: the ground's shader at half its cost
+  (`webgpu/ground.ts`, and whether it runs under the houses for nothing), and
+  the rule for the scale. After them: the towns' blocks and walls.
