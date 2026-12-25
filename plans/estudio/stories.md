@@ -636,6 +636,52 @@ moves in as step 6 or 8, not repeated.
 **For the owner:** whether to make it at all, the eight texts, and whether
 step 3 should show people outside the ark (this design does not).
 
+
+### The eight texts (2026-12-25)
+
+The owner said yes to the story and to its recordings on 2026-12-25 ("I accept
+the Flood story and all the recordings you need"), and did not ask for people
+outside the ark: step 3 shows none. The texts below were written by three
+writers, joined by an editor and checked verse by verse against Génesis 6-9
+(TNM, wol.jw.org) and for reading aloud; they are to be used word for word,
+since each is a recorded clip. Journey: `diluvio`, title «El Diluvio». The
+first text does not say that the land was different then, so the camera stays
+near the ark while land is in view. Step 6: the peaks come out only on the
+last sentence. Step 7: the dove's first flight is seen, and the leaf not
+before the third sentence.
+
+1. **Noé construye el arca** (Génesis 6:9-17, 22)
+
+   La tierra está llena de violencia, y Jehová decide traer un diluvio. A Noé, un hombre justo, le manda construir un arca: una caja enorme de madera, de unos 133 metros de largo. La Biblia no dice en qué lugar. Noé y su familia construyen el arca y la cubren de alquitrán por dentro y por fuera.
+
+2. **Llegan los animales** (Génesis 6:21; Génesis 7:1-10; Génesis 8:20)
+
+   Faltan siete días para el Diluvio. Los animales llegan adonde está Noé y entran en el arca de dos en dos, macho y hembra. Pero de los animales puros, los que se pueden ofrecer a Jehová, entran siete de cada tipo. Noé también guarda comida para todos.
+
+3. **Jehová cierra la puerta** (Génesis 7:11-13, 16; 1 Pedro 3:20)
+
+   Noé y su esposa ya están dentro del arca con sus tres hijos, que se llaman Sem, Cam y Jafet, y con sus tres nueras. Son ocho personas. Entonces Jehová cierra la puerta. Ese mismo día, el agua brota de las profundidades y empieza a llover con fuerza.
+
+4. **El agua levanta el arca** (Génesis 6:15; Génesis 7:12, 17, 18; 2 Pedro 2:5)
+
+   Llueve durante 40 días y 40 noches. El agua crece y crece, hasta que levanta el arca del suelo. La tierra se inunda. El arca es una caja, no un barco, y no tiene timón, pero Jehová mantiene a salvo a los que van dentro.
+
+5. **Un mar sin orillas** (Génesis 7:19, 20, 23, 24)
+
+   El agua cubre hasta las montañas más altas, y ya no se ve tierra por ningún lado. Solo sobreviven Noé y los que están con él en el arca. Pasan 150 días, contando los de lluvia, y el agua sigue cubriendo la tierra.
+
+6. **El arca toca tierra** (Génesis 8:1-5)
+
+   Dios no se olvida de Noé ni de los animales. Hace que sople un viento, y el agua empieza a bajar. El arca toca tierra sobre las montañas de Ararat, que todavía están bajo el agua. Más de dos meses después, por fin se asoman las cimas.
+
+7. **La paloma y la hoja de olivo** (Génesis 8:8-11)
+
+   Noé suelta una paloma para ver si ya hay menos agua, pero ella no encuentra dónde posarse y vuelve. Siete días después, la suelta otra vez. Al atardecer, la paloma regresa con una hoja fresca de olivo en el pico. Así Noé sabe que el agua ha bajado.
+
+8. **El arcoíris** (Génesis 8:14-20; Génesis 9:8-17)
+
+   El suelo ya está seco, y Dios le dice a Noé que salga del arca con su familia. Los animales salen también, y Noé le construye un altar a Jehová. Dios promete que nunca más destruirá a todos los seres vivos con un diluvio. Y en las nubes pone la señal de su promesa: el arcoíris.
+
 ## The lake's purple hill (2026-12-23)
 
 In «Calma una tormenta» the hills were purple and yellow with a hard edge:
