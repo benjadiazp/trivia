@@ -552,18 +552,22 @@ export default function BibleMap() {
     let cancelled = false;
     const event = journey ? events.find((e) => e.journey === journey.id && e.step === step) : events.find((e) => e.id === playedId);
     const text = event?.text ?? "";
-    const narrated = new Promise<void>((done) => {
-      if (!event || !speech.enabled) return done();
-      // The land's sounds step back so the narrator is easy to follow.
-      sceneRef.current?.duck(true);
-      speech.speak(storyStepToSpeech(event), () => {
-        sceneRef.current?.duck(false);
-        done();
+    const play = async () => {
+      const preparing = journey && sceneRef.current?.preparingStory();
+      if (preparing && (!(await preparing) || cancelled)) return;
+      const narrated = new Promise<void>((done) => {
+        if (!event || !speech.enabled) return done();
+        // The land's sounds step back so the narrator is easy to follow.
+        sceneRef.current?.duck(true);
+        speech.speak(storyStepToSpeech(event), () => {
+          sceneRef.current?.duck(false);
+          done();
+        });
       });
-    });
-    Promise.all([journey ? storyDone.current : Promise.resolve(), narrated, wait(speech.enabled ? MIN_STEP : readingTime(text))]).then(() => {
+      await Promise.all([journey ? storyDone.current : Promise.resolve(), narrated, wait(speech.enabled ? MIN_STEP : readingTime(text))]);
       if (!cancelled && sceneRef.current && !moveEvent(1)) setPlaying(false);
-    });
+    };
+    void play();
     return () => {
       cancelled = true;
       speech.cancel();

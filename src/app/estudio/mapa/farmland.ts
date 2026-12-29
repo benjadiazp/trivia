@@ -29,7 +29,7 @@
 // the vintage, beating the olives).
 import * as THREE from "three";
 import { METER } from "./units";
-import { hash2, smooth, type Ecology } from "./ecology";
+import { ECO_TILE, hash2, smooth, type Ecology, type EcoTile } from "./ecology";
 import { runAll } from "./frameWork";
 import type { ModelInstance } from "./models";
 import { BUDGET } from "./memory";
@@ -243,6 +243,24 @@ const near = (lat: number, lon: number, la: number, lo: number, km: number) => M
 
 export function createFarmland(ctx: FarmlandContext) {
   const eco = ctx.ecology;
+  // Water and the two slope components are bilinear within each grid
+  // square. If every node passes, so does any weighted average of them
+  // (with a little room for rounding). The drawn water is tested separately.
+  const mild = new WeakMap<EcoTile, boolean>();
+  const mildTile = (x: number, z: number) => {
+    const tile = eco.tile?.(Math.floor(x / ECO_TILE), Math.floor(z / ECO_TILE));
+    if (!tile) return false;
+    const known = mild.get(tile);
+    if (known !== undefined) return known;
+    for (let i = 0; i < tile.water.length; i++) {
+      if (tile.water[i] > 0.249 || tile.gx[i] ** 2 + tile.gz[i] ** 2 > 0.549 ** 2) {
+        mild.set(tile, false);
+        return false;
+      }
+    }
+    mild.set(tile, true);
+    return true;
+  };
   let towns: CountryTown[] = [];
   // The hamlets round the view (setHamlets), laid out as small villages.
   let hamlets: CountryTown[] = [];
@@ -482,18 +500,21 @@ export function createFarmland(ctx: FarmlandContext) {
     for (const [x, z, radius] of t.spots) reserve(x, z, radius);
     for (const e of t.exits)
       for (const [x, z] of e.points) reserve(x, z, e.width / 2 + 5 * METER, 15 * METER);
-    const blocked = (x: number, z: number) => {
+    const blocked = (x: number, z: number, checkRoad: boolean) => {
       for (const o of others) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && inside(x, z, o.poly)) return true;
       if (ctx.inCamp(x, z)) return true;
       const local = obstacles.get(cellKey(Math.floor(x / SPOT_CELL), Math.floor(z / SPOT_CELL)));
       if (local)
         for (const p of local) if (Math.abs(p.x - x) < p.box && Math.abs(p.z - z) < p.box && Math.hypot(p.x - x, p.z - z) < p.radius) return true;
-      return roadDistance(x, z) < 6 * METER || (hamlet && ctx.wayDistance(x, z) < 7 * METER);
+      return (checkRoad && roadDistance(x, z) < 6 * METER) || (hamlet && ctx.wayDistance(x, z) < 7 * METER);
     };
-    const unsuitable = (x: number, z: number) => {
-      if (blocked(x, z)) return true;
-      const g = eco.sample(x, z);
-      return g.water > 0.25 || g.slope > 0.55 || ctx.underWater(x, z);
+    const unsuitable = (x: number, z: number, checkRoad: boolean) => {
+      if (blocked(x, z, checkRoad)) return true;
+      if (!mildTile(x, z)) {
+        const g = eco.sample(x, z);
+        if (g.water > 0.25 || g.slope > 0.55) return true;
+      }
+      return ctx.underWater(x, z);
     };
     // By time, not by seeds: a seed may be the first to read several tiles
     // of the ecology, each worked out then (four seeds took up to 21 ms).
@@ -505,10 +526,14 @@ export function createFarmland(ctx: FarmlandContext) {
       }
       // Fewer the further out (beyond the near fields, pasture and the wild).
       const rel = (s.d - t.r) / reach;
+      const cover = 1 - smooth(0.25, 1, rel);
+      // Even perfectly arable ground cannot pass this draw. At the far
+      // edge this saves building a whole ecology tile for one rejected seed.
+      if (s.p > cover * 1.25 + 1e-9) continue;
       const f = eco.sample(s.x, s.z);
       if (f.water > 0.25 || f.slope > 0.5 || f.h > 1700) continue;
       const arable = (1 - smooth(0.25, 0.7, f.sand) * (1 - f.wet)) * (1 - smooth(0.3, 0.5, f.slope));
-      if (s.p > (1 - smooth(0.25, 1, rel)) * arable * 1.25) continue;
+      if (s.p > cover * arable * 1.25) continue;
       const lat = f.lat;
       const lon = f.lon;
       const rnd = (k: number) => hash2(s.i, s.j, k + tseed);
@@ -541,13 +566,32 @@ export function createFarmland(ctx: FarmlandContext) {
         cx += x / cell.length;
         cz += z / cell.length;
       }
-      if (unsuitable(cx, cz)) continue;
-      // Probe each corner and edge midpoint before scanning the interior.
-      // Rejected parcels never make a list of samples or a field record.
+      const road = roadDistance(cx, cz);
+      if (road < 6 * METER || unsuitable(cx, cz, false)) continue;
       let minX = Infinity;
       let minZ = Infinity;
       let maxX = -Infinity;
       let maxZ = -Infinity;
+      const ca = Math.cos(angle);
+      const sa = Math.sin(angle);
+      let hw = 0;
+      let hd = 0;
+      let r = 0;
+      for (const [x, z] of cell) {
+        minX = Math.min(minX, x);
+        minZ = Math.min(minZ, z);
+        maxX = Math.max(maxX, x);
+        maxZ = Math.max(maxZ, z);
+        hw = Math.max(hw, Math.abs((x - cx) * ca + (z - cz) * sa));
+        hd = Math.max(hd, Math.abs(-(x - cx) * sa + (z - cz) * ca));
+        r = Math.max(r, Math.hypot(x - cx, z - cz));
+      }
+      // roadIndex samples each segment every 100 m or less and checks
+      // the surrounding 100 m cells. A road within 80 m of the centre
+      // has a sample at most hypot(80, 50) m away, inside that search.
+      // A small parcel far from the nearest road needs no more queries.
+      const checkRoad = r >= 74 * METER || road < r + 6.01 * METER;
+      // Probe each corner and edge midpoint before scanning the interior.
       for (let n = 0; n < cell.length; n++) {
         if (performance.now() - since > 1) {
           yield;
@@ -555,21 +599,7 @@ export function createFarmland(ctx: FarmlandContext) {
         }
         const a = cell[n];
         const b = cell[(n + 1) % cell.length];
-        if (unsuitable(a[0], a[1]) || unsuitable((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue seed;
-        minX = Math.min(minX, a[0]);
-        minZ = Math.min(minZ, a[1]);
-        maxX = Math.max(maxX, a[0]);
-        maxZ = Math.max(maxZ, a[1]);
-      }
-      const ca = Math.cos(angle);
-      const sa = Math.sin(angle);
-      let hw = 0;
-      let hd = 0;
-      let r = 0;
-      for (const [x, z] of cell) {
-        hw = Math.max(hw, Math.abs((x - cx) * ca + (z - cz) * sa));
-        hd = Math.max(hd, Math.abs(-(x - cx) * sa + (z - cz) * ca));
-        r = Math.max(r, Math.hypot(x - cx, z - cz));
+        if (unsuitable(a[0], a[1], checkRoad) || unsuitable((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, checkRoad)) continue seed;
       }
       // Keep the original lattice origin and spacing. Only samples inside
       // the polygon's box can be inside the parcel.
@@ -581,7 +611,7 @@ export function createFarmland(ctx: FarmlandContext) {
           since = performance.now();
         }
         for (let gz = cz - r; gz <= maxZ; gz += step)
-          if (gz >= minZ && inside(gx, gz, cell) && unsuitable(gx, gz)) continue seed;
+          if (gz >= minZ && inside(gx, gz, cell) && unsuitable(gx, gz, checkRoad)) continue seed;
       }
       out.push({ id: (hash2(s.i, s.j, tseed) * 0x7fffffff) | 0, town: t.id, kind, poly: cell, cx, cz, r, angle, terraced, seed: rnd(7), hw, hd });
     }

@@ -295,3 +295,30 @@ straight to the screen as before (`post.render()` returns false).
   softer edges. The vectors would need one more target in the scene pass,
   written by every material. Not looked at: people filling the screen
   in Cine, and waves; look there first if a trail is ever reported.
+
+### Sampling the intended pixels, December 29
+
+The compiled shader on the default TRAA path took all eight motion blur
+samples at the centre pixel. Shimmer also sampled the centre. The
+installed three PassTextureNode clone drops the previous UV when
+`.level(0)` clones the result of `.sample(uv)`. Passing UV and mip
+together to `texture` keeps both. The blur spans at most 14 pixels,
+two pixels between taps. A turn over 0.25 radians or a move over 35%
+of the focus distance in one frame is treated as a cut and skips blur.
+
+The two `wave39-effects.mp4` and `wave40-effects.mp4` recordings use the
+same approach to Jerusalén, clear midday heat at 37 °C, a low orbit in
+Cine, then the temple shot. Both report active shimmer and blur, no page
+errors and no warm timeouts. The corresponding `0.wgsl` files show the
+old samples sharing one UV and the new ones displaced by the heat and
+camera motion. The final edit moves the one velocity lookup outside
+the loop. The actual camera path depends on when the page draws.
+
+A separate trial skipping compositing work on invisible labels, rays
+and glow (`post40.json`) gave no consistent change in GPU time in a
+stationary storm. No such change was kept.
+
+The final `wave41-effects.mp4` run reported both effects active, with
+no errors or warm timeouts. In its compiled `0.wgsl`, line 152 reads
+velocity, the loop starts at 157 and line 159 samples eight different
+colour coordinates during motion. Keep this check when upgrading three.

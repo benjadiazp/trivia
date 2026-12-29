@@ -4,7 +4,7 @@
 // scene.ts; it is built at the same point of createMapScene as before, so the
 // scene's objects keep their order.
 import * as THREE from "three";
-import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
+import { createTerrainBatch, terrainBatchDefault, terrainBounds, updateTerrainSphere, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
 import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { pictureTexture, normalTexture } from "./life";
 import { FINE_STEPS, fineGround, fineTile, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineHeights, type FineRegion, type TerrainMeta } from "./terrain";
@@ -319,12 +319,15 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[], tile = false) => {
     const lod = new THREE.LOD();
     lod.position.set(...chunk.center);
+    let top = -Infinity;
     for (const level of chunk.levels) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.BufferAttribute(level.positions, 3));
       geometry.setAttribute("uv", new THREE.BufferAttribute(level.uvs, 2));
       geometry.setIndex(tile ? tileIndex(level.index) : new THREE.BufferAttribute(level.index, 1));
-      geometry.computeBoundingSphere();
+      const { sphere, box } = terrainBounds(level.positions);
+      geometry.boundingSphere = sphere;
+      if (level === chunk.levels[0]) top = box.max.y;
       geometries.push(geometry);
       // A little hysteresis, so a chunk on the edge of two levels doesn't flicker.
       const mesh = new THREE.Mesh(geometry, material);
@@ -339,7 +342,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     if (shadows) lod.autoUpdate = false;
     // Its box (full relief), for hiding it when a ridge stands in between.
     const p = chunk.levels[chunk.levels.length - 1].positions;
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, top = -Infinity;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let i = 0; i < p.length; i += 3) {
       minX = Math.min(minX, p[i]);
       maxX = Math.max(maxX, p[i]);
@@ -347,9 +350,6 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       minZ = Math.min(minZ, p[i + 2]);
       maxZ = Math.max(maxZ, p[i + 2]);
     }
-    // The finest level has the peaks the coarse one steps over.
-    const fine = chunk.levels[0].positions;
-    for (let i = 1; i < fine.length; i += 3) top = Math.max(top, fine[i]);
     const [cx, cy, cz] = chunk.center;
     occluded.set(lod, { minX: cx + minX, maxX: cx + maxX, minZ: cz + minZ, maxZ: cz + maxZ, top: cy + top });
     return lod;
@@ -516,9 +516,13 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     movedPads.add(t.box);
     // A batched piece: its levels are views into the batch (terrainBatch.ts).
     t.piece?.changed();
-    for (const g of t.geometries) {
-      g.getAttribute("position").needsUpdate = true;
-      g.computeBoundingSphere();
+    for (let i = 0; i < t.geometries.length; i++) {
+      // A small footprint may miss every vertex at a coarser level.
+      if (!t.tile.changed[i]) continue;
+      const g = t.geometries[i];
+      const position = g.getAttribute("position");
+      position.needsUpdate = true;
+      updateTerrainSphere(position.array as Float32Array, g.boundingSphere!);
     }
   };
   let othersTimer = 0;

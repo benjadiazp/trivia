@@ -94,6 +94,7 @@ export type MapScene = {
   zoomBy: (factor: number) => void;
   /** Plays a step of a story on the map; resolves when its scene ends. */
   playStory: (step: StoryStep, options?: { shiftX?: number; shiftY?: number }) => Promise<void>;
+  preparingStory: () => Promise<boolean> | null;
   /** Shows a story step at time t (seconds), still. */
   seekStory: (step: StoryStep, t: number) => void;
   stopStory: () => void;
@@ -1812,7 +1813,8 @@ export async function createMapScene(
     const cineMoved = cinema.update(now);
     controls.enabled = !walking && !cinema.owns;
     const moving = cinema.owns ? cineMoved : walking ? walkMoving : glide();
-    if (moving || flight || cinema.directing) movedAt = now;
+    // A held opening shot can use the stationary budget for its town.
+    if (flight || ((moving || cinema.directing) && !story.preparing())) movedAt = now;
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
@@ -2849,12 +2851,19 @@ export async function createMapScene(
         if (lastPlayed === step) storyRunning = false;
       });
       // The music on the story's own clock.
-      score.play(step, story.startedAt());
+      const preparing = story.preparing();
+      if (preparing) {
+        score.stop();
+        void preparing.then((started) => {
+          if (started && lastPlayed === step && !disposed) score.play(step, story.startedAt());
+        });
+      } else score.play(step, story.startedAt());
       const playing = step;
       done.then(() => playing === lastPlayed && score.ended());
       lastPlayed = step;
       return done;
     },
+    preparingStory: story.preparing,
     seekStory(step, t) {
       score.seek(step, t, () => story.seek(step, t));
     },

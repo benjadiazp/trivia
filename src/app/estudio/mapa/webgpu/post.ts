@@ -39,7 +39,7 @@
 // - The place names are not part of the picture: they are drawn after the
 //   pipeline, over it, so they are never graded, blurred or jittered.
 import * as THREE from "three/webgpu";
-import { Fn, If, Loop, abs, clamp, dot, float, fract, getViewPosition, int, ivec2, length, luminance, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenUV, sin, smoothstep, texture3D, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, Loop, abs, clamp, dot, float, fract, getViewPosition, int, ivec2, length, luminance, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenUV, sin, smoothstep, texture, texture3D, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 import { ao as gtao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
 import { taau } from "three/examples/jsm/tsl/display/TAAUNode.js";
@@ -493,7 +493,9 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
             sin(p.y.mul(0.9).add(time.mul(9)).add(sin(p.x.mul(0.07).add(time.mul(1.7))).mul(2.5))),
             sin(p.x.mul(0.31).add(time.mul(5.3)).add(p.y.mul(0.43)))
           ).mul(vec2(3.2, 2.2));
-          out.assign(src.sample(uv().add(wobble.mul(amount).div(sizeU))).level(0));
+          // With TRAA, chaining sample().level() clones the pass twice
+          // and drops the first clone's UV. Set UV and mip together.
+          out.assign(texture(src, uv().add(wobble.mul(amount).div(sizeU)), 0));
         });
         return out;
       })();
@@ -510,10 +512,14 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         const out: N = vec4(sharp).toVar();
         If(blur.greaterThan(0.01), () => {
           // Motion blur along the camera's motion (8 taps, half a frame's shutter).
-          const v: N = velocity.sample(uv()).level(0).xy.mul(vec2(0.5, -0.5)).mul(blur).mul(0.5);
+          // At most two pixels between taps, even on a slow device.
+          const shift: N = texture(velocity, uv(), 0).xy.mul(vec2(0.5, -0.5)).mul(blur).mul(0.5);
+          // Read velocity once, outside the eight colour samples.
+          const v: N = vec2(0).toVar();
+          v.assign(shift.mul(float(14).div(length(shift.mul(sizeU)).max(14))));
           const sum: N = vec4(0).toVar();
           Loop({ start: int(0), end: int(8), type: "int" }, ({ i }: N) => {
-            sum.addAssign(src.sample(uv().add(v.mul(float(i).div(7).sub(0.5)))).level(0));
+            sum.addAssign(texture(src, uv().add(v.mul(float(i).div(7).sub(0.5))), 0));
           });
           out.assign(sum.div(8));
         }).ElseIf(film.greaterThan(0.01), () => {
@@ -663,8 +669,10 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     const now = performance.now();
     const dt = lastFrameTime ? Math.min(0.1, (now - lastFrameTime) / 1000) : 1 / 60;
     lastFrameTime = now;
-    const turn = forward.angleTo(lastForward) / Math.max(dt, 1 / 120);
-    const travel = camera.position.distanceTo(lastPos) / Math.max(1e-6, f.distance) / Math.max(dt, 1 / 120);
+    const angle = forward.angleTo(lastForward);
+    const step = camera.position.distanceTo(lastPos) / Math.max(1e-6, f.distance);
+    const turn = angle / Math.max(dt, 1 / 120);
+    const travel = step / Math.max(dt, 1 / 120);
     lastForward.copy(forward);
     lastPos.copy(camera.position);
     const moved = !tmp.copy(camera.matrixWorld).equals(lastCamera) || !camera.projectionMatrix.equals(lastProj);
@@ -679,7 +687,9 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     if (Math.abs(film.value - filming) < 0.01) film.value = filming;
     // Motion blur only on fast camera moves (turning over ~40° a second, or
     // travelling over ~1.5 view distances a second), and only filming.
-    blur.value = filming * Math.max(THREE.MathUtils.smoothstep(turn, 0.7, 2), THREE.MathUtils.smoothstep(travel, 1.5, 4));
+    // A hard cut has no intermediate views to blur together.
+    const cut = angle > 0.25 || step > 0.35;
+    blur.value = cut ? 0 : filming * Math.max(THREE.MathUtils.smoothstep(turn, 0.7, 2), THREE.MathUtils.smoothstep(travel, 1.5, 4));
     const d = camera.position.distanceTo(f.focus);
     focus.value = d;
     // In focus over about half the distance to the subject, never under 15 m.

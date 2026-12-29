@@ -52,34 +52,31 @@ const KINDS: Record<Kind, { count: number; box: number; height: number; fall: nu
   dust: { count: 9000, box: 90, height: 14, fall: 0.15, carry: 1.2, len: 0.25, width: 0.25 },
 };
 
-/** N quads, each with its own random numbers and corners (no instancing: one draw, a draw range). */
-function quads(n: number) {
-  const seed = new Float32Array(n * 4 * 4);
-  const corner = new Float32Array(n * 4 * 2);
-  const index = new Uint32Array(n * 6);
+// Every kind starts at the same seed and the meshes leave together.
+// A shared sequence keeps each drop in its place without four copies
+// per quad or separate copies for snow, hail, dust and splashes.
+function weatherSeeds(n: number) {
+  const seed = new Float32Array(n * 4);
   let s = 12345;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < n; i++) {
-    const r = [rnd(), rnd(), rnd(), rnd()];
-    for (let v = 0; v < 4; v++) {
-      seed.set(r, (i * 4 + v) * 4);
-      corner.set([v & 1, v >> 1], (i * 4 + v) * 2);
-    }
-    index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4));
-  g.setAttribute("aCorner", new THREE.BufferAttribute(corner, 2));
-  // A position the renderer wants; the node puts each vertex in its place.
-  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 4 * 3), 3));
-  g.setIndex(new THREE.BufferAttribute(index, 1));
+  for (let i = 0; i < seed.length; i++) seed[i] = ((s = (s * 16807) % 2147483647) / 2147483647);
+  return new THREE.InstancedBufferAttribute(seed, 4);
+}
+
+function quads(seeds: THREE.InstancedBufferAttribute, n: number) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.instanceCount = n;
+  g.setAttribute("aSeed", seeds);
+  g.setAttribute("aCorner", new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2));
+  // A position the renderer wants. The node puts each vertex in its place.
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3));
+  g.setIndex([0, 1, 2, 1, 3, 2]);
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
   return g;
 }
 
 function fallMaterial(kind: Kind) {
   const K = KINDS[kind];
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide, forceSinglePass: true });
   const seed: N = attribute("aSeed", "vec4");
   const corner: N = attribute("aCorner", "vec2");
   const along: N = varying(corner.x);
@@ -119,7 +116,7 @@ function fallMaterial(kind: Kind) {
     const side: N = normalize(cross(axis, toCam));
     const len = streak ? float(K.len).mul(big).mul(speed.div(K.fall)) : width;
     const p = posM.add(axis.mul(corner.x.sub(0.5).mul(len))).add(side.mul(corner.y.sub(0.5).mul(width)));
-    // Shown by the rate (the rest of the draw range hidden), faded right
+    // Shown by the rate (the rest of the instances hidden), faded right
     // in front of the eye and at the box's edge.
     const rate: N = kind === "rain" ? W.rain : kind === "snow" ? W.snow : kind === "hail" ? W.hail : W.dust;
     const shown = step(seed.w, rate.mul(1.05));
@@ -160,7 +157,7 @@ const overWater = { value: -1e9 };
 
 /** Rain splashing on the ground round the view's target: rings that grow and fade. */
 function splashMaterial(height: { tex: { value: THREE.Texture }; texCenter: { value: THREE.Vector2 }; span: { value: number }; fade: { value: number } }) {
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide, forceSinglePass: true });
   const seed: N = attribute("aSeed", "vec4");
   const corner: N = attribute("aCorner", "vec2");
   const phase: N = varying(float(0));
@@ -275,9 +272,14 @@ export function createWeatherView(opts: {
   const group = new THREE.Group();
   group.name = "weather";
   opts.scene.add(group);
-  const kinds = (Object.keys(KINDS) as Kind[]).map((kind) => {
-    const n = Math.round(KINDS[kind].count * BUDGET.precipScale);
-    const mesh = new THREE.Mesh(quads(n), fallMaterial(kind));
+  const countOf = (kind: Kind) => Math.round(KINDS[kind].count * BUDGET.precipScale);
+  const names = Object.keys(KINDS) as Kind[];
+  const seeds = weatherSeeds(Math.max(1600, ...names.map(countOf)));
+  // Each particle is a flat card. A single two-sided pass draws both
+  // orientations without submitting all the invisible backs separately.
+  const kinds = names.map((kind) => {
+    const n = countOf(kind);
+    const mesh = new THREE.Mesh(quads(seeds, n), fallMaterial(kind));
     mesh.frustumCulled = false;
     mesh.visible = false;
     // After the cloud layers and the water (which covers the transparent things drawn before it).
@@ -285,7 +287,7 @@ export function createWeatherView(opts: {
     group.add(mesh);
     return { kind, mesh, n };
   });
-  const splashes = opts.grass ? new THREE.Mesh(quads(1600), splashMaterial(opts.grass)) : null;
+  const splashes = opts.grass ? new THREE.Mesh(quads(seeds, 1600), splashMaterial(opts.grass)) : null;
   if (splashes) {
     splashes.frustumCulled = false;
     splashes.visible = false;
@@ -333,7 +335,7 @@ export function createWeatherView(opts: {
         mesh.visible = count > 0 && rate > 0.002;
         // Seeds are spread evenly; the shader hides those over the rate, so
         // drawing past `count` only costs vertices.
-        mesh.geometry.setDrawRange(0, count * 6);
+        mesh.geometry.instanceCount = count;
       }
       if (splashes) splashes.visible = k > 0 && weatherUniforms.wRain.value > 0.05 && opts.grass!.fade.value > 0.01;
       const t = seconds - boltAt;

@@ -69,7 +69,7 @@ short: details go in the topic files.
 | 51 | The UI rethought | done (durations from the recorded narration, 2026-12-23) | [UI](estudio/ui.md) |
 
 Modern borders for Hoy still need a data source. The Flood's eight scenes
-are live. Local follow-up on December 29 covered [terrain, city changes
+are live. The December 29 deployment at `56ab977b` covered [terrain, city changes
 and camp generation](estudio/performance.md#terrain-cities-and-camp-on-december-29-second-session),
 [repeated visits](estudio/performance.md#repeated-visits-december-29),
 [shadow cleanup](estudio/performance.md#settled-visits-and-the-shadow-caster-december-29),
@@ -79,6 +79,10 @@ and camp generation](estudio/performance.md#terrain-cities-and-camp-on-december-
 [portrait framing](estudio/stories.md#fitting-the-ark-on-a-phone-december-29),
 [integrated measurements](estudio/performance.md#integrated-measurements-and-continuation-december-29)
 and [search and navigation](estudio/ui.md#search-and-timeline-december-29).
+The next changes cover [placing models and fields](estudio/performance.md#after-publishing-december-29),
+[terrain pads, monuments and weather](estudio/performance.md#terrain-pads-monuments-and-weather-december-29),
+[film effects](estudio/post-processing.md#sampling-the-intended-pixels-december-29)
+and [waiting for the temple](estudio/stories.md#waiting-for-the-temple-court-december-29).
 The 1.5–2.3 s in-play pause has not recurred. Cold starts still take time.
 The [triage](estudio/open-map-work.md) tracks the remaining work.
 

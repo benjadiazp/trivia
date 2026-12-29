@@ -926,8 +926,8 @@ export function createGpuModels(
   // The room in each of the lists the cull fills: a uniform, since it changes when the buffers grow.
   const capU = uniform(0, "uint");
   /** The first buffers, with the passes and nodes on them (once). */
-  const build = (cap: number) => {
-    setBuffers(cap, makeBuffers(cap));
+  const build = (cap: number, first: ReturnType<typeof makeBuffers>) => {
+    setBuffers(cap, first);
     const cPos: N = bind(() => posYaw, "vec4").toReadOnly();
     const cInfo: N = bind(() => info, "vec4").toReadOnly();
     const cList: N = bind(() => list, "uint");
@@ -2432,11 +2432,18 @@ export function createGpuModels(
     const driven: ModelInstance[] = [];
     // Sorted a stretch a step too: the whole list at once was the step's
     // 40 ms on a slow device (package 6). The old list is drawn meanwhile.
-    for (let k = 0; k < base.length; k++) {
-      const i = base[k];
-      if (MODELS[i.model]) (i.driven ? driven : i.dynamic ? moving : statics).push(i);
-      if (k < towns.count) townStill = statics.length;
-      if (staged && k % (PLACE_CHUNK * 8) === PLACE_CHUNK * 8 - 1) yield "sort";
+    const sortChunk = PLACE_CHUNK * 8;
+    const sortPart = (start: number, end: number) => {
+      for (let k = start; k < end; k++) {
+        const i = base[k];
+        if (MODELS[i.model]) (i.driven ? driven : i.dynamic ? moving : statics).push(i);
+        if (k < towns.count) townStill = statics.length;
+      }
+    };
+    for (let start = 0; start < base.length; start += sortChunk) {
+      const end = Math.min(base.length, start + sortChunk);
+      sortPart(start, end);
+      if (staged && end - start === sortChunk) yield "sort";
     }
     const stillFrom = statics.length;
     const movingFrom = moving.length;
@@ -2463,55 +2470,90 @@ export function createGpuModels(
     // quarter is of the copies: the plants' empty slots are room already.
     // (An empty first list too: a story with no land opened at once made buffers of no size, which WebGPU refuses.)
     const room = n > capacity || !capacity ? Math.max(MIN_CAPACITY, Math.ceil(Math.max(n, (base.length + loose.length) * 1.25) / CAPACITY_STEP) * CAPACITY_STEP) : capacity;
-    // The first list: nothing is drawn yet, written at once.
-    if (!capacity) {
-      build(room);
-      staged = false;
-    }
-    // Larger buffers are written apart, whether or not in steps: the old list
-    // is drawn from the old ones until the swap, and they become the new ones' own arrays.
-    const grows = room > capacity;
-    const target = (a: THREE.StorageBufferAttribute) => (staged || grows ? stagingOf(a, room) : (a.array as Float32Array | Uint32Array));
-    const p = target(posYaw) as Float32Array;
-    const sc = target(scaleStretch) as Float32Array;
-    const t = target(tilts) as Float32Array;
-    const inf = target(info) as Float32Array;
-    const st = target(startState) as Float32Array;
-    const pl = target(play) as Float32Array;
-    const prev = target(previous) as Uint32Array;
+    // Even the first list may have tens of thousands of copies. Fill its
+    // own arrays in steps, then bind the complete buffers to prepare draws.
+    const first = capacity ? null : makeBuffers(room);
+    const grows = !first && room > capacity;
+    const target = (a: THREE.StorageBufferAttribute) => (!first && (staged || grows) ? stagingOf(a, room) : a.array);
+    const p = target(first?.posYaw ?? posYaw) as Float32Array;
+    const sc = target(first?.scaleStretch ?? scaleStretch) as Float32Array;
+    const t = target(first?.tilts ?? tilts) as Float32Array;
+    const inf = target(first?.info ?? info) as Float32Array;
+    const st = target(first?.startState ?? startState) as Float32Array;
+    const pl = target(first?.play ?? play) as Float32Array;
+    const prev = target(first?.previous ?? previous) as Uint32Array;
+    // The first buffers already contain this sentinel. Larger ones also
+    // start every walk afresh, since the old walks live only on the GPU.
+    if (!first && (grows || !instances.length)) prev.fill(0xffffffff, 0, n);
+    const keepWalks = !first && !grows && instances.length > 0;
+    if (staged) yield "allocate";
     // Written over in place below: where the list drawn now has its walks, while they still wait to be carried.
     const asked = !staged && !grows && carryPending ? prev.slice(0, instances.length) : null;
     const slots = new Map<ModelInstance, number>();
     const nextSide = side === "slotA" ? "slotB" : "slotA";
     let indexed = 0;
     const looseNew = new Map<ModelInstance, number>();
-    const perModel = new Map<number, number>();
+    // Count by the model's dense index, retaining first-use order for
+    // offsets and draw requests without a pair of map lookups per copy.
+    const totals = new Uint32Array(MAX_MODELS);
+    const order: number[] = [];
     const now = performance.now() / 1000;
-    for (let k = 0; k < n; k++) {
-      const inst = next[k];
-      if (inst) {
-        const r = recOf(inst.model);
-        // The loose ones are counted apart (setOffsets).
-        const isLoose = (k >= stillFrom && k < statics.length) || (k >= statics.length + movingFrom && k < statics.length + moving.length);
-        if (!isLoose) perModel.set(r.index, (perModel.get(r.index) ?? 0) + 1);
-        write(k, inst, p, sc, t, from, k < townStill);
-        writeInfo(k, inst, inf, r, k < townStill);
-        writeStart(k, inst, now, st, r);
-        writePlay(k, inst, pl, r);
-        prev[k] = grows ? 0xffffffff : (slotAt(inst) ?? 0xffffffff);
-        if (isLoose) looseNew.set(inst, k);
-        else if (inst.slotA !== undefined) {
-          inst[nextSide] = k;
-          indexed++;
-        } else slots.set(inst, k);
-      } else {
-        clearInfo(k, inf);
-        prev[k] = 0xffffffff;
+    // Keep the per-copy loop synchronous. The scheduler only needs a
+    // yield between chunks, never a remainder test for every object.
+    const writeChunk = (start: number, end: number) => {
+      for (let k = start; k < end; k++) {
+        const inst = next[k];
+        if (inst) {
+          const r = recOf(inst.model);
+          // The loose ones are counted apart (setOffsets).
+          const isLoose = (k >= stillFrom && k < statics.length) || (k >= statics.length + movingFrom && k < statics.length + moving.length);
+          if (!isLoose && totals[r.index]++ === 0) order.push(r.index);
+          write(k, inst, p, sc, t, from, k < townStill);
+          writeInfo(k, inst, inf, r, k < townStill);
+          if (r.anim) {
+            writeStart(k, inst, now, st, r);
+            writePlay(k, inst, pl, r);
+          } else {
+            // Reused slots may have held a walker or a clip before.
+            const o = k * 4;
+            st[o] = st[o + 1] = st[o + 2] = st[o + 3] = 0;
+            pl[o] = pl[o + 1] = pl[o + 3] = 0;
+            pl[o + 2] = 1;
+          }
+          // Staged loose copies are looked up at the swap, after any patch.
+          if (keepWalks && !(isLoose && staged)) prev[k] = slotAt(inst) ?? 0xffffffff;
+          if (isLoose) looseNew.set(inst, k);
+          else if (inst.slotA !== undefined) {
+            inst[nextSide] = k;
+            indexed++;
+          } else slots.set(inst, k);
+        } else {
+          clearInfo(k, inf);
+          if (keepWalks) prev[k] = 0xffffffff;
+        }
       }
-      if (staged && k % PLACE_CHUNK === PLACE_CHUNK - 1) yield;
+    };
+    for (let k = 0; k < n; k += PLACE_CHUNK) {
+      writeChunk(k, Math.min(n, k + PLACE_CHUNK));
+      if (staged) yield "write";
     }
+    // Start the first pipelines separately from preparing the models.
+    // The draws have no copies until the swap. A newer list can reuse
+    // these buffers and draws even if it cancels this placement.
+    if (first) {
+      build(room, first);
+      if (staged) yield "pipelines";
+    }
+    if (staged)
+      for (const m of order) {
+        const model = modelNames[m];
+        if (levels.get(model)?.[L - 1] && (!STAND_IN[model] || loadedMask.array[m] & (1 << STAND))) continue;
+        load(model, L - 1);
+        addStandIn(model);
+        yield "draws";
+      }
     // The loose ones may have changed slots meanwhile (update: patch).
-    if (staged && !grows)
+    if (staged && keepWalks)
       for (const [from, to] of [[stillFrom, statics.length], [statics.length + movingFrom, statics.length + moving.length]])
         for (let k = from; k < to; k++) {
           const inst = next[k];
@@ -2521,7 +2563,7 @@ export function createGpuModels(
     // still compiling, or both lists came between two frames): its slots hold
     // the state of the list before it, or nothing, and a copy that took its
     // walk from there never walked again. So each looks where that one would have.
-    if (!grows && carryPending) {
+    if (keepWalks && carryPending) {
       const before = asked ?? (previous.array as Uint32Array);
       for (let k = 0; k < n; k++) if (prev[k] !== 0xffffffff) prev[k] = before[prev[k]];
     }
@@ -2530,7 +2572,7 @@ export function createGpuModels(
       yield* resizeSteps(room, { posYaw: p, scaleStretch: sc, tilts: t, info: inf, startState: st, play: pl, previous: prev });
       // They are the buffers' own now.
       staging.clear();
-    } else if (staged)
+    } else if (staged && !first)
       for (const [a, arr] of [[posYaw, p], [scaleStretch, sc], [tilts, t], [info, inf], [startState, st], [play, pl], [previous, prev]] as const)
         (a.array as Float32Array | Uint32Array).set(arr.subarray(0, n * a.itemSize));
     frameAt.copy(from);
@@ -2545,7 +2587,7 @@ export function createGpuModels(
     looseSlots = looseNew;
     for (const listener of placedListeners) listener((inst) => baseSlot(inst) ?? -1);
     baseList = base;
-    baseCounts = perModel;
+    baseCounts = new Map(order.map((m) => [m, totals[m]]));
     looseList = loose;
     looseStill = stillFrom;
     looseMoving = firstDynamic + movingFrom;
@@ -2813,7 +2855,8 @@ export function createGpuModels(
       group.position.copy(originAt);
       group.updateMatrixWorld();
     }
-    if (!capacity) return;
+    // No copies are published while the first draws are being prepared.
+    if (!capacity || (placing && !instances.length)) return;
     // The loose copies asked for since. While a list is placed (up to a
     // second at 30 E.C.) they go into the one still drawn, and again into the
     // new one, made before them. A frame after a change, its walks carried over.
@@ -3056,7 +3099,7 @@ export function createGpuModels(
   const mirrorPasses: N[] = [];
   const kept = { eye: new THREE.Vector3(), planes: Array.from({ length: 6 }, () => new THREE.Vector4()), hiz: 0, active: false };
   const cullFor = (cam: THREE.Camera | null) => {
-    if (!capacity || !passes) return;
+    if (!capacity || !passes || (placing && !instances.length)) return;
     const p = planes.array as THREE.Vector4[];
     if (cam) {
       if (!kept.active) {

@@ -149,7 +149,13 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
         extraId = 0;
         if (disposed || o.moving()) return;
         const until = performance.now() + Math.min(4, deadline.timeRemaining() - 2);
-        while (queue[0]?.priority < 0 && queue[0].drawless && performance.now() < until) step(queue[0]);
+        // A held draw (e.g. the distant city symbols) can be first for
+        // seconds. Use the same ordering as afterFrame while it waits.
+        while (performance.now() < until) {
+          const e = next(false, !!o.hold?.());
+          if (!e || !e.drawless || e.priority >= 0) break;
+          step(e);
+        }
       });
     }
     schedule();

@@ -405,6 +405,8 @@ const JERICHO_SIZE = 15 * METER;
 export type StoryPlayer = {
   /** Plays a step; resolves when its scene has finished (or was stopped). */
   play: (step: StoryStep) => Promise<void>;
+  /** A filmed scene waiting for its court. False if cancelled before it opened. */
+  preparing: () => Promise<boolean> | null;
   /** Shows a step at a given time, without playing it (for checking). */
   seek: (step: StoryStep, t: number) => void;
   stop: () => void;
@@ -507,6 +509,15 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
   let frame = 0;
+  let preparing: Promise<boolean> | null = null;
+  let releaseStage: ((started: boolean) => void) | null = null;
+  const finishPreparation = (started: boolean) => {
+    if (!releaseStage) return;
+    ctx.note?.(null);
+    releaseStage(started);
+    releaseStage = null;
+    preparing = null;
+  };
   // The step that has ended and whose people still stand there, the second it
   // is held at and the size they were last drawn.
   /** A tableau standing still whose town (the court they stand on) had not come yet: laid again once it has. */
@@ -1048,6 +1059,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
   const stop = () => {
     cancelAnimationFrame(frame);
+    finishPreparation(false);
     resting = null;
     waiting = null;
     const r = running;
@@ -1075,7 +1087,20 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
   const tick = () => {
     if (!running) return;
-    const t = (performance.now() - running.start) / 1000;
+    const now = performance.now();
+    if (preparing && running.build.tableau) {
+      // Keep the first pose so the town and its shaders load in view.
+      // Give control back immediately on a camera takeover. A missing
+      // asset must not prevent the rest of the journey from playing.
+      if (directed() && now - running.start < 20_000 && tableaux.waits(running.build.tableau)) {
+        at(running.step, running.build, 0, false);
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      running.start = now;
+      finishPreparation(true);
+    }
+    const t = (now - running.start) / 1000;
     at(running.step, running.build, Math.min(t, running.duration));
     ctx.requestRender();
     if (t >= running.duration) {
@@ -1116,6 +1141,12 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       // Its water and sky at once: the map draws a frame before the first
       // tick, which showed dry land between two steps of the Flood.
       if (b.flood) at(step, b, 0, false);
+      // The first shot of the temple lasts 4.2 s, often less than it
+      // takes to build the court. Start all the clocks together.
+      if (b.tableau && directed() && tableaux.waits(b.tableau)) {
+        preparing = new Promise<boolean>((resolve) => (releaseStage = resolve));
+        ctx.note?.("Preparando el templo…");
+      }
       return new Promise<void>((resolve) => {
         running = { step, start: performance.now(), resolve, duration: b.duration, build: b };
         frame = requestAnimationFrame(tick);
@@ -1164,6 +1195,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       }
     },
     aboard: () => (running?.build ?? resting?.build)?.ship === true,
+    preparing: () => preparing,
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
     kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, altar.group],

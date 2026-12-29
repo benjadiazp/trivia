@@ -66,6 +66,42 @@ export const terrainBatchDefault = (): "lotes" | "mapas" | "piezas" => "mapas";
 /** A streamed level's pictures, one layer per slot (webgpu/ground.ts reads them by instance). */
 export type TileLayers = { map: THREE.DataArrayTexture; kind: THREE.DataArrayTexture; normals: THREE.DataArrayTexture | null; size: number };
 
+/** Terrain has plain xyz positions and no morph targets. Read them
+ * directly to match Three's box centre and farthest vertex in two passes. */
+export function terrainBounds(p: Float32Array) {
+  const box = new THREE.Box3();
+  const sphere = new THREE.Sphere();
+  for (let i = 0; i < p.length; i += 3) {
+    if (p[i] < box.min.x) box.min.x = p[i];
+    if (p[i] > box.max.x) box.max.x = p[i];
+    if (p[i + 1] < box.min.y) box.min.y = p[i + 1];
+    if (p[i + 1] > box.max.y) box.max.y = p[i + 1];
+    if (p[i + 2] < box.min.z) box.min.z = p[i + 2];
+    if (p[i + 2] > box.max.z) box.max.z = p[i + 2];
+  }
+  box.getCenter(sphere.center);
+  setRadius(p, sphere);
+  return { box, sphere };
+}
+
+/** Pads only move vertices up and down. The box keeps its x and z centre. */
+export function updateTerrainSphere(p: Float32Array, sphere: THREE.Sphere) {
+  let low = Infinity, high = -Infinity;
+  for (let i = 1; i < p.length; i += 3) {
+    low = Math.min(low, p[i]);
+    high = Math.max(high, p[i]);
+  }
+  sphere.center.y = (low + high) * 0.5;
+  setRadius(p, sphere);
+}
+
+function setRadius(p: Float32Array, sphere: THREE.Sphere) {
+  const { x, y, z } = sphere.center;
+  let r2 = 0;
+  for (let i = 0; i < p.length; i += 3) r2 = Math.max(r2, (p[i] - x) ** 2 + (p[i + 1] - y) ** 2 + (p[i + 2] - z) ** 2);
+  sphere.radius = Math.sqrt(r2);
+}
+
 const boxOf = (chunk: Chunk): Box => {
   const p = chunk.levels[chunk.levels.length - 1].positions;
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, top = -Infinity;
@@ -345,23 +381,8 @@ export function createTerrainBatch(o: {
   const boundsOf = (l: ChunkLevel) => {
     let b = bounds.get(l);
     if (b) return b;
-    const p = l.positions;
-    const box = new THREE.Box3();
-    for (let i = 0; i < p.length; i += 3) {
-      if (p[i] < box.min.x) box.min.x = p[i];
-      if (p[i] > box.max.x) box.max.x = p[i];
-      if (p[i + 1] < box.min.y) box.min.y = p[i + 1];
-      if (p[i + 1] > box.max.y) box.max.y = p[i + 1];
-      if (p[i + 2] < box.min.z) box.min.z = p[i + 2];
-      if (p[i + 2] > box.max.z) box.max.z = p[i + 2];
-    }
-    const sphere = new THREE.Sphere();
-    box.getCenter(sphere.center);
-    const { x, y, z } = sphere.center;
-    let r2 = 0;
-    for (let i = 0; i < p.length; i += 3) r2 = Math.max(r2, (p[i] - x) ** 2 + (p[i + 1] - y) ** 2 + (p[i + 2] - z) ** 2);
-    sphere.radius = Math.sqrt(r2);
-    bounds.set(l, (b = { box, sphere }));
+    b = terrainBounds(l.positions);
+    bounds.set(l, b);
     return b;
   };
   /** A piece draws this level now: its geometry in the batch. */

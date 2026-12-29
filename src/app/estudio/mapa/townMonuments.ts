@@ -10,8 +10,36 @@ import { inShape, monumentKey } from "./townBuild";
 
 /** As good as far from the ground. */
 const CLEAR = 1000;
-const FLAT = new Float32Array(0);
+// The temple mount alone has more than 100,000 vertices. Limit the
+// work between yields for both new placements and cached city merges.
+const TRANSFORM_BATCH = 3000;
+const MERGE_BATCH = 8192;
 type Ground = (x: number, z: number) => number;
+
+// The transform is affine. Keep the same operation order and round the
+// coordinates and unit normals to float32 before measuring the wall foot.
+function transform(own: ArrayLike<number>, normals: ArrayLike<number>, pos: Float32Array, nor: Float32Array, m: THREE.Matrix4, normal: THREE.Matrix3, start: number, end: number) {
+  const e = m.elements;
+  const u = normal.elements;
+  for (let j = start * 3; j < end * 3; j += 3) {
+    const px = own[j];
+    const py = own[j + 1];
+    const pz = own[j + 2];
+    pos[j] = e[0] * px + e[4] * py + e[8] * pz + e[12];
+    pos[j + 1] = e[1] * px + e[5] * py + e[9] * pz + e[13];
+    pos[j + 2] = e[2] * px + e[6] * py + e[10] * pz + e[14];
+    const a = normals[j];
+    const b = normals[j + 1];
+    const c = normals[j + 2];
+    const nx = u[0] * a + u[3] * b + u[6] * c;
+    const ny = u[1] * a + u[4] * b + u[7] * c;
+    const nz = u[2] * a + u[5] * b + u[8] * c;
+    const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    nor[j] = nx * scale;
+    nor[j + 1] = ny * scale;
+    nor[j + 2] = nz * scale;
+  }
+}
 
 export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.Material, shadows?: boolean) {
   const monumentCache = new Map<string, THREE.BufferGeometry>();
@@ -25,55 +53,102 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
   // most): it darkens the walls toward their foot (webgpu/materials.ts).
   // `pos`: x and z from the building's own middle.
   type Placed = { y: number; pos: Float32Array; col: Float32Array; nor: Float32Array; ao: Float32Array | null; foot: Float32Array };
-  function* footOf(k: Instance, groundAt: Ground, own: ArrayLike<number>, pos: Float32Array, nor: Float32Array, pause: () => void): Generator<unknown, Float32Array, undefined> {
+  function* placeSteps(k: Instance, groundAt: Ground, g: THREE.BufferGeometry, m: THREE.Matrix4, pause: () => void): Generator<unknown, Placed, undefined> {
+    // Colours and ambient occlusion belong to the original model. They
+    // never change with placement and are copied only into the final mesh.
+    const own = g.getAttribute("position").array;
+    const normals = g.getAttribute("normal").array;
+    const col = g.getAttribute("color").array as Float32Array;
+    const ao = (g.getAttribute("aAO")?.array as Float32Array | undefined) ?? null;
+    const pos = new Float32Array(own.length);
+    const nor = new Float32Array(own.length);
     const n = pos.length / 3;
     const foot = new Float32Array(n).fill(CLEAR);
+    const normal = new THREE.Matrix3().getNormalMatrix(m);
     // On flat ground the block's own base (sunk half a metre) is the ground.
-    const level = k.y + 0.5 * METER;
+    const height = k.y;
+    const level = height + 0.5 * METER;
     // The few walls that go down a hill share their corners: each place asked once.
     const known = new Map<number, number>();
     const { shape } = k.monument!;
+    // Adjacent faces share corners on the temple wall. Keep a few recent
+    // shape tests, using a result only at the same exact coordinates.
+    const recent = shape ? new Float64Array(256 * 3) : null;
     const sloped = k.monument!.slope > 1;
     const reach = Math.max(1, Math.min(18, (k.h / METER) * 0.35)) * METER;
     for (let i = 0; i < n; i++) {
-      if (sloped && i % 6000 === 5999) {
-        pause();
-        yield "monuments";
+      if (i % TRANSFORM_BATCH === 0) {
+        if (i) {
+          pause();
+          yield "monuments";
+        }
+        transform(own, normals, pos, nor, m, normal, i, Math.min(i + TRANSFORM_BATCH, n));
       }
-      if (Math.abs(nor[i * 3 + 1]) > 0.5) continue;
+      const j = i * 3;
+      if (Math.abs(nor[j + 1]) > 0.5) continue;
       // The stairs and arches outside the temple mount's walls stay as they are: low, they would be dark all over.
-      if (shape && !inShape(own[i * 3], own[i * 3 + 2], shape, 0.5)) continue;
-      const x = k.x + pos[i * 3];
-      const z = k.z + pos[i * 3 + 2];
+      if (shape && recent) {
+        const px = own[j];
+        const pz = own[j + 2];
+        const slot = ((Math.round(px * 100) ^ Math.round(pz * 100)) & 255) * 3;
+        if (!recent[slot + 2] || recent[slot] !== px || recent[slot + 1] !== pz) {
+          recent[slot] = px;
+          recent[slot + 1] = pz;
+          recent[slot + 2] = inShape(px, pz, shape, 0.5) ? 1 : -1;
+        }
+        if (recent[slot + 2] < 0) continue;
+      }
+      const x = k.x + pos[j];
+      const z = k.z + pos[j + 2];
       let y = level;
       if (sloped) {
         const key = Math.round((x - k.x) / METER) * 4096 + Math.round((z - k.z) / METER);
-        y = known.get(key) ?? groundAt(x, z);
-        known.set(key, y);
+        const previous = known.get(key);
+        if (previous !== undefined) y = previous;
+        else {
+          y = groundAt(x, z);
+          known.set(key, y);
+        }
       }
-      foot[i] = Math.min(CLEAR, (pos[i * 3 + 1] - y) / reach);
+      foot[i] = Math.min(CLEAR, (pos[j + 1] - y) / reach);
     }
-    return foot;
+    return { y: height, pos, col, nor, ao, foot };
   }
   /** The rock at the foot of the temple mount's walls (rockFoot.ts), set on the ground as it is now; its own foot takes the wall's shade. */
-  const rockOf = (k: Instance, groundAt: Ground): Placed => {
+  function* rockSteps(k: Instance, groundAt: Ground, pause: () => void): Generator<unknown, Placed, undefined> {
+    const height = k.y;
+    pause();
+    yield "monument rocks";
     const c = Math.cos(k.yaw);
     const s = Math.sin(k.yaw);
     const { corners, reach, clear } = mountFoot(k.w / METER, k.d / METER, k.monument!.shape);
-    const g = rockFoot(corners, (x, z) => (groundAt(k.x + (x * c + z * s) * METER, k.z + (z * c - x * s) * METER) - k.y) / METER, reach, clear);
+    const g = rockFoot(corners, (x, z) => (groundAt(k.x + (x * c + z * s) * METER, k.z + (z * c - x * s) * METER) - height) / METER, reach, clear);
+    pause();
+    yield "monument rocks";
+    // Round to float32 after each of rotation, scaling and translation.
+    // Changing the order changes the normals at the temple mount.
+    const pos = new Float32Array(g.pos);
+    for (let j = 0; j < pos.length; j += 3) {
+      const x = pos[j];
+      const z = pos[j + 2];
+      pos[j] = Math.fround(x * c + z * s) * METER;
+      pos[j + 1] = Math.fround(pos[j + 1] * METER) + height;
+      pos[j + 2] = Math.fround(z * c - x * s) * METER;
+    }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(g.pos, 3));
-    geometry.rotateY(k.yaw).scale(METER, METER, METER).translate(0, k.y, 0);
+    geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    pause();
+    yield "monument rocks";
     geometry.computeVertexNormals();
     return {
-      y: k.y,
-      pos: geometry.getAttribute("position").array as Float32Array,
+      y: height,
+      pos,
       col: new Float32Array(g.col),
       nor: geometry.getAttribute("normal").array as Float32Array,
       ao: null,
       foot: new Float32Array(g.over.map((y) => 0.35 + Math.max(0, y) / 4)),
     };
-  };
+  }
   const placedMonuments = new WeakMap<Instance, Placed>();
   const placedRock = new WeakMap<Instance, Placed>();
   /** `origin`: what the merged geometry is measured from (bringMonuments); `groundAt`: the ground they are to stand on. */
@@ -107,17 +182,17 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
         }
         // Metres to world units, turned and set where the block stands.
         m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(0, k.y, 0)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
-        const p = g.clone().applyMatrix4(m);
-        const occ = p.getAttribute("aAO");
-        placed = { y: k.y, pos: p.getAttribute("position").array as Float32Array, col: p.getAttribute("color").array as Float32Array, nor: p.getAttribute("normal").array as Float32Array, ao: occ ? (occ.array as Float32Array) : null, foot: FLAT };
-        placed.foot = yield* footOf(k, groundAt, g.getAttribute("position").array, placed.pos, placed.nor, pause);
+        placed = yield* placeSteps(k, groundAt, g, m, pause);
         placedMonuments.set(k, placed);
       }
       parts.push(placed);
       middles.push(k);
       if (k.monument!.id === "monte-templo" && k.monument!.slope > 1) {
         let rock = placedRock.get(k);
-        if (!rock || rock.y !== k.y) placedRock.set(k, (rock = rockOf(k, groundAt)));
+        if (!rock || rock.y !== k.y) {
+          rock = yield* rockSteps(k, groundAt, pause);
+          placedRock.set(k, rock);
+        }
         parts.push(rock);
         middles.push(k);
       }
@@ -133,19 +208,31 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     const ao = new Float32Array(count);
     const foot = new Float32Array(count);
     let o = 0;
+    let remaining = MERGE_BATCH;
     for (const [n, p] of parts.entries()) {
       const dx = middles[n].x - origin.x;
       const dz = middles[n].z - origin.z;
-      for (let i = 0, q = o * 3; i < p.pos.length; i += 3, q += 3) {
-        pos[q] = p.pos[i] + dx;
-        pos[q + 1] = p.pos[i + 1];
-        pos[q + 2] = p.pos[i + 2] + dz;
+      const size = p.pos.length / 3;
+      for (let start = 0; start < size;) {
+        if (!remaining) {
+          pause();
+          yield "monument merge";
+          remaining = MERGE_BATCH;
+        }
+        const end = Math.min(size, start + remaining);
+        for (let i = start * 3, q = o * 3; i < end * 3; i += 3, q += 3) {
+          pos[q] = p.pos[i] + dx;
+          pos[q + 1] = p.pos[i + 1];
+          pos[q + 2] = p.pos[i + 2] + dz;
+        }
+        col.set(p.col.subarray(start * 3, end * 3), o * 3);
+        nor.set(p.nor.subarray(start * 3, end * 3), o * 3);
+        if (p.ao) ao.set(p.ao.subarray(start, end), o);
+        foot.set(p.foot.subarray(start, end), o);
+        o += end - start;
+        remaining -= end - start;
+        start = end;
       }
-      col.set(p.col, o * 3);
-      nor.set(p.nor, o * 3);
-      if (p.ao) ao.set(p.ao, o);
-      foot.set(p.foot, o);
-      o += p.pos.length / 3;
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));

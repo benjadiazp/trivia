@@ -2195,3 +2195,145 @@ of the now-visible terrain. On the target hardware repeat the fixed
 and settled jumps and keep the picture gaps after the first picture
 separate. The low-memory Chrome proxy cannot establish physical phone
 memory limits or Safari timing.
+
+### After publishing, December 29
+
+The owner requested publication. GitHub main fast-forwarded from
+`8191420d` to `56ab977b`, including both local sessions. Cloudflare
+Worker version `f583ac73-1753-4b74-a68c-8a058a6961de` went live. The
+served home page, map, terrain metadata, service worker and a referenced
+JavaScript chunk returned 200 and matched the export byte for byte.
+The untracked December 11 Bun lockfile predates Wrangler. The repository
+uses npm and the tracked package-lock. The ignored results directory and
+local configuration remain local. The entries about work still awaiting
+publication above describe the state at the time of the measurements.
+
+**Field handoff.** The ground tests now skip interpolated slopes and
+water only where every sample passes with a margin. The norm of a
+bilinear blend cannot exceed the largest corner norm. Drawn water is
+still checked. A parcel within a 74 m radius and far enough from the
+nearest road can skip the other road probes, using the road index's
+100 m maximum spacing and 3 × 3 cells. In a held frame, urgent CPU-only
+steps can use spare idle time even behind a task waiting to draw.
+
+Node 26, routed roads, real terrain, synthetic land colours,
+`farm35-final.mjs`. The sum of five-pair medians over four scenarios
+fell from 90.62 to 60.29 ms at 1024² and 106.80 to 74.10 at 2048².
+Jerusalén at 30 with four neighbours at low memory took 39.60 → 28.94.
+33 comparisons and 40,360 parcel records at each size with masks and
+records matching. `farm35-reach.mjs` skipped 20,500 of 50,000 road tests,
+zero incorrect clearances. The held-queue simulation in `farm35-budget.mjs`
+spent 84 instead of 126 frames when the browser offered 4 ms per frame.
+No change with 1 ms offered. The six-second fallback is unchanged.
+
+**Model placement.** The 222 ms step in the earlier report was from
+the page's accumulated work counters. A CPU profile started only after
+the first town swap could not attribute it to the flight. `first35.mjs`
+starts profiling before navigation and resets the counters at the year
+request. The first list now writes the renderer's own arrays in chunks.
+Offsets are counted by dense model id in first-use order. Draws for new
+model kinds can be prepared before the atomic swap. No model is shown
+from a half-written placement.
+
+In the first revision, Node 26, nine paired rounds with a mock GPU,
+77,154 inputs and 86,370 slots (`life-gpu35-phases.mjs`), the median
+longest step was 13.55 → 1.31 ms, total 17.02 → 15.19. Subsequent
+placements also matched. In the browser a 111 ms initial handoff still
+included pipeline setup and the first draw requests. In the next revision
+those run in separate steps too. `place39.mjs` and
+`life-gpu35-mixed.mjs` checked active buffers, resizing, loose copies,
+carrying, removing and restoring 5,100 animated people, and cancelling
+during allocation, pipeline setup and draw preparation. Cancellation
+can leave unused draws ready to reuse, with zero copies.
+
+The intermediate browser run `wave36-normal.json` read seven placements
+including a rapid scrub and people off and on. Up to 427,111 copies,
+zero wrong or stale. Placement times for 30 → 31 → -1000 → 30 were 2,
+5320 and 3752 ms. At 4× CPU slowdown, `wave36-low-first.json` saw the
+first-century town at 15.45 s, with 5.27 s from starting its fields to
+starting its local swap. Full handoff 25.41 s. A preceding run at
+`56ab977b` had no previous town on screen when the work started and
+skipped the fields wait. Its local handoff took 9.51 s, global 29.08 s.
+Do not compare those two timings as if they started in the same state.
+
+### Terrain pads, monuments and weather, December 29
+
+The main thread now locates affected terrain rows and columns by binary
+search, restores old footprints before blending current ones and uploads
+only levels whose positions changed. Terrain bounds use the same direct
+array scans for tiles and batches. Only the vertical centre can move when
+levelling. Ground and pad notifications stay in the same order.
+
+- `pads36.mjs` with `pads36-actual.mjs`, Node 26, eleven pairs on 27 real
+  tiles including lake beds. Six historical and removal passes took
+  12.75 → 5.28 ms, with 65 instead of 100 levels to update. The 108-pad
+  stress test took 85.88 → 37.84. The optional batch path took 1.91 →
+  1.28 and 23.43 → 13.18 respectively. Heights, skirts, spheres and
+  geometry matched. In `pads36-scene.mjs`, 20 tiles around Jerusalén,
+  seven changes totalled 6.15 → 2.88 ms with the same notifications.
+- `mon36.mjs`, seven pairs with worker-format data. The temple mount
+  accounts for 112,092 of 188,649 vertices in the first-century city.
+  Batching transforms and merging in sections took 21.69 → 16.03 ms
+  for its monuments and 6.72 → 3.31 ms for the longest step. The largest
+  cached merge step took 2.94 → 0.45. Immutable colours and AO stay on
+  the original, saving 2.85 MB for the placed copies. All five buffers
+  matched in that city, at -1000 and in Babilonia at -539. The stress
+  test covered 13 cancellations, height and origin changes and shadows.
+- The ground's cloud shadow saturates at 0.75. With the actual minimum
+  of the cloud texture, less a rounding margin, a uniform test can
+  prove full saturation in storms. Otherwise it keeps the five filtered
+  reads. No change to anisotropy. `wave37-full` at fixed full 4K,
+  1898 MHz, quiet, gave 12.27 ms at 77.2 fps in clear weather and
+  12.71 ms at 72.8 fps in the storm.
+- Rain, hail, snow, dust and splashes use one shared sequence of seeds
+  and flat instanced cards. `rain38.mjs` matched all corner and seed
+  values at 489,600 submitted indices and 249,600 at half density.
+  Geometry arrays 13,708,800 → 640,460 bytes at normal density.
+  `wave38-weather.mp4` went from storm to rain, snow, desert wind and
+  clear. 40,000 rain instances drawn in one pass at full storm, no page
+  errors or timeouts. `wave38-storm` had 2.756 M triangles, 12.76 GPU
+  ms at 73.5 fps. Kept for the memory and draw work saved. No reliable
+  improvement in total frame time from the cards alone.
+
+### Combined follow-up measurements, December 29
+
+Local build on top of `56ab977b`. In `wave40-low-first.json` and
+`wave40-startup.json`, Chrome 159, low memory, 1360 × 768 at 4× CPU
+slowdown, the first 18 towns were already shown before selecting 30 E.C.
+This is the same sequence as wave 36. One run each, including sampling.
+
+| Time | Wave 36 | Wave 40 |
+| --- | ---: | ---: |
+| Largest initial model placement step | 111 ms | 11 ms |
+| Largest single task step after the year request | 63 ms | 46 ms |
+| Fields requested to start of local handoff | 5.27 s | 3.83 s |
+| Local town visible after the year request | 15.45 s | 14.01 s |
+| Global handoff | 25.41 s | 24.36 s |
+
+The first-flight terrain changed beneath the new town in both cases.
+The latest largest step was a GPU buffer allocation. 396,071 copies
+checked, no placement errors, stale copies, page warnings or failed
+tasks. The 25 ms maximum over **all** startup tasks was work on paths.
+The browser runs include unrelated variation. Use the paired Node
+results for the cost of individual changes.
+
+`wave40-final` at 2560 × 1440 @ 1.5 with sharpness 1.5, uncapped, 12 s
+warm, 7 s measured, 1898 MHz, quiet for both rows. Jerusalén at 1 km
+77.0 fps, 12.20 GPU ms, 29.0 ms p95 frame time. Storm 72.8 fps,
+12.86 GPU ms, 30.6 ms p95. Both used full 3840 × 2160. The 12.5 ms
+target is still open for storms. This build included the film UV fix,
+before moving the velocity lookup out of the eight-sample loop. Blur
+is inactive in both of these orbits. Compare normal capped automatic
+resolution separately.
+
+The final export passed TypeScript, full lint, map data checks, housing
+and boat checks, and the production build. In `wave41-shadow-exit.json`,
+one settled visit at 1470 × 745 with `sombras=1&terreno=lotes&memoria=baja`
+gave 60 fps and 18 ms p95 after 19 s to settle. All seven workers and
+the WebGPU device were gone at home. No frame callbacks, page errors,
+map canvases or debug hook remained. Local GPU usage 2005 → 76 MB.
+The 42 numbered recordings and the nine original review files remain
+local under `bench/results/`. Next hardware checks are a real low-end
+PC and Apple devices. The independent follow-up on this GPU is the
+storm's remaining 0.36 ms. Preserve the equal geometry and full 4K
+render scale in comparisons.

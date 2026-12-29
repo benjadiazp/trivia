@@ -106,30 +106,45 @@ export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number,
   const wz = new Float64Array(grid.height);
   for (let px = 0; px < W; px++) wx[px] = project(ground.latOf(0), ground.lonOf(px))[0];
   for (let py = 0; py < grid.height; py++) wz[py] = project(ground.latOf(py), ground.lonOf(0))[1];
-  const span = (arr: Float64Array, lo: number, hi: number): [number, number] | null => {
-    // x grows with the column, z with the row (north is −z).
-    let a = 0;
-    while (a < arr.length && arr[a] < lo) a++;
-    let b = arr.length - 1;
-    while (b >= 0 && arr[b] > hi) b--;
-    return a <= b ? [a, b] : null;
+  // Coordinates and level samples both increase with their index.
+  const span = (arr: Float64Array | number[], lo: number, hi: number): [number, number] | null => {
+    if (hi < arr[0] || lo > arr[arr.length - 1]) return null;
+    let a = 0, b = arr.length;
+    while (a < b) {
+      const mid = (a + b) >>> 1;
+      if (arr[mid] < lo) a = mid + 1;
+      else b = mid;
+    }
+    if (arr[a] > hi) return null;
+    const start = a;
+    b = arr.length;
+    while (a < b) {
+      const mid = (a + b) >>> 1;
+      if (arr[mid] <= hi) a = mid + 1;
+      else b = mid;
+    }
+    return [start, a - 1];
   };
   let touched: Rect[] = [];
-  const inRects = (rects: Rect[], px: number, py: number) => rects.some((r) => px >= r.x0 && px <= r.x1 && py >= r.y0 && py <= r.y1);
+  const changed = chunk.levels.map(() => false);
   return {
+    /** Mesh levels whose stored positions changed on the last application. */
+    changed,
     /**
      * Levels the tile under these pads (and lets the ground go back where
      * pads were before). True if anything was redone, for the mesh to be
      * sent to the GPU again.
      */
     apply(pads: Pad[]): boolean {
+      changed.fill(false);
       const rects: Rect[] = [];
       const mine: Pad[] = [];
       for (const p of pads) {
         const b = reachOf(p);
         const xr = span(wx, b.minX, b.maxX);
+        if (!xr) continue;
         const zr = span(wz, b.minZ, b.maxZ);
-        if (!xr || !zr) continue;
+        if (!zr) continue;
         rects.push({ x0: xr[0], x1: xr[1], y0: zr[0], y1: zr[1] });
         mine.push(p);
       }
@@ -137,27 +152,44 @@ export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number,
       if (!all.length) return false;
       // Its own copy of the heights from the first pad on it to the last.
       const y = ground.own();
-      for (const r of all)
+      // Restore the previous footprints first. Only current footprints
+      // need blending, with all overlapping pads in their original order.
+      for (const r of touched)
+        for (let row = r.y0; row <= r.y1; row++) {
+          const end = row * W + r.x1;
+          for (let i = row * W + r.x0; i <= end; i++) y[i] = base[i];
+        }
+      for (const r of rects)
         for (let py = r.y0; py <= r.y1; py++)
           for (let px = r.x0; px <= r.x1; px++) {
             const i = py * W + px;
-            y[i] = mine.length ? padY(mine, wx[px], wz[py], base[i]) : base[i];
+            y[i] = padY(mine, wx[px], wz[py], base[i]);
           }
-      // The mesh at every level of detail, skirts following their edges.
-      for (const level of chunk.levels) {
-        const cols = level.xs.length;
-        const rows = level.ys.length;
-        const pos = level.positions;
-        for (let j = 0; j < rows; j++) {
-          const py = level.ys[j];
-          if (!all.some((r) => py >= r.y0 && py <= r.y1)) continue;
-          for (let i = 0; i < cols; i++) {
-            const px = level.xs[i];
-            if (inRects(all, px, py)) pos[(j * cols + i) * 3 + 1] = y[py * W + px] - (drop ? drop[py * W + px] : 0);
+      // Search the sample lists so a small pad only visits its own
+      // vertices. The final row and column may be closer than one step.
+      for (let k = 0; k < chunk.levels.length; k++) {
+        const { xs, ys, positions, edge, skirt } = chunk.levels[k];
+        const cols = xs.length;
+        for (const r of all) {
+          const xr = span(xs, r.x0, r.x1);
+          if (!xr) continue;
+          const yr = span(ys, r.y0, r.y1);
+          if (!yr) continue;
+          for (let j = yr[0]; j <= yr[1]; j++) {
+            for (let i = xr[0]; i <= xr[1]; i++) {
+              const sample = ys[j] * W + xs[i];
+              const height = Math.fround(y[sample] - (drop ? drop[sample] : 0));
+              const at = (j * cols + i) * 3 + 1;
+              if (Object.is(positions[at], height)) continue;
+              positions[at] = height;
+              changed[k] = true;
+            }
           }
         }
-        const top = cols * rows;
-        level.edge.forEach((e, k) => (pos[(top + k) * 3 + 1] = pos[e * 3 + 1] - level.skirt));
+        if (changed[k]) {
+          const top = cols * ys.length;
+          for (let i = 0; i < edge.length; i++) positions[(top + i) * 3 + 1] = positions[edge[i] * 3 + 1] - skirt;
+        }
       }
       touched = rects;
       if (!rects.length) ground.restore();

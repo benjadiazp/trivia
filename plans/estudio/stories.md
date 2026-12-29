@@ -1699,3 +1699,25 @@ There are 37 muted local recordings from this session, including the
 short diagnostic flights. The nine original `review*.mp4` files remain
 untouched. See the performance log for the two terrain gaps and the
 differences between normal and optional shadow rendering.
+
+### Waiting for the temple court, December 29
+
+In `wave34-return.mp4` the camera spent much of the opening shot
+looking at a hill. A filmed tableau that depends on a built floor now
+holds the first pose while the court is unavailable. At present only
+`templo-doce` has this requirement. The status reads «Preparando el
+templo…». The shot clock, narration, reading time and score wait for the
+same signal. Loading takes place in view at the stationary frame budget.
+Taking the camera releases the wait, as does a 20 s limit in case a
+missing asset prevents the court from appearing. Skipping to a new step
+or closing cancels the old request.
+
+The local recording `wave36-return.mp4` showed the clock at zero up to
+the arrival of the court, about 3.3 s after the request. The parents and
+teachers were in view for the opening shot. The 14 s scene ran in full.
+No errors or warm timeouts. The browser was muted. For the control test
+`cancel36.mjs wave36-cancel low`, wait for the first picture, simulate
+a court that is never ready and check skip, close and camera release.
+The first two cancelled, the last started, no lingering notice or
+pending promise. The first test did not wait for the page's opening
+picture and was discarded.

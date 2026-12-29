@@ -15,8 +15,10 @@ export const lifeTime = { value: 0 };
 // blend, so the clouds change shape as they drift; the slope of the height
 // map lights their tops and greys their undersides; and the ground's cloud
 // shadows read the very same texture, so each shadow stays under its cloud.
+let cloudFloor = 0;
 function cloudTexture() {
   const N = 256;
+  let minimum = 255;
   const data = new Uint8Array(N * N * 4);
   // Tiling value noise in several octaves.
   const rand = (x: number, y: number, p: number) => {
@@ -48,8 +50,12 @@ function cloudTexture() {
       }
       const i = (y * N + x) * 4;
       data[i] = data[i + 1] = data[i + 2] = Math.round((v / total) * 255);
+      minimum = Math.min(minimum, data[i]);
       data[i + 3] = 255;
     }
+  // Linear filtering averages neighbouring values. Allow half a byte
+  // per mip level for rounding, plus one for the final sample.
+  cloudFloor = Math.max(0, minimum - Math.log2(N) * 0.5 - 1) / 255;
   const t = new THREE.DataTexture(data, N, N);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
@@ -73,6 +79,11 @@ export const cloudUniforms = {
 };
 /** The cloud texture, made on first use (also by the WebGPU materials). */
 export const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());
+/** A lower bound on every filtered sample, known when building shaders. */
+export function minimumCloudSample() {
+  ensureClouds();
+  return cloudFloor;
+}
 /** Moves the clouds with the wind: `speed` in world units a second (faster seen from higher). */
 export const blowClouds = (dt: number, speed: number) => cloudUniforms.cloudOffset.value.add(cloudWind.clone().multiplyScalar(dt * speed));
 // Where the clouds drift (x, z, about unit length): from the west-south-west

@@ -13,6 +13,7 @@
 import * as THREE from "three/webgpu";
 import { Fn, If, Loop, abs, bool, countTrailingZeros, uint, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, renderGroup, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
+import { minimumCloudSample } from "../life";
 
 /**
  * A drawn picture as a PBR set, for this path: grain (albedo) in R and height
@@ -501,7 +502,13 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // cloud itself, as the sun is not overhead); gone with their clouds
     // from atlas heights (scene.ts cloudShade).
     const cloud: N = float(0).toVar();
-    If(u.cloudShade.greaterThan(0), () => {
+    // cloudDensity blends two samples, then adds 0.6 * (weather - 0.5)
+    // and the bias. In a storm even the lightest possible patch may have
+    // full shade. Skip all five reads only when the result is certain.
+    const fullShade = 0.75 + 0.3 - 1.6 * minimumCloudSample() + 0.0001;
+    If(u.cloudBias.greaterThanEqual(fullShade), () => {
+      cloud.assign(1);
+    }).ElseIf(u.cloudShade.greaterThan(0), () => {
       cloud.assign(smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4)))));
     });
     const cloudLight: N = float(1).sub(cloud.mul(0.16).mul(u.cloudShade)).toVar();
