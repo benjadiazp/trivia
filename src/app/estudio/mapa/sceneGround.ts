@@ -19,58 +19,77 @@ type Gpu = typeof import("./webgpu");
 type Shadows = ReturnType<Gpu["createShadows"]>;
 type Colors = Awaited<ReturnType<typeof loadColors>> | undefined;
 
-// The loaded tiles' grounds by key, also kept in an array (`list`) for the
-// hot lookups (groundOf), which walk it by index without an iterator.
+// Also keep the loaded tiles in their grid. Looking up a point outside
+// the camera's own tile used to try up to 104 height functions in turn.
 export class GroundMap extends Map<string, FineGround> {
-  list: FineGround[] = [];
+  private readonly region?: FineRegion;
+  private readonly columns: number;
+  private readonly cells: (FineGround | undefined)[] = [];
+
+  constructor(region?: FineRegion) {
+    super();
+    this.region = region;
+    this.columns = region ? Math.ceil((region.width - 1) / region.tile) : 0;
+  }
+
+  private index(key: string) {
+    const [x, y] = key.split("-").map(Number);
+    return y * this.columns + x;
+  }
+
   set(key: string, g: FineGround) {
-    const old = super.get(key);
-    if (old) this.list.splice(this.list.indexOf(old), 1);
-    this.list.push(g);
+    this.cells[this.index(key)] = g;
     return super.set(key, g);
   }
   delete(key: string) {
-    const old = super.get(key);
-    if (old) this.list.splice(this.list.indexOf(old), 1);
+    this.cells[this.index(key)] = undefined;
     return super.delete(key);
   }
   clear() {
-    this.list.length = 0;
+    this.cells.length = 0;
     super.clear();
+  }
+
+  tileAt(lat: number, lon: number) {
+    const r = this.region;
+    if (!r || !this.size) return;
+    // A tile starts on the centre of its first sample. Neighbours share
+    // their last sample. At a seam follow the original insertion order and
+    // let each tile's own rounding decide which ones include the point.
+    const x = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width - 0.5;
+    const y = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height - 0.5;
+    const epsilon = 1e-8;
+    if (x < -epsilon || y < -epsilon || x > r.width - 1 + epsilon || y > r.height - 1 + epsilon) return;
+    const u = x / r.tile, v = y / r.tile;
+    if (x >= r.width - 1 - epsilon || y >= r.height - 1 - epsilon || Math.abs(u - Math.round(u)) < epsilon || Math.abs(v - Math.round(v)) < epsilon) {
+      for (const g of this.values()) if (g.baseAt(lat, lon) != null) return g;
+      return;
+    }
+    return this.cells[Math.floor(v) * this.columns + Math.floor(u)];
   }
 }
 
 /**
  * The ground as drawn, read at a point: a loaded fine tile's own heights where
  * there is one, else the coarse maps'. `base`: the ground as the data has it,
- * before pads level it under the great buildings (pads.ts); the pads' own
- * heights are worked out from it.
+ * before pads level it under great buildings (pads.ts).
  */
 export function createGroundLookup(terrain: Terrain) {
-  // The ground as drawn: a loaded fine tile's own heights where there is one.
-  const fineGrounds = new GroundMap();
-  const ultraGrounds = new GroundMap();
-  // (`fineAhead`, `ultraAhead`: tiles made that wait to take the coarser map's
-  // place: the ground as it is about to be, for the towns' worker.)
-  // The tile that answered last is asked first: a town asks thousands of
-  // times in a row about the same few tiles.
+  const fineGrounds = new GroundMap(terrain.meta.regions.fine);
+  const ultraGrounds = new GroundMap(terrain.meta.regions.ultra);
+  // A town asks thousands of times in a row about the same few tiles.
   let lastUltra: FineGround | null = null;
   let lastFine: FineGround | null = null;
   const groundOf = (lat: number, lon: number, base: boolean) => {
-    // The finest loaded tile first.
     if (lastUltra) {
       const y = base ? lastUltra.baseAt(lat, lon) : lastUltra.at(lat, lon);
       if (y != null) return y;
     }
-    // Walked by index: a Map's iterator is garbage, and the crowds ask
-    // thousands of times a second (crowd.ts step).
-    const ultras = ultraGrounds.list;
-    for (let i = 0; i < ultras.length; i++) {
-      const g = ultras[i];
-      if (g === lastUltra) continue;
-      const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
+    const ultra = ultraGrounds.tileAt(lat, lon);
+    if (ultra) {
+      const y = base ? ultra.baseAt(lat, lon) : ultra.at(lat, lon);
       if (y != null) {
-        lastUltra = g;
+        lastUltra = ultra;
         return y;
       }
     }
@@ -78,30 +97,25 @@ export function createGroundLookup(terrain: Terrain) {
       const y = base ? lastFine.baseAt(lat, lon) : lastFine.at(lat, lon);
       if (y != null) return y;
     }
-    const fines = fineGrounds.list;
-    for (let i = 0; i < fines.length; i++) {
-      const g = fines[i];
-      if (g === lastFine) continue;
-      const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
+    const fine = fineGrounds.tileAt(lat, lon);
+    if (fine) {
+      const y = base ? fine.baseAt(lat, lon) : fine.at(lat, lon);
       if (y != null) {
-        lastFine = g;
+        lastFine = fine;
         return y;
       }
     }
     return terrain.groundY(lat, lon);
   };
-  /** groundOf as it will be once these pads are the ones standing, whatever stands now. */
+  /** groundOf once these pads are standing, whatever stands now. */
   const groundWith = (pads: Pad[]) => {
     const levelled = new Map<FineGround, (lat: number, lon: number) => number | null>();
     return (lat: number, lon: number) => {
-      for (const { list } of [ultraGrounds, fineGrounds])
-        for (const g of list) {
-          let at = levelled.get(g);
-          if (!at) levelled.set(g, (at = levelledBy(pads, g, terrain.project)));
-          const y = at(lat, lon);
-          if (y != null) return y;
-        }
-      return terrain.groundY(lat, lon);
+      const g = ultraGrounds.tileAt(lat, lon) ?? fineGrounds.tileAt(lat, lon);
+      if (!g) return terrain.groundY(lat, lon);
+      let at = levelled.get(g);
+      if (!at) levelled.set(g, (at = levelledBy(pads, g, terrain.project)));
+      return at(lat, lon) ?? terrain.groundY(lat, lon);
     };
   };
   /** A tile let go: no longer the one asked first. */
@@ -142,7 +156,7 @@ export type SceneTerrainDeps = {
   /** After a burst of tiles came or went: what stands on the ground there follows it. */
   onGroundChanged: (areas: THREE.Box3[]) => void;
   /** After the pads moved: what else stands on the ground follows it. */
-  onPadsMoved: () => void;
+  onPadsMoved: (areas: THREE.Box3[]) => void;
 };
 
 export function createSceneTerrain(deps: SceneTerrainDeps) {
@@ -290,14 +304,26 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   // hidden pixels are thrown away before they are painted. The streamed
   // tiles first (nearest first), then the wide maps, which lie beyond them.
   const GROUND_ORDER = { tiles: 500, maps: 501 };
-  const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[]) => {
+  // The shared index is separate from a geometry's vertex attributes.
+  // Keep UV wrappers private: Three tracks them on each render object
+  // and can destroy their buffers when a single tile leaves the scene.
+  const tileIndices = new WeakMap<Uint16Array | Uint32Array, THREE.BufferAttribute>();
+  const tileIndex = (array: Uint16Array | Uint32Array) => {
+    let attribute = tileIndices.get(array);
+    if (!attribute) {
+      attribute = new THREE.BufferAttribute(array, 1);
+      tileIndices.set(array, attribute);
+    }
+    return attribute;
+  };
+  const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[], tile = false) => {
     const lod = new THREE.LOD();
     lod.position.set(...chunk.center);
     for (const level of chunk.levels) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.BufferAttribute(level.positions, 3));
       geometry.setAttribute("uv", new THREE.BufferAttribute(level.uvs, 2));
-      geometry.setIndex(new THREE.BufferAttribute(level.index, 1));
+      geometry.setIndex(tile ? tileIndex(level.index) : new THREE.BufferAttribute(level.index, 1));
       geometry.computeBoundingSphere();
       geometries.push(geometry);
       // A little hysteresis, so a chunk on the edge of two levels doesn't flicker.
@@ -411,7 +437,12 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
           vertices += l.positions.length / 3;
           indices += l.index.length;
         }
-      const b = createTerrainBatch({ material, caster: shadows ? (material.userData.caster as THREE.Material) : null, slots: chunks.length, total: { vertices, indices } });
+      // With shadows on, replacing the wide map's geometry on the first
+      // descent leaves its pipeline compiling and the edges of the map
+      // blank. That flight uses 53% of all its levels. Reserve a little
+      // more here. The ordinary map and all streamed tiles grow on demand.
+      const initialFraction = shadows && chunks === built.wideChunks ? 0.6 : undefined;
+      const b = createTerrainBatch({ material, caster: shadows ? (material.userData.caster as THREE.Material) : null, slots: chunks.length, total: { vertices, indices }, initialFraction });
       for (const c of chunks) {
         const piece = b.add(c);
         occluded.set(piece, piece.box);
@@ -432,6 +463,8 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   let tilesVersion = 0;
   let changedAreas: THREE.Box3[] = [];
   const groundChanged = (area: THREE.Box3) => {
+    // Releasing every tile on exit must not start another update.
+    if (deps.isDisposed()) return;
     tilesVersion++;
     changedAreas.push(area);
     clearTimeout(groundTimer);
@@ -461,6 +494,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     /** Failed loads in a row, and when it may be asked for again (loadTile). */
     failed?: number;
     retryAt?: number;
+    retryTimer?: number;
     lod?: THREE.LOD;
     release?: () => void;
   };
@@ -474,10 +508,12 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   const padsByTown = new Map<string, Pad[]>();
   let allPads: Pad[] = [];
   let padKey = "";
-  type Padded = { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[]; piece?: TerrainPiece };
+  type Padded = { box: THREE.Box3; tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[]; piece?: TerrainPiece };
   const padTiles = new Map<string, Padded>();
+  const movedPads = new Set<THREE.Box3>();
   const padOne = (t: Padded) => {
     if (!t.tile.apply(allPads)) return;
+    movedPads.add(t.box);
     // A batched piece: its levels are views into the batch (terrainBatch.ts).
     t.piece?.changed();
     for (const g of t.geometries) {
@@ -498,7 +534,8 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     clearTimeout(othersTimer);
     othersTimer = window.setTimeout(() => {
       if (deps.isDisposed()) return;
-      deps.onPadsMoved();
+      deps.onPadsMoved([...movedPads]);
+      movedPads.clear();
       requestRender();
     }, 150);
   };
@@ -530,7 +567,8 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   const tileMaterial: THREE.Material = gpu.groundNodeMaterial({ map: blank[0], kind: blank[1], normals: blank[2], photo: !!fineColors, shadow: shadows?.node, perTile: true });
   disposables.push(tileMaterial, ...blank);
   // (`?pipelines=frame`: made in the frame itself, nothing to wait for.)
-  let tilesDrawable = params.get("pipelines") === "frame";
+  const synchronous = params.get("pipelines") === "frame";
+  let tilesDrawable = batchedTiles || synchronous;
   /** The levels' tiles that wait to take their place, the coarser level first. */
   const settlers: (() => void)[] = [];
   const settleTiles = () => {
@@ -582,6 +620,9 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     };
     // (package 2) `?terreno=lotes`: the level's tiles in one batch, made with its first tile.
     let levelBatch: TerrainBatch | null = null;
+    // A batch has its own shader for the level's texture arrays. Keep
+    // the coarser terrain in place until that shader actually draws.
+    let batchDrawable = !batchedTiles || synchronous;
     const tileBatch = () => {
       if (levelBatch) return levelBatch;
       // Room for a full tile at each level (terrain.ts patch: every
@@ -595,6 +636,12 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       const layers = b.layers()!;
       const material = gpu.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
       b.setMaterial(material, shadows ? (material.userData.caster as THREE.Material) : null);
+      if (!batchDrawable) material.userData.drawnFirst = () => {
+        if (deps.isDisposed()) return;
+        batchDrawable = true;
+        settleTiles();
+        requestRender();
+      };
       b.mesh.renderOrder = GROUND_ORDER.tiles;
       terrainGroup.add(b.mesh);
       terrainBatches.push(b);
@@ -608,6 +655,19 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     };
     // Tiles loaded that wait to take the coarser map's place, since when.
     const taking = new Map<string, { since: number; take: () => void }>();
+    const queueTile = (key: string, state: FineState, ground: FineGround, lod?: THREE.LOD) => {
+      opts.ahead.set(key, ground);
+      taking.set(key, {
+        since: performance.now(),
+        take: () => {
+          if (lod) terrainGroup.add(lod);
+          opts.ahead.delete(key);
+          opts.grounds.set(key, ground);
+          setMask(key, true);
+          groundChanged(state.box);
+        },
+      });
+    };
     const { over } = opts;
     const overThere = new Set<number>();
     for (const key of over ? Object.keys(over.region.tiles) : []) {
@@ -629,6 +689,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       return true;
     };
     settlers.push(() => {
+      if (!batchDrawable) return;
       for (const [key, t] of taking)
         // (Not for ever: the coarser tile may have failed to load.)
         if (isOver(tiles.get(key)!.box) || performance.now() - t.since > 6000) {
@@ -638,10 +699,12 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     });
     const isAway = (state: FineState) => camera.position.distanceTo(state.center) > opts.unload && !atBound(state.box);
     const loadTile = async (key: string, state: FineState) => {
+      if (state.retryTimer !== undefined) clearTimeout(state.retryTimer);
       state.status = "loading";
       loading++;
       try {
         const heights = await fetchHeights(key);
+        if (deps.isDisposed()) return;
         // Painting takes a few milliseconds: one tile per turn, so the map keeps moving.
         await new Promise((resolve) => setTimeout(resolve, 0));
         // Kept unless the camera has gone far away meanwhile (a fly-over).
@@ -686,13 +749,14 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
           // batch's texture arrays, its levels in a slot.
           const ground = fineGround(region, key, own);
           const piece = tileBatch().add(chunk, { map: color, kind: pictures.kind, normals });
-          const padded: Padded = { tile: padTile(ground, chunk, terrain.project), geometries: [], piece };
+          const padded: Padded = { box: state.box, tile: padTile(ground, chunk, terrain.project), geometries: [], piece };
           if (padded.tile.apply(allPads)) piece.changed();
           occluded.set(piece, piece.box);
-          opts.grounds.set(key, ground);
           padTiles.set(`${level.name}/${key}`, padded);
-          groundChanged(state.box);
+          queueTile(key, state, ground);
           state.release = () => {
+            taking.delete(key);
+            opts.ahead.delete(key);
             piece.release();
             occluded.delete(piece);
             opts.grounds.delete(key);
@@ -702,7 +766,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
           };
           state.status = "ready";
           state.failed = 0;
-          setMask(key, true);
+          settleTiles();
           return;
         }
         const map = pictureTexture(color, pictures.width, pictures.height, { srgb: true, anisotropy: maxAnisotropy() });
@@ -711,9 +775,9 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         const geometries: THREE.BufferGeometry[] = [];
         // Levelled under the great buildings already standing, before it is drawn.
         const ground = fineGround(region, key, own);
-        const padded = { tile: padTile(ground, chunk, terrain.project), geometries };
+        const padded = { box: state.box, tile: padTile(ground, chunk, terrain.project), geometries };
         padded.tile.apply(allPads);
-        const lod = makeLod(chunk, tileMaterial, geometries);
+        const lod = makeLod(chunk, tileMaterial, geometries, true);
         // Each mesh, and its shadow twin, brings its own pictures and hole (groundNodeMaterial `perTile`).
         for (const l of lod.levels) l.object.traverse((o) => (o.userData.ground = { map, kind: kindMap, normals: normalMap, under }));
         // Levelled by distance to the tile itself (updateTileLod), never by three.
@@ -723,17 +787,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         updateTileLod(lod);
         state.lod = lod;
         padTiles.set(`${level.name}/${key}`, padded);
-        opts.ahead.set(key, ground);
-        taking.set(key, {
-          since: performance.now(),
-          take: () => {
-            terrainGroup.add(lod);
-            opts.ahead.delete(key);
-            opts.grounds.set(key, ground);
-            setMask(key, true);
-            groundChanged(state.box);
-          },
-        });
+        queueTile(key, state, ground, lod);
         state.release = () => {
           taking.delete(key);
           opts.ahead.delete(key);
@@ -744,7 +798,12 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
           padTiles.delete(`${level.name}/${key}`);
           deps.grounds.forget(ground);
           groundChanged(state.box);
-          for (const g of geometries) g.dispose();
+          for (const g of geometries) {
+            // Three frees every attached buffer on dispose. Keep the shared
+            // index alive for other tiles until the renderer drops the device.
+            g.setIndex(null);
+            g.dispose();
+          }
           map.dispose();
           kindMap.dispose();
           normalMap?.dispose();
@@ -753,6 +812,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         state.failed = 0;
         settleTiles();
       } catch (e) {
+        if (deps.isDisposed()) return;
         // Offline and never saved, or a network hiccup: the coarser map
         // stays, and the tile is asked for again later and later (2 s to
         // 1 min), at most RETRIES times; one that isn't there, never again.
@@ -761,11 +821,13 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         state.failed = /: 40[34]$/.test(String(e)) ? Infinity : (state.failed ?? 0) + 1;
         const wait = Math.min(60000, 1000 * 2 ** state.failed);
         state.retryAt = state.failed > RETRIES ? Infinity : performance.now() + wait;
-        if (state.retryAt < Infinity) setTimeout(requestStream, wait + 50);
+        if (state.retryAt < Infinity) state.retryTimer = window.setTimeout(requestStream, wait + 50);
       } finally {
         loading--;
-        if (!deps.isDisposed()) requestStream();
-        requestRender();
+        if (!deps.isDisposed()) {
+          scheduleStream(32);
+          requestRender();
+        }
       }
     };
     const unloadTile = (key: string, state: FineState) => {
@@ -845,7 +907,10 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         return { tiles: list.length, wanted: list.filter((t) => t.wanted).length, ready: list.filter((t) => t.status === "ready").length, nearest };
       },
       dispose() {
-        for (const [key, state] of tiles) if (state.status === "ready") unloadTile(key, state);
+        for (const [key, state] of tiles) {
+          if (state.retryTimer !== undefined) clearTimeout(state.retryTimer);
+          if (state.status === "ready") unloadTile(key, state);
+        }
       },
     };
   };
@@ -860,6 +925,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   let streamTimer = 0;
+  let streamDue = 0;
   // The tiles are streamed for the view as it is in clear weather: a storm's
   // or rain's fog pulls the far plane in, and the tiles past it were let go
   // and fetched again when it lifted, each regrounding the towns (a rebuild
@@ -867,6 +933,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   let clearFar = 0;
   const streamCamera = new THREE.PerspectiveCamera();
   const stream = () => {
+    clearTimeout(streamTimer);
     streamTimer = 0;
     if (deps.isDisposed()) return;
     settleTiles();
@@ -881,9 +948,17 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     ultraStream?.stream(frustum);
     fineStream.stream(frustum);
   };
-  // At most a few times a second, and once more after the camera stops.
+  // The camera polls every 120 ms. When a loading slot opens, refill
+  // sooner so the worker doesn't sit idle between batches of three.
+  const scheduleStream = (delay: number) => {
+    const due = performance.now() + delay;
+    if (streamTimer && streamDue <= due) return;
+    clearTimeout(streamTimer);
+    streamDue = due;
+    streamTimer = window.setTimeout(stream, delay);
+  };
   const requestStream = () => {
-    if (!streamTimer) streamTimer = window.setTimeout(stream, 120);
+    if (!streamTimer) scheduleStream(120);
   };
 
   const backOnline = () => {

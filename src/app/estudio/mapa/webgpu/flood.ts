@@ -160,21 +160,27 @@ function sheetOf(waves: WaveField) {
       over.value = (y - bedY) / METER;
     },
     /** Takes the picture of the ground round x, z, `metres` across (null: deep water everywhere). `heightAt`: world heights. */
-    ground(at: { x: number; z: number; metres: number; heightAt: (x: number, z: number) => number } | null) {
+    *ground(at: { x: number; z: number; metres: number; heightAt: (x: number, z: number) => number } | null) {
       if (!at) {
         bedBox.value.w = 0;
         return;
       }
       const size = at.metres * METER;
       const [x0, z0] = [at.x - size / 2, at.z - size / 2];
-      bedY = at.heightAt(at.x, at.z);
+      // Until the entire picture is ready the water is deep. Keep all
+      // heights relative to the same datum even if the map's relief moves.
+      bedBox.value.w = 0;
+      const base = at.heightAt(at.x, at.z);
       const data = new Uint16Array(BED * BED);
-      for (let j = 0; j < BED; j++)
+      for (let j = 0; j < BED; j++) {
+        if (j % 8 === 0) yield;
         for (let i = 0; i < BED; i++) {
           const wx = x0 + ((i + 0.5) / BED) * size;
           const wz = z0 + ((j + 0.5) / BED) * size;
-          data[j * BED + i] = THREE.DataUtils.toHalfFloat(Math.max(-60000, Math.min(60000, (at.heightAt(wx, wz) - bedY) / METER)));
+          data[j * BED + i] = THREE.DataUtils.toHalfFloat(Math.max(-60000, Math.min(60000, (at.heightAt(wx, wz) - base) / METER)));
         }
+      }
+      bedY = base;
       // (A new texture each time: rewriting one in place doesn't reach the GPU here, water.ts.)
       const next = new THREE.DataTexture(data, BED, BED, THREE.RedFormat, THREE.HalfFloatType);
       next.magFilter = next.minFilter = THREE.LinearFilter;
@@ -183,6 +189,9 @@ function sheetOf(waves: WaveField) {
       bedTex.dispose();
       bedTex = next;
       bedBox.value.set(x0, z0, size, 1);
+    },
+    moveBed(y: number) {
+      bedY = y;
     },
     dispose() {
       mesh.geometry.dispose();
@@ -263,12 +272,15 @@ function rangeMaterial(dry: N) {
   const near: N = at(p.xz.add(p.y.mul(0.3)).add(31), 2.1);
   const grit: N = at(p.xz.add(p.y.mul(1.3)), 0.32);
   const beds: N = at(vec2(p.y.add(wide.mul(6)).mul(3), p.x.add(p.z).mul(0.12)), 5);
-  const steep: N = smoothstep(0.1, 0.34, normalize(n).y.oneMinus().add(mid.sub(0.5).mul(0.16)).add(near.sub(0.5).mul(0.08)));
+  const face: N = normalize(n).y.oneMinus();
+  const steep: N = smoothstep(0.035, 0.21, face.add(mid.sub(0.5).mul(0.21)).add(near.sub(0.5).mul(0.11)));
   const mud: N = mix(vec3(0.2, 0.148, 0.095), vec3(0.3, 0.232, 0.155), wide.mul(0.6).add(mid.mul(0.4)));
   const rock: N = mix(vec3(0.15, 0.137, 0.122), vec3(0.34, 0.316, 0.282), beds.mul(0.55).add(mid.mul(0.45)));
   const k: N = near.sub(0.5).mul(0.4).add(grit.sub(0.5).mul(0.46)).add(1);
   const green: N = smoothstep(0.5, 0.72, mid.mul(0.45).add(near.mul(0.3)).add(grit.mul(0.25)).add(wide.mul(0.18)).sub(0.03)).mul(steep.oneMinus()).mul(dry);
-  const ground: N = mix(mix(mud, rock, steep).mul(k), vec3(0.105, 0.135, 0.045).mul(k), green.mul(0.75));
+  // Dark seams between the beds remain visible on the long crane shot.
+  const seam: N = smoothstep(0.42, 0.49, beds).mul(under(0.49, 0.56, beds)).mul(steep);
+  const ground: N = mix(mix(mud, rock, steep).mul(k).mul(seam.mul(0.38).oneMinus()), vec3(0.105, 0.135, 0.045).mul(k), green.mul(0.75));
   m.colorNode = vec4(ground.mul(mix(float(0.55), float(1), dry)) as N, 1);
   m.roughnessNode = mix(float(0.62), float(0.96), dry);
   return withGi(m) as THREE.Material;
@@ -390,10 +402,12 @@ function downpourOf() {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const seed: N = attribute("aSeed", "vec4");
   const corner: N = attribute("aCorner", "vec2");
+  // Near the ark a world coordinate can be coarser than the width
+  // of a drop. Centre the mesh on the eye and wrap only the seed offset.
+  const cam: N = uniform(new THREE.Vector3());
   const shown: N = varying(float(0), "vPour");
   const c: N = varying(corner, "vPourAt");
   m.positionNode = Fn(() => {
-    const cam: N = cameraPosition.div(METER);
     const speed: N = seed.w.mul(4).add(15);
     const turn = (v: N, box: number): N => fract(v.div(box)).sub(0.5).mul(box);
     const rel: N = vec3(turn(seed.x.mul(BOX).add(u.time.mul(3)).sub(cam.x), BOX), turn(seed.y.mul(HIGH).sub(u.time.mul(speed)).sub(cam.y), HIGH), turn(seed.z.mul(BOX).add(u.time.mul(1.2)).sub(cam.z), BOX));
@@ -403,7 +417,7 @@ function downpourOf() {
     const across: N = normalize(cross(fallsTo, rel.add(vec3(0.001))));
     shown.assign(smoothstep(2.5, 6, far).mul(under(22, 32, far)).mul(smoothstep(seed.w.mul(0.8), seed.w.mul(0.8).add(0.2), amount)));
     const p: N = rel.add(fallsTo.mul(corner.x.sub(0.5).mul(1.7))).add(across.mul(corner.y.sub(0.5).mul(wide)));
-    return cameraPosition.add(p.mul(METER));
+    return p.mul(METER);
   })();
   const soft: N = smoothstep(0, 0.4, c.x).mul(under(0.7, 1, c.x)).mul(float(1).sub(abs(c.y.sub(0.5)).mul(2)));
   m.colorNode = vec4(vec3(0.74, 0.78, 0.82).mul(u.tint), soft.mul(shown).mul(0.55));
@@ -414,6 +428,12 @@ function downpourOf() {
   mesh.visible = false;
   return {
     mesh,
+    frame(camera: THREE.Camera) {
+      if (!mesh.visible) return;
+      const p = camera.position;
+      mesh.position.copy(p);
+      cam.value.set((p.x / METER) % BOX, (p.y / METER) % HIGH, (p.z / METER) % BOX);
+    },
     set(k: number) {
       mesh.visible = k > 0.01;
       amount.value = k;

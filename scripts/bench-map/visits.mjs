@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // What the map leaves behind when it is left or loaded again, in one tab:
-//   node scripts/bench-map/visits.mjs --url http://localhost:3064 [--visits 8]
+//   node scripts/bench-map/visits.mjs [--url http://localhost:3064 | --serve --port 3064] [--visits 8]
 //     [--route client|reload] [--at 1,4,8] [--leave-early 1500] [--snapshot]
 //     [--chrome-flag=--disable-features=BackForwardCache] [--out file.json]
-//     [--picture back.jpg]
+//     [--picture back.jpg] [--hold-terrain] [--pressure] [--gpu-dump] [--verify-exit]
+//   --verify-exit: fail if map resources or an exception survive a client exit.
+//     Use --params "&sombras=1" to exercise the terrain's shadow copies.
 //
 // The heap tool (heap.mjs) follows one map over its years; this one opens the
 // map, settles at Jerusalén 30 E.C. (1 km), leaves, and comes back, N times.
@@ -18,10 +20,17 @@
 // GPU devices, audio contexts, timers, frames asked for a second), the heap
 // after a forced collection, and the tab's processes from outside: memory,
 // CPU, and the card's memory (Windows).
+//   --hold-terrain: return home before terrain.json is read, then let it
+//     through. No worker should be started by the abandoned opening.
+//   --pressure: after the last home reading, tell this test browser it is
+//     short on memory. Read again, then once more after the tab closes.
+//   --gpu-dump: Chromium's GPU process allocators. Windows' dedicated usage
+//     alone rose ~30 MB a visit even with committed and tracked sizes flat.
+//     These measures overlap. Never add one to another.
 import { execFileSync } from "node:child_process";
 import { createWriteStream, mkdirSync, writeFileSync } from "node:fs";
-import { launchChrome, openPage, sleep, waitForMap } from "./chrome.mjs";
-import { guard } from "./guard.mjs";
+import { launchChrome, openPage, sleep, waitForMap, waitHttp } from "./chrome.mjs";
+import { guard, serveBuild } from "./guard.mjs";
 import { TMP, WINDOWS } from "./machine.mjs";
 const args = process.argv.slice(2);
 await guard(args);
@@ -30,9 +39,20 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
-const URL_ = opt("url", "http://localhost:3064");
+const port = Number(opt("port", 3064));
+const URL_ = opt("url", `http://localhost:${port}`);
+if (args.includes("--serve")) {
+  if (args.includes("--url") || (await waitHttp(URL_, 500))) throw new Error("--serve needs a free --port and no --url");
+  serveBuild(port);
+  if (!(await waitHttp(URL_ + "/estudio/mapa", 30000))) throw new Error("Could not serve map");
+}
 const VISITS = Number(opt("visits", 8));
 const ROUTE = opt("route", "client");
+const HOLD = args.includes("--hold-terrain");
+const VERIFY_EXIT = args.includes("--verify-exit");
+if (VERIFY_EXIT && ROUTE !== "client") throw new Error("--verify-exit needs --route client");
+const PRESSURE = args.includes("--pressure");
+if (ROUTE !== "client" && (HOLD || PRESSURE)) throw new Error("--hold-terrain and --pressure need --route client");
 const AT = opt("at", "") ? opt("at", "").split(",").map(Number) : null;
 // Leave this many ms after the map's page opens, settled or not (0: once settled).
 const EARLY = Number(opt("leave-early", 0));
@@ -42,6 +62,42 @@ const QUERY = `medir&nitidez=1${opt("params", "")}`;
 // In every document before its own scripts: what it starts and what it ends.
 const COUNT = `(() => {
   const L = window.__left = { workers: new Set(), devices: new Set(), audio: new Set(), timers: new Map(), raf: 0, errors: [], persisted: [], softMark: 0 };
+  if (${HOLD}) {
+    const read = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await read(...args);
+      if (String(args[0]) === "/terrain/terrain.json") await new Promise(r => L.resume = r);
+      return response;
+    };
+  }
+  // A lost device should have released its allocations even if its wrapper
+  // lives on. Weak references tell a retained wrapper from Chrome's own caches.
+  if (${PRESSURE} && window.GPUDevice) {
+    const seen = { textures: [], buffers: [], canvases: [] };
+    const watch = (api, key, list, canvas = false) => {
+      const make = api[key];
+      api[key] = function (...args) {
+        const result = make.apply(this, args);
+        if (!canvas || result instanceof HTMLCanvasElement) list.push(new WeakRef(result));
+        return result;
+      };
+    };
+    watch(GPUDevice.prototype, "createTexture", seen.textures);
+    watch(GPUDevice.prototype, "createBuffer", seen.buffers);
+    watch(Document.prototype, "createElement", seen.canvases, true);
+    L.live = () => {
+      const kept = {};
+      for (const [key, refs] of Object.entries(seen)) {
+        // The watcher keeps this very array, so compact it in place.
+        let n = 0;
+        kept[key + "Sampled"] = refs.length;
+        for (const ref of refs) if (ref.deref()) refs[n++] = ref;
+        kept[key] = refs.length = n;
+        if (key === "canvases") kept.canvasMP = +(refs.reduce((sum, ref) => sum + ref.deref().width * ref.deref().height, 0) / 1e6).toFixed(2);
+      }
+      return kept;
+    };
+  }
   // The page's own frames of who asked, to name what is left.
   const by = () => (new Error().stack ?? "").split("\\n").slice(3, 7).map((l) => l.trim().replace(/https?:\\/\\/[^/]+\\/_next\\/static\\/chunks\\//, "")).join(" < ");
   const W = window.Worker;
@@ -84,6 +140,46 @@ page.listeners.push((m) => {
 });
 
 const MB = 1e6;
+// Memory-infra reports hexadecimal byte sizes. Retain just the GPU totals
+// for this process, never the full trace or the per-resource addresses.
+async function gpuDump(pid) {
+  if (!pid) return null;
+  let listener;
+  let timer;
+  let tracing = false;
+  try {
+    const done = new Promise((resolve) => {
+      let summary = null;
+      listener = (m) => {
+        if (m.method === "Tracing.tracingComplete") resolve(summary);
+        if (m.method !== "Tracing.dataCollected") return;
+        for (const e of m.params.value) {
+          const a = e.args?.dumps?.allocators;
+          if (e.pid !== pid || !a?.gpu) continue;
+          const mb = (name) => {
+            const hex = a[name]?.attrs?.size?.value;
+            return hex ? +(parseInt(hex, 16) / MB).toFixed(3) : null;
+          };
+          summary = { pid, total: mb("gpu"), dawn: mb("gpu/dawn"), images: mb("gpu/shared_images"), transfers: mb("gpu/transfer_memory"), shaders: mb("gpu/shader_cache") };
+        }
+      };
+      c.browser.listeners.push(listener);
+    });
+    await c.browser.send("Tracing.start", { categories: "-*,disabled-by-default-memory-infra", transferMode: "ReportEvents" });
+    tracing = true;
+    await c.browser.send("Tracing.requestMemoryDump", { levelOfDetail: "detailed" });
+    await c.browser.send("Tracing.end");
+    tracing = false;
+    return await Promise.race([done, new Promise((resolve) => (timer = setTimeout(resolve, 5000, null)))]);
+  } catch (e) {
+    console.warn("GPU dump unavailable:", e.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+    c.browser.listeners.splice(c.browser.listeners.indexOf(listener), 1);
+    if (tracing) await c.browser.send("Tracing.end").catch(() => {});
+  }
+}
 /** The tab's processes from outside: memory and the CPU used in `ms`, by kind. */
 async function outside(ms = 5000) {
   const list = async () => (await c.browser.send("SystemInfo.getProcessInfo")).processInfo;
@@ -95,6 +191,8 @@ async function outside(ms = 5000) {
   const cpu = (type) => +(b.filter((p) => p.type === type).reduce((s, p) => s + p.cpuTime - (a.find((q) => q.id === p.id)?.cpuTime ?? 0), 0) / secs).toFixed(2);
   const of = (type) => b.filter((p) => p.type === type).map((p) => p.id);
   const out = { renderers: of("renderer").length, cpuTab: cpu("renderer"), cpuGpu: cpu("GPU") };
+  const gpu = of("GPU")[0];
+  if (args.includes("--gpu-dump")) out.trackedGpuMB = await gpuDump(gpu);
   if (!WINDOWS) return out;
   const mem = (pids) => {
     if (!pids.length) return 0;
@@ -104,11 +202,20 @@ async function outside(ms = 5000) {
   out.tabMB = mem(of("renderer"));
   out.gpuProcMB = mem(of("GPU"));
   try {
-    const csv = execFileSync("typeperf", [`\\GPU Process Memory(pid_${of("GPU")[0]}*)\\Dedicated Usage`, "-sc", "1"], { encoding: "utf8", windowsHide: true });
-    const row = csv.split("\n").filter((l) => /^"\d/.test(l))[0];
-    out.cardMB = Math.round(row.split('","').slice(1).reduce((s, x) => s + (Number(x.replaceAll('"', "")) || 0), 0) / MB);
+    // Match the underscore as well: pid_12* would include pid_123, etc.
+    // On this PC Dedicated Usage kept rising across visits after even the
+    // native allocations stabilised. Compare other readings (KB 4490156).
+    const counters = ["Dedicated Usage", "Shared Usage", "Total Committed", "Local Usage"];
+    const names = counters.map((name) => `\\GPU Process Memory(pid_${gpu}_*)\\${name}`);
+    const csv = execFileSync("typeperf", [...names, "-sc", "1"], { encoding: "utf8", windowsHide: true });
+    const [keys, row] = csv.split("\n").filter((l) => l.startsWith('"')).slice(0, 2).map((l) => l.trim().slice(1, -1).split('","'));
+    const sum = (name) => {
+      const matches = keys.flatMap((key, i) => key.endsWith(`\\${name}`) ? [Number(row[i])] : []);
+      return matches.length ? Math.round(matches.reduce((s, v) => s + v, 0) / MB) : null;
+    };
+    [out.cardMB, out.sharedMB, out.committedMB, out.localMB] = counters.map(sum);
   } catch {
-    out.cardMB = null;
+    out.cardMB = out.sharedMB = out.committedMB = out.localMB = null;
   }
   return out;
 }
@@ -121,6 +228,7 @@ const collect = async () => {
 const inside = async () => {
   const left = await page.eval(`(async () => { const L = window.__left; const r0 = L.raf; await new Promise((r) => setTimeout(r, 2000)); return { workers: [...L.workers].map((w) => w.__by), devices: L.devices.size, audio: [...L.audio].map((a) => a.state), timers: [...L.timers.values()], rafPerSec: Math.round((L.raf - r0) / 2), errors: L.errors.splice(0), canvases: document.querySelectorAll("canvas").length, soft: L.softMark }; })()`);
   await collect();
+  if (PRESSURE) left.wrappers = await page.eval("window.__left.live?.() ?? null");
   const { metrics } = await page.send("Performance.getMetrics");
   const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]));
   return { ...left, heapMB: Math.round(m.JSHeapUsedSize / MB), documents: m.Documents, nodes: m.Nodes, listeners: m.JSEventListeners, workerScopes: m.WorkerGlobalScopes, contexts: m.V8PerContextDatas };
@@ -174,7 +282,9 @@ try {
     const read = !AT || AT.includes(v);
     if (ROUTE === "client") await page.eval(`${MAP_LINK}.click()`);
     else await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${QUERY}&v=${v}` });
-    if (EARLY) {
+    if (HOLD) {
+      await waitFor("window.__left.resume");
+    } else if (EARLY) {
       await sleep(EARLY);
       if (read && ROUTE === "reload") say(v, "early", { ...(await outside()), workerTargets: await workerTargets() });
     } else {
@@ -184,15 +294,27 @@ try {
     }
     if (ROUTE === "client") {
       await waitFor(HOME_LINK);
-      // The hook window.mapa would hold the scene just left: the host has none.
-      await page.eval(`(${HOME_LINK}.click(), delete window.mapa)`);
+      await page.eval(`${HOME_LINK}.click()`);
       await waitFor(`location.pathname === "/" && ${MAP_LINK}`);
-      await page.eval(`delete window.mapa`);
+      if (HOLD) {
+        // The link can appear just before React runs the map's cleanup.
+        await waitFor("window.__left.workers.size === 0");
+        await page.eval("window.__left.resume(); delete window.__left.resume");
+      }
       await sleep(5000);
-      if (read) say(v, "home", { ...(await inside()), ...(await outside()), workerTargets: await workerTargets() });
+      if (read) {
+        const home = { ...(await inside()), ...(await outside()), workerTargets: await workerTargets(), debugHook: await page.eval("!!window.mapa") };
+        say(v, "home", home);
+        if ((HOLD || VERIFY_EXIT) && (home.workers.length || home.workerTargets || home.devices || home.canvases || home.debugHook)) throw new Error("The abandoned map still owns resources at home");
+        if (VERIFY_EXIT && (home.errors.length || said.length)) throw new Error("Uncaught exception during the map visit or cleanup");
+      }
     }
   }
   if (args.includes("--snapshot")) await snapshot(`${TMP}/bench-map-heap/visits-${ROUTE}.heapsnapshot`);
+  if (PRESSURE) {
+    await c.browser.send("Memory.simulatePressureNotification", { level: "critical" });
+    say(VISITS, "pressure", { ...(await inside()), ...(await outside()) });
+  }
   if (ROUTE === "reload") {
     // Another page of the site, then Back: is the map kept (back/forward cache), and built again?
     if (EARLY) await waitForMap(page);
@@ -218,10 +340,11 @@ try {
   console.log(`FAILED ${e.stack ?? e}`);
 }
 const last = rows.at(-1);
+await page.close();
+if (PRESSURE && !failed) say(VISITS, "closed", await outside());
 if (last?.workers?.length) console.log(`workers left:\n  ${last.workers.join("\n  ")}`);
 if (last?.timers?.length) console.log(`timers left:\n  ${last.timers.join("\n  ")}`);
 if (said.length) console.log(`uncaught (${said.length}):\n  ${[...new Set(said)].join("\n  ")}`);
-if (opt("out", null)) writeFileSync(opt("out"), JSON.stringify({ route: ROUTE, url: URL_, early: EARLY, extra: EXTRA, rows, said }, null, 1));
-await page.close();
+if (opt("out", null)) writeFileSync(opt("out"), JSON.stringify({ route: ROUTE, url: URL_, early: EARLY, holdTerrain: HOLD, extra: EXTRA, rows, said }, null, 1));
 await c.stop();
 process.exit(failed ? 1 : 0);

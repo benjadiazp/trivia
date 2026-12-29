@@ -120,13 +120,14 @@ export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
   // The roads: the nearest point of each highway within 5 km, nearest first.
   const roadDirs: { a: number; d: number }[] = [];
   for (const line of ctx.roads().list) {
-    let best = Infinity;
+    let best = 5000 * METER;
     let at: XZ | null = null;
     for (const q of line) {
+      if (Math.abs(q[0] - cx) >= best || Math.abs(q[1] - cz) >= best) continue;
       const d = Math.hypot(q[0] - cx, q[1] - cz);
       if (d < best) [best, at] = [d, q];
     }
-    if (at && best < 5000 * METER) roadDirs.push({ a: angleTo(...at), d: best });
+    if (at) roadDirs.push({ a: angleTo(...at), d: best });
   }
   roadDirs.sort((a, b) => a.d - b.d);
   const apart = (a: number, list: number[], min: number) => list.every((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > min);

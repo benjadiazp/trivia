@@ -366,3 +366,21 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   few lesser towns and one route in 4, and the build before differs from
   itself as much between two openings (which name wins a tight spot depends on
   where the names were on the way there).
+
+### Search and timeline, December 29
+
+The button «Suceso siguiente» now includes the selected year when no event
+has been visited yet. A change of event is state in its own right so three
+events with both place and year in common can advance during playback.
+The current event in the place card gets a violet inset ring,
+`aria-current="step"` and a scroll within that card. In the muted
+`wave22-eras.mp4`, choosing «Diluvio» then pressing Next four times
+visits «El arca toca tierra», «La paloma y la hoja de olivo» and «El
+arcoíris» at 2369 a.E.C., then «Nace Abrán» at 2018 a.E.C.
+
+A search for something in the current area used to pull the camera all
+the way out to 450 km. It now closes the distance by 35%, keeping the
+current detail if already closer than 2 km. Longer flights leave space
+for the region. In `wave20-search.mp4`, Belén went from 20 to 13 km,
+Jerusalén to 8.45 km and Roma to 450 km. The last one shows the atlas
+edge beside Italy. These distances are a design choice for review.

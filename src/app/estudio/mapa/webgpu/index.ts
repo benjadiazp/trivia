@@ -147,6 +147,11 @@ export function stopCompiles(renderer: THREE.WebGPURenderer) {
  */
 export function endRenderer(renderer: THREE.WebGPURenderer) {
   const device = (renderer.backend as unknown as { device?: GPUDevice | null }).device;
+  // A cached page can keep the canvas after the device goes. Release its
+  // presentation textures too, but only if this device still owns it.
+  // renderer.getContext() would configure even a canvas never drawn to.
+  const context = renderer.domElement.getContext("webgpu") as GPUCanvasContext | null;
+  if (device && context?.getConfiguration?.()?.device === device) context.unconfigure();
   void renderer.dispose();
   device?.destroy();
   // post.ts puts its own in the device's place: it leads to the scene, and the

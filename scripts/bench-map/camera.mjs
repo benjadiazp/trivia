@@ -5,6 +5,41 @@
 export const CAMERA = `
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const d = () => mapa.scene.debug();
+  // Wait until the new towns and their model copies have both arrived
+  // (webgpu/models.ts driven.onPlaced), nothing more queued, and 1.5 s of
+  // frames after it. At 30 E.C. that takes 10 to 12 s, longer on a busy PC:
+  // a fixed wait closed before it (2026-12-23). 'copies' is the crowds and
+  // whatever else moves, before and after (counted outside the window).
+  const arrive = async (year, limit = 90000) => {
+    const { models, towns, work } = d();
+    const copies = () => { try { const c = models.pollCheck(); return c.polled + c.driven; } catch { return null; } };
+    const before = copies();
+    const start = performance.now();
+    let placed = 0;
+    // placeSteps calls its listeners just before showing the new towns.
+    // Read the clock after both, even if this is the last placement.
+    const off = models.driven.onPlaced(() => queueMicrotask(() => { placed = performance.now(); }));
+    let idle = start, arrived = false;
+    try {
+      mapa.setYear(year);
+      for (;;) {
+        await sleep(100);
+        const now = performance.now();
+        const { lastShownAt: shown, unchangedAt } = towns.workStats();
+        // A neighbouring year can reuse the whole town. There is then
+        // no new placement for the listener to see.
+        if (unchangedAt > start && unchangedAt > shown && !placed) placed = unchangedAt;
+        if (towns.busy() || (work?.pending?.() ?? 0) > 0) idle = now;
+        arrived = (shown > start || unchangedAt > start) && placed >= shown && now - placed >= 1500 && now - idle >= 500;
+        // Nothing under way for 5 s: this year's towns are those there already.
+        if (arrived || now - idle > 5000 || now - start > limit) break;
+      }
+    } finally {
+      off();
+    }
+    const ms = Math.round(performance.now() - start);
+    return { year, arrived, limitHit: !arrived && ms > limit, placedMs: arrived ? Math.round(placed - start) : null, ms, start, copies: () => [before, copies()] };
+  };
   const go = async (year, place, distance) => {
     mapa.setYear(year);
     await sleep(3000);

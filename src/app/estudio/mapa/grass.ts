@@ -80,21 +80,7 @@ function tufts(SIDE: number, PATCH: number, SEG: number) {
   const geometry = new THREE.InstancedBufferGeometry().copy(blade as unknown as THREE.InstancedBufferGeometry);
   geometry.instanceCount = 0;
   blade.dispose();
-  const offsets = new Float32Array(SIDE * SIDE * 2);
-  const rands = new Float32Array(SIDE * SIDE * 4);
-  let seed = 12345 + SIDE;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < SIDE; i++)
-    for (let j = 0; j < SIDE; j++) {
-      const n = i * SIDE + j;
-      offsets[n * 2] = ((i + rnd()) / SIDE - 0.5) * PATCH;
-      offsets[n * 2 + 1] = ((j + rnd()) / SIDE - 0.5) * PATCH;
-      rands[n * 4] = rnd();
-      rands[n * 4 + 1] = rnd();
-      rands[n * 4 + 2] = rnd() * Math.PI * 2;
-      rands[n * 4 + 3] = rnd();
-    }
-  return { geometry, chunks: createPatchChunks(offsets, rands, PATCH) };
+  return { geometry, chunks: createPatchChunks(SIDE, PATCH, "grass") };
 }
 
 /** Tufts of crop stalks: four thin stems, each with its ear at the top (0.7-1 of its height). */

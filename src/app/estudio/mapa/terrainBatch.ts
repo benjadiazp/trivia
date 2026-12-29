@@ -21,7 +21,7 @@
 //   list (each shadow camera culls for itself).
 // Streamed tiles reuse slots (instances). Only the level a piece draws is in
 // the batch's buffers: geometries are kept by level and handed from piece to
-// piece as they change level, and the buffers grow by half when full (every
+// piece as they change level, and the buffers grow by a quarter when full (every
 // level of every slot took +420 MB at street level). Their pictures are
 // layers of texture arrays (`layers`, made for every slot at once with the
 // level's first tile), the layer being the slot (= instance) number.
@@ -131,6 +131,8 @@ export function createTerrainBatch(o: {
   slot?: { vertices: number; indices: number }[];
   /** Every piece's levels together (the wide and detailed maps): the room to start from. */
   total?: { vertices: number; indices: number };
+  /** Fraction of all map levels to reserve before the first flight. */
+  initialFraction?: number;
   /** Was: all slots made at once (no growing), for checking. No longer used. */
   fixed?: boolean;
   pictures?: { size: number; normals: boolean; anisotropy: number };
@@ -140,7 +142,8 @@ export function createTerrainBatch(o: {
   // than it lacks when full (makeGeometry). Room is never given back (the
   // geometries a level no longer draws are kept for the next piece that does).
   const perSlot = o.slot ? o.slot.reduce((s, l) => ({ vertices: s.vertices + l.vertices, indices: s.indices + l.indices }), { vertices: 0, indices: 0 }) : null;
-  const start = perSlot ?? { vertices: Math.ceil(o.total!.vertices / 16), indices: Math.ceil(o.total!.indices / 16) };
+  const fraction = o.initialFraction ?? 1 / 16;
+  const start = perSlot ?? { vertices: Math.ceil(o.total!.vertices * fraction), indices: Math.ceil(o.total!.indices * fraction) };
   const batch = new THREE.BatchedMesh(o.slots, start.vertices, start.indices, o.material);
   batch.frustumCulled = false;
   batch.perObjectFrustumCulled = true;
@@ -149,11 +152,17 @@ export function createTerrainBatch(o: {
   const self = batch as unknown as Internals;
 
   let twin: THREE.BatchedMesh | null = null;
+  let unshareTwin: (() => void) | null = null;
   // The twin reads the batch's own fields, always the current ones: the batch
   // gains geometries and replaces its geometry as tiles come (a copy went
   // stale, and the shadow pass then failed on a geometry it didn't know).
   const shareTwin = (t: THREE.BatchedMesh) => {
     const fields = ["geometry", "_geometryInfo", "_instanceInfo", "_matricesTexture", "_geometryInitialized", "_geometryCount", "_maxVertexCount", "_maxIndexCount"] as const;
+    // BatchedMesh.dispose destroys its geometry and clears its matrices.
+    // Give the caster its own resources back first, otherwise it tries
+    // to dispose the main mesh's already cleared texture and cleanup stops.
+    const own = Object.fromEntries(fields.map((f) => [f, Object.getOwnPropertyDescriptor(t, f)!]));
+    unshareTwin = () => Object.defineProperties(t, own);
     for (const f of fields)
       Object.defineProperty(t, f, { get: () => (batch as unknown as Record<string, unknown>)[f], set: () => {}, configurable: true });
   };
@@ -165,8 +174,6 @@ export function createTerrainBatch(o: {
     twin.sortObjects = false;
     twin.layers.set(1);
     twin.castShadow = true;
-    // Its own matrices texture is never read: the batch's is shared.
-    (twin as unknown as Internals)._matricesTexture.dispose();
     shareTwin(twin);
     batch.add(twin);
   };
@@ -235,13 +242,37 @@ export function createTerrainBatch(o: {
     const s = batch as unknown as { _nextVertexStart: number; _nextIndexStart: number; _maxVertexCount: number; _maxIndexCount: number };
     return s;
   };
+  // Plan the same increments as one piece at a time. Growing by a
+  // quarter of a whole flight's needs left several extra MB unused.
+  const planRoom = () => {
+    const s = next();
+    let v = s._nextVertexStart;
+    let i = s._nextIndexStart;
+    let vertices = s._maxVertexCount;
+    let indices = s._maxIndexCount;
+    return {
+      add(r: { vertices: number; indices: number }) {
+        v += r.vertices;
+        i += r.indices;
+        if (v > vertices || i > indices) {
+          vertices = Math.ceil(Math.max(vertices, v * 1.25));
+          indices = Math.ceil(Math.max(indices, i * 1.25));
+        }
+      },
+      apply() {
+        if (vertices > s._maxVertexCount || indices > s._maxIndexCount) batch.setGeometrySize(vertices, indices);
+      },
+    };
+  };
   const makeGeometry = (level: number, l: ChunkLevel): Kept => {
     const r = reserveOf(level, l);
-    const s = next();
-    if (s._nextVertexStart + r.vertices > s._maxVertexCount || s._nextIndexStart + r.indices > s._maxIndexCount)
-      // A quarter more than it lacks (by the room taken so far), so it grows now and then, not every tile.
-      batch.setGeometrySize(Math.ceil(Math.max(s._maxVertexCount, (s._nextVertexStart + r.vertices) * 1.25)), Math.ceil(Math.max(s._maxIndexCount, (s._nextIndexStart + r.indices) * 1.25)));
-    const id = batch.addGeometry(levelGeometry(l), r.vertices, r.indices);
+    // addGeometry already copies the arrays. Give it the bounds too
+    // so only a reused slot has to be filled by hand.
+    const geometry = levelGeometry(l);
+    const bounds = boundsOf(l);
+    geometry.boundingBox = bounds.box;
+    geometry.boundingSphere = bounds.sphere;
+    const id = batch.addGeometry(geometry, r.vertices, r.indices);
     // The zeros copied in change nothing: no upload of the whole normal
     // buffer for them (three marks it all changed); a new buffer (the batch
     // grown) is sent whole when made.
@@ -252,13 +283,22 @@ export function createTerrainBatch(o: {
     room.set(id, k);
     return k;
   };
-  const takeGeometry = (level: number, l: ChunkLevel): number => {
+  const reuse = (level: number, l: ChunkLevel): number => {
     const list = kept.get(level);
     const need = l.positions.length / 3;
     const at = list ? list.findIndex((k) => k.vertices >= need && k.indices >= l.index.length) : -1;
-    const id = at < 0 ? makeGeometry(level, l).id : list!.splice(at, 1)[0].id;
+    if (at < 0) return -1;
+    const id = list!.splice(at, 1)[0].id;
     fill(id, l);
     return id;
+  };
+  const takeGeometry = (level: number, l: ChunkLevel) => {
+    const id = reuse(level, l);
+    if (id >= 0) return id;
+    const plan = planRoom();
+    plan.add(reserveOf(level, l));
+    plan.apply();
+    return makeGeometry(level, l).id;
   };
   const giveBack = (s: Slot) => {
     if (s.gid < 0) return;
@@ -371,6 +411,9 @@ export function createTerrainBatch(o: {
         this.attached = false;
         batch.setVisibleAt(this.instance, false);
         giveBack(this);
+        // Only the batch's space is reused. The old tile can let its
+        // positions go now, even if the camera stays outside Israel.
+        this.levels = [];
         free.push(this);
       },
     };
@@ -417,6 +460,7 @@ export function createTerrainBatch(o: {
   };
 
   const at = new THREE.Vector3();
+  const changing: Slot[] = [];
   return {
     mesh: batch,
     /** The texture arrays of a streamed level. */
@@ -450,10 +494,28 @@ export function createTerrainBatch(o: {
           else break;
         }
         if (level !== s.current) {
+          giveBack(s);
           s.current = level;
-          show(s, level);
+          changing.push(s);
         }
       }
+      if (!changing.length) return;
+      // A flight can move dozens of pieces between levels in one frame.
+      // Reuse all their old slots first, then grow the batch once. Each
+      // resize copies every attribute and the full index buffer.
+      const plan = planRoom();
+      for (const s of changing) {
+        const l = s.levels[s.current];
+        s.gid = reuse(s.current, l);
+        if (s.gid < 0) plan.add(reserveOf(s.current, l));
+      }
+      plan.apply();
+      for (const s of changing) {
+        if (s.gid < 0) s.gid = makeGeometry(s.current, s.levels[s.current]).id;
+        s.glevel = s.current;
+        batch.setGeometryIdAt(s.instance, s.gid);
+      }
+      changing.length = 0;
     },
     /** How many pieces are shown, of how many slots (for checking). */
     report: () => {
@@ -483,8 +545,9 @@ export function createTerrainBatch(o: {
       };
     },
     dispose() {
-      batch.dispose();
+      unshareTwin?.();
       twin?.dispose();
+      batch.dispose();
       if (layers) for (const t of [layers.map, layers.kind, layers.normals]) t?.dispose();
     },
   };

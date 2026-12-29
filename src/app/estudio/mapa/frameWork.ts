@@ -79,6 +79,7 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
   const queue: Entry[] = [];
   let pumping = 0;
   let idleId = 0;
+  let extraId = 0;
   let disposed = false;
   // For ?depurar and the benchmarks: the longest single step so far.
   const stats = { longestStep: 0, longestName: "", steps: 0, slow: [] as [string, number, number][], failed: [] as string[] };
@@ -140,6 +141,17 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
     // follow one another for 10-20 s on a busy GPU, and the trees and houses
     // already chosen waited for the last of them to be placed.
     run(budget(), true, !!o.hold?.());
+    // A slow frame can leave a city waiting seconds for a few hundred
+    // milliseconds of work. If the browser offers spare time, spend one
+    // more slice on the handoff. Don't compete with a drag or a flight.
+    if (hasIdle && !extraId && queue[0]?.priority < 0 && !o.moving()) {
+      extraId = requestIdleCallback((deadline) => {
+        extraId = 0;
+        if (disposed || o.moving()) return;
+        const until = performance.now() + Math.min(4, deadline.timeRemaining() - 2);
+        while (queue[0]?.priority < 0 && queue[0].drawless && performance.now() < until) step(queue[0]);
+      });
+    }
     schedule();
   };
   // After the frame is drawn: a message posted from requestAnimationFrame
@@ -213,6 +225,7 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
       queue.length = 0;
       if (pumping) cancelAnimationFrame(pumping);
       if (idleId && hasIdle) cancelIdleCallback(idleId);
+      if (extraId && hasIdle) cancelIdleCallback(extraId);
       if (channel) channel.port2.onmessage = null;
     },
   };

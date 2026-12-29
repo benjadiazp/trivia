@@ -284,32 +284,40 @@ export function pavingCanvas() {
   const N = 6;
   const centres: [number, number, number][] = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) centres.push([(i + 0.15 + rnd() * 0.7) / N, (j + 0.15 + rnd() * 0.7) / N, rnd()]);
+  // All the pixels in one cell see the same 25 neighbours. Unwrap them
+  // once per cell and take roots only for the two nearest stones.
+  const neighbours = centres.map((_, cell) => {
+    const around: [number, number, number][] = [];
+    const ci = cell % N;
+    const cj = Math.floor(cell / N);
+    for (let j = cj - 2; j <= cj + 2; j++)
+      for (let i = ci - 2; i <= ci + 2; i++) {
+        const [px, pz, tone] = centres[((j + N) % N) * N + ((i + N) % N)];
+        around.push([px + Math.floor(i / N), pz + Math.floor(j / N), tone]);
+      }
+    return around;
+  });
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const u = x / S;
       const v = y / S;
       const ci = Math.floor(u * N);
       const cj = Math.floor(v * N);
-      let d1 = 9;
-      let d2 = 9;
+      let d1 = Infinity;
+      let d2 = Infinity;
       let tone = 0.5;
-      for (let b = -2; b <= 2; b++)
-        for (let a = -2; a <= 2; a++) {
-          const ii = (ci + a + N) % N;
-          const jj = (cj + b + N) % N;
-          const [px, pz, t] = centres[jj * N + ii];
-          // The neighbour's middle, unwrapped next to this cell.
-          const dx = px + Math.floor((ci + a) / N) - u;
-          const dz = pz + Math.floor((cj + b) / N) - v;
-          const d = Math.hypot(dx, dz);
-          if (d < d1) {
-            d2 = d1;
-            d1 = d;
-            tone = t;
-          } else if (d < d2) d2 = d;
-        }
+      for (const stone of neighbours[cj * N + ci]) {
+        const dx = stone[0] - u;
+        const dz = stone[1] - v;
+        const d = dx * dx + dz * dz;
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+          tone = stone[2];
+        } else if (d < d2) d2 = d;
+      }
       // How far inside its stone: 0 on the joint, ~0.08 in the middle.
-      const edge = (d2 - d1) * N;
+      const edge = (Math.sqrt(d2) - Math.sqrt(d1)) * N;
       const joint = Math.min(1, edge / 0.06);
       const dome = Math.min(1, edge / 0.35);
       const grainN = (rnd() - 0.5) * 18;

@@ -23,6 +23,7 @@ import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
 import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
+import { housesInReach } from "./townWalkers";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
 export { RUINED, REAL_TOWNS, TOWNS, fallDelay, generatedEra, inShape, inside, seeded, surfaceOf, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker };
@@ -519,8 +520,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const polyArea = poly ? Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2) : 0;
   if (poly && !era.razed) {
     const walls: [number, number][][] = [[...poly, poly[0]], ...innerLines];
-    const nearWall = (x: number, z: number, d: number) => {
-      for (const line of walls)
+    const nearWall = (x: number, z: number, d: number, outerOnly = false) => {
+      for (let n = 0; n < (outerOnly ? 1 : walls.length); n++) {
+        const line = walls[n];
         for (let i = 0; i + 1 < line.length; i++) {
           const p = line[i];
           const q = line[i + 1];
@@ -528,10 +530,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           if ((p[0] < x - d && q[0] < x - d) || (p[0] > x + d && q[0] > x + d) || (p[1] < z - d && q[1] < z - d) || (p[1] > z + d && q[1] > z + d)) continue;
           if (distToSegment(x, z, p, q) < d) return true;
         }
+      }
       return false;
     };
-    const closedPoly = [...poly, poly[0]];
-    const nearOuter = (x: number, z: number, d: number) => closedPoly.some((p, i) => i + 1 < closedPoly.length && distToSegment(x, z, p, closedPoly[i + 1]) < d);
     const onBuilding = inTaken;
     // Clear of the walls by their thickness (Babilonia's are 6.5 m) and the
     // gates' towers, which stand out on the inside too.
@@ -569,7 +570,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       maxZ: Math.max(...zs),
       // Cells of 6 m; coarser in a great generated city (its main ways only need the general line).
       cell: (era.id.startsWith("auto") || river ? Math.max(6, Math.sqrt(polyArea / METER ** 2) / 90) : 6) * METER,
-      free: (x, z) => inside(x, z, poly) && !nearOuter(x, z, Math.max(3, half + 2) * METER) && !onBuilding(x, z, 2.5 * METER) && !river?.wetForStreets(x, z),
+      free: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(3, half + 2) * METER, true) && !onBuilding(x, z, 2.5 * METER) && !river?.wetForStreets(x, z),
       // Through an inner wall only where there is no way round.
       cost: (x, z) => (walls.length > 1 && nearWall(x, z, clear) ? 25 : 1),
       to: [mx, mz],
@@ -928,7 +929,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     takenHere(b) || !!keepOut?.hits(b.x, b.z, b.yaw, b.hw, b.hd) || courts.some((k) => Math.abs(k.x - b.x) < 0.003 && Math.abs(k.z - b.z) < 0.003 && gapBetween(b, { x: k.x, z: k.z, yaw: k.yaw, hw: k.half * 0.9, hd: k.half * 0.9 }) < 0);
   // (Listed once for the yards, the terraces, the steps and the household's things, and only if one of them asks.)
   let streetBoxes: ReturnType<typeof streetsIn> | null = null;
-  const inStreet = (b: Box) => (streetBoxes ??= streetsIn(streets))(b);
+  const inStreet = (b: Box, edge?: number) => (streetBoxes ??= streetsIn(streets))(b, edge);
   // The yards between neighbours, in the lands whose houses had them so
   // (the Greek, Egyptian and Mesopotamian models have their court inside).
   // Left out of a town far from the camera: thousands of walls too small to
@@ -1001,7 +1002,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       ],
     }),
     inWall: (b) => !!keepOut?.hits(b.x, b.z, b.yaw, b.hw, b.hd),
-    taken: (b) => inStreet(b) || takenHere(b),
+    inStreet,
+    taken: takenHere,
   });
   // Each door's way down, in the order of the houses: over its terrace or its steps (none for a door level with the hill, or without room for any).
   const feet: Foot[] = [];
@@ -1046,6 +1048,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     wall = yield* buildCityWallSteps(wallOptions());
     if (wall) {
       yield* wall.occlusion(); // [wall AO hook, row 2] The wall's ambient occlusion, in steps (cityWalls.ts).
+      // The attribute is baked. Inline builds can release the generator's
+      // solids and temporary arrays just as the worker does on transfer.
+      wall.occlusion = function* () {};
       for (const g of gateModel ? wall.gates : [])
         wallModels.push({ inst: model("city-gate", g.x, g.z, Math.atan2(g.out[0], g.out[1])), delay: fallDelay(wall.pieces.length + wallModels.length) });
       if (wall.house) wallHouse = model("rahab-house", wall.house.x, wall.house.z, Math.atan2(wall.house.out[0], wall.house.out[1]));
@@ -1284,10 +1289,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // How high each thing stands over the ground, so a new relief only moves
   // them up or down (no new layout while zooming).
   for (const w of walkers) w.inst.dynamic = true;
-  const modelOff = models.map((m) => m.position.y - ctx.groundAt(m.position.x, m.position.z));
-  const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
-  // The houses in cells, for the flocks to keep out of them cheaply.
-  const houseGrid = pointGrid([{ points: houses, width: 0 }]);
+  // Transfer these heights as they are, without a second copy at either end.
+  const modelOff = new Float64Array(models.length);
+  const blockOff = new Float64Array(blocks.length);
+  models.forEach((m, i) => (modelOff[i] = m.position.y - ctx.groundAt(m.position.x, m.position.z)));
+  blocks.forEach((b, i) => (blockOff[i] = b.y - ctx.groundAt(b.x, b.z)));
   // The bridge's deck and the steps up to it (drawn by babylon.ts), so people
   // cross on it and not over the water under it.
   if (river) {
@@ -1301,5 +1307,5 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // follows the ground when the relief changes).
   const raised: Raised[] = platforms.map((p) => ({ ...p, c: Math.cos(p.yaw), s: Math.sin(p.yaw), over: p.top - ctx.groundAt(p.x, p.z) }));
   const surfaceAt = surfaceOf(raised, ctx.groundAt);
-  return { plazas: [...(plazaR ? [[mx, mz, plazaR] as [number, number, number]] : []), ...clearings], paving, paved, paths, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, noYards: joined && skipYards, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
+  return { plazas: [...(plazaR ? [[mx, mz, plazaR] as [number, number, number]] : []), ...clearings], paving, paved, paths, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, noYards: joined && skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
 }

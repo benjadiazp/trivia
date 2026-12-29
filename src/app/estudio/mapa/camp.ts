@@ -137,6 +137,7 @@ export function createCamp(o: CampOptions) {
   let layout: Layout | null = null;
   const cache = new Map<string, Layout>();
   let blocks: Block[] = [];
+  let allBlocks: Block[] = [];
   let groups: CampGroup[] = [];
   let cellBlocks = new Map<string, Block>();
   let epoch = 0;
@@ -205,6 +206,7 @@ export function createCamp(o: CampOptions) {
     for (const b of blocks) disposeBlock(b);
     for (const b of cellBlocks.values()) disposeBlock(b);
     blocks = [];
+    allBlocks = [];
     cellBlocks = new Map();
     if (banners) {
       group.remove(banners);
@@ -388,6 +390,8 @@ export function createCamp(o: CampOptions) {
       const [a, b] = key.split(",").map(Number);
       cellBlocks.set(key, { key, tents, e0: a * CELL, s0: b * CELL, size: CELL, tier: 0, epoch: -1 });
     }
+    // The same blocks and cells are visited each frame until the next stay.
+    allBlocks = [...blocks, ...cellBlocks.values()];
     placeFixed();
   };
 
@@ -498,9 +502,18 @@ export function createCamp(o: CampOptions) {
   /** Hides (or shows again) a tent in its far and mid meshes while the Meshy tent stands there. */
   const setHidden = (t: number, hide: boolean) => {
     const l = layout!;
-    for (const b of [blocks.find((q) => q.key === keyOf(l.e[t], l.s[t], BIG_CHUNK)), cellBlocks.get(keyOf(l.e[t], l.s[t], CELL))]) {
-      const k = b?.index?.get(t);
-      if (!b || k == null) continue;
+    const key = keyOf(l.e[t], l.s[t], BIG_CHUNK);
+    for (const b of [blocks.find((q) => q.key === key), cellBlocks.get(keyOf(l.e[t], l.s[t], CELL))]) {
+      if (!b || (!b.mini && !b.mid)) continue;
+      // Blocks are filled in tent order. Only the handful of tents that
+      // switch to or from a close model ever need their index.
+      let k = 0, hi = b.tents.length;
+      while (k < hi) {
+        const mid = (k + hi) >> 1;
+        if (b.tents[mid] < t) k = mid + 1;
+        else hi = mid;
+      }
+      if (b.tents[k] !== t) continue;
       for (const m of [b.mini, b.mid]) {
         if (!m) continue;
         const arr = m.instanceMatrix.array as Float32Array;
@@ -671,7 +684,7 @@ export function createCamp(o: CampOptions) {
   const drawStruck = () => {
     if (!struck && !strikeDrawn) return;
     strikeDrawn = !!struck;
-    for (const b of [...blocks, ...cellBlocks.values()]) {
+    for (const b of allBlocks) {
       if (!b.mini && !b.rows && !b.mid) continue;
       const k = struckOf(b);
       if (b.mini) strike(b, b.mini, k, false);
@@ -814,18 +827,17 @@ export function createCamp(o: CampOptions) {
       // the camera as tents in code. Building is spread over the frames.
       // A block whose ground is now drawn at another level of detail is set again.
       if (o.drawnGround) {
-        const all = blocks.length + cellBlocks.size;
-        const cellList = [...cellBlocks.values()];
+        const all = allBlocks.length;
         for (let k = 0; k < 12 && all; k++) {
           check = (check + 1) % all;
-          const b = check < blocks.length ? blocks[check] : cellList[check - blocks.length];
+          const b = allBlocks[check];
           if (b.epoch !== epoch || (!b.mini && !b.rows && !b.mid)) continue;
           const [x, z] = world(b.e0 + b.size / 2, b.s0 + b.size / 2);
           if (o.drawnGround(x, z).key !== b.drawnKey) b.epoch = -1;
         }
       }
       const want: { b: Block; tier: number; d: number }[] = [];
-      for (const b of [...blocks, ...cellBlocks.values()]) {
+      for (const b of allBlocks) {
         const tier = tierOf(b, b.tier);
         const built = tier === 0 || (b.epoch === epoch && (b.size === CELL ? !!b.mid : tier === 1 ? !!b.mini : !!b.rows));
         if (built) {
@@ -839,8 +851,12 @@ export function createCamp(o: CampOptions) {
         want.push({ b, tier, d: Math.hypot(x - eye.x, z - eye.z) });
       }
       want.sort((p, q) => p.d - q.d);
+      let builtOne = false;
       for (const { b, tier } of want) {
-        if (performance.now() - start > 2.5) break;
+        // On a slow PC even finding the nearest missing block can take
+        // the budget. Always finish one so the camp keeps filling in.
+        if (builtOne && performance.now() - start > 2.5) break;
+        builtOne = true;
         if (b.epoch !== epoch) disposeBlock(b);
         b.epoch = epoch;
         if (b.size === CELL) {
@@ -852,10 +868,6 @@ export function createCamp(o: CampOptions) {
         } else {
           b.rows = rowsMesh(b);
           group.add(b.rows);
-        }
-        if (b.size !== CELL && !b.glow) {
-          b.glow = glowPoints(b);
-          group.add(b.glow);
         }
         b.tier = tier;
         changed = true;
@@ -877,6 +889,13 @@ export function createCamp(o: CampOptions) {
             b.rows.geometry = g;
             changed = true;
           }
+        }
+        // The fires are invisible by day. Prepare them as dusk starts,
+        // in the same budget as tents, including on a direct jump to night.
+        if (night > 0 && b.tier > 0 && !b.glow && (!builtOne || performance.now() - start < 2.5)) {
+          b.glow = glowPoints(b);
+          group.add(b.glow);
+          builtOne = changed = true;
         }
         if (b.glow) b.glow.visible = b.tier > 0 && night > 0.02;
         // Far ones not needed for a while are let go.
@@ -960,7 +979,7 @@ export function createCamp(o: CampOptions) {
       const ll = (e: number, s: number) => o.unproject(...world(e, s)).map((v) => +v.toFixed(4));
       let tris = 0;
       let draws = 0;
-      for (const b of [...blocks, ...cellBlocks.values()])
+      for (const b of allBlocks)
         for (const [m, per] of [
           [b.mini, 6],
           [b.rows, b.tier < 3 ? 20 : b.d! > FARTHER_RANGE ? 4 : 10],
@@ -990,6 +1009,8 @@ export function createCamp(o: CampOptions) {
         near: nearSet.size,
         crowd: crowd?.all.length ?? 0,
         blocks: blocks.length,
+        placed: blocks.filter((b) => b.tier > 0).length,
+        fires: blocks.filter((b) => b.glow?.visible).length,
         cells: cellBlocks.size,
         drawn: { tris, draws },
         // Some blocks drawn as rows or small tents: where (world), the ground they were set on and the samples there (metres).

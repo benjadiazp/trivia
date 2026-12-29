@@ -82,9 +82,9 @@ import { sewSteps } from "./garments";
 import { baseOf } from "../aliases";
 import { u } from "./common";
 import { PROCEDURAL } from "../buildings";
-import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
+import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData, type AnimTextures } from "../animation";
 import { LEG_JOINTS, type Legs } from "../mixamo";
-import { LOOKERS, LOOK_ROWS, createGaze } from "../gaze";
+import { LOOKERS, LOOK_ROWS, createGaze, gazeRig, type Rig } from "../gaze";
 import { OFF_MIDDLE, boneStaff } from "../staff";
 import { METER } from "../units";
 import { likeNodeMaterial, masonryNodeMaterial, standardNodeMaterial } from "./materials";
@@ -156,9 +156,13 @@ const PALM = 1 << (CARD_SHOWN + 1);
 const LEVEL_SHOWN = CARD_SHOWN + 2;
 // And a bit a cast list (from VIEW_LISTS on), the same for the shadow maps' draws.
 const CAST_SHOWN = LEVEL_SHOWN + L;
+const REFLECTS = 1 << (CAST_SHOWN + CAST_LISTS);
 // What the GPU asks of a level (bits): its file, and its draws shown.
 const ASK_LOAD = 1;
 const ASK_SHOW = 2;
+// A spare bit on level zero. A distant stand-in can appear only
+// in a reflection and shouldn't wake the full-detail model.
+const ASK_STAND = 4;
 // A copy's flags (info.w).
 const SHOWN = 1;
 const PLAIN = 2;
@@ -244,6 +248,10 @@ export function createGpuModels(
       modelIndex.set(model, i);
       if (model === "date-palm") {
         loadedMask.array[i] |= PALM;
+        loadedDirty = true;
+      }
+      if (reflects(model)) {
+        loadedMask.array[i] |= REFLECTS;
         loadedDirty = true;
       }
       modelNames.push(model);
@@ -479,7 +487,7 @@ export function createGpuModels(
   const legs = new THREE.StorageBufferAttribute(new Float32Array((MAX_MODELS * LEG_HEAD + LEG_CAP) * 4), 4);
   let legsUsed = 0;
   const legsReady = new Set<number>();
-  const legTextures = new Map<number, THREE.DataTexture>();
+  const gazeRigs = new Map<number, Rig>();
   // [count, then each chosen copy's index | model << 20] (copies stay under 2^20).
   const ikSlots = new THREE.StorageBufferAttribute(new Uint32Array(1 + IK_SLOTS), 1);
   const ikOut = new THREE.StorageBufferAttribute(new Float32Array(IK_SLOTS * IK_ROWS * 4), 4);
@@ -496,7 +504,7 @@ export function createGpuModels(
   // stage's node follows the render).
   const animTimeC = uniform(0);
   /** A person's leg joints at its walk and idle rows, into `legs` (once per model). */
-  const legsAt = new WeakMap<THREE.DataTexture, number>();
+  const legsAt = new WeakMap<THREE.DataTexture, { base: number; rig?: Rig }>();
   const addLegs = (m: number, data: AnimData, tex: THREE.DataTexture) => {
     const L = tex.userData.legs as Legs | undefined;
     const walk = data.clips.walk;
@@ -505,19 +513,21 @@ export function createGpuModels(
     if (!L || !walk || legsReady.has(m) || BUDGET.tier === "low") return;
     const rows = walk.frames + idle.frames;
     // An alias walks on its base's legs: the same rows.
-    const shared = legsAt.get(tex);
+    let shared = legsAt.get(tex);
     if (shared === undefined && legsUsed + rows * LEG_J > LEG_CAP) return;
     const a = legs.array as Float32Array;
-    const base = shared ?? MAX_MODELS * LEG_HEAD + legsUsed;
+    const base = shared?.base ?? MAX_MODELS * LEG_HEAD + legsUsed;
     const copy = (start: number, frames: number, to: number) => a.set(L.joints.subarray(start * LEG_J * 4, (start + frames) * LEG_J * 4), (base + to * LEG_J) * 4);
     if (shared === undefined) {
       copy(walk.start, walk.frames, 0);
       copy(idle.start, idle.frames, walk.frames);
       legs.addUpdateRange(base * 4, rows * LEG_J * 4);
       legsUsed += rows * LEG_J;
-      legsAt.set(tex, base);
+      const image = tex.image as { data: Uint16Array; width: number };
+      shared = { base, rig: L.upper && gazeRig(image.data, image.width / 3, L.upper) };
+      legsAt.set(tex, shared);
     }
-    legTextures.set(m, tex);
+    if (shared.rig) gazeRigs.set(m, shared.rig);
     a.set([base, walk.frames, idle.frames, idle.seconds, L.restAnkle, 1, 0, 0], m * LEG_HEAD * 4);
     legs.addUpdateRange(m * LEG_HEAD * 4, LEG_HEAD * 4);
     legs.needsUpdate = true;
@@ -885,19 +895,25 @@ export function createGpuModels(
   /** The copies' buffers, with room for `cap`; `filled`: the arrays already written (a list that outgrew the old ones). */
   const makeBuffers = (cap: number, filled?: { posYaw: Float32Array; scaleStretch: Float32Array; tilts: Float32Array; info: Float32Array; startState: Float32Array; play: Float32Array; previous: Uint32Array }) => {
     const four = (a?: Float32Array) => new THREE.StorageBufferAttribute(a ?? new Float32Array(cap * 4), 4);
+    // These five attributes are written only by compute passes. Three
+    // allocates a distinct GPU buffer for each attribute, but needs only
+    // one zeroed CPU allocation for their initial uploads. Never use these
+    // views as scratch space or as a readback destination.
+    const zeros = new Uint32Array(cap * S);
+    const gpuState = () => four(new Float32Array(zeros.buffer, 0, cap * 4));
     return {
       posYaw: four(filled?.posYaw),
       scaleStretch: four(filled?.scaleStretch),
       tilts: four(filled?.tilts),
       info: four(filled?.info),
-      animState: four(),
+      animState: gpuState(),
       play: four(filled?.play),
-      list: new THREE.StorageBufferAttribute(new Uint32Array(cap * S), 1),
-      lastPos: four(),
+      list: new THREE.StorageBufferAttribute(zeros, 1),
+      lastPos: gpuState(),
       previous: new THREE.StorageBufferAttribute(filled?.previous ?? new Uint32Array(cap).fill(0xffffffff), 1),
       startState: four(filled?.startState),
-      spareAnim: four(),
-      sparePos: four(),
+      spareAnim: gpuState(),
+      sparePos: gpuState(),
     };
   };
   const setBuffers = (cap: number, b: ReturnType<typeof makeBuffers>) => {
@@ -941,14 +957,16 @@ export function createGpuModels(
       // A copy out of view still casts into it: tested also where its
       // shadow ends (its size times the shadow's length at this sun angle,
       // capped), near enough for the shadow maps to hold it.
-      const sweep: N = sweepDir.mul(r.mul(sweepPer).min(sweepFar.mul(0.25))).mul(select(dist.lessThan(sweepFar), float(1), float(0))).toVar();
-      const tip = p.add(sweep).toVar();
+      // Without shadow maps the sweep is always zero. Leave the extra
+      // plane tests out of the compute shader entirely on that path.
+      const tip: N = casts ? p.add(sweepDir.mul(r.mul(sweepPer).min(sweepFar.mul(0.25))).mul(select(dist.lessThan(sweepFar), float(1), float(0)))).toVar() : p;
       // Outside one of the view's four side planes, or past the far plane
       // by distance (the near plane culls nothing that matters, and the
       // far one this way needs no care for the reversed depth).
       for (let k = 0; k < 4; k++) {
         const pl: N = planes.element(k);
-        ok.assign(ok.and(pl.xyz.dot(p).add(pl.w).max(pl.xyz.dot(tip).add(pl.w)).greaterThanEqual(r.negate())));
+        const here = pl.xyz.dot(p).add(pl.w);
+        ok.assign(ok.and((casts ? here.max(pl.xyz.dot(tip).add(pl.w)) : here).greaterThanEqual(r.negate())));
       }
       // In the view itself, not only by its shadow: the others go into the
       // cascades' lists alone.
@@ -971,8 +989,8 @@ export function createGpuModels(
       // covers. So neither it nor its shadow can show, and it is drawn in no
       // pass, the shadow maps' included.
       If(ok.and(hizOn.greaterThan(0.5)), () => {
-        const lo: N = p.min(tip).sub(r);
-        const hi: N = p.max(tip).add(r);
+        const lo: N = (casts ? p.min(tip) : p).sub(r);
+        const hi: N = (casts ? p.max(tip) : p).add(r);
         const uvMin: N = vec2(1e9, 1e9).toVar();
         const uvMax: N = vec2(-1e9, -1e9).toVar();
         const nearest: N = float(0).toVar();
@@ -1018,6 +1036,10 @@ export function createGpuModels(
       // bias picks lighter levels, it doesn't drop far copies.
       const far0: N = dist.div(data.y).toVar();
       const loadedNow: N = cLoaded.element(uint(data.z)).toVar();
+      // The mirror's camera never draws trees, animals or people. Its
+      // cull used to request their levels and wake those draws anyway.
+      const included: N = mirrored.lessThan(0.5).or(loadedNow.bitAnd(REFLECTS).notEqual(0)).toVar();
+      ok.assign(ok.and(included));
       const palm: N = loadedNow.bitAnd(PALM).notEqual(0);
       const limits: N = select(palm, uint(L), uint(0)).toVar();
       // A palm whose card isn't made yet (or not shown yet) keeps its lightest level as far as
@@ -1038,7 +1060,7 @@ export function createGpuModels(
         });
       // Its card is wanted within card range, in view or not (so turning
       // round finds it baked): only the kinds near enough get one.
-      If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L).or(d.greaterThanEqual(cardFrom))).and(far0.lessThan(IMPOSTOR_RANGE)), () => {
+      If(included.and(flags.bitAnd(SHOWN).notEqual(0)).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L).or(d.greaterThanEqual(cardFrom))).and(far0.lessThan(IMPOSTOR_RANGE)), () => {
         atomicStore(cWanted.element(uint(data.z).mul(W).add(L)), uint(1));
       });
       const put = (m: N, slot: number | N, entry: N = i) => {
@@ -1071,6 +1093,9 @@ export function createGpuModels(
           append(m, L - 1);
         }).ElseIf(far0.lessThan(STAND_IN_RANGE).and(mask.bitAnd(1 << STAND).notEqual(0)), () => {
           append(m, STAND);
+          If(mirrored.greaterThan(0.5), () => {
+            atomicOr(cWanted.element(m.mul(W)), uint(ASK_STAND));
+          });
         });
       });
       If(ok.and(level.lessThan(L)), () => {
@@ -2192,6 +2217,7 @@ export function createGpuModels(
    * geometry, pictures and bones, so a Philistine costs no memory beside the
    * Greek man he is made from.
    */
+  const animations: AnimTextures = new Map();
   const files = new Map<string, Promise<{ parts: Part[]; texture: THREE.DataTexture | null }>>();
   const loadedParts = (model: string, level: number) => {
     const key = `${model}#${level}`;
@@ -2200,11 +2226,19 @@ export function createGpuModels(
       const { anim, files: levelFiles } = MODELS[model];
       // A Mixamo person's texture is made from its level's skeleton (animation.ts).
       const mixamo = anim?.family === "mixamo";
-      const clips = anim && !mixamo ? animTexture(anim, undefined, model) : Promise.resolve(null);
+      const clips = anim && !mixamo ? animTexture(animations, anim, undefined, model) : Promise.resolve(null);
       p = modelLoader(renderer)
         .loadAsync(levelFiles[level])
         .then(async (gltf) => {
-          const texture = mixamo ? await animTexture(anim!, gltf.scene.userData.mixamoRig, model) : await clips;
+          const texture = mixamo ? await animTexture(animations, anim!, gltf.scene.userData.mixamoRig, model) : await clips;
+          // Immutable for this renderer. addLegs saves the CPU joints before
+          // the first draw. Other levels and aliases share the GPU texture.
+          if (texture && texture.image.data?.length) {
+            texture.onUpdate = () => {
+              texture.image.data = new Uint16Array(0);
+              texture.onUpdate = null;
+            };
+          }
           const parts: Part[] = [];
           gltf.scene.updateMatrixWorld(true);
           gltf.scene.traverse((o) => {
@@ -2328,21 +2362,25 @@ export function createGpuModels(
   // are written a few thousand a step on the frame budget (frameWork.ts)
   // into staging copies of the buffers, while the GPU keeps drawing the old
   // list; the last step copies them in and sends only the stretch in use.
-  // Each copy's slot is kept in `slotOf` for the next placement (a walker's
-  // state is carried from its old slot: `previous`).
+  // A town placement used to build a Map of up to 435,000 object keys.
+  // Towns from the worker keep the slot on each copy instead. Only commit
+  // the new side at the swap. A cancelled placement leaves the other side
+  // untouched. Inline towns and shared objects still use a map per scene.
+  let side: "slotA" | "slotB" = "slotA";
   let slotOf = new Map<ModelInstance, number>();
+  let townSlots = 0;
   // The loose copies' (setLoose), apart: a few thousand come and go at each
   // change, and in one map of 435,000 the engine laid the whole table out
   // again every few changes (a frame of 15-20 ms, 2026-12-23).
   let looseSlots = new Map<ModelInstance, number>();
-  const slotAt = (inst: ModelInstance) => slotOf.get(inst) ?? looseSlots.get(inst);
-  // Who looks at what (gaze.ts): the bones as the texture holds them, for those with joints to look round with.
-  const gaze = createGaze(slotAt, (model) => {
-    const tex = legTextures.get(indexOf(model));
-    const upper = (tex?.userData.legs as Legs | undefined)?.upper;
-    const image = tex?.image as { data: Uint16Array; width: number } | undefined;
-    return upper && image?.data ? { data: image.data, bones: image.width / 3, upper } : null;
-  });
+  const baseSlot = (inst: ModelInstance) => {
+    const k = inst[side];
+    // A cached or removed town can still remember a slot from an older
+    // placement. It only belongs to this copy if the list agrees.
+    return k === undefined ? slotOf.get(inst) : instances[k] === inst ? k : undefined;
+  };
+  const slotAt = (inst: ModelInstance) => baseSlot(inst) ?? looseSlots.get(inst);
+  const gaze = createGaze(slotAt, (model) => gazeRigs.get(indexOf(model)) ?? null);
   let stagingIdle = 0;
   /** The caps of the warms (`late`), cleared on leaving: a page put away for the Back button keeps its timers, and they the scene. */
   const lates: number[] = [];
@@ -2444,6 +2482,8 @@ export function createGpuModels(
     // Written over in place below: where the list drawn now has its walks, while they still wait to be carried.
     const asked = !staged && !grows && carryPending ? prev.slice(0, instances.length) : null;
     const slots = new Map<ModelInstance, number>();
+    const nextSide = side === "slotA" ? "slotB" : "slotA";
+    let indexed = 0;
     const looseNew = new Map<ModelInstance, number>();
     const perModel = new Map<number, number>();
     const now = performance.now() / 1000;
@@ -2459,7 +2499,11 @@ export function createGpuModels(
         writeStart(k, inst, now, st, r);
         writePlay(k, inst, pl, r);
         prev[k] = grows ? 0xffffffff : (slotAt(inst) ?? 0xffffffff);
-        (isLoose ? looseNew : slots).set(inst, k);
+        if (isLoose) looseNew.set(inst, k);
+        else if (inst.slotA !== undefined) {
+          inst[nextSide] = k;
+          indexed++;
+        } else slots.set(inst, k);
       } else {
         clearInfo(k, inf);
         prev[k] = 0xffffffff;
@@ -2496,8 +2540,10 @@ export function createGpuModels(
     firstDynamic = statics.length;
     firstDriven = statics.length + moving.length;
     slotOf = slots;
+    side = nextSide;
+    townSlots = indexed;
     looseSlots = looseNew;
-    for (const listener of placedListeners) listener((inst) => slots.get(inst) ?? -1);
+    for (const listener of placedListeners) listener((inst) => baseSlot(inst) ?? -1);
     baseList = base;
     baseCounts = perModel;
     looseList = loose;
@@ -2686,7 +2732,7 @@ export function createGpuModels(
         for (let l = 0; l < L; l++)
           if (want[m * W + l]) {
             any = true;
-            load(modelNames[m], l);
+            if (want[m * W + l] & (ASK_LOAD | ASK_SHOW)) load(modelNames[m], l);
           }
         if (want[m * W + L]) {
           any = true;
@@ -2715,6 +2761,7 @@ export function createGpuModels(
         const ud = d.mesh.userData;
         const slot = ud.level as number;
         if (slot >= VIEW_LISTS ? want[ud.model * W + WANTS + slot - VIEW_LISTS] : slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) wake(d);
+        else if (slot === STAND && want[ud.model * W] & ASK_STAND) wake(d);
         // And a level some copy asked to go to, or is fading into or out of: it is the one drawn as the fade ends.
         else if (slot < L && (want[ud.model * W + slot] & ASK_SHOW || want[ud.model * W + L + 1 + slot] || drawn[ud.model * S + FADE + slot])) wake(d);
       }
@@ -3129,7 +3176,7 @@ export function createGpuModels(
       if (slotAt(inst) === undefined) return false;
       if (seenOnce.has(inst.model)) return true;
       const m = indexOf(inst.model);
-      if (!(loadedMask.array as Uint32Array)[m]) return false;
+      if (!((loadedMask.array as Uint32Array)[m] & ~REFLECTS)) return false;
       const drawn = draws.some(({ mesh }, i) => lastDrawn[i] > 0 && mesh.visible && mesh.userData.model === m && (mesh.userData.level as number) <= CARD);
       if (drawn) seenOnce.add(inst.model);
       return drawn;
@@ -3201,6 +3248,20 @@ export function createGpuModels(
     },
     /** ?depurar: who looks at something, and how far each has turned (degrees). */
     looks: () => ({ drawn: looking.value, ...gaze.state() }),
+    placementMemory: () => ({ capacity, townSlots, otherSlots: slotOf.size, sharedBytes: capacity * 4 * 4 * 4 }),
+    clipMemory: () => {
+      const textures = new Set<THREE.DataTexture>();
+      for (const list of levels.values()) for (const lvl of list) if (typeof lvl === "object" && lvl.texture) textures.add(lvl.texture);
+      let original = 0;
+      let pending = 0;
+      let gaze = 0;
+      for (const tex of textures) {
+        original += tex.image.width * tex.image.height * 4 * 2;
+        pending += tex.image.data?.byteLength ?? 0;
+        gaze += legsAt.get(tex)?.rig?.data.byteLength ?? 0;
+      }
+      return { textures: textures.size, original, pending, gaze };
+    },
     /** ?depurar: where the copies of these models are now (read back: the crowds walk on the GPU). */
     async whereAre(models: string[]) {
       const data = new Float32Array((await renderer.getArrayBufferAsync(posYaw)) as ArrayBuffer);
@@ -3406,7 +3467,7 @@ export function createGpuModels(
         if (start[o] > 0.5 !== walk[o] > 0.5) wrong.walk++;
       });
       wrong.twice -= Math.max(0, empty - 1);
-      return { copies: at.length - empty, empty, loose: looseList.length, slots: slotOf.size + looseSlots.size, wrong };
+      return { copies: at.length - empty, empty, loose: looseList.length, slots: townSlots + slotOf.size + looseSlots.size, wrong };
     },
     /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
     drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0, tris: (lastDrawn[i] ?? 0) * d.tris })).filter((d) => d.copies > 0),

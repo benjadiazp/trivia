@@ -3,7 +3,7 @@
 // frames with their scripts (named through the build's source maps when it
 // was built with MAP_SOURCEMAPS=1 or MAP_PROFILE=1).
 //
-// node hitch.mjs --url http://localhost:3057 --view storm|story|cine|gabaon|year|new-era|fly|lago [--secs 10] [--params "&memoria=baja"] [--out file.json]
+// node hitch.mjs --url http://localhost:3057 --view storm|story|flood|flood-cold|cine|gabaon|year|new-era|fly|lago [--verify-slots] [--secs 10] [--params "&memoria=baja"] [--out file.json]
 // (npm run bench:mapa -- --hitch storm,story serves the build and runs this.)
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
@@ -45,6 +45,7 @@ ${CAMERA}  window.__frames = null;
   return {
     sleep,
     go,
+    arrive,
   };
 })();`;
 
@@ -53,12 +54,16 @@ const JERUSALEN = `await B.go(30, "jerusalen", 0.1);`;
 export const ACTIONS = {
   storm: { setup: JERUSALEN, act: `mapa.weather.setWeatherMode("storm")` },
   story: { setup: JERUSALEN, act: `mapa.chooseJourney("babilonia-539"); setTimeout(() => mapa.goToStep(2), 4000)` },
+  // Jump to Ararat without playing through the preceding scenes.
+  flood: { setup: `await B.sleep(8000)`, jump: 2500 },
+  // A visitor can skip straight there while startup work is still in flight.
+  "flood-cold": { setup: "", jump: 350 },
   // Cine (C): the stories' shots, with their depth of field, bars and no panels.
   cine: { setup: JERUSALEN, act: `mapa.scene.setCine(true); mapa.chooseJourney("gabaon"); setTimeout(() => mapa.goToStep(3), 4000)` },
   gabaon: { setup: JERUSALEN, act: `mapa.chooseJourney("gabaon"); setTimeout(() => mapa.goToStep(3), 4000)` },
-  year: { setup: `await B.go(-1000, "jerusalen", 0.1);`, act: `mapa.setYear(30)` },
+  year: { setup: `await B.go(-1000, "jerusalen", 0.1);`, year: 30 },
   // A year whose towns, roads and borders were never built in this page.
-  "new-era": { setup: JERUSALEN, act: `mapa.setYear(-700)` },
+  "new-era": { setup: JERUSALEN, year: -700 },
   fly: { setup: JERUSALEN, act: `mapa.scene.flyTo(["capernaum"], { distance: 0.1 })` },
   // Row 48: flying to the Mar de Galilea and 1.2 km out over the water toward its middle once the flight is over, looking back across it (the water's mirror's first frames: its own pipelines).
   lago: { setup: JERUSALEN, act: `(async () => { mapa.scene.flyTo(["capernaum"], { distance: 0.05 }); const D = mapa.scene.debug(); const at = D.camera.position.clone(); await B.sleep(1500); for (let i = 0, still = 0; i < 60 && still < 3; i++) { await B.sleep(150); still = D.camera.position.distanceTo(at) < 1e-7 ? still + 1 : 0; at.copy(D.camera.position); } const t = D.controls.target; const [lx, lz] = D.project(32.83, 35.59); const k = 0.12 / Math.hypot(lx - t.x, lz - t.z); D.camera.position.set(t.x + (lx - t.x) * k, t.y + 0.03, t.z + (lz - t.z) * k); D.controls.update(); window.__lagoPosed = performance.now(); })()` },
@@ -92,7 +97,7 @@ try {
   await waitForMap(page);
   await page.eval(B_PAGE);
   await page.eval(`(async () => { ${A.setup} })()`);
-  const settle = await page.eval(`window.__settle()`);
+  const settle = VIEW === "flood-cold" ? { settled: false, cold: true } : await page.eval(`window.__settle()`);
   // Each warm (renderer.compileAsync) from here on: what it was given, the
   // meshes visible in it at the call, and how many objects three walked.
   await page.eval(`(() => {
@@ -125,15 +130,32 @@ try {
     mapa.scene.debug().work?.resetStats?.();
     const t0 = performance.now();
     window.__t0 = t0;
-    ${A.act};
-    await B.sleep(${SECS * 1000});
+    // A slow switch can outlast --secs. Include the frame that placed
+    // its models. The requested duration remains the minimum.
+    let arrival, jump;
+    ${A.jump != null ? `mapa.chooseJourney("diluvio"); await B.sleep(${A.jump}); jump = performance.now(); mapa.goToStep(5)` : A.year == null ? A.act : `arrival = await B.arrive(${A.year})`};
+    await B.sleep(Math.max(0, ${SECS * 1000} - (performance.now() - t0)));
     watching = false;
     const f = window.__frames; window.__frames = null;
     const pr = window.__presents; window.__presents = null;
     const dt = f.map((x) => x[0]);
     const long = dt.filter((x) => x > 50);
-    return { timers: window.__timersSince?.(t0), presents: pr, frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
-      work: mapa.scene.debug().work?.report?.(), towns: mapa.scene.debug().towns?.rebuildStats?.(),
+    // Include the interval across the jump, and a final gap even if drawing
+    // never resumes. A busy renderer can miss pictures while RAF keeps firing.
+    const jumpFrames = jump && f.filter(([, end]) => end >= jump);
+    const after = jump && pr.filter(t => t >= jump);
+    const landing = jump && {
+      at: Math.round(jump - t0),
+      preparing: Math.round(Math.max(0, (performance.getEntriesByName("mapa:first-picture")[0]?.startTime ?? jump) - jump)),
+      firstPicture: after.length ? Math.round(after[0] - jump) : null,
+      inPlay: after,
+      longest: Math.round(jumpFrames.reduce((ms, [dt]) => Math.max(ms, dt), 0)),
+      pictures: after.length,
+      times: [pr.findLast(t => t < jump) ?? jump, ...after, performance.now()],
+      stalls: mapa.scene.debug().warmStalls.filter(s => s.at + s.took >= jump),
+    };
+    return { landing, arrival: arrival && { ...arrival, copies: arrival.copies() }, timers: window.__timersSince?.(t0), presents: pr, frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
+      work: mapa.scene.debug().work?.report?.(), towns: mapa.scene.debug().towns?.lastRebuild?.(),
       pipelinesBy: Object.entries(window.__gpu.pipes.slice(g0).reduce((m, p) => { const k = (p.label || p.kind).replace(/_\\d+$/, ""); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]),
       // Made in a frame (sync) or ahead by a warm (async), and which of the
       // scene's objects uses each sync one's material (the label ends in the material's id).
@@ -163,6 +185,13 @@ try {
       loafTop: window.__loaf.map((e) => ({ at: Math.round(e.startTime - t0), ms: Math.round(e.duration), scripts: e.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => [Math.round(s.duration), s.sourceFunctionName, (s.sourceURL || "").split("/").pop() + ":" + s.sourceCharPosition]) })).sort((a, b) => b.ms - a.ms).slice(0, 8) };
   })()`);
   res.settle = settle;
+  if (res.landing) {
+    Object.assign(res.landing, presentGaps(res.landing.times), {
+      betweenPictures: presentGaps(res.landing.inPlay).pictureGap,
+    });
+    delete res.landing.inPlay;
+    delete res.landing.times;
+  }
   // The longest gap between pictures shown, from the action on.
   if (res.presents) {
     Object.assign(res, presentGaps(res.presents));
@@ -173,6 +202,21 @@ try {
     const t0 = await page.eval(`window.__t0`);
     const windows = (res.longFrames ?? []).filter(([, ms]) => ms > Number(opt("long-ms", 150))).map(([at, ms]) => [at + t0, at + t0 + ms]);
     res.profile = await stopProfile(page, { windows });
+  }
+  // Reading hundreds of thousands of copies back stalls the page.
+  // Keep this outside the measurement and CPU profile.
+  if (args.includes("--verify-slots")) {
+    res.placement = await page.eval(`(async () => {
+      const { models } = mapa.scene.debug();
+      const until = performance.now() + 10000;
+      let check;
+      do {
+        check = await models.slotsCheck();
+        if (!check.busy) break;
+        await B.sleep(100);
+      } while (performance.now() < until);
+      return { ...check, ...models.pollCheck(), memory: models.placementMemory() };
+    })()`);
   }
   for (const e of res.loafTop) for (const s of e.scripts) s[3] = nameAt(s[2]);
 } catch (e) {
@@ -187,6 +231,22 @@ if (out) writeFileSync(out, JSON.stringify(res, null, 1));
 if (res.work?.failed?.length) {
   console.log(`${VIEW}: FAILED budgeted tasks: ${res.work.failed.join(" | ")}`);
   process.exitCode = 1;
+}
+if (res.landing) {
+  const a = res.landing;
+  console.log(`${VIEW}: step 6 at ${a.at} ms, longest frame ${a.longest} ms, first picture +${a.firstPicture} ms (${a.preparing} ms loading), longest gap after first picture ${a.betweenPictures} ms, ${a.pictures} pictures, ${a.stalls.length} warm stalls`);
+  if (!a.pictures) process.exitCode = 1;
+}
+if (res.placement) {
+  const p = res.placement;
+  const failed = p.busy || p.stale || p.copies !== p.slots || Object.values(p.wrong).some(Boolean);
+  console.log(`${VIEW}: placement ${failed ? "FAILED" : "ok"} ${JSON.stringify(p)}`);
+  if (failed) process.exitCode = 1;
+}
+if (res.arrival) {
+  const a = res.arrival;
+  console.log(`${VIEW}: towns of ${a.year} ${a.arrived ? "placed after " + a.placedMs : "NOT SEEN TO ARRIVE in " + a.ms} ms`);
+  if (!a.arrived) process.exitCode = 1;
 }
 if (res.error) {
   console.log(`${VIEW}: error ${res.error}`);

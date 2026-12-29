@@ -84,11 +84,11 @@ export function createPictureScale(min: number, timed: boolean) {
     gaps = [];
     return true;
   };
-  /** The newest readings in a row over `limit` (none long after the one before: a rest lay between; the slowest cards' come over a second apart): how many, and the time from the first to the last. */
+  /** Number and span of consecutive readings over the limit. */
   const over = (limit: number) => {
     let n = 0;
     const last = gpu.length - 1;
-    while (n <= last && gpu[last - n] > limit && (!n || readAt[last - n + 1] - readAt[last - n] < 2500)) n++;
+    while (n <= last && gpu[last - n] > limit) n++;
     return { n, span: n ? readAt[last] - readAt[last - n + 1] : 0 };
   };
   return {
@@ -111,6 +111,13 @@ export function createPictureScale(min: number, timed: boolean) {
     /** A frame's GPU time, drawn at this scale. */
     gpuTime(ms: number, now: number) {
       if (!(ms > 0.05)) return;
+      // The profiler samples about every five frames. Forget readings
+      // across a pause, leaving room for slow cards whose samples can
+      // be over a second apart even while they draw continuously.
+      const previous = gpu[gpu.length - 1];
+      if (previous && now - gpuAt >= Math.min(2500, Math.max(1000, 12 * Math.min(previous, ms)))) {
+        gpu.length = readAt.length = gaps.length = 0;
+      }
       gpuAt = now;
       gpu.push(ms);
       readAt.push(now);
@@ -138,10 +145,10 @@ export function createPictureScale(min: number, timed: boolean) {
      * Once a frame; true when the scale has changed. `resting`: frames are
      * let go on purpose (nothing moves), so their times say nothing; the
      * GPU's still do. `filming`: the story step being told, if any; a change
-     * of sharpness shows in a shot, so no step up, and after one drop another
+     * of sharpness shows in a shot, so only step up at a hard cut. After one drop another
      * only for what stays far over for a whole second.
      */
-    frame(now: number, resting: boolean, filming: unknown = null): boolean {
+    frame(now: number, resting: boolean, filming: unknown = null, cut = false): boolean {
       const gap = now - lastFrame;
       const fair = lastFrame > 0 && gap < 200 && !resting;
       lastFrame = now;
@@ -167,6 +174,19 @@ export function createPictureScale(min: number, timed: boolean) {
       if (timed && unread < 300) {
         if (now - gpuAt > 2000) return false;
         const aim = frame * AIM;
+        // A busy opening can leave the rest of the scene soft even when
+        // the GPU is now idle. Use the same headroom test as a free view,
+        // once at the edit between two shots. After a rise the new shot
+        // can still drop if it is more expensive than the previous one.
+        const canRaise = () => scale < 1 && quiet && gpu.length >= 16 && (resting || (gaps.length >= 20 && late(20) <= 2));
+        const raise = () => {
+          const slow = [...gpu].sort((a, b) => a - b)[13];
+          return slow < aim * 0.8 && go(Math.min(fit(slow, aim * 0.95), scale * 1.25), now);
+        };
+        if (film && cut && canRaise() && raise()) {
+          filmDropped = false;
+          return true;
+        }
         // A step's one drop was fitted while its town and people were still
         // arriving: if it keeps getting heavier, the rest must not run late.
         // (A whole frame of GPU time for a second: no hiccup lasts that.)
@@ -192,9 +212,7 @@ export function createPictureScale(min: number, timed: boolean) {
         if (!resting && gpu.length >= some && late(20) >= 5 && median(gpu.slice(-some)) > frame * 0.82) return go(fit(median(gpu.slice(-some)), aim * 0.85), now);
         // Up: over a second's readings (another program's work comes in
         // bursts), all but the two slowest leave room, and frames come on time.
-        if (film || scale === 1 || !quiet || gpu.length < 16 || (!resting && (gaps.length < 20 || late(20) > 2))) return false;
-        const slow = [...gpu].sort((a, b) => a - b)[13];
-        return slow < aim * 0.8 && go(Math.min(fit(slow, aim * 0.95), scale * 1.25), now);
+        return !film && canRaise() && raise();
       }
       // No GPU time from this browser.
       if (dropped || gaps.length < 12) return false;

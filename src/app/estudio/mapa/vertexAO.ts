@@ -121,8 +121,11 @@ export function* prismOcclusionSteps(
   groundMax = 0.45
 ): Generator<string, void, undefined> {
   const PCELL = 4;
+  // The wall's coordinates are in metres relative to its town. Cells
+  // only a few hundred apart fit in small integer keys.
   const grid = new Map<number, number[]>();
-  const key = (cx: number, cz: number) => cx * 73856093 + cz * 19349663;
+  const key = (cx: number, cz: number) => cx * 65536 + cz;
+  const bounds = new Float64Array(prisms.length * 4);
   for (let i = 0; i < prisms.length; i++) {
     if (i % 2000 === 1999) yield "wall ao grid";
     const p = prisms[i];
@@ -136,6 +139,10 @@ export function* prismOcclusionSteps(
       z0 = Math.min(z0, z);
       z1 = Math.max(z1, z);
     }
+    bounds[i * 4] = x0;
+    bounds[i * 4 + 1] = x1;
+    bounds[i * 4 + 2] = z0;
+    bounds[i * 4 + 3] = z1;
     for (let cx = Math.floor(x0 / PCELL); cx <= Math.floor(x1 / PCELL); cx++)
       for (let cz = Math.floor(z0 / PCELL); cz <= Math.floor(z1 / PCELL); cz++) {
         const k = key(cx, cz);
@@ -159,12 +166,23 @@ export function* prismOcclusionSteps(
     return true;
   };
   let ground = 0;
+  let previous = NaN;
+  let list: number[] | undefined;
   const inside = (x: number, y: number, z: number) => {
-    const list = grid.get(key(Math.floor(x / PCELL), Math.floor(z / PCELL)));
+    // Nearby rays often land in the same cell. Only the prisms whose
+    // bounding box contains the sample need the four edge tests.
+    const k = key(Math.floor(x / PCELL), Math.floor(z / PCELL));
+    if (k !== previous) {
+      previous = k;
+      list = grid.get(k);
+    }
     if (list)
       for (const i of list) {
         const p = prisms[i];
-        if (y > p.y0 + 1e-3 && y < p.y1 - 1e-3 && inQuad(p.c, x, z)) return 1;
+        if (y <= p.y0 + 1e-3 || y >= p.y1 - 1e-3) continue;
+        const j = i * 4;
+        if (x < bounds[j] || x > bounds[j + 1] || z < bounds[j + 2] || z > bounds[j + 3]) continue;
+        if (inQuad(p.c, x, z)) return 1;
       }
     return y < ground ? 2 : 0;
   };
@@ -200,6 +218,12 @@ function occlusionBy(
   // to a number: a string key per vertex cost more than the rays on a city's
   // walls. A rare collision only borrows a neighbour's shade.
   const wsum = weights.reduce((a, w) => a + w, 0);
+  // Consecutive vertices of a face share the same normal and ray offsets.
+  const rays = new Float64Array(hemi.length * 3);
+  let prevX = NaN;
+  let prevY = NaN;
+  let prevZ = NaN;
+  let length = 0;
   for (let v = from; v < to; v++) {
     const px = pos[v * 3];
     const py = pos[v * 3 + 1];
@@ -230,31 +254,43 @@ function occlusionBy(
     const ox = px + nx * 0.03 + cx;
     const oy = py + ny * 0.03 + cy;
     const oz = pz + nz * 0.03 + cz;
-    // A frame about the normal.
-    const ax = Math.abs(ny) < 0.9 ? 0 : 1;
-    const ay = Math.abs(ny) < 0.9 ? 1 : 0;
-    let tx = ay * nz - 0 * ny;
-    let ty = 0 * nx - ax * nz;
-    let tz = ax * ny - ay * nx;
-    const tl = Math.hypot(tx, ty, tz) || 1;
-    tx /= tl;
-    ty /= tl;
-    tz /= tl;
-    const bx = ny * tz - nz * ty;
-    const by = nz * tx - nx * tz;
-    const bz = nx * ty - ny * tx;
+    if (nx !== prevX || ny !== prevY || nz !== prevZ) {
+      prevX = nx;
+      prevY = ny;
+      prevZ = nz;
+      length = 0;
+      // A frame about the normal.
+      const ax = Math.abs(ny) < 0.9 ? 0 : 1;
+      const ay = Math.abs(ny) < 0.9 ? 1 : 0;
+      let tx = ay * nz - 0 * ny;
+      let ty = 0 * nx - ax * nz;
+      let tz = ax * ny - ay * nx;
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      tx /= tl;
+      ty /= tl;
+      tz /= tl;
+      const bx = ny * tz - nz * ty;
+      const by = nz * tx - nx * tz;
+      const bz = nx * ty - ny * tx;
+      // A wall's own floor is left out: a wall has vertices only at its foot
+      // and top, so the floor's occlusion at the foot would spread up the whole
+      // wall. The material's grime darkens the foot instead.
+      const wall = Math.abs(ny) < 0.5;
+      for (const [hx, hy, hz] of hemi) {
+        const dy = ty * hx + by * hy + ny * hz;
+        if (wall && dy < -0.25) continue;
+        rays[length++] = tx * hx + bx * hy + nx * hz;
+        rays[length++] = dy;
+        rays[length++] = tz * hx + bz * hy + nz * hz;
+      }
+    }
     let hit = 0;
     let low = 0;
     let all = 0;
-    // A wall's own floor is left out: a wall has vertices only at its foot
-    // and top, so the floor's occlusion at the foot would spread up the whole
-    // wall. The material's grime darkens the foot instead.
-    const wall = Math.abs(ny) < 0.5;
-    for (const [hx, hy, hz] of hemi) {
-      const dx = tx * hx + bx * hy + nx * hz;
-      const dy = ty * hx + by * hy + ny * hz;
-      const dz = tz * hx + bz * hy + nz * hz;
-      if (wall && dy < -0.25) continue;
+    for (let i = 0; i < length; i += 3) {
+      const dx = rays[i];
+      const dy = rays[i + 1];
+      const dz = rays[i + 2];
       all += wsum;
       for (let k = 0; k < distances.length; k++) {
         const d = distances[k];

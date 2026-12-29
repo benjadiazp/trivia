@@ -47,16 +47,38 @@ export function streetsIn(streets: Street[]) {
   // without a point between, and yards' walls stood across those.)
   const dense = streets.map((st) => ({ points: resample(st.points, 2 * METER), width: st.width }));
   const streetGrid = pointGrid(dense);
-  return (b: Box) => {
+  return (b: Box, edge?: number) => {
     let hit = false;
     const c = Math.cos(b.yaw);
     const s = Math.sin(b.yaw);
     streetGrid.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 5 * METER, (st, i) => {
       if (hit) return;
       const { points, width } = dense[st];
-      const dx = points[i][0] - b.x;
-      const dz = points[i][1] - b.z;
-      hit = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - b.hw), Math.max(0, Math.abs(dx * s + dz * c) - b.hd)) < width / 2 - 0.1 * METER;
+      // A doorway's steps can be narrower than the 2 m between
+      // samples. Check between them when comparing alternate flights.
+      const p = points[i];
+      const q = points[i + 1];
+      const ax = p[0] - b.x;
+      const az = p[1] - b.z;
+      if (edge == null) {
+        hit = Math.hypot(Math.max(0, Math.abs(ax * c - az * s) - b.hw), Math.max(0, Math.abs(ax * s + az * c) - b.hd)) < width / 2 - 0.1 * METER;
+        return;
+      }
+      const n = q ? 12 : 1;
+      const sx = n > 1 ? (q[0] - p[0]) / n : 0;
+      const sz = n > 1 ? (q[1] - p[1]) / n : 0;
+      const r = width / 2 - edge;
+      if (r <= 0) return;
+      for (let k = 0; k < n; k++) {
+        const dx = ax + k * sx;
+        const dz = az + k * sz;
+        const ex = Math.max(0, Math.abs(dx * c - dz * s) - b.hw);
+        const ez = Math.max(0, Math.abs(dx * s + dz * c) - b.hd);
+        if (ex * ex + ez * ez < r * r) {
+          hit = true;
+          break;
+        }
+      }
     });
     return hit;
   };

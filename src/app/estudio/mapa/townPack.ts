@@ -5,7 +5,6 @@ import { METER, type ModelInstance } from "./models";
 import type { Instance } from "./cities";
 import { crowdData, crowdFromData, type CrowdData } from "./crowd";
 import type { Pad } from "./pads";
-import { pointGrid } from "./streets";
 import type { CityWall } from "./cityWalls";
 import { seeded, surfaceOf, type Built, type Raised, type Street, type Taken, type Walker } from "./townData";
 
@@ -31,6 +30,7 @@ export type BuiltData = {
   raised: Raised[];
   randomState: number;
   houses: [number, number][];
+  walkHouses: [number, number][];
   streets: Street[];
   exits: Street[];
   paths: Street[];
@@ -45,11 +45,11 @@ export type BuiltData = {
   stretch: Float64Array;
   tilt: Float64Array;
   flags: Uint8Array;
-  modelOff: Float64Array;
+  modelOff: Built["modelOff"];
   /** Blocks: x z y w h d yaw kind (NaN: none) height slope; part, colour and monument id into strings (-1: none). */
   blk: Float64Array;
   blkStr: Int32Array;
-  blockOff: Float64Array;
+  blockOff: Built["blockOff"];
   wall: (Omit<CityWall, "geometry" | "occlusion"> & { geometry: GeometryData }) | null;
   wallModels: [number, number][];
   wallHouse: number;
@@ -122,8 +122,7 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
     // The outline rides with the id ("id@x,z,…").
     blkStr[i * 3 + 2] = q.monument ? str(q.monument.shape ? `${q.monument.id}@${q.monument.shape.join(",")}` : q.monument.id) : -1;
   });
-  const modelOff = Float64Array.from(b.modelOff);
-  const blockOff = Float64Array.from(b.blockOff);
+  const { modelOff, blockOff } = b;
   transfer.push(model.buffer, pos.buffer, yaw.buffer, scale.buffer, stretch.buffer, tilt.buffer, flags.buffer, blk.buffer, blkStr.buffer, modelOff.buffer, blockOff.buffer);
   const of = (m: ModelInstance) => index.get(m) ?? -1;
   let crowd: CrowdData | null = null;
@@ -152,6 +151,7 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
       raised: b.raised,
       randomState: b.randomState,
       houses: b.houses,
+      walkHouses: b.walkHouses,
       streets: b.streets,
       exits: b.exits,
       paths: b.paths,
@@ -195,11 +195,12 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     // (webgpu/models.ts update). Every field is there from the start, in one
     // order, so they are all one kind of object to the engine: with fields
     // added to some and not to others there were five kinds, and reading them
-    // cost 0.7 ms a frame (measured 2026-12-23). The rest stay small.
+    // cost 0.7 ms a frame (measured 2026-12-23). Static copies reserve
+    // their few optional fields too, including the tint added at handoff.
     const m: ModelInstance =
       d.flags[i] & 1
-        ? { model: S[d.model[i]], position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, visible: undefined, dynamic: undefined, driven: undefined, ride: undefined, tilt: undefined, clip: undefined, tint: undefined, sail: undefined }
-        : { model: S[d.model[i]], position, yaw: d.yaw[i], scale: d.scale[i] };
+        ? { model: S[d.model[i]], slotA: -1, slotB: -1, position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, visible: undefined, dynamic: undefined, driven: undefined, ride: undefined, tilt: undefined, clip: undefined, tint: undefined, sail: undefined }
+        : { model: S[d.model[i]], slotA: -1, slotB: -1, position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, tilt: undefined, tint: undefined };
     if (!Number.isNaN(d.stretch[i * 3])) m.stretch = [d.stretch[i * 3], d.stretch[i * 3 + 1], d.stretch[i * 3 + 2]];
     if (!Number.isNaN(d.tilt[i * 2])) m.tilt = [d.tilt[i * 2], d.tilt[i * 2 + 1]];
     if (d.flags[i] & 1) m.dynamic = true;
@@ -210,12 +211,12 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
   const blocks: Instance[] = new Array(k);
   for (let i = 0; i < k; i++) {
     if (i % 4096 === 4095) yield "unpack blocks";
-    const f = d.blk.subarray(i * 10, i * 10 + 10);
-    const q: Instance = { part: S[d.blkStr[i * 3]], x: f[0], z: f[1], y: f[2], w: f[3], h: f[4], d: f[5], yaw: f[6], color: S[d.blkStr[i * 3 + 1]] };
-    if (!Number.isNaN(f[7])) q.kind = f[7];
+    const f = d.blk;
+    const at = i * 10;
+    const q: Instance = { part: S[d.blkStr[i * 3]], x: f[at], z: f[at + 1], y: f[at + 2], w: f[at + 3], h: f[at + 4], d: f[at + 5], yaw: f[at + 6], color: S[d.blkStr[i * 3 + 1]], kind: Number.isNaN(f[at + 7]) ? undefined : f[at + 7] };
     if (d.blkStr[i * 3 + 2] >= 0) {
       const [id, shape] = S[d.blkStr[i * 3 + 2]].split("@");
-      q.monument = { id, height: f[8], slope: f[9], ...(shape ? { shape: shape.split(",").map(Number) } : {}) };
+      q.monument = { id, height: f[at + 8], slope: f[at + 9], ...(shape ? { shape: shape.split(",").map(Number) } : {}) };
     }
     blocks[i] = q;
   }
@@ -234,7 +235,6 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     taken: d.taken,
     surfaceAt: surfaceOf(d.raised, groundAt),
     pads: d.pads,
-    houseGrid: pointGrid([{ points: d.houses, width: 0 }]),
     exits: d.exits,
     paths: d.paths,
     plazas: d.plazas,
@@ -242,8 +242,8 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     open: d.open,
     razed: d.razed,
     id: d.id,
-    modelOff: Array.from(d.modelOff),
-    blockOff: Array.from(d.blockOff),
+    modelOff: d.modelOff,
+    blockOff: d.blockOff,
     key: "",
     epoch: 0,
     exact: true,
@@ -255,6 +255,7 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     wallModels: d.wallModels.map(([i, delay]) => ({ inst: models[i], delay })),
     walkers: d.walkers.map((w) => ({ ...w, inst: models[w.inst] })),
     houses: d.houses,
+    walkHouses: d.walkHouses,
     streets: d.streets,
     poly: d.poly,
     crowd,

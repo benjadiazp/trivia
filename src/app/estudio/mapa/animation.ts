@@ -83,7 +83,9 @@ function legsOfBones(data: Uint16Array, bones: number, rows: number, rest: numbe
   return { joints, groups: MESHY_GROUPS, restAnkle: Math.min(rest[3][1], rest[6][1]), upper: upper && { bones: [1, 4, 5], rest: upper as Upper["rest"] } };
 }
 
-const textures = new Map<string, Promise<THREE.DataTexture | null>>();
+// A renderer can drop the CPU copy after upload. A new renderer needs
+// its own textures, even on Back or when opening the model viewer.
+export type AnimTextures = Map<string, Promise<THREE.DataTexture | null>>;
 
 const halfTexture = (data: Uint16Array, bones: number, rows: number) => {
   const texture = new THREE.DataTexture(data, bones * 3, rows, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -98,7 +100,7 @@ const halfTexture = (data: Uint16Array, bones: number, rows: number) => {
  * Mixamo person's needs its level's skeleton (`rig`, the scene's
  * `mixamoRig` extras) and its model id (`key`): the file is shared.
  */
-export function animTexture(anim: AnimData, rig?: unknown, key?: string) {
+export function animTexture(textures: AnimTextures, anim: AnimData, rig?: unknown, key?: string) {
   const mixamo = anim.family === "mixamo";
   const id = mixamo ? `${anim.file}#${key}` : anim.file;
   let p = textures.get(id);

@@ -370,7 +370,9 @@ export function createFlood(ctx: FloodContext) {
 
   // --- The copies of the map's models ---------------------------------------------------
   const one = (model: string, scale = 1): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale, dynamic: true, visible: false });
-  const family = () => FAMILY.map((m) => one(m));
+  // The party lists the four couples in this order. Their stand-ins
+  // share models, but each leads to their own genealogy card.
+  const family = () => FAMILY.map((m, partyIndex) => ({ ...one(m), partyIndex }));
   const pairs = () => PAIRS.flatMap((m) => [one(m), one(m, 0.9)]);
   const sevens = () => SEVENS.flatMap((m) => Array.from({ length: 7 }, (_, i) => one(m, 0.92 + hash(i, 4) * 0.14)));
   const cast: Record<FloodScene, ModelInstance[]> = {
@@ -633,8 +635,8 @@ export function createFlood(ctx: FloodContext) {
       setAt(scene, ramp, 0, 0, 0);
     }
     if (onRange(scene)) {
-      setAt(scene, range, 0, 0, 0);
-      setAt(scene, boulders, 0, 0, 0);
+      if (range.geometry !== unmade) setAt(scene, range, 0, 0, 0);
+      if (boulders.geometry !== unmade) setAt(scene, boulders, 0, 0, 0);
       if (parts) parts.dry.value = scene === "ground" ? 0 : scene === "dove" ? 0.35 : 1;
     }
     if (scene === "animals") {
@@ -716,16 +718,28 @@ export function createFlood(ctx: FloodContext) {
   // drawn has moved (its finer tiles come in, the relief changes with the height).
   let bed = { key: "", y: NaN, at: 0 };
   const groundOf = (x: number, z: number) => (onRange(current) ? rangeAt(x, z) : dry(() => ctx.groundAt(x, z)));
-  const setBed = (scene: FloodScene) => {
+  let sampling: Generator<void> | null = null;
+  const setBed = (scene: FloodScene, deep: boolean) => {
     if (!parts) return;
     const metres = scene === "door" || scene === "rise" ? 1400 : scene === "ground" || scene === "dove" ? 3200 : 0;
     const f = frameOf(scene);
     const key = `${metres} ${f.x}`;
+    const ridge = onRange(scene);
     const y = metres ? groundOf(f.x, f.z) : 0;
     const now = performance.now();
-    if (bed.key === key && (Math.abs(y - bed.y) < METER * 0.5 || now - bed.at < 300)) return;
-    bed = { key, y, at: now };
-    parts.sheet.ground(metres ? { x: f.x, z: f.z, metres, heightAt: groundOf } : null);
+    if (bed.key !== key || (!ridge && Math.abs(y - bed.y) >= METER * 0.5 && now - bed.at >= 300)) {
+      bed = { key, y, at: now };
+      // On Ararat the shelf rises with the map but its shape never changes.
+      // Sample in local metres so a change in relief between rows can't
+      // leave a seam. Both the landing and the dove use this same picture.
+      const heightAt = ridge ? (x: number, z: number) => rangeHeight(...f.own(x, z)) * METER : groundOf;
+      sampling = parts.sheet.ground(metres ? { x: f.x, z: f.z, metres, heightAt } : null);
+    }
+    while (sampling) {
+      if (sampling.next().done) sampling = null;
+      if (deep) break;
+    }
+    if (ridge) parts.sheet.moveBed(y);
   };
   const setWater = (scene: FloodScene, t: number) => {
     const level = floodLevel(scene, t);
@@ -742,7 +756,15 @@ export function createFlood(ctx: FloodContext) {
       setSeaWeather(null);
       return;
     }
-    setBed(scene);
+    // The ark starts 26 m above the shelf. A direct jump needn't finish
+    // every mountain and all 16,384 depth samples in the first frame.
+    // Finish before the wind picks up, even after a seek or a sleeping tab.
+    const deep = scene === "ground" && t < CUES.ground.wind - 0.5;
+    if (scene === "ground" && (range.geometry === unmade || boulders.geometry === unmade)) {
+      if (deep) furnish();
+      else ready(scene);
+    }
+    setBed(scene, deep);
     const [wind, rough] = seaAt(scene, t);
     setSeaWeather({ wind, storm: 0, direction: 0.6, fetch: scene === "door" ? 3 : scene === "rise" ? 40 : 400, swell: scene === "sea" || scene === "ground" ? 0.4 : 0 });
     if (parts) {
@@ -835,7 +857,10 @@ export function createFlood(ctx: FloodContext) {
   const EMPTY: ModelInstance[] = [];
   const shown: Partial<Record<FloodScene, { key: string; list: ModelInstance[] }>> = {};
   let current: FloodScene | null = null;
-  flood.frame = parts ? (camera) => parts.sheet.frame(camera) : null;
+  flood.frame = parts ? (camera) => {
+    parts.sheet.frame(camera);
+    parts.downpour.frame(camera);
+  } : null;
 
   return {
     /** Its meshes, hidden until its steps (their pipelines are made ahead: scene.ts warmLater). */
@@ -844,12 +869,13 @@ export function createFlood(ctx: FloodContext) {
     models: (scene: FloodScene) => [...cast[scene], ...groveOf(scene)].map((o) => o.model),
     begin(scene: FloodScene) {
       releaseLooks();
-      ready(scene);
+      // Only the hull and door are needed over deep water.
+      ready(scene === "ground" ? "sea" : scene);
       current = scene;
       ctx.sweep?.();
       fired = new Set();
       lastT = 0;
-      bed.key = "";
+      if (!onRange(scene)) bed.key = "";
     },
     at(scene: FloodScene, t: number, playing: boolean) {
       if (current !== scene) this.begin(scene);

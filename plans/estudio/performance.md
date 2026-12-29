@@ -1560,3 +1560,638 @@ tab's share of the GPU's 3D engine (Windows' counter). Before is main
   `belen-30` now stands about 210 m from where its older results were taken
   (a flight to one place lands on the houses): not comparable across this
   merge.
+
+### Terrain and the Flood after wave 16 (2026-12-29)
+
+The first quick benchmark after the merges (`--quick --uncapped`, 04c928f3)
+measured 3.13 ms on the GPU over Jerusalén and 3.35 ms in the storm. In the
+storm a post-processing pipeline was still compiling at 3 s. Background CPU
+load made both runs noisy.
+
+- Earth lanes used to pay for flagstones and highway ruts too. The shader
+  now runs each layer only where its weight can be positive. Checked in
+  Chrome over Jerusalén and Éfeso and close to the ground in each.
+- `npm run bench:mapa -- --only jerusalen-1km --uncapped --display 2560x1440@1.5 --nitidez 1.5 --warm 12 --secs 7`
+  measured 13.60 then 13.34 ms on the GPU (1885 and 1898 MHz). One orbit per
+  build, both marked noisy, 115 draws each, 2.65 and 2.69 M triangles.
+  Treat the small difference as provisional. The 12.5 ms goal remains open.
+- `floodRange.ts` samples the mountain once per boulder, reuses one rock mesh
+  and the grid coordinates, and skips distant peaks. In 13 paired runs on
+  Node 26, median build times fell from 38.11 to 25.86 ms for the summit and
+  from 26.22 to 3.57 ms for the boulders. Positions, normals and indices
+  matched byte for byte. A 128 × 128 grid of heights also matched.
+- `npm run bench:mapa -- --hitch flood --display 1920x1080@1 --profile --secs 15`
+  opens the story and jumps to step 6 after 2.5 s. The longest frame across
+  both actions was 167 ms in each build. The longest gap between pictures was
+  151 then 201 ms. In separate fresh browsers taking pictures at step 6,
+  neither build had a frame gap over 90 ms during the first 10 s after the
+  jump. Step 8 showed the family on the summit. The December 25 freeze
+  remains unexplained.
+- The Flood timing check reads the recorded lengths. It caught the fourth
+  scene ending 1.7 s after its recording. The scene now lasts 21.5 s, leaving
+  2.2 s after the 19.3 s clip. The shots and recording are unchanged. Checked
+  in Chrome during the rain, the lift and near the end.
+
+### City changes and memory on slower PCs (2026-12-29)
+
+The videos were captured in separate, muted Chrome pages at 1360 × 768 with
+the production export. The city runs used 4× CPU throttling. The clips in
+`bench/results/review*.mp4` are local and ignored by Git. Recording changes
+frame times, so the timings below distinguish isolated tests from live runs.
+
+- At 4× slowdown a fresh flight could reach Jerusalén before its new era.
+  In a separate run without recording the worker returned the first city
+  in 570 ms of work. Ground changes, unpacking, the fields and the handoff
+  put it on screen only at 24.0 s. Later changes took roughly 11 and 10 s.
+  Timings varied considerably between runs. Keep the old fields with the
+  old city. After 800 ms near the ground the timeline says «Actualizando
+  ciudades…» until the matching nearby buildings appear. In the recording,
+  changing the year again during a rebuild left the message up as intended.
+- Field layout now checks reserved spots in nearby buckets. The same town's
+  wells and presses are collected once. Five paired runs with real plans and
+  fixed ecology and water gave identical parcel lists and masks. Median ms
+  for Jerusalén in 30 E.C. fell from 142.6 to 34.1, Salomón's city from
+  101.6 to 27.8, Jericó from 28.8 to 14.3, Éfeso from 152.2 to 41.7 and
+  Babilonia from 191.1 to 53.5. These are layout costs alone.
+- The models layer and inspector share a list gathered one town at a time.
+  No street walker means no crossing grid. Five layouts with 85,906 models
+  skipped 39,356 unused crossing cells and preserved order and coordinates.
+  Timers for pending swaps and tile retries are cleared on exit.
+- Paving reuses each cell's 25 neighbours. Seven paired runs gave identical
+  bytes for paving and normals. At 512² paving took 21.14 ms instead of
+  97.24 and normals 5.32 instead of 12.64. At 256² they took 8.31 instead
+  of 33.26 and 1.87 instead of 2.87. Town soil samples are reused until
+  either the ground or ecology changes. A quiet 4K run over Jerusalén
+  measured 13.61 ms GPU at 1885 MHz, 67.2 fps and 31.1 ms p95 frame time
+  (`review3-4k`). The target is 12.5 ms. No paired 4K gain established.
+- The second camel needs 15 previous positions. CPU trails now keep 16
+  slots only for leaders with followers. GPU rings also hold 16 instead
+  of 64. A 200-leader mix needed 38,432 bytes on the CPU including offsets
+  instead of 307,200. Across 1,200 ticks, including a worker transfer,
+  526,352 position and angle values matched.
+- Each renderer owns its clip textures. Once uploaded, the map keeps the
+  spine, neck and head matrices for gaze. The model viewer keeps its own
+  data. `models.clipMemory()` in the scene debug tools counts those arrays
+  in bytes. The Flood kept 2.99 MB of 22.15, Abrahán 3.46 of 25.64 with
+  11 people turning, and low memory mode kept zero of 23.90 MB. Foot
+  corrections and other rig data are separate. Matrices matched across
+  4,800 synthetic frames. Checked walking in the viewer and Abrahán at
+  low memory. None of these measurements estimates the whole JS heap.
+- Back from home restored the Exodus stop and camera (distance 45 both
+  times, Chrome page restored from cache). Early exits left no live map
+  workers, devices, timers, frames or canvases in the test. The graphics
+  card still reported 112, 142 and 240 MB at home after three visits.
+  Releasing the canvas and timers did not settle the GPU memory question.
+- The year switch, `--hitch year,new-era` and `scripts/bench-map/heap.mjs`
+  now share the arrival check. The models layer reports placement just
+  before it shows the town in the same call. Checking after that call
+  catches the last placement. A three-second minimum captured the switch
+  at 8,969 ms on a quiet PC. The heap tool serves the static build with
+  Wrangler. Use an explicit `--pause` for the old interrupted-year stress
+  test. Two rounds of years 30 and -539 each ended at 1,902 MB after
+  collection. This is still large. The 279.5 MB allocated in round two and
+  still alive at its end includes objects replacing those from round one.
+  Generated snapshots under `bench/results/` stay outside lint and
+  TypeScript, including earlier copies of source files.
+
+### Terrain, cities and camp on December 29, second session
+
+Local on top of the first session's uncommitted changes. Paired Node 26
+timings here isolate CPU work. They do not include browser scheduling,
+shader compilation or time waiting for a town to appear. The local test
+harnesses and film frames are in the ignored `bench/results/` directory.
+
+- The streamed tiles share immutable grid indices and UV arrays by shape.
+  Positions stay private for pads. Only the GPU index buffer is shared.
+  Removing an attached UV before disposal can still free it via Three's
+  `RenderObject.onGeometryDispose`. The coarse meshes share indices too.
+  Height decoding runs in place. Across 24 real tiles caching geometry took
+  236 → 127 ms and painting plus meshes 500 → 291 ms. Geometry and heights
+  used 82.4 → 37.4 MB in those arrays. Wide and detail painting together
+  took 639 → 435 ms. Heights, indices, positions, UVs and paint bytes
+  matched across all 865 tiles. The Node paint test excludes canvas river
+  strokes. Real transfer lists tested with cold and cached responses.
+  See `dec29-terrain.mjs`, `dec29-transfer.mjs` and `dec29-delta.mjs`.
+- The tile lookup now goes straight to the grid key. Across 50,000 samples
+  clustered around ten towns it took 73 → 5 ms, or 118 → 6 with pads.
+  With all samples in the very first tile the padded case took 5 → 8 ms.
+  Checked seams, eviction and insertion in reverse (`dec29-lookup.mjs`).
+  Refilling three streaming slots sooner reduced simulated arrival of 20
+  tiles at Jerusalén from 866–884 to 412–498 ms. Jumping after 330 ms
+  requested 37 files instead of 31. The ground still settles on a 120 ms
+  debounce. In optional lotes mode free slots release their CPU positions.
+- Eight city plans (`town17-check.mjs`, sum of medians, three alternating
+  pairs) took 4491 → 3492 ms. Jerusalén at 30 E.C. 669 → 578, Rabá 499 → 418,
+  Babilonia at 539 a.E.C. 2312 → 1729. The biggest savings came from looking
+  up nearby streets from the centre out and reusing the wall rays. The
+  packed results matched including 2.3 million wall vertices. For 106,301
+  copies, unpack and tint fell from 41 to 29 ms, retained memory over the
+  inputs from 57.7 to 40.8 MB (`town17-memory.mjs`). Walkers only need
+  houses within reach of their home. CPU paths and followers were replayed.
+  On a worker change from 30 to -1000 the previous town was retained by
+  the callback even after collection. With the callback fixed the previous
+  town was collected and dropping the callback freed 0.03 instead of 30 MB
+  (`town18-worker.mjs`).
+- The camp layout worker now prepares the two ends of each run of tents
+  for the distant meshes. The main thread sets these on the drawn ground.
+  Only the nearest tents switch to a detailed model, by binary search in
+  tent order. Five paired medians in `camp17.mjs` on synthetic slopes with
+  the actual site masks, including a structured clone with transfers.
+  The instance matrices and colours, pens and banners matched.
+
+| Camp | Tents | Layout and transfer, ms | All distant rows, ms | All mini tents, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Sinaí | 96,841 | 226 → 194 | 37 → 9 | 18 → 15 |
+| Guilgal | 236,703 | 300 → 288 | 78 → 17 | 50 → 37 |
+| Elim | 300,000 | 364 → 310 | 85 → 29 | 59 → 46 |
+
+### Changes of year, December 29
+
+The terrain queries of the plants and walkers now use a grid around the
+towns. In 66,600 probes over four years they matched the full search.
+Checks in Node for 372 generated plans and 694 gate routes matched too.
+Roads beyond 5 km are excluded before measuring every segment. A year
+that keeps all the same towns, roads and ground can skip placement once
+the map is settled. The benchmark counts this case separately from a
+fresh placement. It also prints the render scale next to fps on a display
+with upscaling.
+
+Active city workers yield after roughly 120 ms so the timeline can cancel
+a superseded build. Reused tiles stay available. With the real worker code
+under Node 26, three interleaved pairs requesting Jerusalén at -1000
+about 65 ms into another build took 850 → 303 ms when the old request
+was Jerusalén 30, 2046 → 324 ms when it was Babilonia -539. An uninterrupted
+Jerusalén took 730 and 710 ms across five pairs. A 13-year scrub at 30 ms
+intervals, stale callbacks and late replies were tested separately
+(`town21-early.mjs`, `town21-stale.mjs`). These figures exclude the cost
+of drawing the new town.
+
+Opening CPU tasks on Node 26. The two depth pictures together took 117 →
+50 ms (13 pairs). A positive elevation on the source grid is dry outside
+the finer map's bounds. The grass and ground cover use one deterministic
+lattice generator and sort within bins, 49 → 15 ms across five layers,
+15 pairs. Both maps and all 188,500 placements matched. Patch visibility
+can reuse an unchanged view, centre and map version. The same 8,400 draw
+lists were produced (`dec29-depth.mjs`, `dec29-grass.mjs`).
+
+### Repeated visits, December 29
+
+A delayed `terrain.json` could start a worker after the component had been
+disposed. The request now aborts, late preload continuations check the
+signal and rollback stays armed through scene construction. With the
+response held until home, one worker remained in the old build, zero in
+the new one. A simulated failure allocating the label canvas left zero
+workers, devices, canvases, timers or frames. The weather layer can
+compile without suspending the entire scene.
+
+Reproduce the main measurements with
+`node scripts/bench-map/visits.mjs --serve --port 3085 --visits 5 --at 1,3,5 --pressure --leave-early 9000 --gpu-dump`.
+For the delayed-file test use `--visits 1 --hold-terrain` instead of the
+visit, pressure and early options. Chrome for Testing, 1470 × 745.
+`life-native-control.mjs` also added a wheel turn on every visit and
+navigated to a different loopback origin before closing the page.
+The exact counter names matter. Matching “Local Usage” as a suffix of
+“Non Local Usage” inflates it. Results in `life-wheel-summary.json`, MB.
+
+| Reading | Dedicated | Committed | Local | Chrome GPU total | Dawn | Transfer | JS heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 53 | 57 | 53 | 60 | 26 | 2 | 5 |
+| Home after 1 | 114 | 103 | 79 | 182 | 32 | 101 | 26 |
+| Home after 3 | 178 | 105 | 76 | 211 | 28 | 138 | 29 |
+| Home after 5 | 245 | 105 | 76 | 212 | 28 | 139 | 30 |
+| Simulated memory pressure | 245 | 105 | 76 | 213 | 28 | 140 | 30 |
+| Fresh origin | 221 | 58 | 52 | 117 | 26 | 53 | 5 |
+| Tab closed | 224 | 61 | 54 | 72 | 0.08 | 53 | — |
+
+No active map devices, timers, workers or frames at home. No surviving
+GPU textures or buffers in the weak references sampled. Five small
+canvases (1.38 MP together) remained stable. Turning off accelerated 2D
+canvas still gave 103 → 171 → 240 MB Dedicated across visits 1, 3 and 5,
+with 89 → 95 → 95 committed and Chrome's tracked total 188.8 MB at
+both ends. [Microsoft KB 4490156](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/gpu-process-memory-counters-report-wrong-value)
+documents false growth in this counter. The measurements are consistent
+with that issue. They do not identify the exact driver behaviour or
+exclude leaks on longer visits. Reopen the leak investigation if Local,
+Committed, live resources or native allocations continue to grow after
+warm-up, especially on settled visits and Apple devices.
+
+### Full resolution and playback, December 29
+
+Previous local export on this PC, GTX 1080 Ti. Full resolution held on
+a 2560 × 1440 page at 1.5×, `--nitidez 1.5 --uncapped --warm 12 --secs 7`.
+The two 1 km orbits of Jerusalén took 13.50 and 13.67 GPU ms, at 1898 MHz.
+CPU load marked both noisy, other GPU use 0–1%. File
+`2026-12-29T1758-04c928f3+dirty.json`. The aim is 12.5 ms including compute.
+
+- The four ground materials now wrap in their own layers of a texture
+  array. Their mipmaps no longer mix neighbouring surfaces. Filtering
+  stays anisotropic at 8×, with the original two sizes and orientations.
+  The 12.24 ms experiment in `wave18-filter` used implicit derivatives
+  inside branches. It was discarded because a neighbouring pixel might
+  not take the same branch. The current material assigns both sets of
+  gradients before branching and uses textureSampleGrad in all nine
+  samples. The terrace derivative also moved out of its branch.
+- In the nearest town the close layer replaces the photo entirely where
+  the town's weight is one. Account for the full possible noise in its
+  boundary, then skip the underlying relighting, modern grey, dunes and
+  grass animation only in that interior. The probes still light the
+  material. Sand and rock are sampled beside their blends and the
+  paved road doesn't look up unused ruts. The generated shader in
+  `wave20-search/*.wgsl` shows the probes assigned before the branches.
+- With explicit gradients `wave20-guard` measured 12.25 GPU ms at 1898 MHz,
+  75.5 fps at scale 1, 29.8 ms p95 frame time. This was marked noisy for
+  other CPU load (35%). Compare GPU time at the same clock and also
+  report normal dynamic resolution. The 4K sweeps in `sweep17b.mjs`
+  used temporary pipeline variants on a stationary map. They are for
+  isolating terms, not interchangeable with a full production orbit.
+- Pixel comparison (`pixels22.mjs`, 1600 × 900, post and animation off).
+  In one tab alternate the interior skip and full shading twice. Count
+  only channels stable across the two pictures of each. At 1 km and
+  4.7 km the maximum difference was zero. In the street and north of
+  town it was 5 and 1 out of 255, respectively, with means below 0.000003.
+  The first test (`pixels21`) reused mutable render descriptors, producing
+  validation errors. Discarded. No errors before or during the test
+  with independent descriptors for the alternate pipeline.
+- With measured headroom a film can regain sharpness at a hard cut.
+  A 14-second simulation gave a rise only at 5 and 10 seconds, never
+  in between, at 30, 60, 90, 120 and 144 Hz. The path without GPU times
+  is unchanged. With animation off, a creation day now stops drawing.
+  Three 3 s idle samples across days 1, 3 and 6 gave zero canvas writes.
+  An explicit day transition drew 300 in 5 seconds and stopped again.
+- `--hitch flood-cold,flood --display 1920x1080@1 --profile --secs 26`
+  runs the whole landing and separates the jump from choosing the story.
+  A jump at 350 ms after choosing still needed 1.38 s for the first canvas
+  texture and 1.46 s for the first-picture mark. Then at most 278 ms
+  between pictures, down from 363 before. On a settled page jumping at
+  2.5 s, longest frame after the jump 84 → 17 ms, largest gap between
+  pictures 77 → 34 ms. This does not explain the December 25 stall
+  seven seconds into a shot. Files T1803 and T1856, one pair each.
+  In the latter run the entire opening plus jump had a 150 ms longest
+  frame. No errors in either step-6 run.
+- `--hitch year` at 1920 × 1080 took 7.66 s to final placement of
+  the first-century map from -1000, 83 ms longest frame (T1856).
+  The nearby town is visible earlier. `wave19-normal.json` saw that
+  town at +1.14 s returning to 30, full placement at +4.26 s. For the
+  unchanged 30 → 31 case it took 3 ms to recognise the existing towns.
+  On the 4× CPU proxy the same case took 175 ms and there was another
+  19.7 s of background work including settling.
+
+### Placement and fields, December 29
+
+A worker's copies remember two slot numbers so the displayed placement
+stays intact until its replacement is complete. The active array verifies
+the identity, so a cancelled or removed copy can't claim its old slot.
+The other instances keep a map. Across a synthetic set of 435,000 copies
+including 5% without hints, 12 moves with every third cancelled
+(`slots18.mjs`, Node 24), median indexing fell from 82 to 14 ms, retained
+heap from 98.3 to 91.1 MB. With all people visible gathering 435,600
+copies for placement took 1.2 ms instead of 9.7. Five GPU-only attributes
+share zero-filled CPU storage for their initial upload. They still have
+separate GPU buffers. The map saved 32 MiB at 524,288 slots on low
+memory and 36 MiB at 589,824 slots on normal.
+
+`qa19.mjs` checked placements in Chrome after 30 → 31 → -1000 → 30 in
+both budgets, after a rapid scrub, with people off and back on, and at
+Jerusalén and the lake with the optional terrain batches and shadows.
+All 15 reads had zero wrong slots, placements, flags, models, walks,
+duplicates or stale driven copies. The camera and worker tests recorded
+no errors. The 4× low-memory proxy still took 20.1 s to show the near
+town on an untimed cold flight in this build, with 560 ms of field work
+spread over several seconds.
+
+In the next build, Voronoi clipping reused its scratch arrays. Raster
+rows have separate bounds for the interior and fading edges. A spare
+mask can be reused on a pan or year change. Eight real plans, warm
+ecology with actual terrain and synthetic land colours, five paired
+medians combined (`farm22-transitions.mjs --pan`, then `--low --pan`).
+At 2048² the work took 389 → 233 ms and at 1024² 314 → 180. Parcels,
+masks at four positions and plants matched, including interleaved changes.
+Routing highways against only overlapping outlines gave the same runs
+in four years, 4.34 → 1.56 ms in 30 E.C. (`route19.mjs`). The scheduler
+also spends up to four spare milliseconds on urgent tasks between
+frames when the browser offers idle time and the camera is still.
+
+In `wave21-lowcity.mp4` (1360 × 768, 4× CPU, low memory) the first-century
+town appeared at 13.7 s. Changing to -1000 and back then took roughly
+5.5 and 6 seconds to show locally. The previous low-memory recording
+left before the new city showed at 24.5 s. These runs include recording
+and load variation. Full placement was later. Keep profiling the first
+flight, including shaders, the repeated reground and final handoff.
+
+### Integrated measurements and continuation, December 29
+
+Local main at `04c928f3` plus both sessions' uncommitted changes. Chrome
+for Testing 159 on the GTX 1080 Ti. Keep `bench/results/` out of Git.
+The original nine review clips and the numbered films from this session
+remain there.
+
+- The same two year rounds as in the previous session,
+  `node scripts/bench-map/heap.mjs --port 3078 --years 30,-539 --rounds 2`,
+  gave 802 MB at the starting view, then **1309 → 1309 MB** after forced
+  collections, previously 1902 → 1902. The end reading is 593 MB lower
+  (31%). This is Chrome's JS heap measure, not total physical usage or a
+  per-feature attribution. Of the second round's allocations, 128.9 MB
+  were still alive, including replacements for the first round's objects.
+- Two more fixed 4K orbits with `--only jerusalen-1km,tormenta --uncapped
+  --display 2560x1440@1.5 --nitidez 1.5 --warm 12 --secs 7 --runs 2`.
+  File `2026-12-29T1904-wave22-full-04c928f3+dirty.json`. 1898 MHz,
+  full render scale in every row. The machine was heavily shared. In one
+  sample taken between tests an unrelated process used 49% of all CPU
+  time. The first storm logged a 3 s pipeline warm warning. No lost
+  device reported.
+
+| View | GPU ms | fps | p95 frame ms | CPU used by others |
+| --- | ---: | ---: | ---: | ---: |
+| Jerusalén, 1 km | 12.49 | 51.0 | 50.1 | 89% |
+| Storm | 28.50 | 30.4 | 111.8 | 36% |
+| Jerusalén, 1 km | 12.48 | 57.4 | 38.4 | 68% |
+| Storm | 12.64 | 73.3 | 29.9 | 66% |
+
+The clear view met the GPU budget. The storm and overall frame pacing
+did not reliably meet it. In a stationary storm ablation skipping
+streams inside the town gave little more than measurement noise, so the
+existing water and puddles were retained. `wave22-auto` at the owner's
+screen size, normal frame cap and automatic resolution, gave 54.5 fps
+at scale 0.5, GPU 13.08 ms. Another application was using 55% of the
+GPU. The 3840 × 2160 canvas in that run had a 1920 × 1080 scene.
+
+The final internal checks included the static production export (4,279
+files, largest 2,785,548 bytes), TypeScript, ESLint, `check:mapa` (202
+places, 15 journeys and 255 events) and `check:casas` (117,791 grid
+houses, 96 scenes, 6,657 checks aboard boats). No voice generation,
+repository commits, pushes or deployment.
+
+The follow-up `wave23-auto` on a quiet PC (other CPU 15%, GPU 1%,
+1898 MHz) used the map's own automatic resolution at 2560 × 1440
+and 1.5×. Over Jerusalén at 1 km, **60.1 fps at 100%**, 16.8 ms p95,
+16.9 ms p99, no frame over 20 ms in 9 seconds, 12.8 GPU ms.
+This meets the frame-rate goal with 0.3 ms still to save for the
+GPU-time goal in this capped run. Separate clocks and test modes
+matter. Do not average this with the fixed uncapped tests.
+
+The picture-scale controller now disregards old GPU samples across a
+pause of about a second. Slow GPUs can have longer intervals during
+continuous drawing. A sequence of seven 25 ms samples with a 1.1, 1.6
+or 2.4 second pause after the fourth no longer lowers resolution until
+seven new samples have arrived. Sustained 240 ms samples at 1.2 second
+intervals still trigger the lowest scale.
+
+Pausing next to a town used to stop new ambient smoke while continuing
+to redraw until every existing particle died. On a quiet view of
+Jerusalén after turning «Animación» off, `idle22.mjs` counted 443 and
+489 canvas texture requests over 12 s, with the last requests in the
+7.5–8.5 s range. The map now clears ambient particles when paused
+outside stories. On the same test the counts fell to 47 and 46, zero
+after 1.5 s. No story emitter is removed. Local outputs
+`wave22-oven.json` and `wave23-oven.json`.
+
+The last fixed-resolution comparison on this build was
+`2026-12-29T1917-wave23-fixed-04c928f3+dirty.json`. Both views used
+3840 × 2160 at scale 1 and 1898 MHz, uncapped. The quiet Jerusalén
+orbit gave **12.16 GPU ms**, 77.3 fps, 28.8 ms p95, 115 draws, 2.67 M
+triangles, 1712 MB in renderer accounting. The storm gave 12.93 GPU ms,
+72.3 fps, 29.3 ms p95. That row was marked noisy (other CPU 29%).
+No visual setting was lowered for this result. The high p95 here is
+specific to uncapped presentation in this pair. Use the capped 16.8 ms
+p95 above to describe the experience on this PC.
+
+The optional `--verify-slots` readback now checks placement after the
+hitch timing window. Run `node scripts/bench-map.mjs --hitch year
+--memoria baja --verify-slots --display 1360x768@1 --secs 5` (T1926).
+Moving from -1000 to 30 took 5.24 s to full placement. Longest frame
+33 ms, largest picture interval 48 ms. Of 395,719 copies, none stale or
+in a wrong slot, model or position. The CPU view shared by five GPU
+buffers saved 33,554,432 bytes. This low-memory run was at native CPU
+speed. It measures a settled year switch separately from first flight.
+
+Two more fixed, uncapped 4K storms on the same hardware, file
+`2026-12-29T1928-wave25-storm-04c928f3+dirty.json`. The first was
+quiet, 12.90 GPU ms at 72.5 fps, with a 30.9 ms p95 frame time. The
+second reached 13.07 GPU ms at 46.9 fps with a 59.3 ms p95 and was
+marked noisy. Both used the full resolution at 1898 MHz. Even with
+the GPU to itself the storm needs a further 0.4 ms to meet the target.
+
+Suggested sequence for the next measurements
+
+1. Keep the local changes on main. Build once with the installed Node 26
+   runtime. Run `node scripts/bench-map.mjs --only jerusalen-1km,tormenta
+   --display 2560x1440@1.5 --nitidez 1.5 --uncapped --warm 12 --secs 7`
+   and compare the full-resolution storm on a quiet machine. Use the same
+   command without `--nitidez` and `--uncapped` for normal playback.
+2. The slow-PC first flight is the next CPU target. Record the elapsed
+   time of the local early swap separately from the global placement.
+   `qa19.mjs` and `wave19-low.json` capture the queues before the latest
+   field changes. Profile a view from entry without recording before
+   deciding whether to transfer the remaining field layout or finishing
+   work to workers. Test field masks during a pan and year cancellation.
+3. If the long pause returns, use the two Flood hitch scenarios and log
+   the first picture, picture gaps, compiler stalls and frame callbacks
+   independently. A black or empty view during startup can miss frames
+   even when callbacks run on time. Test more than one jump delay.
+4. For memory, repeat the visits **after settling** on the target device.
+   Preserve the reporting of both process counters and native allocations.
+   The short Windows runs cannot establish iPhone or iPad limits.
+
+### City symbols during the first flight, December 29
+
+The first flight is quite different from a settled year switch.
+`bench/results/first25.mjs wave25 low` profiled the real low-memory
+page at 1360 × 768, 4× CPU throttling, fixed sharpness 1. Choose 30,
+then fly to Jerusalén at 1 km 900 ms later. The first worker answer
+arrived at 1.79 s. A new tile required another build, the fields
+reached their six-second wait, and the local and global handoffs came
+at 18.43 and 28.96 s. One step for the distant city symbols alone
+took 115 ms. The profile also shows node construction, buffer writes,
+collection and draw submission. This is a throttled browser including
+profiling overhead.
+
+The year now keeps an unchanged symbol when the city's style, size,
+walls and temple still match and the ground under it has stayed put.
+Tiles and pads invalidate only the towns within reach. Block matrices
+are prepared in batches while the old set is shown. An intermediate
+attempt redrew the whole layer if a flight changed the ground during
+preparation, a 142 ms step in `wave26-low-first.json`. The current
+path updates symbols under construction too and retries the batches
+if needed. A larger instanced mesh now releases its predecessor's
+geometry. The scene no longer copies and compares every town id every
+frame.
+
+With Node 26, `bench/results/symbols26.mjs` compared against the copy
+`symbols25-before.ts`. The same models, matrices, colours, sizes, kinds
+and heights at 24 dates with synthetic ground. Also tested replacing a
+year in flight, changing the hidden towns, dropping a wall and changing
+elevations during the last batches. Median total and longest step, ms,
+seven paired repeats, for **symbols only** with all symbols visible.
+
+| Years | Previous total | New total | Previous longest | New longest |
+| --- | ---: | ---: | ---: | ---: |
+| 30 → 31 | 35.24 | 0.06 | 18.06 | 0.06 |
+| 31 → -1000 | 18.96 | 11.24 | 12.01 | 2.47 |
+| -1000 → -539 | 22.27 | 15.80 | 12.20 | 2.53 |
+| -539 → 30 | 34.04 | 27.43 | 16.91 | 5.96 |
+
+In the same harness, 200 notifications of a changed tile away from
+every city took 334 → 1.07 ms. A tile covering part of Jerusalén
+produced matching matrices. The map normally hides most of these
+symbols as soon as the life-size towns arrive.
+
+On the same 4× CPU profile with this change, the city symbol steps were
+below the 25 ms cut of the slowest twelve. Local handoff at 16.34 s,
+all 152 towns at 26.35 s, 396,080 copies checked with no errors. One
+3 s pipeline warm warning. The fields still used the full 6 s wait.
+The largest placement step was 222 ms, up from 117 in the first run.
+Both runs include large variations in compilation and browser load.
+In the separate `wave27-lowcity.mp4`, observed at 0.5 s intervals,
+the first-century town appeared at 15.1 s, then the old and new towns
+at 40.7 and 62.6 s. The cuts were requested around 35.3 and 56.3 s.
+No errors or pipeline warnings in the 77 s film. The symbol test shows
+a repeatable gain. More runs are needed for whole-flight times.
+
+### Fewer terrain buffer copies, December 29
+
+`cost27.mjs wave27` found several calls to `setGeometrySize` in the
+render loop during the first flight, including 59 ms in one sampled
+stack. The map used to resize and copy a whole batch several times
+during the same change of zoom. It now returns all abandoned slots,
+reuses any that fit, calculates the same growth increments as for
+individual pieces, then resizes the buffers once. New slots use the
+arrays written by three's addGeometry, with precomputed bounds. Reused
+slots take new typed arrays as before.
+
+Node 26 `--expose-gc bench/results/batch28.mjs`, same local tiles and
+flight positions, five paired medians. Includes the initial add, moves
+in and out over Jerusalén, eight more views and, for fine tiles, release
+and reuse in reverse order. Vertices, UVs, normals, rebased indices,
+levels, boxes and spheres matched for every active piece.
+
+| Layer | Total CPU ms | Largest update ms | Resizes | MB copied on resize | Final geometry MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Wide, 103 pieces | 34.30 → 19.69 | 17.10 → 5.67 | 10 → 3 | 59.67 → 19.91 | 17.79 → 17.92 |
+| Detail, 132 pieces | 38.86 → 24.14 | 13.83 → 7.65 | 10 → 4 | 68.71 → 27.35 | 19.91 → 19.84 |
+| Optional lotes, 20 tiles | 50.30 → 34.63 | 14.23 → 6.68 | 6 → 3 | 62.49 → 36.28 | 22.98 → 22.91 |
+
+The first experiment increased the wide and detail buffers by 5.12 MB
+together. It was dropped. The final one used 0.06 MB more for those two
+combined. These figures measure the CPU arrays and the calls preparing
+a batch. They do not include GPU uploads or rendering.
+
+### Settled visits and the shadow caster, December 29
+
+The longer control on the build before the terrain batch changes,
+`wave27-settled.json`, used `node scripts/bench-map/visits.mjs
+--serve --port 3085 --visits 4 --at 1,2,3,4 --pressure --gpu-dump`.
+All four visits settled at Jerusalén in 14–18 s, 60 fps, 17–18 ms p95.
+No errors. At home after each visit there were zero frame callbacks,
+workers, devices, sampled GPU textures or buffers left. Five small canvas
+wrappers remained. Windows and Chromium readings in MB.
+
+| After | Dedicated | Local | Committed | Tracked GPU total | Dawn | Transfers | JS heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Home 1 | 116 | 75 | 105 | 226 | 26.29 | 156 | 31 |
+| Home 2 | 150 | 75 | 106 | 252 | 26.29 | 182 | 33 |
+| Home 3 | 184 | 68 | 106 | 255 | 26.29 | 185 | 34 |
+| Home 4 | 220 | 69 | 109 | 253 | 26.29 | 183 | 34 |
+| Pressure | 220 | 69 | 109 | 254 | 26.29 | 184 | 34 |
+| Closed | 213 | 62 | 75 | 22 | 0.08 | 3 | — |
+
+The four on-map Local readings were 1840, 1844, 1834 and 1850 MB.
+Dawn and the Windows process counters cover different resources.
+The total Chromium transfer allocation levelled out after the second
+visit and fell on closing the tab. The GPU process's working set at
+home still rose from 736 to 882 MB, falling to 312 MB on close. Longer
+runs could distinguish caching from retention in that process.
+
+**A separate real leak with shadows on.** `batch28.mjs` exposed an
+exception on disposal of all three types of terrain batch. The caster
+uses the main batch's matrices and geometry. Disposing the main mesh
+cleared its matrices before the caster could dispose them. The error
+stopped the map's teardown before reaching the workers and renderer.
+In Chrome on the old build, `wave27-shadow-exit.json`, one visit
+with `--params "&sombras=1" --leave-early 12500` left **two workers,
+one WebGPU device, 60 frame callbacks per second**, the debug hook,
+956 MB Local and 1045 MB Committed at home. The error and stack match
+the Node failure. This setting is optional. The default visits above
+had shadows off.
+
+The caster now gives back the shared fields before disposal and releases
+its own resources. Verification on the new export used
+`node scripts/bench-map/visits.mjs --serve --port 3085 --visits 2
+--params "&sombras=1" --leave-early 12500 --gpu-dump --verify-exit
+--out bench/results/wave28-shadow-exit.json`. Both exits passed, with
+zero devices, workers, canvases, frame callbacks, hooks or errors. Local
+79 then 75 MB, Committed 105 then 101, JS heap 26 then 28. Dedicated
+still reported 112 then 142 MB. Use `--verify-exit` on client visits
+to fail on an exception, leftover map workers, devices, DOM canvases or
+the debug hook at a sampled exit. The earlier failing run is
+`wave27-shadow-exit.json`. This check is particularly useful after
+upgrading three because the caster shares private BatchedMesh fields.
+
+The later `wave29-lotes-exit.json` test also passed `--verify-exit` after
+a full visit with `--params "&sombras=1&terreno=lotes&memoria=baja"`.
+The view settled in 20 s at 59 fps and 18 ms p95. Local went from
+2023 MB in the scene to 76 MB at home. The optional shadow and lotes
+combination still uses a lot of memory. It remains opt-in.
+
+### Two gaps in the terrain on first approach, December 29
+
+The films `wave28-flight.mp4` (normal) and `wave28-batches.mp4`
+(`?terreno=lotes&sombras=1`) cover Jerusalén → Capernaúm → Jope →
+Salamina → Rabá → Jerusalén and a storm. The fine and ultra batches
+released all active pieces at Salamina and painted all attached layers
+on return. The distant coast at Salamina is blurry on both paths.
+The optional settings showed two separate blank areas in the first
+three seconds.
+
+1. The new tiles removed the map underneath them before their own
+   shaders were ready. Now each batched level uses the first-draw hook
+   of its own material, with the same handoff for masks and ground
+   queries as the ordinary tiles. The scene skips the extra warm of an
+   unused unbatched tile shader in this mode. In `wave29-batches.mp4`
+   the white rectangle over Jerusalén and the blank screen have gone.
+2. Farther out, the wide map disappeared for a fraction of a second.
+   The four `wave30` films, logging pipeline readiness for each terrain
+   batch, showed this only with shadows on. The driver was still
+   compiling the wide map as the geometry grew. Forcing synchronous
+   drawing in `wave31` kept it visible but stopped a frame for 1280
+   and 1387 ms. Retaining the geometry id in `wave32` did not help.
+   Holding the wide map at a fixed level in `wave33` isolated the
+   resize. None of those three experiments went into the map.
+
+The wide map now starts with room for 60% of its levels with shadows
+enabled. Its measured peak on the first descent was 53%. This brings
+about 12.5 MB of geometry allocation forward on the opening screen,
+plus the corresponding GPU storage. No change in starting capacity
+for the default settings. Same Node 26 flight as above, `batch34.mjs`,
+wide map only. 10 resizes → 0, 34.39 → 12.54 ms, 17.79 → 16.82 MB at
+the end, identical active geometry. A flight elsewhere can still grow
+the batch. Recheck the reserve after changing the maps or zoom levels.
+
+In the final production comparison `wave34-cast.mp4` (shadows) and
+`wave34-both.mp4` (shadows with lotes) neither gap was visible on the
+first descent. From the flight request onward, zero wide batch pipeline
+misses in the instrumented draws. No page errors or warm timeouts.
+There was still a 545 or 628 ms frame on reaching the near view with
+shadows. This remains a separate startup cost. For the visual comparison
+use the same shots of the `wave30` films from 1.8 to 3.3 s. Scripts
+`blink30.mjs` and `flight29.mjs` are local like the films.
+
+### Local handoff after wave 34, December 29
+
+Everything remains uncommitted on main over `04c928f3`, including the
+work from the previous session. Keep both sets of changes. No production
+deploy or paid recording. The last export includes the Ararat exit and
+the wide terrain reserve. Earlier full checks passed. Changes afterwards
+were checked with ESLint on the edited files, the production build's
+type check, the paired Node tests, client exits and recordings above.
+Benchmarks are specific to the build identified by their wave. The
+quiet 4K orbits precede the last city and terrain work. The final
+flights were at 1360 × 768 and cannot be used for 4K timing.
+
+Start the next profile with the 222 ms placement step and the 6 s field
+wait in `wave27-low-first.json`. Compare the first visible court in the
+two return films. Check the near-view pause with shadows independently
+of the now-visible terrain. On the target hardware repeat the fixed
+4K orbit, phone tests and settled exits. For the hitch use both cold
+and settled jumps and keep the picture gaps after the first picture
+separate. The low-memory Chrome proxy cannot establish physical phone
+memory limits or Safari timing.

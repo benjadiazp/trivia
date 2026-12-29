@@ -434,7 +434,8 @@ export function createInspect(ctx: InspectContext) {
       list.push({ ...target, priority: target.priority + (named < 0 ? 0 : Math.max(1, 20 - named)), story: true, untagged: inst.untagged, range: 2500 * METER * Math.max(1, inst.scale) });
     };
     for (const inst of storyModels) {
-      const id = personOf(inst.model);
+      const role = inst.partyIndex === undefined ? undefined : storyPeople[inst.partyIndex];
+      const id = role && isPerson(role) ? role : personOf(inst.model);
       // One not on stage yet, or gone from it, has no name over an empty place.
       if (!id || seen.has(id) || inst.visible === false) continue;
       add(inst, id);
@@ -500,7 +501,7 @@ export function createInspect(ctx: InspectContext) {
     const lists = helperLists(reach);
     for (const list of lists)
       for (const inst of list) {
-        if (inst.visible === false) continue;
+        if (inst.visible === false || inst.partyIndex !== undefined) continue;
         const dx = inst.position.x - eye.x;
         const dy = inst.position.y - eye.y;
         const dz = inst.position.z - eye.z;
@@ -869,6 +870,9 @@ export function createInspect(ctx: InspectContext) {
       const d = anchor.distanceTo(eye);
       const pinned = t === chosen || t.key === chosen?.key || t.key === hovered?.key;
       if (!pinned && (d > t.range || (!helper && t.kind === "kind"))) continue;
+      // Keep the wide view of the ark clear. The family can still be
+      // picked from afar, and Noé remains the point of reference.
+      if (!pinned && !helper && t.inst?.partyIndex && (b.h / Math.max(1e-9, d)) * pixels < 24) continue;
       // Too small on screen to tell what it is.
       if (!pinned && !t.story && ((Math.max(b.hw, b.hd, b.h / 2) * 2) / Math.max(1e-9, d)) * pixels < (t.kind === "person" ? 5 : 10)) continue;
       projected.copy(anchor).project(camera);
@@ -923,7 +927,11 @@ export function createInspect(ctx: InspectContext) {
       // was tapped stays even so, and a story's people side by side have their
       // tags one over the other.
       if (ctx.nameOver) {
-        const rows = s.t.story ? STORY_ROWS : NAME_ROWS;
+        // When the family is filing out of the ark a seven-row stack
+        // covers half the shot. Keep short stems in the wide shots.
+        // The helper and a tap still name anyone in the group.
+        const family = s.t.inst?.partyIndex !== undefined && !helper && s.score < 1000;
+        const rows = family && (s.t.box().h / Math.max(1e-9, s.d)) * pixels < SMALL_ABOARD ? 2 : s.t.story ? STORY_ROWS : NAME_ROWS;
         for (let i = 0; i <= rows; i++) {
           let top = ctx.nameOver(box[0], box[1], box[2], box[3]);
           if (top === null && s.t.story) {
@@ -934,7 +942,7 @@ export function createInspect(ctx: InspectContext) {
           stand(top + STEM - 3);
         }
         if (from - s.y > rows * (height + 6)) {
-          if (s.score < 1000 && !s.t.story) continue;
+          if (family || (s.score < 1000 && !s.t.story)) continue;
           stand(from);
         }
       }

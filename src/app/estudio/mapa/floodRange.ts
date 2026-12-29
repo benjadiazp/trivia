@@ -14,16 +14,20 @@ const hash = (i: number, j: number) => {
   const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
   return h - Math.floor(h);
 };
+const fade = (t: number) => t * t * (3 - 2 * t);
 const noise = (x: number, z: number) => {
   const [i, j] = [Math.floor(x), Math.floor(z)];
-  const [u, v] = [x - i, z - j].map((f) => f * f * (3 - 2 * f));
-  const a = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * u;
-  const b = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * u;
+  const u = fade(x - i);
+  const v = fade(z - j);
+  const low = hash(i, j);
+  const high = hash(i, j + 1);
+  const a = low + (hash(i + 1, j) - low) * u;
+  const b = high + (hash(i + 1, j + 1) - high) * u;
   return a + (b - a) * v;
 };
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
+  return fade(t);
 };
 /** 0 in the hollows, 1 along sharp ridges. */
 const ridged = (x: number, z: number) => 1 - Math.abs(noise(x, z) * 2 - 1);
@@ -41,13 +45,25 @@ const PEAKS: [x: number, z: number, top: number, wide: number][] = [
 
 /** The ground's height at a point (metres, the shelf 0). */
 export function rangeHeight(x: number, z: number) {
-  // Out from the shelf's edge.
-  const d = Math.hypot(Math.max(0, Math.abs(x) - 92), Math.max(0, -26 - z, z - 62));
+  // The ark rests on a ridge with a second, shorter spur towards the
+  // altar and the flocks. A rectangular shelf looked like a sand bar as
+  // soon as the water receded. Keep both paths clear of the broken edge.
   const r = Math.hypot(x, z);
+  const ridge = Math.hypot(Math.max(0, Math.abs(x) - 58), z) - 21;
+  const spur = Math.hypot(Math.max(0, Math.abs(x + 15) - 27), z - 32) - 28;
+  let d = Math.max(0, Math.min(ridge, spur));
+  if (d > 0 && d < 250) {
+    const fold = noise(x / 52, z / 55) + noise(x / 22 + 3, z / 16) * 0.4;
+    d *= 1 + (fold - 0.7) * smooth(0, 26, d) * (1 - smooth(100, 250, d));
+  }
   let h = d < 1 ? 0 : -46 * smooth(0, 190, d) - d * 0.06;
+  // Strata break through the wet soil on the shoulders.
   const crag = (ridged(x / 118, z / 118) * 0.6 + ridged(x / 51 + 9, z / 51) * 0.28 + ridged(x / 21, z / 21 + 5) * 0.12) * smooth(12, 130, d);
   h += (crag - 0.62) * 30 * smooth(12, 130, d);
+  if (d > 0 && d < 175) h -= (1 - ridged((x + z * 0.26) / 18, z / 37)) * 10 * smooth(2, 26, d) * (1 - smooth(70, 175, d));
   for (const [px, pz, top, wide] of PEAKS) {
+    // Most of the mesh is outside each peak's reach.
+    if (Math.abs(x - px) > 1.6 * wide || Math.abs(z - pz) > 1.6 * wide) continue;
     const k = Math.hypot(x - px, z - pz) / wide;
     if (k > 1.6) continue;
     const p = top - 88 * Math.pow(k, 1.15) - (1 - crag) * 26 * smooth(0, 0.35, k);
@@ -69,23 +85,32 @@ export function* rangeSteps(): Generator<unknown, THREE.BufferGeometry, undefine
     const s = (i / N) * 2 - 1;
     return Math.sign(s) * (Math.abs(s) * 285 + Math.pow(Math.abs(s), 3.4) * (RANGE_REACH - 285));
   };
+  const axis = Array.from({ length: N + 1 }, (_, i) => at(i));
   const pos = new Float32Array((N + 1) ** 2 * 3);
-  const index: number[] = [];
+  // Including both edges there are 53,361 vertices, all within 16 bits.
+  const index = new Uint16Array(N * N * 6);
+  let cursor = 0;
   for (let j = 0; j <= N; j++) {
     if (j % 12 === 11) yield;
     for (let i = 0; i <= N; i++) {
-      const [x, z] = [at(i), at(j)];
+      const x = axis[i];
+      const z = axis[j];
       pos.set([x, rangeHeight(x, z), z], (j * (N + 1) + i) * 3);
       if (i < N && j < N) {
         const a = j * (N + 1) + i;
-        index.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2);
+        index[cursor++] = a;
+        index[cursor++] = a + N + 1;
+        index[cursor++] = a + 1;
+        index[cursor++] = a + 1;
+        index[cursor++] = a + N + 1;
+        index[cursor++] = a + N + 2;
       }
     }
   }
   yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  g.setIndex(index);
+  g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeVertexNormals();
   return g;
 }
@@ -94,6 +119,8 @@ export function* rangeSteps(): Generator<unknown, THREE.BufferGeometry, undefine
 export function* bouldersSteps(): Generator<unknown, THREE.BufferGeometry, undefined> {
   const pos: number[] = [];
   const v = new THREE.Vector3();
+  const rock = new THREE.IcosahedronGeometry(1, 1);
+  const p = rock.getAttribute("position");
   for (let n = 0; n < 190; n++) {
     if (n % 16 === 15) yield;
     const a = hash(n, 1) * Math.PI * 2;
@@ -101,15 +128,14 @@ export function* bouldersSteps(): Generator<unknown, THREE.BufferGeometry, undef
     const [x, z] = [Math.cos(a) * far * 1.5, Math.sin(a) * far + 10];
     if (Math.abs(x) < 78 && z > -20 && z < 74) continue;
     const size = 0.4 + Math.pow(hash(n, 3), 3) * 3.4;
-    const b = new THREE.IcosahedronGeometry(1, 1);
-    const p = b.getAttribute("position");
+    const y = rangeHeight(x, z);
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i);
       const k = size * (0.72 + 0.5 * noise(v.x * 1.7 + n * 3 + 40, v.z * 1.7 + v.y * 2.3 + 40));
-      pos.push(x + v.x * k * 1.25, rangeHeight(x, z) + v.y * k * 0.8 + size * 0.15, z + v.z * k);
+      pos.push(x + v.x * k * 1.25, y + v.y * k * 0.8 + size * 0.15, z + v.z * k);
     }
-    b.dispose();
   }
+  rock.dispose();
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();

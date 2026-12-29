@@ -20,6 +20,7 @@ type Props = {
   today: boolean;
   /** No era is "current" while a story is open. */
   inStory: boolean;
+  updatingTowns: boolean;
   eras: Era[];
   /** What happens around this year (or "Hoy"'s line). */
   happening: string;
@@ -112,6 +113,11 @@ export default function Timeline(p: Props) {
       transition={springSoft}
       data-map-timeline
     >
+      {p.updatingTowns && !p.today && !p.inStory && (
+        <div role="status" className={`absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold text-violet-950 ${glass}`}>
+          Actualizando ciudades…
+        </div>
+      )}
       <div
         data-map-cover
         className={`pointer-events-auto rounded-3xl px-2 md:px-3 py-1.5 flex flex-col ${glass}`}

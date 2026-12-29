@@ -25,6 +25,7 @@ import { createTales, type TaleScene } from "./tales";
 import { createStages, type StageScene, type Stages } from "./stages";
 import { createFlood, type Flood } from "./flood";
 import type { FloodScene } from "./floodTimes";
+import { ARK as NOAHS_ARK } from "./floodSpots";
 import type { FloodParts } from "./webgpu/flood";
 import { createTableaux } from "./tableau";
 import { personOfModel } from "./landmarks";
@@ -779,6 +780,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     ctx.cinema.direct(b.shots, {
       ...ctx.shotEnv?.(),
       subject: subjects(step, b, b.size),
+      // The whole ark needs room, unlike the close-ups at its door.
+      wideSubject: b.flood ? { ref: "@flood", metres: NOAHS_ARK.long } : undefined,
       unit: step.scale ? b.size / 1.8 : METER,
       end: b.duration,
     });

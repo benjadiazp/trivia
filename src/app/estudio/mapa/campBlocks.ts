@@ -23,8 +23,6 @@ export type CampBlock = {
   /** The ground it was set on (the terrain's level of detail drawn there then). */
   ground?: (x: number, z: number) => number;
   drawnKey?: object | null;
-  /** Instance index of each of its tents in its mesh. */
-  index?: Map<number, number>;
 };
 
 /** The blocks of a square of 3 km, drawn as one from afar. */
@@ -85,76 +83,51 @@ export function createBlockMeshes(ctx: BlockMeshesContext) {
     const colors = new Float32Array(n * 3);
     const [bx, bz] = world(b.e0, b.s0);
     const ground = groundFor(b);
-    const index = new Map<number, number>();
+    const near = ctx.nearSet();
     b.tents.forEach((t, k) => {
       const [x, z] = world(l.e[t], l.s[t]);
       const sc = METER * l.size[t];
-      const hidden = ctx.nearSet().has(t);
+      const hidden = near.has(t);
       matrix(arr, k * 16, x - bx, ground(x, z), z - bz, l.yaw[t], hidden ? 0 : sc, hidden ? 0 : sc, hidden ? 0 : sc);
       const c = TONES[l.tone[t]];
       colors.set([c.r, c.g, c.b], k * 3);
-      index.set(t, k);
     });
     mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
     mesh.position.set(bx, 0, bz);
     mesh.computeBoundingSphere();
-    b.index = index;
     return mesh;
   };
   const rowsMesh = (b: CampBlock) => {
     const l = ctx.layout();
-    // Runs of neighbours along a row: in the east and west the rows run
-    // north-south, in the north and south east-west.
-    const along = (t: number) => Math.abs(Math.sin(l.yaw[t])) > 0.7;
-    const sorted = [...b.tents].sort((p, q) => {
-      const ap = along(p) ? 1 : 0;
-      const aq = along(q) ? 1 : 0;
-      if (ap !== aq) return ap - aq;
-      const rp = ap ? l.si[p] : l.sj[p];
-      const rq = aq ? l.si[q] : l.sj[q];
-      if (rp !== rq) return rp - rq;
-      return (ap ? l.sj[p] - l.sj[q] : l.si[p] - l.si[q]);
-    });
-    const runs: number[][] = [];
-    for (const t of sorted) {
-      const run = runs[runs.length - 1];
-      const last = run?.[run.length - 1];
-      const a = along(t);
-      if (
-        run &&
-        run.length < 5 &&
-        along(last) === a &&
-        (a ? l.si[last] === l.si[t] && l.sj[t] - l.sj[last] === 1 : l.sj[last] === l.sj[t] && l.si[t] - l.si[last] === 1)
-      )
-        run.push(t);
-      else runs.push([t]);
-    }
-    const mesh = new THREE.InstancedMesh(ctx.rows, material, runs.length);
+    const runs = l.runs.get(b.key)!;
+    const mesh = new THREE.InstancedMesh(ctx.rows, material, runs.length / 2);
     const arr = mesh.instanceMatrix.array as Float32Array;
-    const colors = new Float32Array(runs.length * 3);
+    const colors = new Float32Array(mesh.count * 3);
     const [bx, bz] = world(b.e0, b.s0);
     const ground = groundFor(b);
-    runs.forEach((run, k) => {
-      const a = run[0];
-      const z1 = run[run.length - 1];
+    for (let k = 0; k < mesh.count; k++) {
+      const a = runs[k * 2];
+      const z1 = runs[k * 2 + 1];
       const [x0, zz0] = world(l.e[a], l.s[a]);
       const [x1, zz1] = world(l.e[z1], l.s[z1]);
       const len = Math.hypot(x1 - x0, zz1 - zz0) / METER + 10;
-      const yaw = run.length > 1 ? Math.atan2(-(zz1 - zz0), x1 - x0) : l.yaw[a] + Math.PI / 2;
+      const yaw = a !== z1 ? Math.atan2(-(zz1 - zz0), x1 - x0) : l.yaw[a] + Math.PI / 2;
       const mx = (x0 + x1) / 2;
       const mz = (zz0 + zz1) / 2;
       // Laid along the ground from its first tent to its last.
       const y0 = ground(x0, zz0);
-      const y1 = ground(x1, zz1);
-      const rise = run.length > 1 ? ((y1 - y0) * len) / (len - 10) : 0;
+      const y1 = a === z1 ? y0 : ground(x1, zz1);
+      const rise = a !== z1 ? ((y1 - y0) * len) / (len - 10) : 0;
       // Lifted a little: the block's ground is the chunk drawn at its middle,
       // and where a coarser one is drawn toward its edges the rows sank out
       // of sight (Sinaí's camp from 3 km). Seen only from 900 m on, where
       // a metre and a half is under a pixel.
-      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, ground(mx, mz) - 0.5 * METER) + 1.5 * METER, mz - bz, yaw, len * METER, METER, METER, rise);
+      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, (a === z1 ? y0 : ground(mx, mz)) - 0.5 * METER) + 1.5 * METER, mz - bz, yaw, len * METER, METER, METER, rise);
       const c = TONES[l.tone[a] % 6];
-      colors.set([c.r, c.g, c.b], k * 3);
-    });
+      colors[k * 3] = c.r;
+      colors[k * 3 + 1] = c.g;
+      colors[k * 3 + 2] = c.b;
+    }
     mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
     mesh.position.set(bx, 0, bz);
     mesh.computeBoundingSphere();
@@ -232,11 +205,12 @@ export function createBlockMeshes(ctx: BlockMeshesContext) {
       const l = ctx.layout();
       const arr = mesh.instanceMatrix.array as Float32Array;
       const from = Math.max(0, Math.floor(head));
+      const near = ctx.nearSet();
       const folded = (mesh.userData.folded as number | undefined) ?? total;
       for (let i = Math.min(from, folded); i < count; i++) {
         const t = b.tents[i];
         const down = Math.min(1, Math.max(0, (i - head) / wave));
-        const hidden = ctx.nearSet().has(t);
+        const hidden = near.has(t);
         arr[i * 16 + 5] = hidden ? 0 : METER * l.size[t] * (1 - down * down);
         const width = hidden ? 0 : METER * l.size[t] * (1 - Math.min(1, Math.max(0, (down - 0.35) / 0.6)) ** 1.5);
         const c = Math.cos(l.yaw[t]);

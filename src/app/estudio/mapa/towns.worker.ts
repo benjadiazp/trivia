@@ -15,6 +15,7 @@ export type TownsAsk =
   | { type: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; centers: Record<string, [number, number]>; crowdCap: number; clearings: BuildContext["clearings"]; vary: boolean }
   | { type: "roads"; key: string; list: [number, number][][] }
   | { type: "drop"; ids: string[] }
+  | { type: "cancel"; seq: number }
   | { type: "build"; seq: number; id: string; era: Era; year: number; skipWall: boolean; skipYards: boolean; tiles: string[]; add: TileData[]; pads: [string, Pad[]][]; relief: number; monuments: string[] };
 export type TownsAnswer =
   | { type: "ready" }
@@ -28,7 +29,13 @@ let centers: Record<string, [number, number]> = {};
 let crowdCap = 600;
 let clearings: BuildContext["clearings"] = [];
 
-scope.onmessage = (e) => {
+// A large city takes seconds on a slow CPU. Give incoming requests a
+// turn between batches, including a cancellation if the year changed.
+// The tiles sent with an abandoned request must stay available here.
+const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+let active = 0;
+
+scope.onmessage = async (e) => {
   const ask = e.data;
   if (ask.type === "init") {
     ground = townGround(ask.meta, ask.wide, ask.detail);
@@ -47,6 +54,13 @@ scope.onmessage = (e) => {
     ground?.drop(ask.ids);
     return;
   }
+  if (ask.type === "cancel") {
+    if (ask.seq === active) active = 0;
+    return;
+  }
+  // Every build installs its own pads and roads before it reads the
+  // ground. A superseded generator cannot resume on the next city's state.
+  active = ask.seq;
   const g = ground;
   if (!g) {
     scope.postMessage({ type: "failed", seq: ask.seq, error: "not started" });
@@ -68,8 +82,22 @@ scope.onmessage = (e) => {
       clearings,
     };
     const steps = buildEraSteps(ask.id, ask.era, ask.year, ctx, ask.skipWall, ask.skipYards);
+    let since = t0;
+    let turn: Promise<void> | undefined;
     let r = steps.next();
-    while (!r.done) r = steps.next();
+    while (!r.done) {
+      // Schedule the timer a little before giving up the thread. Its
+      // delay then overlaps useful work, even with coarse system timers.
+      const elapsed = performance.now() - since;
+      if (elapsed >= 100) turn ??= nextTurn();
+      if (turn && elapsed >= 120) {
+        await turn;
+        if (active !== ask.seq) return;
+        since = performance.now();
+        turn = undefined;
+      }
+      r = steps.next();
+    }
     const built = r.value;
     // The great buildings' geometry the main thread doesn't have yet.
     const have = new Set(ask.monuments);

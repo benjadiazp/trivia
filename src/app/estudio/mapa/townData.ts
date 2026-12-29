@@ -10,7 +10,7 @@ import { housesOf, type HouseStyle } from "./buildings";
 import type { CityProfile } from "./cityProfiles";
 import type { Crowd } from "./crowd";
 import type { Pad } from "./pads";
-import type { networkStats, pointGrid, Street } from "./streets";
+import type { networkStats, Street } from "./streets";
 import type { CityWall } from "./cityWalls";
 import { generatedPlan } from "./townPlan";
 import type { CityRiverPlan } from "./cityRiver";
@@ -231,7 +231,7 @@ export function inShape(lx: number, lz: number, shape: number[], pad = 0) {
   }
   return true;
 }
-export type Built = { /** Its open squares (x, z, radius): the market of a town grown by itself, where an account is staged. */ plazas: [number, number, number][]; paving: string; paved: boolean; /** The paths worn from the doors of its steep quarters to the streets (townStreets.ts): only painted. */ paths: Street[]; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
+export type Built = { /** Its open squares (x, z, radius): the market of a town grown by itself, where an account is staged. */ plazas: [number, number, number][]; paving: string; paved: boolean; /** The paths worn from the doors of its steep quarters to the streets (townStreets.ts): only painted. */ paths: Street[]; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: Float64Array<ArrayBuffer>; blockOff: Float64Array<ArrayBuffer>; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; walkHouses: [number, number][]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
 
 /** Where people stand: the ground, or the top of a platform, court or step they are on. */
 export function surfaceOf(raised: Raised[], groundAt: (x: number, z: number) => number) {

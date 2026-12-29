@@ -327,3 +327,21 @@ stem.
 A boat put back a few metres (a step played again) kept its track, which
 doubled on itself: from above its arms were a net of crossed lines. `wakes.ts`
 now starts the track again when a boat has gone astern.
+
+### The sail at the mast, December 29
+
+At 10.3 s in `wave20-wake.mp4`, looking from astern, a black triangle
+extends over the sail. At the finest level the vertex near
+(-0.062, 2.712, 0.202) m joins triangles reaching 1.45 m across the
+rolled sail. It is inside the radius kept clear for the mast, so the
+whole sheet rose except that point. The crown of the roll now rises
+with the yard. In `wave21-wake.mp4` the same shot shows fabric all
+the way across. The clips cover the squall and calm too.
+
+The reflection cull now tests the same model categories as the mirror
+layer before asking for visible levels. A stand-in only in the reflection
+can ask to stay awake on a spare request bit without loading level zero.
+At Capernaúm in three views over the lake, the slot checks and camera
+passes succeeded in both builds. The number of non-reflected draws still
+awake was the same on these runs. No frame-time saving attributed to it.
+See `mirror20base.json` and `mirror21.json`.

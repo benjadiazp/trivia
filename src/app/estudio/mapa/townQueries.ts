@@ -5,7 +5,65 @@ import { METER, MODELS, type ModelInstance } from "./models";
 import { wallBlocks } from "./cityWalls";
 import { BUILT } from "./townStanding";
 import type { Instance } from "./cities";
-import type { Built } from "./townBuild";
+import { inside, type Built } from "./townData";
+
+// The outline changes only with the town. The road painter and the plants
+// ask for the same bounds at each handoff.
+type Bounds = [number, number, number, number];
+const outlines = new WeakMap<[number, number][], Bounds>();
+function boundsOf(poly: [number, number][]): Bounds {
+  const saved = outlines.get(poly);
+  if (saved) return saved;
+  const box: Bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, z] of poly) {
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], z);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], z);
+  }
+  outlines.set(poly, box);
+  return box;
+}
+
+// The walk and the camera check towns within 3 km. The plants check every
+// outline. Gather both in 10 km squares when towns change, in their order.
+export const TOWN_REACH = 3000 * METER;
+export function indexTowns(built: Built[]) {
+  const cells = new Map<number, Built[]>();
+  const empty: Built[] = [];
+  const key = (x: number, z: number) => Math.floor(x) * 65536 + Math.floor(z);
+  for (const b of built) {
+    const [x, z] = b.center;
+    const box = b.poly && boundsOf(b.poly);
+    const x0 = Math.floor(Math.min(x - TOWN_REACH, box?.[0] ?? x));
+    const z0 = Math.floor(Math.min(z - TOWN_REACH, box?.[1] ?? z));
+    const x1 = Math.max(x + TOWN_REACH, box?.[2] ?? x);
+    const z1 = Math.max(z + TOWN_REACH, box?.[3] ?? z);
+    for (let i = x0; i <= x1; i++)
+      for (let j = z0; j <= z1; j++) {
+        const k = key(i, j);
+        const list = cells.get(k);
+        if (list) list.push(b);
+        else cells.set(k, [b]);
+      }
+  }
+  const near = (x: number, z: number) => cells.get(key(x, z)) ?? empty;
+  return {
+    near,
+    contains(x: number, z: number) {
+      for (const b of near(x, z)) {
+        if (!b.poly) continue;
+        const box = boundsOf(b.poly);
+        if (x > box[0] && z > box[1] && x < box[2] && z < box[3] && inside(x, z, b.poly)) return true;
+      }
+      return false;
+    },
+  };
+}
+
+// Preparing the next year's fields and showing them query the same towns.
+// Regrounding changes heights, but the presses and wells stay at the same x,z.
+const reservedSpots = new WeakMap<Built, [number, number, number][]>();
 
 /**
  * The towns built now, for their farmland (farmland.ts): middle, radius,
@@ -19,11 +77,15 @@ export function* countrysideOf(built: Built[]) {
   const out = [];
   let looked = 0;
   for (const b of [...built]) {
-    const spots: [number, number, number][] = [];
-    for (const m of b.models) {
-      if (++looked % 2500 === 0) yield;
-      const r = SPOTS[m.model];
-      if (r !== undefined) spots.push([m.position.x, m.position.z, r * METER]);
+    let spots = reservedSpots.get(b);
+    if (!spots) {
+      spots = [];
+      for (const m of b.models) {
+        if (++looked % 2500 === 0) yield;
+        const r = SPOTS[m.model];
+        if (r !== undefined) spots.push([m.position.x, m.position.z, r * METER]);
+      }
+      reservedSpots.set(b, spots);
     }
     out.push({
       id: b.id,
@@ -47,12 +109,10 @@ export const paintableOf = (built: Built[]) =>
     .filter((b) => !b.razed && b.poly)
     .map((b) => {
       const poly = b.poly!;
-      const xs = poly.map((p) => p[0]);
-      const zs = poly.map((p) => p[1]);
       return {
         id: b.id,
         poly,
-        box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] as [number, number, number, number],
+        box: boundsOf(poly),
         // Also one whose walls are left out for now (phones, from afar).
         walled: !!b.wall || b.noWall,
         // Each way out starts at its gate, then straight out of it (streets.ts exitRoad).
@@ -210,7 +270,7 @@ const reachIn = (t: Thing, x: number, z: number, r: number) => {
 export function terraceAt(built: Built[], x: number, z: number) {
   let y = -Infinity;
   for (const b of built)
-    if (Math.hypot(b.center[0] - x, b.center[1] - z) < 0.3)
+    if (Math.hypot(b.center[0] - x, b.center[1] - z) < TOWN_REACH)
       anyNear(b, x, z, 0, ({ block: k }) => {
         if (k) y = Math.max(y, topOf(k, x, z, k.kind === KIND.steps ? GAP : CRACK));
         return false;
@@ -233,7 +293,7 @@ export function terraceAt(built: Built[], x: number, z: number) {
  */
 export function blockedIn(built: Built[], x: number, z: number, r: number, feet?: number, from?: { x: number; z: number }) {
   for (const b of built) {
-    if (Math.hypot(b.center[0] - x, b.center[1] - z) > 0.3) continue;
+    if (Math.hypot(b.center[0] - x, b.center[1] - z) > TOWN_REACH) continue;
     const stops = (t: Thing) => {
       if (feet === undefined) {
         if (t.is === "house") return Math.hypot(t.x - x, t.z - z) < ROUND_HOUSE + r;

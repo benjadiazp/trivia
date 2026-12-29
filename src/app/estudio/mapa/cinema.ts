@@ -77,6 +77,8 @@ export type ShotEnv = {
   end: number;
   /** Width over height of the view, for `shift`. */
   aspect?: number;
+  /** Width of a subject that needs extra room on a portrait screen. */
+  wideSubject?: { ref: string; metres: number };
   /** The ground's height (world units) at x, z. */
   groundAt?: (x: number, z: number) => number;
   /** The water's surface at x, z, or null on land. */
@@ -248,6 +250,18 @@ function shotPose(s: Prepared, t: number, env: ShotEnv, out: Pose) {
     const open = Math.min(WIDEST, Math.max(1, NEEDS / Math.max(0.1, 1 - covered.bottom - covered.top)));
     out.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(rad(out.fov) / 2) * open));
   }
+  const aspect = env.aspect ?? 16 / 9;
+  const wide = env.wideSubject;
+  if (wide && s.subject === wide.ref && aspect < 1) {
+    // On a phone the landing shots cut off both ends of the ark.
+    // Ease the camera back along its line of sight. Adding the squared
+    // distance preserves the dolly motion and leaves distant shots alone.
+    const half = wide.metres * unit * 0.6;
+    const fit = half / Math.tan(rad(out.fov) / 2);
+    const dist = out.position.distanceTo(out.look);
+    const extra = fit * fit * (1 / (aspect * aspect) - 1);
+    if (dist > 0) out.position.sub(out.look).setLength(Math.sqrt(dist * dist + extra)).add(out.look);
+  }
   const shake = s.handheld ?? 0;
   if (sx || sy || shake) {
     _fwd.subVectors(out.look, out.position);
@@ -256,7 +270,7 @@ function shotPose(s: Prepared, t: number, env: ShotEnv, out: Pose) {
     _right.crossVectors(_fwd, UP).normalize();
     _up.crossVectors(_right, _fwd);
     const halfH = dist * Math.tan(rad(out.fov) / 2);
-    const halfW = halfH * (env.aspect ?? 16 / 9);
+    const halfW = halfH * aspect;
     out.look.addScaledVector(_right, -sx * 2 * halfW).addScaledVector(_up, -sy * 2 * halfH);
     if (shake) {
       // A body breathing and shifting its weight: a few centimetres close
@@ -371,6 +385,8 @@ export type Cinema = ReturnType<typeof createCinema>;
  */
 export function createCinema(o: CinemaOptions) {
   let shots: Prepared[] | null = null;
+  let nextShot = 1;
+  let cut = 0;
   let env: ShotEnv | null = null;
   let saved: { position: THREE.Vector3; target: THREE.Vector3; fov: number } | null = null;
   let back: { from: Pose; to: Pose; start: number; fovOnly: boolean } | null = null;
@@ -445,6 +461,10 @@ export function createCinema(o: CinemaOptions) {
     get owns() {
       return !!shots || (!!back && !back.fovOnly);
     },
+    /** The picture can recover sharpness at a hard cut without a visible change mid-shot. */
+    get cut() {
+      return cut;
+    },
     get cost() {
       return cost;
     },
@@ -453,6 +473,7 @@ export function createCinema(o: CinemaOptions) {
       if (!saved) saved = { position: o.camera.position.clone(), target: o.target.clone(), fov: back ? back.to.fov : o.camera.fov };
       const was = !!shots;
       shots = prepareShots(list, with_.end);
+      nextShot = 1;
       env = with_;
       back = null;
       if (!was) o.onChange?.(true);
@@ -461,6 +482,12 @@ export function createCinema(o: CinemaOptions) {
     at(t: number) {
       if (!shots || !env) return;
       const t0 = performance.now();
+      while (nextShot < shots.length && t >= shots[nextShot].start) {
+        if (!shots[nextShot].blend) cut++;
+        nextShot++;
+      }
+      // A tablet can rotate in the middle of a shot.
+      env.aspect = o.camera.aspect;
       evaluateShots(shots, t, env, pose);
       applyPose(o.camera, pose);
       o.target.copy(pose.focus);

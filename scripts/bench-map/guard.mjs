@@ -2,11 +2,24 @@
 // on it): one bench at a time machine-wide (a lock), no Chrome or server
 // left running after a run however it ends, orphans of crashed runs cleared,
 // and a ceiling on the load a run may start under.
-import { execSync } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { LIMITS, LOAD_MEASURE, WINDOWS, machineLoad, startTimes } from "./machine.mjs";
+
+export function serveBuild(port) {
+  // The build is a static export (out/), served as Cloudflare serves it:
+  // wrangler dev with the same headers and Worker (wrangler.jsonc). Run
+  // directly, not through npx: killing npx left the server running. Never
+  // the .env (the ElevenLabs key) as a Worker binding.
+  return track(
+    spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(port)], {
+      stdio: "ignore",
+      env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
+    })
+  );
+}
 
 const LOCK = join(tmpdir(), "trivia-bench.lock");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

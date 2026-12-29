@@ -160,8 +160,8 @@ export type Layout = {
   yaw: Float32Array;
   tone: Uint8Array;
   size: Float32Array;
-  si: Int16Array;
-  sj: Int16Array;
+  /** First and last tent of each run drawn from afar, by block. */
+  runs: Map<string, Int32Array>;
   tribe: Int8Array;
   /** The tents of each block and cell, by key. */
   chunks: Map<string, Int32Array>;
@@ -181,7 +181,7 @@ const typed = (m: Map<string, number[]>) => new Map([...m].map(([k, l]) => [k, I
 
 type PackedBlocks = { keys: string[]; ends: Int32Array; tents: Int32Array };
 /** A layout as the worker hands it over: a few arrays given away, not ~1,000 lists copied. */
-export type PackedLayout = Omit<Layout, "chunks" | "cells"> & { chunks: PackedBlocks; cells: PackedBlocks };
+export type PackedLayout = Omit<Layout, "chunks" | "cells" | "runs"> & { runs: PackedBlocks; chunks: PackedBlocks; cells: PackedBlocks };
 export function packLayout(l: Layout): { packed: PackedLayout; transfer: ArrayBuffer[] } {
   const pack = (m: Map<string, Int32Array>): PackedBlocks => {
     const ends = new Int32Array(m.size);
@@ -193,14 +193,14 @@ export function packLayout(l: Layout): { packed: PackedLayout; transfer: ArrayBu
     });
     return { keys: [...m.keys()], ends, tents };
   };
-  const packed = { ...l, chunks: pack(l.chunks), cells: pack(l.cells) };
-  const transfer = [l.e, l.s, l.yaw, l.tone, l.size, l.si, l.sj, l.tribe, l.occupied.bits, packed.chunks.ends, packed.chunks.tents, packed.cells.ends, packed.cells.tents].map((a) => a.buffer as ArrayBuffer);
+  const packed = { ...l, runs: pack(l.runs), chunks: pack(l.chunks), cells: pack(l.cells) };
+  const transfer = [l.e, l.s, l.yaw, l.tone, l.size, packed.runs.ends, packed.runs.tents, l.tribe, l.occupied.bits, packed.chunks.ends, packed.chunks.tents, packed.cells.ends, packed.cells.tents].map((a) => a.buffer as ArrayBuffer);
   return { packed, transfer };
 }
 export function unpackLayout(p: PackedLayout): Layout {
   const unpack = (b: PackedBlocks) => new Map(b.keys.map((key, k) => [key, b.tents.subarray(k ? b.ends[k - 1] : 0, b.ends[k])]));
   // The stay as this side has it (it came as a copy).
-  return { ...p, stay: STAYS.find((s) => s.id === p.stay.id)!, chunks: unpack(p.chunks), cells: unpack(p.cells) };
+  return { ...p, stay: STAYS.find((s) => s.id === p.stay.id)!, runs: unpack(p.runs), chunks: unpack(p.chunks), cells: unpack(p.cells) };
 }
 
 function decodeBits(b64: string) {
@@ -241,7 +241,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
   const census = year >= stay.censusFrom ? 1 : 0;
   const random = rng([...stay.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) + (ordered ? 1 : 0));
   const [cx, cz] = centre(clat, clon);
-  const list = { e: [] as number[], s: [] as number[], yaw: [] as number[], tone: [] as number[], size: [] as number[], si: [] as number[], sj: [] as number[], tribe: [] as number[] };
+  const list = { e: [] as number[], s: [] as number[], yaw: [] as number[], tone: [] as number[], size: [] as number[], order: [] as number[], tribe: [] as number[] };
   const tone = () => {
     const r = random();
     return r < 0.06 ? 6 : Math.floor(random() * 6);
@@ -252,8 +252,10 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
     list.yaw.push(yaw);
     list.tone.push(tone());
     list.size.push(size);
-    list.si.push(i);
-    list.sj.push(j);
+    // Runs go along columns on two sides of the camp and rows on the
+    // others. Sort by direction, row, then slot, using the drawn yaw.
+    const along = Math.abs(Math.sin(Math.fround(yaw))) > 0.7;
+    list.order.push(along ? 2 ** 32 + i * 65536 + j : j * 65536 + i);
     list.tribe.push(tribe);
   };
   // Facing the middle of the camp (Números 2:2): toward the tabernacle.
@@ -366,7 +368,8 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
       // ~45 ms step for a side's ~75,000 slots.
       const angle = new Float64Array(slots.length);
       for (let q = 0; q < slots.length; q++) angle[q] = across(slots[q][0], slots[q][1]);
-      let order = new Uint32Array(slots.length).map((_, q) => q);
+      let order = new Uint32Array(slots.length);
+      for (let q = 0; q < order.length; q++) order[q] = q;
       let spare = new Uint32Array(slots.length);
       for (let width = 1; width < slots.length; width *= 2) {
         for (let lo = 0; lo < slots.length; lo += 2 * width) {
@@ -384,8 +387,6 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
         }
         [order, spare] = [spare, order];
       }
-      const sorted = Array.from(order, (q) => slots[q]);
-      for (let q = 0; q < slots.length; q++) slots[q] = sorted[q];
       const tribes = TRIBES.map((t, k) => [t, k] as const).filter(([t]) => t.side === side);
       const total = tribes.reduce((a, [t]) => a + t.men[census], 0);
       let at = 0;
@@ -401,7 +402,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
             yield "tribe's tents";
             resumed();
           }
-          const [i, j] = slots[q];
+          const [i, j] = slots[order[q]];
           // A fold for the family's sheep and goats now and then (Éxodo 12:38).
           if (random() < 0.02) pens.push({ e: slotPos(i), s: slotPos(j), yaw: random() * 6.28, big: false });
           else add(i, j, FACE[side] + (random() - 0.5) * 0.12, k, 1, 1.6);
@@ -409,7 +410,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
           sumS += slotPos(j);
           const d = dist(i, j);
           // The banner of the tribe before its tents, toward the tabernacle.
-          const mid = Math.abs(across(i, j) - across(slots[at + (count >> 1)][0], slots[at + (count >> 1)][1]));
+          const mid = Math.abs(angle[order[q]] - angle[order[at + (count >> 1)]]);
           if (d + mid * 4000 < frontD) {
             frontD = d + mid * 4000;
             front = [i, j];
@@ -419,6 +420,9 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
         at += count;
       }
       sides.push({ name: TRIBES.find((t) => t.side === side && LEADS.has(t.name))!.name, e: sumE / Math.max(1, slots.length), s: sumS / Math.max(1, slots.length), tents: slots.length });
+      // The folds below only sample the last 4,000 sorted slots.
+      if (side === 1 || side === 2) bySide[side] = Array.from(order.subarray(-4000), (q) => slots[q]);
+      else bySide[side] = [];
       yield "side done";
       resumed();
     }
@@ -476,8 +480,27 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
   // The pillar: over the Most Holy, at the west end of the tent (Perspicacia
   // «Nube»), or before the tent of meeting, or over the camp on the move.
   const pillar: [number, number] = ordered ? [-COURT[0] / 2 + 6.5, 0] : meeting ? [meeting[0] + 12, meeting[1]] : [0, stay.oasis ? -stay.oasis - 30 : -40];
-  const chunks = new Map<string, number[]>();
-  const cells = new Map<string, number[]>();
+  // Nearby tents share both keys. Intern a block name once instead of
+  // formatting two strings for every one of the 300,000 tents.
+  const blocks = (size: number) => {
+    const byCell = new Map<number, number[]>();
+    const named = new Map<string, number[]>();
+    const insert = (k: number) => {
+      const x = Math.floor(e[k] / size);
+      const z = Math.floor(s[k] / size);
+      const key = x * 65536 + z;
+      let block = byCell.get(key);
+      if (!block) {
+        block = [];
+        byCell.set(key, block);
+        named.set(`${x},${z}`, block);
+      }
+      block.push(k);
+    };
+    return { named, insert };
+  };
+  const chunks = blocks(BIG_CHUNK);
+  const cells = blocks(CELL);
   let e0 = Infinity;
   let s0 = Infinity;
   let e1 = -Infinity;
@@ -487,19 +510,33 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
       yield "blocks";
       resumed();
     }
-    for (const [map, size] of [
-      [chunks, BIG_CHUNK],
-      [cells, CELL],
-    ] as const) {
-      const key = keyOf(e[k], s[k], size);
-      const l = map.get(key);
-      if (l) l.push(k);
-      else map.set(key, [k]);
-    }
+    chunks.insert(k);
+    cells.insert(k);
     e0 = Math.min(e0, e[k]);
     s0 = Math.min(s0, s[k]);
     e1 = Math.max(e1, e[k]);
     s1 = Math.max(s1, s[k]);
+  }
+  // Prepare the far ridges in the layout worker. Only the two ends
+  // reach the drawing thread, which sets them on today's terrain.
+  const yaw = new Float32Array(list.yaw);
+  const runs = new Map<string, Int32Array>();
+  const order = list.order;
+  for (const [key, tents] of chunks.named) {
+    // Keep the tents themselves in arrival order for striking the camp.
+    const sorted = tents.slice().sort((a, b) => order[a] - order[b]);
+    const ends: number[] = [];
+    for (let k = 0; k < sorted.length; ) {
+      const first = sorted[k++];
+      let last = first;
+      while (k < sorted.length && order[sorted[k]] === order[last] + 1 && order[last] - order[first] < 4) last = sorted[k++];
+      ends.push(first, last);
+    }
+    runs.set(key, Int32Array.from(ends));
+    if (performance.now() - since > 3) {
+      yield "rows";
+      resumed();
+    }
   }
   // Where the camp stands (25 m cells), so no trees or grass grow among the tents.
   const OCC = 25;
@@ -531,14 +568,13 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
     n,
     e,
     s,
-    yaw: new Float32Array(list.yaw),
+    yaw,
     tone: new Uint8Array(list.tone),
     size: new Float32Array(list.size),
-    si: new Int16Array(list.si),
-    sj: new Int16Array(list.sj),
+    runs,
     tribe: new Int8Array(list.tribe),
-    chunks: typed(chunks),
-    cells: typed(cells),
+    chunks: typed(chunks.named),
+    cells: typed(cells.named),
     banners,
     pens,
     meeting,

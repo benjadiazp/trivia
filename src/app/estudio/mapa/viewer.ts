@@ -15,7 +15,7 @@ import { METER } from "./units";
 import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
 import { attribute, float, positionGeometry, select as either, uint, uniform, varying, vec3, vec4 } from "three/tsl";
-import { animTexture, type AnimData } from "./animation";
+import { animTexture, type AnimData, type AnimTextures } from "./animation";
 import { boneStaff } from "./staff";
 import { ALIASES, baseOf } from "./aliases";
 import { bundleTint, dressAlbedo, dressCode, kitOf, lookOfCode, zoneOf } from "./webgpu/dress";
@@ -170,6 +170,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   });
 
   const cache = new Map<string, Promise<Loaded>>();
+  const animations: AnimTextures = new Map();
   const objects: SceneObject[] = [];
   let uid = 1;
   let selected: number | null = null;
@@ -217,7 +218,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
       if (!file) return Promise.reject(new Error(`No hay archivo para ${model}`));
       p = Promise.all([
         modelLoader(renderer).loadAsync(file),
-        entry.anim && entry.anim.family !== "mixamo" ? animTexture(entry.anim, undefined, baseOf(model)) : Promise.resolve(null),
+        entry.anim && entry.anim.family !== "mixamo" ? animTexture(animations, entry.anim, undefined, baseOf(model)) : Promise.resolve(null),
         // Its size as downloaded (already in the cache once the loader has it).
         fetch(file)
           .then((r) => r.arrayBuffer())
@@ -225,7 +226,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
           .catch(() => null),
       ]).then(async ([gltf, baked, bytes]) => {
         // A Mixamo person's texture is made from its level's skeleton (animation.ts).
-        const texture = entry.anim?.family === "mixamo" ? await animTexture(entry.anim, gltf.scene.userData.mixamoRig, baseOf(model)) : baked;
+        const texture = entry.anim?.family === "mixamo" ? await animTexture(animations, entry.anim, gltf.scene.userData.mixamoRig, baseOf(model)) : baked;
         gltf.scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh) return;

@@ -1034,3 +1034,23 @@ one; 1,080 flights through a courtyard's wall against 1,620, none new in kind.
 - **Not done**: the build times were not measured by me (the branch's: Rabá
   30 some 19-26 % slower to lay, Jerusalén and Babilonia level).
 
+
+### Flights clear of a street, December 29
+
+A house's first choice of steps could extend into a street even when a
+second flight fit clear of it. The original flight is now a fallback when
+it crosses the edge by more than 40 cm. A replacement has to leave room
+to step off and extend no more than 30 cm into the street.
+
+Local all-town comparison (`bench/results/town20-all.mjs --all`, four
+years, 226 layouts with door flights). At 20 cm intervals along street
+centres, intrusions over 40 cm fell from 2,068 to 760, of which 462 were
+at doors and 298 at terraces. All 24,367 flights remained. No additional
+bare doors, landings or intersections with courtyards. Paths increased
+from 9,109 to 9,123. The houses and street points matched. Placing the
+steps cost about 134 ms more across the 226 layouts together. In
+`wave17-streets.mp4` and `wave18-streets.mp4` the cameras descend over
+Rabá in 30 E.C. (31.952065, 35.936191) and Jerusalén in 1000 a.E.C.
+(31.776544, 35.237455). Both had over a metre of overlap and now clear
+the street by the geometry check. The spacing between the houses and the
+repeating red roofs at Rabá still show.

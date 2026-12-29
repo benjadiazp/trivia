@@ -304,6 +304,9 @@ export function createWeatherView(opts: {
     setQuality(q: number) {
       quality = q;
     },
+    clearBolt() {
+      boltAt = -Infinity;
+    },
     /** A strike: its bolt where the weather put it (metres from the camera, ground y from `groundAt`). */
     strike(s: { x: number; z: number; distance: number; seed: number; at: number; hold?: number }, camera: THREE.Camera, groundAt: (x: number, z: number) => number) {
       // A bolt held for a picture stays.

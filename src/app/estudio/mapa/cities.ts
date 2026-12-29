@@ -333,6 +333,22 @@ function wallsStand(id: string, year: number) {
   return true;
 }
 
+function templeOf(year: number) {
+  if (year >= -1027 && year < -607) return "solomon";
+  if (year >= -515 && year < -18) return "rebuilt";
+  if (year >= -18 && year < 70) return "herod";
+  return null;
+}
+
+// Only these parts of a city's symbol depend on the year. Its random
+// choices use the place id, so the rest stays the same on the same land.
+function sameCity(id: string, before: number, after: number) {
+  return styleOf(id, before) === styleOf(id, after) &&
+    sizeOf(id, before) === sizeOf(id, after) &&
+    wallsStand(id, before) === wallsStand(id, after) &&
+    (id !== "jerusalen" || templeOf(before) === templeOf(after));
+}
+
 /**
  * Jerusalén's temple, by age: Salomón's (finished 1027 a.E.C., burned 607 a.E.C.)
  * as the TNM's appendix B8 shows it; the one rebuilt in 515 a.E.C.; and, in
@@ -341,7 +357,8 @@ function wallsStand(id: string, year: number) {
  */
 function jerusalemTemple(year: number, add: (i: Omit<Instance, "y"> & { y?: number }) => void) {
   // The temple faces east (+x on the map).
-  if (year >= -1027 && year < -607) {
+  const temple = templeOf(year);
+  if (temple === "solomon") {
     const L = 0.09;
     const W = L / 3;
     // Courtyard and its wall.
@@ -358,13 +375,13 @@ function jerusalemTemple(year: number, add: (i: Omit<Instance, "y"> & { y?: numb
     add({ part: "box", x: 0.07, z: 0, w: 0.018, h: 0.012, d: 0.018, yaw: 0, color: "#b8643a" });
     return 0.12;
   }
-  if (year >= -515 && year < -18) {
+  if (temple === "rebuilt") {
     add({ part: "box", x: 0, z: 0, w: 0.16, h: 0.004, d: 0.1, yaw: 0, color: "#e6dfcf" });
     add({ part: "box", x: -0.01, z: 0, w: 0.08, h: 0.05, d: 0.03, yaw: 0, color: "#ebe4d4" });
     add({ part: "box", x: 0.03, z: 0, w: 0.014, h: 0.055, d: 0.04, yaw: 0, color: "#efe9dc" });
     return 0.11;
   }
-  if (year >= -18 && year < 70) {
+  if (temple === "herod") {
     // Herodes' platform: high plain walls, colonnades on top, the Royal
     // Stoa along the south, the inner courts and the white temple with its
     // gold front.
@@ -426,6 +443,7 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       const before = !!mesh;
       if (mesh) {
         group.remove(mesh);
+        mesh.geometry.dispose();
         mesh.dispose();
       }
       // (The real towns come a few at a time, so theirs has room to grow: a
@@ -572,9 +590,9 @@ export function createCities(ctx: CityContext, places: Place[]) {
   // Parts of a wall hidden by a story (Jericó's walls falling).
   let hiddenWall: { id: string; keep: (i: number) => boolean; drop: number } | null = null;
 
-  const draw = () => {
+  const visibleBlocks = (list: Map<string, CityModel>) => {
     const all: Instance[] = [];
-    for (const c of cities.values()) {
+    for (const c of list.values()) {
       if (hidden.has(c.place.id)) continue;
       all.push(...c.instances);
       c.wall.forEach((w, i) => {
@@ -584,7 +602,12 @@ export function createCities(ctx: CityContext, places: Place[]) {
         } else all.push(w);
       });
     }
-    blocks.draw(all);
+    return all;
+  };
+  let revision = 0;
+  const draw = () => {
+    revision++;
+    blocks.draw(visibleBlocks(cities));
   };
 
   // Stands a town's blocks on the ground as it is now; true if any moved.
@@ -605,6 +628,10 @@ export function createCities(ctx: CityContext, places: Place[]) {
   // Towns not drawn here whose ground changed meanwhile: stood on it when shown again.
   const late = new Set<CityModel>();
   let lastYear = NaN;
+  let preparing: Map<string, CityModel> | null = null;
+  // Only a city touched by new terrain needs rebuilding on the next
+  // year change. A tile under Jerusalén cannot affect a roof in Roma.
+  const touched = new WeakSet<CityModel>();
   return {
     group,
     get: (id: string) => cities.get(id),
@@ -617,26 +644,65 @@ export function createCities(ctx: CityContext, places: Place[]) {
      * built aside and take the old ones' place together at the last step.
      */
     *setYearSteps(year: number): Generator<unknown, void, undefined> {
+      // A second year request abandons any unfinished one.
+      preparing = null;
       if (year === lastYear) return;
-      const next = new Map<string, ReturnType<typeof buildCity>>();
+      const next = new Map<string, CityModel>();
+      preparing = next;
+      let changed = false;
       for (const p of places)
         if (p.kind === "city" && existsAt(p, year)) {
-          next.set(p.id, buildCity(p, ctx, year));
-          yield "cities";
+          const old = cities.get(p.id);
+          if (old && !touched.has(old) && sameCity(p.id, lastYear, year)) next.set(p.id, old);
+          else {
+            next.set(p.id, buildCity(p, ctx, year));
+            changed = true;
+            yield "cities";
+          }
         }
-      lastYear = year;
-      cities.clear();
-      late.clear();
-      for (const [id, c] of next) cities.set(id, c);
-      draw();
+      if (!changed && next.size === cities.size) {
+        preparing = null;
+        lastYear = year;
+        return;
+      }
+      // Keep the old symbols on screen while writing thousands of matrices.
+      // A flight or a falling wall can change the visible set between steps.
+      // Retry in slices too. Drawing everything in the last step when
+      // a tile arrived during preparation took 142 ms on a slow CPU.
+      for (;;) {
+        const before = revision;
+        const show = yield* blocks.prepareSteps(visibleBlocks(next));
+        if (preparing !== next) return;
+        if (before !== revision) continue;
+        preparing = null;
+        lastYear = year;
+        cities.clear();
+        late.clear();
+        for (const [id, c] of next) cities.set(id, c);
+        show();
+        return;
+      }
     },
-    /** The ground under the towns changed (a fine tile came or went). */
-    /** The ground changed; with `areas` (boxes in world units), only there. */
+    /** After tiles or pads changed, only inside their world-space boxes. */
     refreshGround(areas?: Area[]) {
+      const refresh = (c: CityModel, shown: boolean) => {
+        // Include the towers, gates and stairs beyond the circle.
+        const reach = c.radius * 1.5;
+        const { x, z } = c.center;
+        if (areas && !areas.some((a) => x + reach >= a.min.x && x - reach <= a.max.x && z + reach >= a.min.z && z - reach <= a.max.z)) return false;
+        touched.add(c);
+        if (shown && hidden.has(c.place.id) && preparing?.get(c.place.id) !== c) {
+          late.add(c);
+          return false;
+        }
+        return stand(c, areas);
+      };
       let changed = false;
-      for (const c of cities.values()) {
-        if (hidden.has(c.place.id)) late.add(c);
-        else if (stand(c, areas)) changed = true;
+      for (const c of cities.values()) if (refresh(c, true)) changed = true;
+      // A tile can arrive between two steps. Update any new symbols
+      // already built off screen. Shared symbols were handled above.
+      if (preparing) {
+        for (const [id, c] of preparing) if (cities.get(id) !== c && refresh(c, false)) revision++;
       }
       if (changed) draw();
     },
@@ -649,7 +715,7 @@ export function createCities(ctx: CityContext, places: Place[]) {
     },
     /** Towns not to draw here (shown at their real size). */
     setHidden(ids: Set<string>) {
-      if ([...ids].join() === [...hidden].join()) return;
+      if (ids.size === hidden.size && [...ids].every((id) => hidden.has(id))) return;
       hidden = ids;
       for (const c of late)
         if (!hidden.has(c.place.id)) {

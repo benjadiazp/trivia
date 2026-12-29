@@ -184,9 +184,9 @@ export const fieldUniforms = {
 function inside(x: number, z: number, poly: [number, number][]) {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i];
-    const [xj, zj] = poly[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    const a = poly[i];
+    const b = poly[j];
+    if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
   }
   return c;
 }
@@ -360,14 +360,24 @@ export function createFarmland(ctx: FarmlandContext) {
     const j1 = Math.floor((t.z + far) / LAT) + 1;
     const W = i1 - i0 + 1;
     const lattice = new Float64Array(W * (j1 - j0 + 1) * 2);
-    for (let i = i0; i <= i1; i++)
+    let since = performance.now();
+    for (let i = i0; i <= i1; i++) {
+      if (performance.now() - since > 1) {
+        yield;
+        since = performance.now();
+      }
       for (let j = j0; j <= j1; j++) {
         const o = ((j - j0) * W + (i - i0)) * 2;
         lattice[o] = (i + 0.1 + 0.8 * hash2(i, j, 11)) * LAT;
         lattice[o + 1] = (j + 0.1 + 0.8 * hash2(i, j, 12)) * LAT;
       }
+    }
     const seeds: { i: number; j: number; x: number; z: number; d: number; p: number }[] = [];
-    for (let i = i0 + 1; i < i1; i++)
+    for (let i = i0 + 1; i < i1; i++) {
+      if (performance.now() - since > 1) {
+        yield;
+        since = performance.now();
+      }
       for (let j = j0 + 1; j < j1; j++) {
         const o = ((j - j0) * W + (i - i0)) * 2;
         const x = lattice[o];
@@ -378,15 +388,26 @@ export function createFarmland(ctx: FarmlandContext) {
         if (hamlet && among.some((o) => !o.razed && Math.hypot(x - o.x, z - o.z) < o.r + reachOf(o) + LAT)) continue;
         seeds.push({ i, j, x, z, d, p: hash2(i, j, tseed & 0xffff) });
       }
+    }
     seeds.sort((a, b) => a.d - b.d);
-    /** The seed's cell: a square clipped by the half-plane toward each neighbour, short of the path. */
+    if (performance.now() - since > 1) {
+      yield;
+      since = performance.now();
+    }
+    // Clipping a convex cell by a half-plane adds at most one vertex.
+    // Start with four, then at most 24 neighbours. Reuse both buffers
+    // instead of allocating a polygon at each of those cuts.
+    const first = new Float64Array((4 + 24) * 2);
+    const second = new Float64Array(first.length);
     const cellOf = (s: { i: number; j: number; x: number; z: number }) => {
-      let poly: [number, number][] = [
-        [s.x - LAT * 1.5, s.z - LAT * 1.5],
-        [s.x + LAT * 1.5, s.z - LAT * 1.5],
-        [s.x + LAT * 1.5, s.z + LAT * 1.5],
-        [s.x - LAT * 1.5, s.z + LAT * 1.5],
-      ];
+      const span = LAT * 1.5;
+      let poly = first;
+      let next = second;
+      poly[0] = poly[6] = s.x - span;
+      poly[2] = poly[4] = s.x + span;
+      poly[1] = poly[3] = s.z - span;
+      poly[5] = poly[7] = s.z + span;
+      let used = 8;
       for (let di = -2; di <= 2; di++)
         for (let dj = -2; dj <= 2; dj++) {
           if (!di && !dj) continue;
@@ -400,25 +421,37 @@ export function createFarmland(ctx: FarmlandContext) {
           const ux = nx / len;
           const uz = nz / len;
           const limit = len / 2 - gap / 2;
-          const keep = (q: [number, number]) => (q[0] - s.x) * ux + (q[1] - s.z) * uz <= limit;
-          const next: [number, number][] = [];
-          for (let k = 0; k < poly.length; k++) {
-            const a = poly[k];
-            const b = poly[(k + 1) % poly.length];
-            const ka = keep(a);
-            const kb = keep(b);
-            if (ka) next.push(a);
-            if (ka !== kb) {
-              const da = (a[0] - s.x) * ux + (a[1] - s.z) * uz - limit;
-              const db = (b[0] - s.x) * ux + (b[1] - s.z) * uz - limit;
-              const tt = da / (da - db);
-              next.push([a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt]);
+          let ax = poly[0];
+          let az = poly[1];
+          let da = (ax - s.x) * ux + (az - s.z) * uz - limit;
+          let n = 0;
+          for (let k = 2; k <= used; k += 2) {
+            const j = k === used ? 0 : k;
+            const bx = poly[j];
+            const bz = poly[j + 1];
+            const db = (bx - s.x) * ux + (bz - s.z) * uz - limit;
+            if (da <= 0) {
+              next[n++] = ax;
+              next[n++] = az;
             }
+            if ((da <= 0) !== (db <= 0)) {
+              const tt = da / (da - db);
+              next[n++] = ax + (bx - ax) * tt;
+              next[n++] = az + (bz - az) * tt;
+            }
+            ax = bx;
+            az = bz;
+            da = db;
           }
+          if (n < 6) return null;
+          used = n;
+          const swap = poly;
           poly = next;
-          if (poly.length < 3) return null;
+          next = swap;
         }
-      return poly;
+      const points: [number, number][] = [];
+      for (let k = 0; k < used; k += 2) points.push([poly[k], poly[k + 1]]);
+      return points;
     };
     // The towns round about (their outlines, with a box to skip them fast).
     const others = among
@@ -428,19 +461,43 @@ export function createFarmland(ctx: FarmlandContext) {
         const zs = o.poly!.map((q) => q[1]);
         return { poly: o.poly!, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
       });
-    // The spots the town keeps: never under a parcel.
+    // A city has hundreds of points along its exits. Each parcel probes
+    // dozens of places, so look only at the points whose reach touches
+    // the probe's cell. Keep the same 15 m box around each exit point.
+    type Obstacle = { x: number; z: number; radius: number; box: number };
+    // Parcels use 250 m cells. Keep the much smaller reserved spots in
+    // their own 32 m cells so a long exit doesn't touch every probe.
+    const SPOT_CELL = 32 * METER;
+    const obstacles = new Map<number, Obstacle[]>();
+    const reserve = (x: number, z: number, radius: number, box = radius) => {
+      const point = { x, z, radius, box };
+      for (let i = Math.floor((x - box) / SPOT_CELL); i <= Math.floor((x + box) / SPOT_CELL); i++)
+        for (let j = Math.floor((z - box) / SPOT_CELL); j <= Math.floor((z + box) / SPOT_CELL); j++) {
+          const key = cellKey(i, j);
+          const list = obstacles.get(key);
+          if (list) list.push(point);
+          else obstacles.set(key, [point]);
+        }
+    };
+    for (const [x, z, radius] of t.spots) reserve(x, z, radius);
+    for (const e of t.exits)
+      for (const [x, z] of e.points) reserve(x, z, e.width / 2 + 5 * METER, 15 * METER);
     const blocked = (x: number, z: number) => {
       for (const o of others) if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && inside(x, z, o.poly)) return true;
       if (ctx.inCamp(x, z)) return true;
-      for (const [sx, sz, sr] of t.spots) if (Math.hypot(x - sx, z - sz) < sr) return true;
-      for (const e of t.exits)
-        for (const [px, pz] of e.points) if (Math.abs(px - x) < 15 * METER && Math.abs(pz - z) < 15 * METER && Math.hypot(px - x, pz - z) < e.width / 2 + 5 * METER) return true;
+      const local = obstacles.get(cellKey(Math.floor(x / SPOT_CELL), Math.floor(z / SPOT_CELL)));
+      if (local)
+        for (const p of local) if (Math.abs(p.x - x) < p.box && Math.abs(p.z - z) < p.box && Math.hypot(p.x - x, p.z - z) < p.radius) return true;
       return roadDistance(x, z) < 6 * METER || (hamlet && ctx.wayDistance(x, z) < 7 * METER);
+    };
+    const unsuitable = (x: number, z: number) => {
+      if (blocked(x, z)) return true;
+      const g = eco.sample(x, z);
+      return g.water > 0.25 || g.slope > 0.55 || ctx.underWater(x, z);
     };
     // By time, not by seeds: a seed may be the first to read several tiles
     // of the ecology, each worked out then (four seeds took up to 21 ms).
-    let since = performance.now();
-    for (const s of seeds) {
+    seed: for (const s of seeds) {
       if (out.length >= cap) break;
       if (performance.now() - since > 1) {
         yield;
@@ -484,6 +541,26 @@ export function createFarmland(ctx: FarmlandContext) {
         cx += x / cell.length;
         cz += z / cell.length;
       }
+      if (unsuitable(cx, cz)) continue;
+      // Probe each corner and edge midpoint before scanning the interior.
+      // Rejected parcels never make a list of samples or a field record.
+      let minX = Infinity;
+      let minZ = Infinity;
+      let maxX = -Infinity;
+      let maxZ = -Infinity;
+      for (let n = 0; n < cell.length; n++) {
+        if (performance.now() - since > 1) {
+          yield;
+          since = performance.now();
+        }
+        const a = cell[n];
+        const b = cell[(n + 1) % cell.length];
+        if (unsuitable(a[0], a[1]) || unsuitable((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue seed;
+        minX = Math.min(minX, a[0]);
+        minZ = Math.min(minZ, a[1]);
+        maxX = Math.max(maxX, a[0]);
+        maxZ = Math.max(maxZ, a[1]);
+      }
       const ca = Math.cos(angle);
       const sa = Math.sin(angle);
       let hw = 0;
@@ -494,35 +571,19 @@ export function createFarmland(ctx: FarmlandContext) {
         hd = Math.max(hd, Math.abs(-(x - cx) * sa + (z - cz) * ca));
         r = Math.max(r, Math.hypot(x - cx, z - cz));
       }
-      const p: Parcel = { id: (hash2(s.i, s.j, tseed) * 0x7fffffff) | 0, town: t.id, kind, poly: cell, cx, cz, r, angle, terraced, seed: rnd(7), hw, hd };
-      // Clear of water, steep rock, roads, streets and the town's own spots:
-      // its corners, the middles of its sides and its middle.
-      const probes: [number, number][] = [[cx, cz]];
-      for (let n = 0; n < cell.length; n++) {
-        const [ax, az] = cell[n];
-        const [bx, bz] = cell[(n + 1) % cell.length];
-        probes.push([ax, az], [(ax + bx) / 2, (az + bz) / 2]);
-      }
-      // And inside, every 12 m (a road or a well can cross a cell's middle).
+      // Keep the original lattice origin and spacing. Only samples inside
+      // the polygon's box can be inside the parcel.
       const step = 12 * METER;
-      for (let gx = cx - r; gx <= cx + r; gx += step) for (let gz = cz - r; gz <= cz + r; gz += step) if (inside(gx, gz, cell)) probes.push([gx, gz]);
-      let ok = true;
-      for (const [x, z] of probes) {
+      for (let gx = cx - r; gx <= maxX; gx += step) {
+        if (gx < minX) continue;
         if (performance.now() - since > 1) {
           yield;
           since = performance.now();
         }
-        if (blocked(x, z)) {
-          ok = false;
-          break;
-        }
-        const g = eco.sample(x, z);
-        if (g.water > 0.25 || g.slope > 0.55 || ctx.underWater(x, z)) {
-          ok = false;
-          break;
-        }
+        for (let gz = cz - r; gz <= maxZ; gz += step)
+          if (gz >= minZ && inside(gx, gz, cell) && unsuitable(gx, gz)) continue seed;
       }
-      if (ok) out.push(p);
+      out.push({ id: (hash2(s.i, s.j, tseed) * 0x7fffffff) | 0, town: t.id, kind, poly: cell, cx, cz, r, angle, terraced, seed: rnd(7), hw, hd });
     }
     // Gethsemane, the garden with its oil press (Perspicacia, «Olivo»), on
     // the Mount of Olives across the Kidrón, whenever Jerusalén stands.
@@ -658,9 +719,9 @@ export function createFarmland(ctx: FarmlandContext) {
   };
 
   // --- The mask ---------------------------------------------------------------------
-  // Two buffers: the shader reads the front one while the back one is drawn.
+  // The shader reads the front buffer while the next one is drawn.
   let front = new Uint8Array(MASK * MASK * 4);
-  let back = new Uint8Array(MASK * MASK * 4);
+  let spare: Uint8Array<ArrayBuffer> | null = null;
   const texture = new THREE.DataTexture(front, MASK, MASK, THREE.RGBAFormat);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -671,13 +732,31 @@ export function createFarmland(ctx: FarmlandContext) {
   let frontBox: { x0: number; z0: number } | null = null;
   let frontVersion = -1;
   // The mask being drawn: where, and the parcels still to draw.
-  let drawing: { x0: number; z0: number; queue: Parcel[]; version: number } | null = null;
+  let drawing: { x0: number; z0: number; queue: Parcel[]; version: number; mask: Uint8Array<ArrayBuffer> } | null = null;
+  // A pan and a change of year can prepare separate masks at the same
+  // time. Give each its own buffer until it is shown, then reuse the
+  // previous front. A delayed upload may still own that previous front.
+  const takeBuffer = () => {
+    const buf = spare;
+    spare = null;
+    return buf && buf !== texture.image.data ? buf.fill(0) : new Uint8Array(MASK * MASK * 4);
+  };
 
   const raster = (buf: Uint8Array, x0: number, z0: number, p: Parcel) => {
-    const i0 = Math.max(0, Math.floor((p.cx - p.r - x0) / TEXEL));
-    const i1 = Math.min(MASK - 1, Math.ceil((p.cx + p.r - x0) / TEXEL));
-    const j0 = Math.max(0, Math.floor((p.cz - p.r - z0) / TEXEL));
-    const j1 = Math.min(MASK - 1, Math.ceil((p.cz + p.r - z0) / TEXEL));
+    let minX = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    for (const q of p.poly) {
+      minX = Math.min(minX, q[0]);
+      minZ = Math.min(minZ, q[1]);
+      maxX = Math.max(maxX, q[0]);
+      maxZ = Math.max(maxZ, q[1]);
+    }
+    const i0 = Math.max(0, Math.floor((minX - x0) / TEXEL));
+    const i1 = Math.min(MASK - 1, Math.ceil((maxX - x0) / TEXEL));
+    const j0 = Math.max(0, Math.floor((minZ - z0) / TEXEL));
+    const j1 = Math.min(MASK - 1, Math.ceil((maxZ - z0) / TEXEL));
     const r = p.kind * 16 + 8;
     const g = Math.round(p.seed * 255);
     let ang = p.angle % Math.PI;
@@ -688,14 +767,42 @@ export function createFarmland(ctx: FarmlandContext) {
     // How far inside a convex outline (nearly every parcel's) is the least of
     // the distances to its sides' lines: a few products a texel.
     const sides = sidesOf(p.poly);
-    for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) {
+    row: for (let j = j0; j <= j1; j++) {
+      const z = z0 + (j + 0.5) * TEXEL;
+      let left = i0;
+      let right = i1;
+      let fullLeft = i0;
+      let fullRight = i1;
+      // Clip the row against the sides, then against their insets. Only
+      // the fading edge needs the exact distance to every side per pixel.
+      if (sides) {
+        for (let k = 0; k < sides.length; k += 3) {
+          const nx = sides[k];
+          const offset = sides[k + 2] - z * sides[k + 1];
+          if (nx === 0) {
+            if (offset >= 0) continue row;
+            if (-offset < fade) fullRight = -1;
+            continue;
+          }
+          const edge = (offset / nx - x0) / TEXEL - 0.5;
+          const full = edge + fade / (nx * TEXEL);
+          if (nx > 0) {
+            left = Math.max(left, Math.floor(edge));
+            fullLeft = Math.max(fullLeft, Math.ceil(full));
+          } else {
+            right = Math.min(right, Math.ceil(edge));
+            fullRight = Math.min(fullRight, Math.floor(full));
+          }
+        }
+      }
+      for (let i = left; i <= right; i++) {
         const x = x0 + (i + 0.5) * TEXEL;
-        const z = z0 + (j + 0.5) * TEXEL;
-        let within = Infinity;
+        let within = fade;
         if (sides) {
-          for (let k = 0; k < sides.length && within > 0; k += 3) within = Math.min(within, x * sides[k] + z * sides[k + 1] - sides[k + 2]);
-          if (within <= 0) continue;
+          if (i < fullLeft || i > fullRight) {
+            for (let k = 0; k < sides.length && within > 0; k += 3) within = Math.min(within, x * sides[k] + z * sides[k + 1] - sides[k + 2]);
+            if (within <= 0) continue;
+          }
         } else if (inside(x, z, p.poly)) within = edgeDistance(x, z, p.poly);
         else continue;
         const a = Math.round(Math.min(1, within / fade) * 255);
@@ -706,6 +813,7 @@ export function createFarmland(ctx: FarmlandContext) {
         buf[o + 2] = b;
         buf[o + 3] = a;
       }
+    }
   };
 
   /** Whether any of a parcel falls on the mask from this corner on. */
@@ -823,7 +931,7 @@ export function createFarmland(ctx: FarmlandContext) {
       });
       const got = (yield* gatherSteps(parcels, () => true))!;
       yield "gathered";
-      const mask = new Uint8Array(MASK * MASK * 4);
+      const mask = takeBuffer();
       yield "mask";
       const x0 = Math.round((at.x - SPAN / 2) / TEXEL) * TEXEL;
       const z0 = Math.round((at.z - SPAN / 2) / TEXEL) * TEXEL;
@@ -858,6 +966,7 @@ export function createFarmland(ctx: FarmlandContext) {
       all = a.all;
       version++;
       drawing = null;
+      spare = front;
       front = a.mask;
       frontBox = { x0: a.x0, z0: a.z0 };
       frontVersion = version;
@@ -892,12 +1001,24 @@ export function createFarmland(ctx: FarmlandContext) {
       let changed = false;
       again();
       if (queue.length || active) {
-        queue.sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z));
         while (performance.now() - start < budget) {
           if (!active) {
-            // Far towns wait until the camera comes (their fields wouldn't show).
-            if (!queue.length || Math.hypot(queue[0].x - focus.x, queue[0].z - focus.z) > NEAR) break;
-            const town = queue.shift()!;
+            // Far towns spend most of the game in this queue. Only find
+            // the nearest town in range when a new layout can start.
+            let nearest = -1;
+            let best = NEAR;
+            for (let i = 0; i < queue.length; i++) {
+              const dx = queue[i].x - focus.x;
+              const dz = queue[i].z - focus.z;
+              if (Math.abs(dx) > best || Math.abs(dz) > best) continue;
+              const d = Math.hypot(dx, dz);
+              if (d < best || (nearest < 0 && d === best)) {
+                nearest = i;
+                best = d;
+              }
+            }
+            if (nearest < 0) break;
+            const [town] = queue.splice(nearest, 1);
             // The land's tiles worked out before finer ground came are let go
             // first. The ground's own round does that too (scene.ts
             // regroundSteps), but it waits its turn behind the towns' work: a
@@ -934,10 +1055,11 @@ export function createFarmland(ctx: FarmlandContext) {
       if (!drawing && (want || (frontBox && frontVersion !== version))) {
         const x0 = want || !frontBox ? Math.round((target.x - SPAN / 2) / TEXEL) * TEXEL : frontBox.x0;
         const z0 = want || !frontBox ? Math.round((target.z - SPAN / 2) / TEXEL) * TEXEL : frontBox.z0;
-        timed("start", () => back.fill(0));
-        drawing = { x0, z0, queue: all.filter((p) => onMask(p, x0, z0)), version };
+        const mask = timed("start", takeBuffer);
+        drawing = { x0, z0, queue: all.filter((p) => onMask(p, x0, z0)), version, mask };
       }
       if (drawing) {
+        const back = drawing.mask;
         if (drawing.version !== version) {
           back.fill(0);
           drawing = { ...drawing, queue: all.filter((p) => onMask(p, drawing!.x0, drawing!.z0)), version };
@@ -947,7 +1069,8 @@ export function createFarmland(ctx: FarmlandContext) {
           timed("raster", () => raster(back, x0, z0, left.pop()!));
         }
         if (!drawing.queue.length) {
-          [front, back] = [back, front];
+          spare = front;
+          front = back;
           frontBox = { x0: drawing.x0, z0: drawing.z0 };
           frontVersion = drawing.version;
           fieldUniforms.fieldBox.value.set(frontBox.x0, frontBox.z0, frontBox.x0 + SPAN, frontBox.z0 + SPAN);
@@ -1069,7 +1192,12 @@ export function createFarmland(ctx: FarmlandContext) {
       const out: ModelInstance[] = [];
       // Nearest parcels first; past a budget of copies, only some of each
       // parcel's trees (models.ts draws every copy it is given).
-      const near = all.map((p) => ({ p, d: Math.hypot(p.cx - x, p.cz - z) - p.r })).filter((e) => e.p.plants && e.d <= range && (e.p.kind !== CROP.vine || e.d <= vineRange));
+      const near: { p: Parcel; d: number }[] = [];
+      for (const p of all) {
+        if (!p.plants || Math.abs(p.cx - x) - p.r > range || Math.abs(p.cz - z) - p.r > range) continue;
+        const d = Math.hypot(p.cx - x, p.cz - z) - p.r;
+        if (d <= range && (p.kind !== CROP.vine || d <= vineRange)) near.push({ p, d });
+      }
       near.sort((a, b) => a.d - b.d);
       for (const { p, d } of near) {
         const keep = out.length < 2500 && d < range * 0.5 ? 1 : out.length < 5000 ? 0.3 : 0.12;
@@ -1085,13 +1213,21 @@ export function createFarmland(ctx: FarmlandContext) {
      * at once: planted in that frame, they held it 220 ms on a slow phone.)
      */
     plantSome(x: number, z: number, range: number, vineRange: number, ms: number) {
-      const away = (p: Parcel) => Math.hypot(p.cx - x, p.cz - z) - p.r;
-      const bare = all.filter((p) => !p.plants && away(p) <= (p.kind === CROP.vine ? vineRange : range));
+      // Only sort parcels in planting range. The comparison used to
+      // measure the same distance again for every pair of neighbours.
+      const bare: { p: Parcel; d: number }[] = [];
+      for (const p of all) {
+        if (p.plants) continue;
+        const limit = p.kind === CROP.vine ? vineRange : range;
+        if (Math.abs(p.cx - x) - p.r > limit || Math.abs(p.cz - z) - p.r > limit) continue;
+        const d = Math.hypot(p.cx - x, p.cz - z) - p.r;
+        if (d <= limit) bare.push({ p, d });
+      }
       if (!bare.length) return true;
-      bare.sort((a, b) => away(a) - away(b));
+      bare.sort((a, b) => a.d - b.d);
       const until = performance.now() + ms;
       let n = 0;
-      while (n < bare.length && performance.now() < until) plantsOf(bare[n++]);
+      while (n < bare.length && performance.now() < until) plantsOf(bare[n++].p);
       return n === bare.length;
     },
 

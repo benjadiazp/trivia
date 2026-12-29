@@ -1,9 +1,7 @@
 // The map's terrain as plain numbers and arrays: the heights, the painted
 // texture and the meshes. Built in steps that let the page breathe between
-// them, so the loading message keeps moving. (Building it all in a worker
-// was tried: browsers run it on slow cores, three times slower. Only the
-// reading of the files is there now (terrainWorker): the photos' pixels
-// and the heights, which waited on nothing else and stalled the page.)
+// them, so the loading message keeps moving. The file worker reads photos
+// and heights. terrainPaint.worker.ts makes the textures and geometry.
 //
 // The meshes come in chunks, each at several levels of detail: the scene
 // draws the fine ones near the camera and coarse ones far away, and skips
@@ -24,9 +22,15 @@ export type ColorGrid = Grid & { rgba: Uint8ClampedArray };
 
 /** The height files' row differences undone (each sample stored as its difference from the one before it in the row, the first of a row from the one above). */
 function undelta(delta: Int16Array, width: number) {
-  const h = new Int16Array(delta.length);
-  for (let i = 0; i < delta.length; i++) h[i] = i % width === 0 ? delta[i] + (i >= width ? h[i - width] : 0) : delta[i] + h[i - 1];
-  return h;
+  // The decompressed buffer is ours. Accumulate in place one row at a
+  // time so a coarse map never needs two full height arrays to load.
+  if (!Number.isInteger(width) || width < 1) throw new Error("invalid terrain width");
+  for (let start = 0; start < delta.length; start += width) {
+    if (start) delta[start] += delta[start - width];
+    const end = Math.min(start + width, delta.length);
+    for (let i = start + 1; i < end; i++) delta[i] += delta[i - 1];
+  }
+  return delta;
 }
 
 /**
@@ -78,6 +82,11 @@ function terrainWorker(unpackRows: typeof undelta, fetchFile: typeof fetchHashed
   };
 }
 let fileWorker: Worker | null | undefined;
+let workerURL: string | undefined;
+const releaseURL = () => {
+  if (workerURL) URL.revokeObjectURL(workerURL);
+  workerURL = undefined;
+};
 let askId = 0;
 type WorkerAnswer = { width: number; height: number; rgba: Uint8ClampedArray; heights: Int16Array };
 const asked = new Map<number, { resolve: (r: WorkerAnswer) => void; reject: (e: Error) => void }>();
@@ -86,21 +95,28 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
     fileWorker = null;
     if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof DecompressionStream !== "undefined")
       try {
-        const program = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()}, ${fetchHashed.toString()});`], { type: "text/javascript" }));
-        fileWorker = new Worker(program);
+        workerURL = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()}, ${fetchHashed.toString()});`], { type: "text/javascript" }));
+        const current = new Worker(workerURL);
+        fileWorker = current;
         fileWorker.onmessage = (e) => {
           const w = asked.get(e.data.id);
           asked.delete(e.data.id);
           if ("error" in e.data) w?.reject(new Error(e.data.error));
           else w?.resolve(e.data);
         };
-        fileWorker.onerror = () => {
+        fileWorker.onerror = (e) => {
+          if (fileWorker !== current) {
+            e.preventDefault();
+            return;
+          }
+          releaseURL();
           for (const w of asked.values()) w.reject(new Error("terrain worker"));
           asked.clear();
           fileWorker?.terminate();
           fileWorker = null;
         };
       } catch {
+        releaseURL();
         fileWorker = null;
       }
   }
@@ -117,6 +133,7 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
 export const disposeFileWorker = () => {
   fileWorker?.terminate();
   fileWorker = undefined;
+  releaseURL();
   asked.clear();
 };
 
@@ -614,24 +631,19 @@ export function paint(
     shore?: Float32Array | null;
   }
 ) {
-  // The photo's color at a point (bilinear), into cr/cg/cb.
-  const photo = (lat: number, lon: number) => {
-    const c = colors!;
-    const fx = ((lon - c.lon[0]) / (c.lon[1] - c.lon[0])) * c.width - 0.5;
-    const fy = ((c.lat[1] - lat) / (c.lat[1] - c.lat[0])) * c.height - 0.5;
-    const x = Math.max(0, Math.min(c.width - 2, Math.floor(fx)));
-    const y = Math.max(0, Math.min(c.height - 2, Math.floor(fy)));
-    const tx = clamp01(fx - x);
-    const ty = clamp01(fy - y);
-    const o = (y * c.width + x) * 4;
-    const o2 = o + c.width * 4;
-    const px = c.rgba;
-    const mixed = (ch: number) =>
-      (LINEAR[px[o + ch]] * (1 - tx) + LINEAR[px[o + 4 + ch]] * tx) * (1 - ty) + (LINEAR[px[o2 + ch]] * (1 - tx) + LINEAR[px[o2 + 4 + ch]] * tx) * ty;
-    cr = mixed(0);
-    cg = mixed(1);
-    cb = mixed(2);
-  };
+  // The photo is resampled bilinearly. Each column has one pair of
+  // source columns for the whole map, and each row one pair of rows.
+  const lonAt = (i: number) => r.lon[0] + ((i + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
+  const offsets = new Uint32Array(r.width);
+  const weights = new Float64Array(r.width);
+  if (colors) for (let col = 0; col < r.width; col++) {
+    const fx = ((lonAt(col) - colors.lon[0]) / (colors.lon[1] - colors.lon[0])) * colors.width - 0.5;
+    const x = Math.max(0, Math.min(colors.width - 2, Math.floor(fx)));
+    offsets[col] = x * 4;
+    weights[col] = clamp01(fx - x);
+  }
+  const channel = (px: Uint8ClampedArray, a: number, b: number, tx: number, ty: number) =>
+    (LINEAR[px[a]] * (1 - tx) + LINEAR[px[a + 4]] * tx) * (1 - ty) + (LINEAR[px[b]] * (1 - tx) + LINEAR[px[b + 4]] * tx) * ty;
   canvas.width = r.width;
   canvas.height = r.height;
   const ctx = canvas.getContext("2d")!;
@@ -670,15 +682,18 @@ export function paint(
   const byte = (v: number) => Math.round(clamp01(v) * 255);
   for (let row = 0; row < Hh; row++) {
     const lat = r.lat[1] - ((row + 0.5) / Hh) * (r.lat[1] - r.lat[0]);
+    const fy = colors ? ((colors.lat[1] - lat) / (colors.lat[1] - colors.lat[0])) * colors.height - 0.5 : 0;
+    const y = colors ? Math.max(0, Math.min(colors.height - 2, Math.floor(fy))) : 0;
+    const ty = clamp01(fy - y);
+    const start = colors ? y * colors.width * 4 : 0;
     // Drier toward the south (Egypt, Sinai, Arabia).
     const dry = clamp01((31.5 - lat) / 4) * 0.65;
     for (let col = 0; col < W; col++) {
-      const lon = r.lon[0] + ((col + 0.5) / W) * (r.lon[1] - r.lon[0]);
+      const lon = lonAt(col);
       const h = data[row * W + col];
       const ko = (row * W + col) * 4;
       if (kp) kp[ko + 3] = 255;
       const no = ((Hh - 1 - row) * W + col) * 2;
-      if (np) np.set([128, 128], no);
       const rift = inRift(lat, lon);
       // How far this is the water's floor rather than land: by the shore's
       // slope where there is one, easing in from just under the surface.
@@ -688,7 +703,12 @@ export function paint(
       if (wet < 1) {
         if (colors) {
           // The land as it looks from space (Blue Marble).
-          photo(lat, lon);
+          const a = start + offsets[col];
+          const b = a + colors.width * 4;
+          const tx = weights[col];
+          cr = channel(colors.rgba, a, b, tx, ty);
+          cg = channel(colors.rgba, a + 1, b + 1, tx, ty);
+          cb = channel(colors.rgba, a + 2, b + 2, tx, ty);
           // Dense farmland (the Nile Delta and valley) is almost black in the
           // photo; it is lifted toward the green of irrigated fields.
           const dark = (cr + cg + cb) / 3;
@@ -712,14 +732,19 @@ export function paint(
         }
         const east = ((at(col + 1, row) - at(col - 1, row)) / (2 * dxm)) * z;
         const north = ((at(col, row - 1) - at(col, row + 1)) / (2 * dym)) * z;
-        const len = Math.hypot(east, north, 1);
+        const len = Math.sqrt(east * east + north * north + 1);
         const shade = Math.max(0, (-east * L0 - north * L1 + L2) / len);
         // Over the photo the shading is gentler: it already has its own light.
         const k = colors ? Math.min(1.25, 0.5 + (0.62 * shade) / Math.SQRT1_2) : Math.min(1.3, 0.32 + (0.74 * shade) / Math.SQRT1_2);
         cr *= k;
         cg *= k;
         cb *= k;
-        if (np) np.set([byte(-east / len / 2 + 0.5), byte(north / len / 2 + 0.5)], no);
+        if (np) {
+          np[no] = byte(-east / len / 2 + 0.5);
+          np[no + 1] = byte(north / len / 2 + 0.5);
+        }
+      } else if (np) {
+        np[no] = np[no + 1] = 128;
       }
       // A lake's shelf is shallow and its water clear: the land's green shone
       // through it as patches. It is bare silt from the waterline down.
@@ -740,7 +765,9 @@ export function paint(
         } else {
           const depth = Math.sqrt(clamp01(-(coarseSea ? Math.min(h, m.heightAt(lat, lon)) : h) / 2500));
           const deep = Math.min(1, depth * 1.6);
-          mix([0, 1, 2].map((c) => SEABED_SAND[c] + (SEABED_DEEP[c] - SEABED_SAND[c]) * deep) as [number, number, number], wet);
+          cr += (SEABED_SAND[0] + (SEABED_DEEP[0] - SEABED_SAND[0]) * deep - cr) * wet;
+          cg += (SEABED_SAND[1] + (SEABED_DEEP[1] - SEABED_SAND[1]) * deep - cg) * wet;
+          cb += (SEABED_SAND[2] + (SEABED_DEEP[2] - SEABED_SAND[2]) * deep - cb) * wet;
           if (kp) kp[ko] = byte((0.1 + 0.9 * depth) * wet);
         }
       }
@@ -1025,44 +1052,84 @@ const tileEdge = (m: TerrainMath, h: number, lat: number, lon: number, shore: nu
   // (On a lake no higher than the lake: where the coarse map has a hillside there, the edge was a bar across the water.)
   inRift(lat, lon) ? (LAKES.some((l) => h <= l.level && lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]) ? Math.min(m.yRift(h), m.meshY(lat, lon)) : m.meshY(lat, lon)) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : Math.max(m.yOf(2), m.meshY(lat, lon));
 
+type PatchLevel = Omit<ChunkLevel, "uvs" | "index">;
+type Patch = { center: Chunk["center"]; levels: PatchLevel[] };
+
+function indices({ xs, ys, edge }: PatchLevel) {
+  const cols = xs.length;
+  const rows = ys.length;
+  const count = cols * rows + edge.length;
+  const size = (cols - 1) * (rows - 1) * 6 + edge.length * 6;
+  const index = count > 65535 ? new Uint32Array(size) : new Uint16Array(size);
+  let k = 0;
+  for (let row = 0; row < rows - 1; row++) {
+    for (let col = 0; col < cols - 1; col++) {
+      const a = row * cols + col;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      index[k++] = a;
+      index[k++] = c;
+      index[k++] = b;
+      index[k++] = b;
+      index[k++] = c;
+      index[k++] = d;
+    }
+  }
+  const base = cols * rows;
+  for (let i = 0; i < edge.length; i++) {
+    const a = edge[i];
+    const b = edge[(i + 1) % edge.length];
+    const a2 = base + i;
+    const b2 = base + ((i + 1) % edge.length);
+    index[k++] = a;
+    index[k++] = a2;
+    index[k++] = b;
+    index[k++] = b;
+    index[k++] = a2;
+    index[k++] = b2;
+  }
+  return index;
+}
+
+function textureCoords(r: Grid, { xs, ys, edge }: PatchLevel) {
+  const uvs = new Float32Array((xs.length * ys.length + edge.length) * 2);
+  let n = 0;
+  for (const py of ys) {
+    const v = 1 - (py + 0.5) / r.height;
+    for (const px of xs) {
+      uvs[n++] = (px + 0.5) / r.width;
+      uvs[n++] = v;
+    }
+  }
+  for (const e of edge) {
+    uvs[n++] = uvs[e * 2];
+    uvs[n++] = uvs[e * 2 + 1];
+  }
+  return uvs;
+}
+
 /**
  * A patch of a grid, samples [x0..x1] × [y0..y1], at every level of
  * detail. Each level has a skirt, a strip hanging down from its edges, so
  * the seam between a fine patch and a coarse neighbour shows no gap.
  */
-function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number, y0: number, y1: number, fade: boolean, blendEdge = 0, steps = STEPS): Chunk {
+function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number, y0: number, y1: number, fade: boolean, mesh?: Float32Array): Patch {
   // World units between two samples (east–west; north–south is similar).
   const unitsPerSample = (((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE) / UNIT_KM;
   const lonOf = (px: number) => r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
   const latOf = (py: number) => r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
   const xOf = (px: number) => ((lonOf(px) - CENTER.lon) * m.cos * KM_PER_DEGREE) / UNIT_KM;
   const zOf = (py: number) => (-(latOf(py) - CENTER.lat) * KM_PER_DEGREE) / UNIT_KM;
-  // The ground as things stand on it, less the lake's bed: only the mesh and
-  // the water's depth go down to it. Boats, names and stories take the
-  // ground's height on the lake for its surface.
+  // Streamed tiles already worked this out at every sample in fineHeights.
+  // The two coarse maps have no smoothed shores or tile edges to blend.
   const yAt = (px: number, py: number) => {
-    const y = standAt(px, py);
-    return y - m.bedDrop(latOf(py), lonOf(px), y);
-  };
-  const coast = blendEdge ? shoreHeights(m, r, data) : null;
-  const standAt = (px: number, py: number) => {
     const lat = latOf(py);
     const lon = lonOf(px);
     const h = data[py * r.width + px];
-    const shore = coast ? coast[py * r.width + px] : NaN;
-    const y = inRift(lat, lon) ? m.yRift(shore === shore ? shore : h) : shore === shore ? m.yOf(shore) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
-    // Flatten toward the faded edges, so no cliff shows against the sky.
-    if (fade) return y * m.edgeFade(px, py, r);
-    // A fine tile meets the coarser ground around it exactly at its edge,
-    // easing in over `blendEdge` samples, so no crack opens between them.
-    if (blendEdge) {
-      const d = Math.min(px - x0, x1 - px, py - y0, y1 - py);
-      if (d < blendEdge) {
-        const t = d / blendEdge;
-        return tileEdge(m, h, lat, lon, shore) * (1 - t) + y * t;
-      }
-    }
-    return y;
+    const y = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
+    const ground = fade ? y * m.edgeFade(px, py, r) : y;
+    return ground - m.bedDrop(lat, lon, ground);
   };
   const samples = (from: number, to: number, step: number) => {
     const out: number[] = [];
@@ -1071,7 +1138,8 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     return out;
   };
   const center: [number, number, number] = [xOf(Math.round((x0 + x1) / 2)), 0, zOf(Math.round((y0 + y1) / 2))];
-  const levels: ChunkLevel[] = steps.map((step, li) => {
+  const steps = mesh ? FINE_STEPS : STEPS;
+  const levels = steps.map((step, li) => {
     const xs = samples(x0, x1, step);
     const ys = samples(y0, y1, step);
     const cols = xs.length;
@@ -1085,17 +1153,14 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     for (let rr = rows - 2; rr > 0; rr--) edge.push(rr * cols);
     const count = cols * rows + edge.length;
     const positions = new Float32Array(count * 3);
-    const uvs = new Float32Array(count * 2);
+    const x = xs.map((px) => xOf(px) - center[0]);
     let n = 0;
     for (const py of ys) {
       const z = zOf(py) - center[2];
-      const v = 1 - (py + 0.5) / r.height;
-      for (const px of xs) {
-        positions[n * 3] = xOf(px) - center[0];
-        positions[n * 3 + 1] = yAt(px, py);
+      for (let i = 0; i < cols; i++) {
+        positions[n * 3] = x[i];
+        positions[n * 3 + 1] = mesh ? mesh[py * r.width + xs[i]] : yAt(xs[i], py);
         positions[n * 3 + 2] = z;
-        uvs[n * 2] = (px + 0.5) / r.width;
-        uvs[n * 2 + 1] = v;
         n++;
       }
     }
@@ -1103,43 +1168,11 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
       positions[n * 3] = positions[e * 3];
       positions[n * 3 + 1] = positions[e * 3 + 1] - skirt;
       positions[n * 3 + 2] = positions[e * 3 + 2];
-      uvs[n * 2] = uvs[e * 2];
-      uvs[n * 2 + 1] = uvs[e * 2 + 1];
       n++;
-    }
-    const size = (cols - 1) * (rows - 1) * 6 + edge.length * 6;
-    const index = count > 65535 ? new Uint32Array(size) : new Uint16Array(size);
-    let k = 0;
-    for (let row = 0; row < rows - 1; row++) {
-      for (let col = 0; col < cols - 1; col++) {
-        const a = row * cols + col;
-        const b = a + 1;
-        const c = a + cols;
-        const d = c + 1;
-        index[k++] = a;
-        index[k++] = c;
-        index[k++] = b;
-        index[k++] = b;
-        index[k++] = c;
-        index[k++] = d;
-      }
-    }
-    const base = cols * rows;
-    for (let i = 0; i < edge.length; i++) {
-      const a = edge[i];
-      const b = edge[(i + 1) % edge.length];
-      const a2 = base + i;
-      const b2 = base + ((i + 1) % edge.length);
-      index[k++] = a;
-      index[k++] = a2;
-      index[k++] = b;
-      index[k++] = b;
-      index[k++] = a2;
-      index[k++] = b2;
     }
     // Every sample only where towns can stand on it (some 6 km around).
     const distance = li === 0 ? 0 : steps[li - 1] === 1 ? SWITCH * 0.25 * unitsPerSample : SWITCH * steps[li - 1] * unitsPerSample;
-    return { distance, positions, uvs, index, xs, ys, edge, skirt };
+    return { distance, positions, xs, ys, edge, skirt };
   });
   return { center, levels };
 }
@@ -1152,6 +1185,8 @@ export function buildChunks(m: TerrainMath, which: "wide" | "detail"): Chunk[] {
   const lonOf = (px: number) => r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
   const latOf = (py: number) => r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
   const chunks: Chunk[] = [];
+  // The maps' pieces have their own UVs but the same triangles at each size.
+  const triangles = new Map<string, ChunkLevel["index"]>();
   for (let y0 = 0; y0 < r.height - 1; y0 += CHUNK) {
     for (let x0 = 0; x0 < r.width - 1; x0 += CHUNK) {
       const x1 = Math.min(x0 + CHUNK, r.width - 1);
@@ -1163,7 +1198,19 @@ export function buildChunks(m: TerrainMath, which: "wide" | "detail"): Chunk[] {
         const { min, max } = m.hole;
         if (Math.min(ax, bx) > min[0] && Math.max(ax, bx) < max[0] && Math.min(az, bz) > min[1] && Math.max(az, bz) < max[1]) continue;
       }
-      chunks.push(patch(m, r, data, x0, x1, y0, y1, fade));
+      const { center, levels } = patch(m, r, data, x0, x1, y0, y1, fade);
+      chunks.push({
+        center,
+        levels: levels.map((l) => {
+          const key = `${l.xs.length}x${l.ys.length}`;
+          let index = triangles.get(key);
+          if (!index) {
+            index = indices(l);
+            triangles.set(key, index);
+          }
+          return { ...l, index, uvs: textureCoords(r, l) };
+        }),
+      });
     }
   }
   return chunks;
@@ -1247,7 +1294,7 @@ export type FineGround = ReturnType<typeof fineGround>;
 
 /** A tile's ground heights (fineGround's `base`), and how far under it the mesh is drawn (a lake's bed), or null where there is none. */
 export type FineHeights = { base: Float32Array; drop: Float32Array | null };
-export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: Int16Array): FineHeights {
+export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, mesh?: Float32Array): FineHeights {
   const { grid, cols, rows } = fineTile(f, key);
   const base = new Float32Array(grid.width * grid.height);
   let drop: Float32Array | null = null;
@@ -1269,6 +1316,9 @@ export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: In
       }
       base[py * grid.width + px] = v;
       const bed = m.bedDrop(lat, lon, v);
+      // Round after subtracting the bed, as the original mesh does. Using
+      // the rounded base and drop arrays here would move some lake vertices.
+      if (mesh) mesh[py * grid.width + px] = v - bed;
       if (bed) (drop ??= new Float32Array(grid.width * grid.height))[py * grid.width + px] = bed;
     }
   return { base, drop };
@@ -1283,14 +1333,49 @@ export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: 
   const kind = makeCanvas();
   const normals = new Uint8Array(grid.width * grid.height * 2);
   paint(m, grid, data, canvas, rivers, { fade: false, riverMetres: RIVER_METRES, z: 2, colors, kind, coarseSea: true, normals, shore: shoreHeights(m, grid, data) });
-  return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data), heights: fineHeights(m, f, key, data) };
+  return { canvas, kind, normals, ...fineTileMesh(m, f, key, data) };
 }
 
 /** A fine tile's meshes alone (its pictures kept from before: tileCache.ts). */
 export function fineTileMesh(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
   const { grid, cols, rows } = fineTile(f, key);
-  fillPuddles(m, grid, data);
-  return patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS);
+  const mesh = new Float32Array(grid.width * grid.height);
+  const heights = fineHeights(m, f, key, data, mesh);
+  return { chunk: patch(m, grid, data, 1, cols, 1, rows, false, mesh), heights };
+}
+
+// All full streamed tiles use the same triangles and UVs (~2.6 MB for five
+// levels). Tiles at the east and south edges can be shorter. Share these
+// immutable arrays on the page, never transferring them per tile. Positions
+// and skirts stay private because a town's pads can change their heights.
+export type TileGrid = Pick<ChunkLevel, "index" | "uvs">[];
+const shapeOf = ({ grid, cols, rows }: ReturnType<typeof fineTile>) => `${grid.width}/${cols}x${rows}`;
+const gridOf = (grid: Grid, levels: PatchLevel[]): TileGrid => levels.map((l) => ({ index: indices(l), uvs: textureCoords(grid, l) }));
+
+/** The worker supplies the grid on the first tile of each shape to keep even that work off the page. */
+export function firstTileGrid(f: FineRegion, key: string, chunk: Patch, sent: Set<string>) {
+  const tile = fineTile(f, key);
+  const shape = shapeOf(tile);
+  if (sent.has(shape)) return;
+  sent.add(shape);
+  return gridOf(tile.grid, chunk.levels);
+}
+
+const tileGrids = new WeakMap<TerrainMath, Map<string, TileGrid>>();
+export function tileChunk(m: TerrainMath, f: FineRegion, key: string, { center, levels }: Patch, first?: TileGrid): Chunk {
+  let grids = tileGrids.get(m);
+  if (!grids) {
+    grids = new Map();
+    tileGrids.set(m, grids);
+  }
+  const tile = fineTile(f, key);
+  const shape = shapeOf(tile);
+  let shared = grids.get(shape);
+  if (!shared) {
+    shared = first ?? gridOf(tile.grid, levels);
+    grids.set(shape, shared);
+  }
+  return { center, levels: levels.map((l, i) => ({ ...l, ...shared[i] })) };
 }
 
 // A canvas to paint into: in the page, or in terrainPaint.worker.ts (which

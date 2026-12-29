@@ -191,17 +191,22 @@ export function resample(points: XZ[], step = 4 * METER): XZ[] {
 
 /** Street points in cells, to find the ones near a spot quickly. */
 export function pointGrid(streets: Street[], cell = 6 * METER) {
-  // Cells keyed by a number (no string per cell asked: the flocks ask every
-  // frame); each cell's points in the order they were added, as before.
-  // Unique while |cell z| < 2^21 (thousands of km).
-  const cells = new Map<number, [number, number][]>();
-  const keyOf = (cx: number, cz: number) => cx * 4194304 + cz;
+  // A town spans a few hundred cells at most. Count from its first point
+  // to keep the keys small integers even far from the map's origin.
+  // Consecutive street, index pairs in insertion order, without a new
+  // array per point in every grid built while laying a town.
+  const cells = new Map<number, number[]>();
+  let origin = 0;
+  const keyOf = (cx: number, cz: number) => cx * 65536 + cz - origin;
   const add = (s: number, i: number) => {
     const [x, z] = streets[s].points[i];
-    const k = keyOf(Math.floor(x / cell), Math.floor(z / cell));
+    const cx = Math.floor(x / cell);
+    const cz = Math.floor(z / cell);
+    if (!cells.size) origin = cx * 65536 + cz;
+    const k = keyOf(cx, cz);
     const list = cells.get(k);
-    if (list) list.push([s, i]);
-    else cells.set(k, [[s, i]]);
+    if (list) list.push(s, i);
+    else cells.set(k, [s, i]);
   };
   streets.forEach((st, s) => st.points.forEach((_, i) => add(s, i)));
   return {
@@ -218,7 +223,9 @@ export function pointGrid(streets: Street[], cell = 6 * METER) {
         for (let b = b0; b <= b1; b++) {
           const list = cells.get(keyOf(a, b));
           if (!list) continue;
-          for (const [s, i] of list) {
+          for (let k = 0; k < list.length; k += 2) {
+            const s = list[k];
+            const i = list[k + 1];
             const [px, pz] = streets[s].points[i];
             if ((px - x) * (px - x) + (pz - z) * (pz - z) > most) continue;
             const d = Math.hypot(px - x, pz - z);
@@ -241,8 +248,8 @@ export function pointGrid(streets: Street[], cell = 6 * METER) {
           for (let b = -ring; b <= ring; b += Math.abs(a) === ring ? 1 : 2 * ring) {
             const list = cells.get(keyOf(cx + a, cz + b));
             if (!list) continue;
-            for (const [s, i] of list) {
-              const p = streets[s].points[i];
+            for (let k = 0; k < list.length; k += 2) {
+              const p = streets[list[k]].points[list[k + 1]];
               const d = (p[0] - x) * (p[0] - x) + (p[1] - z) * (p[1] - z);
               if (d < bd) {
                 bd = d;
@@ -258,15 +265,21 @@ export function pointGrid(streets: Street[], cell = 6 * METER) {
       const span = Math.ceil(r / cell);
       const cx = Math.floor(x / cell);
       const cz = Math.floor(z / cell);
-      for (let a = -span; a <= span; a++)
-        for (let b = -span; b <= span; b++) {
-          const list = cells.get(keyOf(cx + a, cz + b));
-          if (!list) continue;
-          for (const [s, i] of list) {
-            const p = streets[s].points[i];
-            if (Math.hypot(p[0] - x, p[1] - z) <= r) return true;
+      // An alley looks for any street up to 56 m away. Start at its own
+      // cell: most probes have a street much nearer than the outer ring.
+      const most = r * r * 1.0001;
+      for (let ring = 0; ring <= span; ring++)
+        for (let a = -ring; a <= ring; a++)
+          for (let b = -ring; b <= ring; b += Math.abs(a) === ring ? 1 : 2 * ring) {
+            const list = cells.get(keyOf(cx + a, cz + b));
+            if (!list) continue;
+            for (let k = 0; k < list.length; k += 2) {
+              const p = streets[list[k]].points[list[k + 1]];
+              const dx = p[0] - x;
+              const dz = p[1] - z;
+              if (dx * dx + dz * dz <= most && Math.hypot(dx, dz) <= r) return true;
+            }
           }
-        }
       return false;
     },
   };
@@ -421,6 +434,10 @@ export function exitRoad(gate: XZ, out: XZ, highways: XZ[][], blocked: (x: numbe
     for (let i = 0; i < line.length - 1; i++) {
       const [ax, az] = line[i];
       const [bx, bz] = line[i + 1];
+      // Every candidate lies on this segment. The direction penalty
+      // can only increase its distance, so far segments cannot win.
+      if ((ax < start[0] - bd && bx < start[0] - bd) || (ax > start[0] + bd && bx > start[0] + bd) ||
+          (az < start[1] - bd && bz < start[1] - bd) || (az > start[1] + bd && bz > start[1] + bd)) continue;
       const dx = bx - ax;
       const dz = bz - az;
       const len2 = dx * dx + dz * dz || 1;

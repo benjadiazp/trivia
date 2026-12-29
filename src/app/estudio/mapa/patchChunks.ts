@@ -62,48 +62,103 @@ const inSides = () => {
   return true;
 };
 
-/** `offsets` (x, z in the patch, from its middle) and `rands` (four a copy) of `patch`-wide layer. */
-export function createPatchChunks(offsets: Float32Array, rands: Float32Array, patch: number): PatchChunks {
-  const n = offsets.length / 2;
-  const blocks: number[][] = Array.from({ length: BLOCKS * BLOCKS }, () => []);
-  const cell = (v: number) => Math.min(BLOCKS - 1, Math.max(0, Math.floor((v / patch + 0.5) * BLOCKS)));
-  for (let i = 0; i < n; i++) blocks[cell(offsets[i * 2]) * BLOCKS + cell(offsets[i * 2 + 1])].push(i);
-  const total = blocks.reduce((s, b) => s + Math.ceil(b.length / CHUNK), 0);
-  const off = new Float32Array(total * CHUNK * 2);
-  // (The empty places at a block's end ask for more than can ever grow.)
-  const rnd = new Float32Array(total * CHUNK * 4).fill(9);
-  /** The least each chunk's copies ask for. */
-  const asks = new Float32Array(total);
-  const starts: number[] = [];
-  let chunk = 0;
-  for (const list of blocks) {
-    starts.push(chunk);
-    list.sort((a, b) => rands[a * 4] - rands[b * 4]);
-    for (let k = 0; k < list.length; k++) {
-      const to = chunk * CHUNK + k;
-      off.set(offsets.subarray(list[k] * 2, list[k] * 2 + 2), to * 2);
-      rnd.set(rands.subarray(list[k] * 4, list[k] * 4 + 4), to * 4);
-      if (k % CHUNK === 0) asks[chunk + k / CHUNK] = rands[list[k] * 4];
+/** The lattice and random numbers used by the grass and ground cover. */
+export function createPatchChunks(sideCount: number, patch: number, kind: "grass" | "cover"): PatchChunks {
+  const n = sideCount * sideCount;
+  const offsets = new Float32Array(n * 2);
+  const rands = new Float32Array(n * 4);
+  let seed = (kind === "grass" ? 12345 : 4242) + sideCount;
+  const rnd = () => {
+    // Fold the high bits back onto the low 31: two to the power 31
+    // leaves remainder 1 modulo (2^31 - 1). Same sequence without a
+    // million floating-point remainders when the map opens.
+    const product = seed * 16807;
+    const folded = (product & 0x7fffffff) + ((product / 0x80000000) | 0);
+    seed = folded >= 0x7fffffff ? folded - 0x7fffffff : folded;
+    return seed / 0x7fffffff;
+  };
+  for (let i = 0; i < sideCount; i++)
+    for (let j = 0; j < sideCount; j++) {
+      const k = i * sideCount + j;
+      offsets[k * 2] = ((i + rnd()) / sideCount - 0.5) * patch;
+      offsets[k * 2 + 1] = ((j + rnd()) / sideCount - 0.5) * patch;
+      rands[k * 4] = rnd();
+      rands[k * 4 + 1] = rnd();
+      rands[k * 4 + 2] = kind === "grass" ? rnd() * Math.PI * 2 : rnd();
+      rands[k * 4 + 3] = rnd();
     }
-    chunk += Math.ceil(list.length / CHUNK);
+
+  // Within each block the copies are drawn in ascending order of aRand.x.
+  // Bucket that uniform value first: only a handful of copies in each bin
+  // need comparing. Links are one-based so zero marks the end of a list.
+  const bins = 128;
+  const counts = new Uint32Array(BLOCKS * BLOCKS);
+  const heads = new Uint32Array(counts.length * bins);
+  const next = new Uint32Array(n);
+  const cell = (v: number) => Math.min(BLOCKS - 1, Math.max(0, Math.floor((v / patch + 0.5) * BLOCKS)));
+  for (let i = 0; i < n; i++) {
+    const block = cell(offsets[i * 2]) * BLOCKS + cell(offsets[i * 2 + 1]);
+    counts[block]++;
+    const rank = rands[i * 4];
+    const bin = block * bins + Math.min(bins - 1, Math.floor(rank * bins));
+    let previous = 0;
+    let link = heads[bin];
+    while (link && rands[(link - 1) * 4] <= rank) {
+      previous = link;
+      link = next[link - 1];
+    }
+    next[i] = link;
+    if (previous) next[previous - 1] = i + 1;
+    else heads[bin] = i + 1;
   }
-  starts.push(chunk);
+  const total = counts.reduce((s, count) => s + Math.ceil(count / CHUNK), 0);
+  const off = new Float32Array(total * CHUNK * 2);
+  // The empty places at a block's end ask for more than can ever grow.
+  const rnds = new Float32Array(total * CHUNK * 4).fill(9);
+  const asks = new Float32Array(total);
+  const starts = new Uint32Array(counts.length + 1);
+  for (let b = 0; b < counts.length; b++) {
+    let to = starts[b] * CHUNK;
+    for (let bin = b * bins; bin < (b + 1) * bins; bin++) {
+      for (let link = heads[bin]; link; link = next[link - 1]) {
+        const i = link - 1;
+        off[to * 2] = offsets[i * 2];
+        off[to * 2 + 1] = offsets[i * 2 + 1];
+        for (let k = 0; k < 4; k++) rnds[to * 4 + k] = rands[i * 4 + k];
+        if (to % CHUNK === 0) asks[to / CHUNK] = rands[i * 4];
+        to++;
+      }
+    }
+    starts[b + 1] = starts[b] + Math.ceil(counts[b] / CHUNK);
+  }
   const drawn = new Uint32Array(total);
-  const copies: PatchCopies = { offsets: off, rands: rnd, chunks: drawn, size: CHUNK, send: () => {}, free: () => {} };
+  const copies: PatchCopies = { offsets: off, rands: rnds, chunks: drawn, size: CHUNK, send: () => {}, free: () => {} };
 
   // Each block's thickest growth and heights, kept until it wraps round, the maps change or the patch moves on.
   const known = Array.from({ length: BLOCKS * BLOCKS }, () => ({ version: NaN, kx: 0, kz: 0, cx: NaN, cz: NaN, most: 0, low: 0, high: 0 }));
   const side = patch / BLOCKS;
   const around: Around = { i0: 0, i1: 0, j0: 0, j1: 0 };
   const now = { most: 0, low: 0, high: 0 };
+  // The blades can sway on the GPU with no change to what is in view.
+  // The map version includes the grasses' thinning as the camera rises.
+  const last = { version: NaN, x: 0, z: 0, culled: false, view: new THREE.Matrix4(), count: 0 };
 
   return {
     copies,
     pick({ center, maps, heights, camera, most }) {
       if (camera) {
         camera.updateMatrixWorld();
-        frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+        view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       }
+      if (last.version === maps.version && last.x === center.x && last.z === center.y && last.culled === !!camera && (!camera || last.view.equals(view))) return last.count;
+      if (camera) {
+        last.view.copy(view);
+        frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth);
+      }
+      last.culled = !!camera;
+      last.version = maps.version;
+      last.x = center.x;
+      last.z = center.y;
       const { tex, span } = maps;
       const sample = (v: number, c: number) => ((v - c) / span + 0.5) * tex - 0.5;
       const clampI = (v: number) => Math.min(tex - 1, Math.max(0, v));
@@ -182,7 +237,8 @@ export function createPatchChunks(offsets: Float32Array, rands: Float32Array, pa
           }
         }
       if (!same) copies.send();
-      return count * CHUNK;
+      last.count = count * CHUNK;
+      return last.count;
     },
   };
 }

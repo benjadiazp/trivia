@@ -29,14 +29,21 @@ export type WaterContext = {
 
 // How deep, as a texture over a region: sqrt of the depth, so the shallows
 // get most of the range; 0 is land.
-export function depthTexture(r: Region, depthAt: (lat: number, lon: number) => number, scale: number) {
+export function depthTexture(r: Region, depthAt: (lat: number, lon: number) => number, scale: number, heights?: Int16Array, detail?: Region) {
   const w = Math.round(r.width * scale);
   const h = Math.round(r.height * scale);
   const data = new Uint8Array(w * h);
+  // At full resolution each texel falls on a height sample. Positive
+  // elevations are always dry (even our highest lake is below sea level).
+  // Keep the usual interpolation at and below sea level, and wherever
+  // the detailed heights take precedence over the wide map's samples.
+  const own = w === r.width && h === r.height ? heights : undefined;
   for (let y = 0; y < h; y++) {
     const lat = r.lat[1] - ((y + 0.5) / h) * (r.lat[1] - r.lat[0]);
+    const overlap = detail && lat >= detail.lat[0] && lat <= detail.lat[1] ? detail : null;
     for (let x = 0; x < w; x++) {
       const lon = r.lon[0] + ((x + 0.5) / w) * (r.lon[1] - r.lon[0]);
+      if (own && own[y * w + x] > 0 && !(overlap && lon >= overlap.lon[0] && lon <= overlap.lon[1])) continue;
       const d = depthAt(lat, lon);
       data[y * w + x] = d <= 0 ? 0 : Math.max(10, Math.round(Math.sqrt(Math.min(1, d / 1500)) * 255));
     }

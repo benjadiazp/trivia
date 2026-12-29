@@ -62,6 +62,10 @@ export const MODELS: Record<string, ModelInfo> = {
 
 /** One placed copy: world position (feet on the ground), facing, size. */
 export type ModelInstance = {
+  /** Copies unpacked from a town worker belong to one map. Two indices
+   * keep the current slot readable while the next list is being staged. */
+  slotA?: number;
+  slotB?: number;
   model: string;
   position: THREE.Vector3;
   yaw: number;
@@ -75,6 +79,8 @@ export type ModelInstance = {
    */
   varied?: boolean;
   visible?: boolean;
+  /** Position in the story's party when a generic model plays a named role. */
+  partyIndex?: number;
   /** Drawn, but its name tag would cover what is happening to it. */
   untagged?: boolean;
   /** It moves (people, animals, boats): its place is written again every frame. */

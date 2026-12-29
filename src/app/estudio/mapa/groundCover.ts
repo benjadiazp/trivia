@@ -124,18 +124,7 @@ function shrubTexture() {
 function layer(geometry: THREE.BufferGeometry, side: number) {
   const g = new THREE.InstancedBufferGeometry().copy(geometry as unknown as THREE.InstancedBufferGeometry);
   g.instanceCount = 0;
-  const offsets = new Float32Array(side * side * 2);
-  const rands = new Float32Array(side * side * 4);
-  let seed = 4242 + side;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < side; i++)
-    for (let j = 0; j < side; j++) {
-      const n = i * side + j;
-      offsets[n * 2] = ((i + rnd()) / side - 0.5) * PATCH;
-      offsets[n * 2 + 1] = ((j + rnd()) / side - 0.5) * PATCH;
-      for (let k = 0; k < 4; k++) rands[n * 4 + k] = rnd();
-    }
-  return { geometry: g, chunks: createPatchChunks(offsets, rands, PATCH) };
+  return { geometry: g, chunks: createPatchChunks(side, PATCH, "cover") };
 }
 
 export function createGroundCover(ctx: GroundCoverContext) {

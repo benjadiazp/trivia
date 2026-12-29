@@ -1564,3 +1564,138 @@ run (255 of 255) pass on the result; the build passes.
   seen in a fresh browser. Following Noé (`?persona=noe`): «1 lugar», and
   Next opens Ararat's card with «El arca toca tierra» first.
 
+### Reading the writing in Babilonia (2026-12-29)
+
+The first capture showed the hand in the feast, then the writing disappeared
+as the camera cut to «Escrito en la pared». The canvas still held the letters.
+At a shallow angle the plaster covered them. The letters now stand 20 cm
+from the wall, still behind the hand at 25 cm. In the second recording the
+letters stayed visible through the cut at 22 s and the reading through 36 s.
+Also reviewed the storm on the lake, Noé and the dove, the family leaving
+the ark, Abrán at the altar and the meeting with Melquisedec.
+
+### The Flood, Guilgal and the crossing to Siracusa, December 29
+
+Reviewed all nine earlier `review*.mp4` recordings locally. The letters
+vanish after the cut in review1-babylon and hold in review2-babylon.
+The review4 Flood recording leaves the sixth step before the last shot.
+New local recordings show the rest of it.
+
+- `wave17base-flood.mp4` showed a rectangular slab as the ark came aground.
+  It now rests on a ridge with a shorter spur for the altar and flocks.
+  The outline breaks up as it falls away. Rock beds show through wet soil
+  on the shoulders. These shapes are illustrations. The family, ramp and
+  ark keep their shelf. In `wave17-flood.mp4` and `wave18-flood.mp4` land
+  appears under the ark first, then the neighbouring peaks. The last
+  step was watched through the fire and rainbow.
+- The cold jump previously started the story clock while «Preparando el
+  mapa…» was still visible. Playback and narration now wait for the first
+  picture. The opening screen covers unfinished terrain. Cold step 6 can
+  still show the sky for a fraction of a second before the ark appears.
+  The first 4.5 seconds of deep water allow the summit and the water's
+  depth picture to be built in slices. A seek past these seconds, or
+  straight to the dove, finishes what is needed immediately. The dove
+  reuses the same depth samples, even when the shelf changes elevation.
+  The weather warm no longer holds frames after startup.
+- `wave18-camp.mp4`: Guilgal in 1472 a.E.C., from 2.5 to 9 km, then 21 h.
+  64 of 64 blocks in place by 4.5 s of the clip, 64 fire layers enabled at
+  night. No whole band disappeared at 6 km. Fine patterns can still shimmer
+  across the distant rows. `wave18-voyage.mp4`: Cauda's lines, the fire on
+  Malta and a clear Siracusa with the little boat coming alongside.
+- `wave18-scrub.mp4` visits 30 and 31 E.C., switches among -1000, -539
+  and 30, then returns to the first century. In the 4× throttled
+  `wave18-lowhills.mp4`, the city was still well behind the requested
+  year when the camera left for Capernaúm. That build predates active
+  worker cancellation and the new model slot lookup. No page errors or
+  warm stalls in those six recordings. All captures are muted and
+  git-ignored under `bench/results/`.
+
+### Ararat navigation, the people and the downpour, December 29
+
+The timeline can visit all three events of 2369 a.E.C. in order. The
+party list in journeys.json provides the identity of each family member
+even where a townsman or townswoman stands in for them. The camera and
+labels are illustrative. The placements and spoken text are unchanged.
+The eight labels are visible at the doorway in `wave22-ark.mp4` around
+25 s. Wide views need fewer labels than this first pass gave them.
+
+The Flood downpour now draws each streak in metres relative to the eye
+and moves the mesh with the camera. Camera offsets are reduced to the
+rain box on the CPU. This preserves the differences between corners
+that world-coordinate rounding could lose. A cut from a thunderstorm
+clears any lightning, bolt and delayed thunder from the preceding view.
+In a muted test with a forced strike, the storm was at zero 0.9 s after
+the cut to the construction site. The rain, lifting of the ark, step 6
+and the final rainbow were visible. The largest gap over the whole
+90.6 s recording was 232 ms before the cut, no frame over 120 ms after
+the first five seconds, no page errors or warm stalls. No audio reviewed.
+
+In the follow-up `wave23-family.mp4` the close view at the door still
+shows all eight names. In distant shots shorter leader lines and the
+two-row limit on displacement keep more of the ark visible. The helper
+or pointing to a person overrides the distance rule. The same family
+order is used by the journey's party and the character layout. If that
+order changes, check both. Captured in Chrome at 1360 × 768 with no
+page errors.
+
+Creation, static and moving. The wide view on day 1 showed a sharp
+triangular gap at the edge of the water plane in `wave19-idle-sea.jpg`.
+The plane now extends past the view in whole wave tiles. In the same
+view in `wave23-idle-sea.jpg` the edge is gone. Days 1, 3 and 6 still
+rest with animation off and advancing from day 3 to 4 still draws.
+
+### Fitting the ark on a phone, December 29
+
+In the portrait recording `wave23-phone.mp4` the ark went outside the
+picture on both sides in step 6. Its full-width shots now pull back
+according to aspect and field of view. The width comes from the model's
+133 m length. Close shots of the door, altar and window keep their
+distances. In `fit24.mjs` a projected bounding box at 30 samples/s
+through step 6 crossed the left or right edge in 447 of 675 samples before
+and zero after at 402 × 874, 390 × 844 and 820 × 1180. The maximum
+horizontal extents were the same before and after in landscape at
+1360 × 768 and 2560 × 1440. A projection check cannot cover all camera
+clearance and water motion, so also inspect the recorded application.
+
+The follow-up film `wave24-phone.mp4` at 402 × 874, DPR 3, 4× CPU
+throttling and low memory shows both ends of the ark during the landing
+and the family at the door afterwards. No page errors or pipeline warm
+timeouts in 65 s. The largest interval marked after 32 s was 213 ms.
+There were still long waits at startup and on the first cut to the
+story. This is Chrome emulation on Windows. The portrait comparison
+brings the new recordings reviewed locally to 20, in addition to the
+nine original review films.
+
+### Phone proxy, early and late jumps to Ararat, December 29
+
+T1949, `node scripts/bench-map.mjs --phone --hitch flood-cold,flood
+--secs 26`. On a cold opening, the timer scheduled for 350 ms ran at
+732 ms, then 2,236 ms to the first canvas request. Longest interval
+between requests afterwards 661 ms, longest animation frame after the
+jump 850 ms. In the other run the jump came 2,538 ms after choosing
+the story on a settled map. First picture 16 ms later, longest interval
+afterwards 197 ms, longest animation frame after the jump 217 ms.
+There was a 733 ms frame opening the story **before** the jump. Neither
+run reported a warm timeout. In this test the desktop Chrome CPU was
+slowed 4× and its screen emulated a phone. The startup stall has a
+similar duration to the old mid-shot freeze but happens at a different
+point. Preserve the two measurements separately.
+
+### Leaving the landing scene, December 29
+
+`wave29-return.mp4` and `wave34-return.mp4` both enter «En el templo a
+los 12 años» on a fresh page, switch to the Flood, watch the landing and
+close the story. After the filmed ridge disappeared, the old exit left
+a near-blank slope in view at 850 m. The new exit pulls back to the
+labelled Montañas de Ararat, at 150 km. The scene leaves the camera
+alone if the visitor already dragged it, is walking or has another
+flight in progress. The recording checks the normal exit at 41.5–49 s.
+The change in terrain during the pullback is still visible. No page
+errors, failed tasks or pipeline timeouts. In both films the temple
+scene initially showed a hillside before its court and people arrived.
+That startup issue remains open.
+
+There are 37 muted local recordings from this session, including the
+short diagnostic flights. The nine original `review*.mp4` files remain
+untouched. See the performance log for the two terrain gaps and the
+differences between normal and optional shadow rendering.

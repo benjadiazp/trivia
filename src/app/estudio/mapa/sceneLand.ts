@@ -109,8 +109,8 @@ export function createSceneLand(deps: SceneLandDeps) {
   const fineAt = (x: number, z: number) => {
     const lat = (z - z0) / perLat;
     const lon = (x - x0) / perLon;
-    for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return 2;
-    for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return 1;
+    if (ultraGrounds.tileAt(lat, lon)) return 2;
+    if (fineGrounds.tileAt(lat, lon)) return 1;
     return 0;
   };
   {

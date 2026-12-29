@@ -89,6 +89,20 @@ function rowOf(anim: AnimData, o: ModelInstance) {
 /** A person's bones, as its texture holds them (animation.ts), and the joints it looks round with. */
 export type Rig = { data: Uint16Array; bones: number; upper: Upper };
 
+/** Keep just the spine, neck and head from each row of the bone texture. */
+export function gazeRig(data: Uint16Array, bones: number, upper: Upper): Rig {
+  const rows = data.length / (bones * 12);
+  const kept = new Uint16Array(rows * 3 * 12);
+  let to = 0;
+  for (let row = 0; row < rows; row++) {
+    for (const bone of upper.bones) {
+      const start = (row * bones + bone) * 12;
+      for (let i = 0; i < 12; i++) kept[to++] = data[start + i];
+    }
+  }
+  return { data: kept, bones: 3, upper: { bones: [0, 1, 2], rest: upper.rest } };
+}
+
 export function createGaze(slotOf: (o: ModelInstance) => number | undefined, rigOf: (model: string) => Rig | null) {
   const half = THREE.DataUtils.fromHalfFloat;
   const near: { o: ModelInstance; d: number }[] = [];

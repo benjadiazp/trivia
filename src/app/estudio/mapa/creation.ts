@@ -288,9 +288,16 @@ export function createCreation(ctx: CreationContext) {
 
   // The deep: one wide surface over the whole map, lit like the models.
   const normals = waveNormals();
-  normals.repeat.set((bx1 - bx0) / (6000 * METER), (bz1 - bz0) / (6000 * METER));
+  // Before dry land appears there is no coast at the atlas boundary.
+  // Extend past the widest view in whole wave tiles to preserve the
+  // pattern over the map itself.
+  const wave = 6000 * METER;
+  const margin = 2400 * wave;
+  const width = bx1 - bx0 + 2 * margin;
+  const depth = bz1 - bz0 + 2 * margin;
+  normals.repeat.set(width / wave, depth / wave);
   const deepMaterial = new THREE.MeshStandardMaterial({ color: "#123845", roughness: 0.3, metalness: 0.05, normalMap: normals, normalScale: new THREE.Vector2(0.3, 0.3) });
-  const deep = new THREE.Mesh(new THREE.PlaneGeometry(bx1 - bx0, bz1 - bz0).rotateX(-Math.PI / 2), deepMaterial);
+  const deep = new THREE.Mesh(new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2), deepMaterial);
   deep.position.set((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2);
   deep.renderOrder = 1;
   deep.visible = false;
@@ -567,6 +574,7 @@ export function createCreation(ctx: CreationContext) {
   let wasActive = false;
   let playedFrom: number | null = null;
   let changed = true;
+  let motionTime = 0;
 
   const apply = () => {
     look = lookAt(shown ?? 7);
@@ -665,7 +673,11 @@ export function createCreation(ctx: CreationContext) {
     },
     /** Each frame. Returns true while the world is changing or alive. */
     update(dt: number, distance: number, lifeOn: boolean) {
-      const now = performance.now() / 1000;
+      const clock = performance.now() / 1000;
+      // Scrubbing and a narrated day still advance with animation off.
+      // Once still, a label or a tile arriving mustn't move the animals.
+      if (lifeOn || play || !motionTime) motionTime = clock;
+      const now = motionTime;
       if (play) {
         const t = clamp01((now - play.start) / play.seconds);
         shown = play.from + (play.to - play.from) * sm(0, 1, t);
@@ -684,6 +696,9 @@ export function createCreation(ctx: CreationContext) {
       }
       if (shown === null && !changed) return { render: false, models: false };
       const stage = shown;
+      // The scene reads the day's look before this update. Give its
+      // last change one more frame, then let a paused map sleep.
+      const redraw = changed || (stage !== null && lifeOn);
       apply();
       changed = false;
       const active = stage !== null;
@@ -784,7 +799,7 @@ export function createCreation(ctx: CreationContext) {
       const same = active === wasActive && list.length === instances.length && list.every((m, i) => m === instances[i]);
       instances = list;
       wasActive = active;
-      return { render: active, models: !same };
+      return { render: redraw, models: !same };
     },
     /** The ground was drawn again (the relief changed): trees back on it. */
     reground() {

@@ -11,6 +11,8 @@ import { spotFor } from "../src/app/estudio/mapa/floodSpots.ts";
 import { drawableModels, landmarkProblems } from "./check-landmarks.mjs";
 import { territoryProblems } from "./check-territories.mjs";
 import { NARRATION_FILE, narrationSeconds } from "./narration-seconds.mjs";
+import { narrationKey } from "../src/app/estudio/mapa/narrationKey.mjs";
+import { storyStepToSpeech } from "../src/app/spokenText.mjs";
 const tableaux = JSON.parse(readFileSync(new URL("../src/data/tableaux.json", import.meta.url), "utf8")).tableaux;
 const drawable = drawableModels();
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
@@ -18,6 +20,7 @@ const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", impor
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
 const terrain = JSON.parse(readFileSync(new URL("../public/terrain/terrain.json", import.meta.url), "utf8"));
 const problems = [];
+const recordings = narrationSeconds();
 
 // Heights, to check that every place is on land. The files hold row
 // differences, gzipped (see scripts/build-terrain.mjs).
@@ -185,6 +188,9 @@ for (const j of journeys) {
       }
       // The Flood: one of its scenes (floodTimes.ts FLOOD_SCENES), at life size, on its own spots (floodSpots.ts).
       if (e.type === "flood") {
+        const seconds = recordings[narrationKey(storyStepToSpeech(s))];
+        if (seconds != null && FLOOD_LENGTH[e.scene] < seconds + 2)
+          problems.push(`${j.id} step ${i}: flood scene "${e.scene}" needs at least 2 s after its ${seconds} s narration (floodTimes.ts)`);
         if (!FLOOD_LENGTH[e.scene]) problems.push(`${j.id} step ${i}: flood scene "${e.scene}" unknown`);
         else if (!(s.scene.shots ?? []).every((h) => h.at < FLOOD_LENGTH[e.scene])) problems.push(`${j.id} step ${i}: a shot starts after the scene ends`);
         if (s.scene?.scale !== 1 || String(s.scene?.at) !== String(spotFor(e.scene).at)) problems.push(`${j.id} step ${i}: a flood step needs scene.scale 1 and its spot (floodSpots.ts) in "at"`);
@@ -299,7 +305,7 @@ for (const p of [...places, ...features]) for (const key of ["from", "until"]) i
 
 // The narrator's lengths, for the stories' durations. Said, not failed: a
 // story without them only shows an estimate.
-if (JSON.stringify(JSON.parse(readFileSync(NARRATION_FILE, "utf8"))) !== JSON.stringify(narrationSeconds()))
+if (JSON.stringify(JSON.parse(readFileSync(NARRATION_FILE, "utf8"))) !== JSON.stringify(recordings))
   console.warn("Note: the recordings changed: run node scripts/narration-seconds.mjs (the durations in «Historias»)");
 
 if (problems.length) {

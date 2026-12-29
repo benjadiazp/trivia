@@ -166,13 +166,25 @@ export function routeRoad(line: XZ[], towns: RoadTown[]): XZ[][] {
   const runs: XZ[][] = [];
   if (line.length < 2) return runs;
   const edge = (t: RoadTown) => (t.walled ? ringOf(t.poly) : t.poly);
-  const touching = towns.filter((t) =>
-    line.some((p, i) => {
-      const q = line[i + 1];
-      const m = 2 * CLEAR;
-      return q && Math.min(p[0], q[0]) < t.box[2] + m && Math.max(p[0], q[0]) > t.box[0] - m && Math.min(p[1], q[1]) < t.box[3] + m && Math.max(p[1], q[1]) > t.box[1] - m;
-    }),
-  );
+  // A highway can span hundreds of kilometres. Reject whole towns
+  // outside its bounds before looking at individual segments.
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [x, z] of line) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
+  }
+  const overlaps = (t: RoadTown, x0: number, z0: number, x1: number, z1: number) => {
+    const m = 2 * CLEAR;
+    return x0 < t.box[2] + m && x1 > t.box[0] - m && z0 < t.box[3] + m && z1 > t.box[1] - m;
+  };
+  const touches = (t: RoadTown, p: XZ, q: XZ) => overlaps(t, Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1]));
+  const touching = towns.filter((t) => {
+    if (!overlaps(t, minX, minZ, maxX, maxZ)) return false;
+    for (let i = 1; i < line.length; i++) if (touches(t, line[i - 1], line[i])) return true;
+    return false;
+  });
   if (!touching.length) return [line];
   let run: XZ[] = [];
   const end = () => {
@@ -184,10 +196,15 @@ export function routeRoad(line: XZ[], towns: RoadTown[]): XZ[][] {
   // Where it came to the town it is in; null for a road that began there.
   let entry: XZ | null = null;
   if (!town) run.push(line[0]);
+  const marks: { s: number; t: RoadTown }[] = [];
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i];
     const b = line[i + 1];
-    const marks = touching.flatMap((t) => crossings(a, b, edge(t)).map((s) => ({ s, t }))).sort((p, q) => p.s - q.s);
+    marks.length = 0;
+    for (const t of touching) if (touches(t, a, b)) {
+      for (const s of crossings(a, b, edge(t))) marks.push({ s, t });
+    }
+    if (marks.length > 1) marks.sort((p, q) => p.s - q.s);
     for (const { s, t } of marks) {
       const p: XZ = [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
       if (!town) {

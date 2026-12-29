@@ -34,7 +34,7 @@ import { springPop } from "../../ui/motion";
 import { ADAN_YEAR, CREATION_START, formatYear } from "../years.mjs";
 import { loadPeople, loadPeopleWhenIdle, personNameOf, usePeople } from "./people";
 import { events, eventsOf, existsAt, isApprox, isStop, journeys, placeById, places, storyStep, whenNote, whenText } from "./atlas.mjs";
-import type { AtlasEvent } from "./atlas.mjs";
+import type { AtlasEvent, Journey } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
 import type { Picked } from "./inspect";
 import useSpeech from "../../useSpeech";
@@ -94,6 +94,7 @@ export default function BibleMap() {
   const container = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MapScene | null>(null);
   const [ready, setReady] = useState(false);
+  const [updatingTowns, setUpdatingTowns] = useState(false);
   // The first picture: the map's pipelines are made before it (scene.ts).
   const [pictured, setPictured] = useState(false);
   // The moving water, clouds, flowers and birds. Unset: on, unless the device
@@ -104,7 +105,8 @@ export default function BibleMap() {
   // (offline without the saved files).
   const [failed, setFailed] = useState<"webgpu" | "gpu" | "load" | null>(null);
   // The last event played, so play goes through events that share a year.
-  const played = useRef<string | null>(null);
+  // A different event at the same place and date must restart narration.
+  const [playedId, setPlayedId] = useState<string | null>(null);
   const [year, setYear] = useState(-1943);
   const [journeyId, setJourneyId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -180,15 +182,10 @@ export default function BibleMap() {
   // and any of them holds the scene (~1.5 GB). So each map says it opens, and
   // Chrome drops a page put away that gets a message: one old map at most.
   const [opening, setOpening] = useState(0);
+  const restoreStep = useRef(false);
   useEffect(() => {
     let disposed = false;
     const left = new AbortController();
-    const maps = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("mapa-abierto");
-    if (maps) {
-      // Listening is what matters (nothing to do in a map that is alive).
-      maps.onmessage = () => {};
-      maps.postMessage("open");
-    }
     let scene: MapScene | null = null;
     const el = container.current;
     if (!el) return;
@@ -196,6 +193,12 @@ export default function BibleMap() {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- no WebGPU: show a message instead of the map
       setFailed("webgpu");
       return;
+    }
+    const maps = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("mapa-abierto");
+    if (maps) {
+      // Listening is what matters (nothing to do in a map that is alive).
+      maps.onmessage = () => {};
+      maps.postMessage("open");
     }
     // The sounds of the land can start only after the user touches the page.
     const unlock = () => unlockSfx();
@@ -209,6 +212,7 @@ export default function BibleMap() {
         scene = created;
         sceneRef.current = created;
         created.onWalk(setWalking);
+        created.onUpdatingTowns(setUpdatingTowns);
         created.onCinema(setFilming);
         created.onPick((id) => setPlaceId(id));
         setReady(true);
@@ -221,7 +225,13 @@ export default function BibleMap() {
       })
       // createMapScene throws MapUnsupported (scene.ts) when there is no
       // adapter or the GPU never answers; anything else is the download.
-      .catch((e: unknown) => !disposed && setFailed(e instanceof Error && e.name === "MapUnsupported" ? ((e as Error & { reason?: string }).reason === "timeout" ? "gpu" : "webgpu") : "load"));
+      .catch((e: unknown) => {
+        if (disposed) return;
+        // A failed download can leave workers and a device waiting for a
+        // scene that will never finish, even while the error message is up.
+        left.abort();
+        setFailed(e instanceof Error && e.name === "MapUnsupported" ? ((e as Error & { reason?: string }).reason === "timeout" ? "gpu" : "webgpu") : "load");
+      });
     const leave = () => {
       if (disposed) return;
       disposed = true;
@@ -236,7 +246,9 @@ export default function BibleMap() {
     };
     const back = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
+      restoreStep.current = true;
       setReady(false);
+      setUpdatingTowns(false);
       setPictured(false);
       setFailed(null);
       setOpening((n) => n + 1);
@@ -362,6 +374,7 @@ export default function BibleMap() {
     setPlaying(false);
     setChrome(false);
     setJourneyId(id);
+    setPlayedId(null);
     setPersonId(null);
     setPlaceId(null);
     const j = journeys.find((x) => x.id === id);
@@ -383,11 +396,18 @@ export default function BibleMap() {
     return width < 640 ? { shiftX: 0, shiftY: 0.2 } : { shiftX: Math.min(0.3, 210 / width) };
   };
   // A step with a view of its own (the creative days) frames it.
-  const frameStep = (e: AtlasEvent) => {
+  const frameStep = (e: Pick<AtlasEvent, "scene">) => {
     const v = e.scene?.view;
     if (!v) return false;
     sceneRef.current?.frameAt(v.lat, v.lon, v.distance, cardShift().shiftX);
     return true;
+  };
+
+  // Travellers and filmed shots frame themselves in playStory. An ordinary
+  // stop needs its own flight, including when Back rebuilt the whole scene.
+  const frameStop = (j: Journey, i: number) => {
+    const e = j.steps[i];
+    if (!frameStep(e) && e.place && !e.scene?.shots && !storyStep(j, i).from) sceneRef.current?.flyTo([e.place], { distance: 45, ...cardShift() });
   };
 
   const goToStep = (i: number) => {
@@ -400,7 +420,7 @@ export default function BibleMap() {
     // cover the map on a tablet. It opens when the place is tapped. A step
     // with travelling frames its own way (the story does).
     setPlaceId(null);
-    if (!frameStep(e) && !storyStep(journey, clamped).from) sceneRef.current?.flyTo([e.place], { distance: 45, ...cardShift() });
+    frameStop(journey, clamped);
   };
 
   useEffect(() => {
@@ -415,7 +435,10 @@ export default function BibleMap() {
   // there, and what happened there is shown.
   useEffect(() => {
     const scene = sceneRef.current;
-    if (!ready || !scene) return;
+    // A step selected under «Preparando» used to lose its opening shots
+    // while the first pipelines compiled. Start both clocks on the first
+    // picture, with the latest selection, including after browser Back.
+    if (!pictured || !scene) return;
     if (!journey) {
       scene.stopStory();
       storyDone.current = Promise.resolve();
@@ -430,7 +453,7 @@ export default function BibleMap() {
       const next = journey.steps[step + 1]?.period ?? 7;
       storyDone.current = Promise.all([played, scene.playCreation(here.period, next)]).then(() => undefined);
     } else storyDone.current = played;
-  }, [ready, journey, step]);
+  }, [pictured, journey, step]);
 
   // ?depurar: scenes can be frozen at any second from the console, to check
   // them frame by frame (window.mapa.seek(8)), and the view sent anywhere
@@ -489,13 +512,15 @@ export default function BibleMap() {
       return true;
     }
     const list = (personId ? personEvents : events).filter(isStop);
-    const last = list.findIndex((e) => e.id === played.current);
+    const last = list.findIndex((e) => e.id === playedId);
     const onIt = last >= 0 && list[last].when === year;
     let target: AtlasEvent | undefined;
-    if (direction === 1) target = onIt ? list[last + 1] : list.find((e) => e.when > year);
+    // An era button or slider picks a year, not an event. Include the
+    // first stop of that year before walking through the rest of them.
+    if (direction === 1) target = onIt ? list[last + 1] : list.find((e) => e.when >= year);
     else target = onIt ? list[last - 1] : [...list].reverse().find((e) => e.when < year);
     if (!target) return false;
-    played.current = target.id;
+    setPlayedId(target.id);
     setYear(target.when);
     // Before Adán no place panel: the step frames its own view.
     if (isCreation(target.when)) {
@@ -512,19 +537,20 @@ export default function BibleMap() {
   // the step's place (Madián for the Exodus) instead of staying on the
   // overview of the whole route. A step that travels frames itself.
   useEffect(() => {
-    if (!playing || !journey) return;
-    const e = events.find((x) => x.journey === journey.id && x.step === step);
-    if (e && !frameStep(e) && !storyStep(journey, step).from) sceneRef.current?.flyTo([e.place], { distance: 45, ...cardShift() });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when Play is pressed
-  }, [playing]);
+    if (!ready) return;
+    const restore = restoreStep.current;
+    restoreStep.current = false;
+    if (journey && (restore || playing)) frameStop(journey, step);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on Play or restoring the scene
+  }, [ready, playing]);
 
   // Play tells the story at its own pace: the narrator reads each step
   // while its scene plays, and the next step waits for both to end. With the
   // voice off, the step stays up long enough to be read.
   useEffect(() => {
-    if (!playing) return;
+    if (!pictured || !playing) return;
     let cancelled = false;
-    const event = journey ? events.find((e) => e.journey === journey.id && e.step === step) : events.find((e) => e.id === played.current);
+    const event = journey ? events.find((e) => e.journey === journey.id && e.step === step) : events.find((e) => e.id === playedId);
     const text = event?.text ?? "";
     const narrated = new Promise<void>((done) => {
       if (!event || !speech.enabled) return done();
@@ -536,7 +562,7 @@ export default function BibleMap() {
       });
     });
     Promise.all([journey ? storyDone.current : Promise.resolve(), narrated, wait(speech.enabled ? MIN_STEP : readingTime(text))]).then(() => {
-      if (!cancelled && !moveEvent(1)) setPlaying(false);
+      if (!cancelled && sceneRef.current && !moveEvent(1)) setPlaying(false);
     });
     return () => {
       cancelled = true;
@@ -544,7 +570,7 @@ export default function BibleMap() {
       sceneRef.current?.duck(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, step, year, journey, personId]);
+  }, [pictured, playing, step, year, journey, personId, playedId]);
 
   // Jumping to an era: show the places of what happens in the next years.
   const goToEra = (eraYear: number) => {
@@ -552,7 +578,7 @@ export default function BibleMap() {
     setTodayYear(null);
     setJourneyId(null);
     setPlaceId(null);
-    played.current = null;
+    setPlayedId(null);
     setYear(eraYear);
     const soon = (personId ? personEvents : events).filter((e) => e.when >= eraYear && e.when < eraYear + ACTIVE_YEARS);
     // The creative days: the first one's own view, not a place.
@@ -583,7 +609,7 @@ export default function BibleMap() {
   const choosePlace = (id: string) => {
     setPlaceId(id);
     setTool(null);
-    sceneRef.current?.flyTo([id], { distance: 45 });
+    sceneRef.current?.flyTo([id], { search: true });
   };
 
   // «Historias»: choosing one opens it as a story; the panel closes.
@@ -751,6 +777,17 @@ export default function BibleMap() {
     sceneRef.current?.keepClear(id, { left, top, right: left + card.offsetWidth, bottom: top + card.offsetHeight });
   };
   const placeCard = useRef<HTMLElement>(null);
+  const placeBody = useRef<HTMLDivElement>(null);
+  // The three Ararat events even share the same place card. Keep the
+  // current row in view without scrolling the page or hiding its title.
+  useEffect(() => {
+    if (!playedId) return;
+    const body = placeBody.current;
+    const row = body?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!row || !body) return;
+    const offset = row.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    if (offset < 0 || offset + row.offsetHeight > body.clientHeight) body.scrollTop += offset;
+  }, [playedId, placeId]);
   useEffect(() => {
     if (placeId && placeCard.current) clearOf(placeId, placeCard.current);
   }, [placeId]);
@@ -1073,7 +1110,7 @@ export default function BibleMap() {
         </div>
       )}
       {!pictured && !failed && (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#dfe9f2]">
           <p className="font-display font-extrabold text-3xl text-violet-500 animate-pulse">{ready ? "Preparando el mapa…" : "Cargando el mapa…"}</p>
         </div>
       )}
@@ -1176,7 +1213,7 @@ export default function BibleMap() {
                   <XMarkIcon className="w-6 h-6" />
                 </button>
               </div>
-              <div className={`${styles.cardBody} min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2`}>
+              <div ref={placeBody} className={`${styles.cardBody} min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2`}>
                 <p className="text-ink">{place.about}</p>
                 {placeStories.length > 0 && (
                   <button
@@ -1189,8 +1226,8 @@ export default function BibleMap() {
                 )}
                 <ol className="flex flex-col gap-2">
                   {placeEvents.map((e) => (
-                    <li key={e.id} className={`${styles.row} rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
-                      <button onClick={() => setYear(e.when)} className="text-left w-full">
+                    <li key={e.id} aria-current={playedId === e.id && e.when === year ? "step" : undefined} className={`${styles.row} rounded-2xl px-3 py-2 aria-[current=step]:ring-2 aria-[current=step]:ring-inset aria-[current=step]:ring-violet-500 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
+                      <button onClick={() => { setPlayedId(e.id); setYear(e.when); }} className="text-left w-full">
                         <span className={`block ${cardSmall} font-bold text-violet-600`}>
                           {whenText(e)}
                           {isApprox(e) && <span className="font-semibold text-ink-soft"> · año aproximado</span>}
@@ -1231,6 +1268,7 @@ export default function BibleMap() {
           year={year}
           today={today}
           inStory={inStory}
+          updatingTowns={updatingTowns}
           eras={ERAS}
           happening={happening}
           playing={playing}
@@ -1238,7 +1276,7 @@ export default function BibleMap() {
           onMove={moveEvent}
           onSeek={(y) => {
             setPlaying(false);
-            played.current = null;
+            setPlayedId(null);
             setTodayYear(null);
             setYear(y);
             // A place's card goes with its place (one searched for in another time stays).

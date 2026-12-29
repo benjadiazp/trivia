@@ -11,12 +11,14 @@ import { justCutFar, setWeatherSea, watchCuts } from "./water";
 import { fieldUniforms } from "./farmland";
 import { METER } from "./units";
 import type { Levels, StorySound } from "./ambience";
-import { currentWeather, monthSeason, onStrike, setWeatherEnabled, updateWeather, weatherMonth, weatherUniforms, type Strike } from "./weather";
+import { flood } from "./floodState";
+import { currentWeather, endLightning, monthSeason, onStrike, setWeatherEnabled, updateWeather, weatherMonth, weatherUniforms, type Strike } from "./weather";
 
 type GpuWeather = {
   createWeatherView: (o: { scene: never; quality: number; grass: never }) => {
     group: THREE.Object3D;
     setQuality(q: number): void;
+    clearBolt(): void;
     strike(s: Strike, camera: THREE.Camera, groundAt: (x: number, z: number) => number): void;
     update(seconds: number, water: number | null): boolean;
     dispose(): void;
@@ -53,6 +55,7 @@ export function createWeatherScene(ctx: {
   let lastLow = -Infinity;
   let last = performance.now() / 1000;
   const timers = new Set<number>();
+  let inFlood = false;
   const stopStrikes = onStrike((s) => {
     view.strike(s, ctx.camera, ctx.groundAt);
     // The thunder, after the light: sound takes about 3 s a kilometre
@@ -60,6 +63,7 @@ export function createWeatherScene(ctx: {
     const delay = Math.min(s.distance, 3000) / 343 + Math.max(0, s.distance - 3000) / 1500;
     const id = window.setTimeout(() => {
       timers.delete(id);
+      if (flood.alone) return;
       ctx.play(s.distance < 3500 ? "thunderNear" : "thunderFar", 0.9 * (1 - Math.min(0.7, s.distance / 16000)));
     }, delay * 1000);
     timers.add(id);
@@ -88,6 +92,15 @@ export function createWeatherScene(ctx: {
       }
       const [lat, lon] = ctx.latLon(target.x, target.z);
       watchCuts(target, ctx.camera.position.distanceTo(target));
+      // These scenes have rain but no lightning. Thunder delayed by
+      // distance mustn't follow a cut from another story or free view.
+      if (flood.alone && !inFlood) {
+        for (const id of timers) clearTimeout(id);
+        timers.clear();
+        endLightning();
+        view.clearBolt();
+      }
+      inFlood = flood.alone;
       const moving = updateWeather(dt, seconds, { lat, lon, elev: target.y / yPerMeter }, hour, lowGround, yPerMeter, off, !live, justCutFar());
       const w = currentWeather();
       // The fields follow the month (barley ripe in Nisán, stubble in summer...).

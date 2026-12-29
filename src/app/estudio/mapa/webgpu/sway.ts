@@ -184,7 +184,11 @@ export function setSail(p: N, n: N, set: N, wind: N) {
   const r: N = max(length(vec2(dy, dz)), 1e-4);
   const side: N = abs(p.x);
   // The roll and the yard (not the mast that passes through them, nor the ropes).
-  const yard: N = r.lessThan(0.25).and(p.y.greaterThan(2.485)).and(p.y.lessThan(2.87)).and(r.greaterThan(0.08).or(side.greaterThan(0.12)));
+  // The top of the roll has a vertex inside the mast's radius, shared
+  // by triangles reaching over a metre to either side. Leaving it down
+  // stretched those triangles into a dark wedge across the raised sail.
+  const crown: N = dy.greaterThan(0.03).and(abs(dz).lessThan(0.055));
+  const yard: N = r.lessThan(0.25).and(p.y.greaterThan(2.485)).and(p.y.lessThan(2.87)).and(r.greaterThan(0.08).or(side.greaterThan(0.12)).or(crown));
   const cloth: N = yard.and(side.lessThan(YARD.half));
   const hoist: N = smoothstep(0, 0.6, set).mul(HOISTED - YARD.y);
   const down: N = smoothstep(0.3, 1, set);

@@ -133,13 +133,13 @@ export function houseExtras(house: ModelInstance): ModelInstance[] {
     if (out.length >= 3) break;
     const [x, z, y, r] = sp;
     const roof = y > 1;
+    // Half the spots stay bare. Decide before looking up everything
+    // that would fit there: the draw depends only on the spot's index.
+    if (hashOf(hx, hz, 50 + n) > 0.5) continue;
     const room = r * house.scale * Math.min(sx, sz);
     rooms ??= new Map(EXTRAS.map((e) => [e, roomFor(e)]));
     const fits = EXTRAS.filter((e) => !used.has(e) && (roof ? e.roof : e.yard) && rooms!.get(e)! <= room);
     if (!fits.length) continue;
-    // Half the spots are left bare; the rest get one of what fits, the
-    // commoner things more often.
-    if (hashOf(hx, hz, 50 + n) > 0.5) continue;
     let pick = hashOf(hx, hz, 30 + n) * fits.reduce((a, f) => a + f.weight, 0);
     const e = fits.find((f) => (pick -= f.weight) < 0) ?? fits[fits.length - 1];
     used.add(e);

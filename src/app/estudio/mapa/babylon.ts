@@ -749,7 +749,9 @@ export function createBabylon(ctx: BabylonContext) {
   /** How far along the canvas (its pixels, from the right) the words reach. */
   let wordsWide = 1700;
   const writing = letters.mesh;
-  writing.position.set(0, 7.2, -HD + 0.1);
+  // At the reading shot's angle the plaster hid the entire inscription at
+  // 10 cm. Keep it in front of the plaster and behind the fingertip (25 cm).
+  writing.position.set(0, 7.2, -HD + 0.2);
   hall.add(writing);
   const drawLetters = (shown: number, words: number, glow: number) =>
     letters.paint(`${Math.round(shown * 60)}|${words}|${Math.round(glow * 20)}`, (c, width) => {

@@ -12,7 +12,7 @@ export type FloodScene = "build" | "animals" | "door" | "rise" | "sea" | "ground
 export const FLOOD_SCENES: FloodScene[] = ["build", "animals", "door", "rise", "sea", "ground", "dove", "rainbow"];
 
 /** Each at least its narration and two seconds. */
-export const FLOOD_LENGTH: Record<FloodScene, number> = { build: 26.5, animals: 23, door: 23.5, rise: 21, sea: 20, ground: 22.5, dove: 23.5, rainbow: 25.5 };
+export const FLOOD_LENGTH: Record<FloodScene, number> = { build: 26.5, animals: 23, door: 23.5, rise: 21.5, sea: 20, ground: 22.5, dove: 23.5, rainbow: 25.5 };
 
 export const CUES = {
   /** «…y la cubren de alquitrán»: the walls are up by then. */

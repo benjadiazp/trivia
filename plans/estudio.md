@@ -27,7 +27,7 @@ short: details go in the topic files.
 | 9 | Solomon's palace on slopes | done | |
 | 10 | Travellers | done | |
 | 11 | Cloud layers | done | |
-| 12 | Profiler, dynamic resolution | done | |
+| 12 | Profiler, dynamic resolution | Profiler and dynamic resolution. Films can recover sharpness at hard cuts when timing allows. | [performance](estudio/performance.md) |
 | 13 | Camera clipping the terrain | done | |
 | 14 | Thin clouds repeating | done | |
 | 15 | Story groups too regular | done | |
@@ -37,7 +37,7 @@ short: details go in the topic files.
 | 19 | Asset skills | done | |
 | 20 | Houses textured alike | done | |
 | 21 | Landmarks with Meshy | done; the Pharos lacks its island in the terrain | [full row](estudio/roadmap-full.md) |
-| 22 | Performance headroom | done | [performance](estudio/performance.md) |
+| 22 | Performance headroom | Full-resolution Jerusalén met the GPU target in two runs under CPU load. Storms and frame pacing remain open. | [performance](estudio/performance.md) |
 | 23 | Animations | done for most; left: dinosaurs, 4 soldiers, work clips (Meshy) | [full row](estudio/roadmap-full.md) |
 | 24 | Destruction in stories | done | |
 | 25 | Ground detail up close | done; next: soften the patch edge, more grass and flowers on dry land | [terrain](estudio/terrain-and-ground.md) |
@@ -45,7 +45,7 @@ short: details go in the topic files.
 | 27 | Streets and gates | done | |
 | 28 | GPU breakdown | done | |
 | 29 | The countryside at work | first version (the hamlets' ovens smoke, 2026-12-23); next: work clips (Meshy), smiths, tanners, quarries, farmsteads | [countryside](estudio/countryside-and-plants.md) |
-| 30 | WebGPU | done (WebGPU only); next: per-draw CPU (terrain batches) | [WebGPU](estudio/rendering-webgpu.md) |
+| 30 | WebGPU | WebGPU only. Terrain tiles now share grid data and use direct lookups. | [WebGPU](estudio/rendering-webgpu.md) |
 | 31 | Sky per hour | done | [light](estudio/rendering-light.md) |
 | 32 | Realistic water | done (waves run with the wind, wakes with raised waves and foam, 2026-12-23); next: spray in storms, the wake's V seen from afar | [water](estudio/water.md) |
 | 33 | Gabaón story | done; left: an unarmed model for the kings (Meshy) | [stories](estudio/stories.md) |
@@ -53,24 +53,34 @@ short: details go in the topic files.
 | 35 | Cinematic cameras | done (nine more moments staged on 2026-12-23, nine more and ten restaged on 2026-12-24, then Pablo's ship steps and Jonás over the rail in wave 11); next: the lake storm's sleeping Jesús, a wreck and a viper for Malta (need models), Amalec's raised hands (needs a clip), people still late on a loaded PC (María and José at ~10 s) | [stories](estudio/stories.md) |
 | 36 | What is what (tags, cards) | done; next: rim glow, tags for workplaces; owner reviews the cards | [UI](estudio/ui.md) |
 | 37 | Music | first version; the owner listens | [stories](estudio/stories.md) |
-| 38 | Creation | done (narration recorded 2026-12-23); to do: animated dinosaurs, lava flow | [stories](estudio/stories.md) |
-| 39 | Israel's camp | done; next: Elim's palms and springs, tents struck on the march, slow direct jump to a step | [full row](estudio/roadmap-full.md) |
+| 38 | Creation | Narrated, with flowing lava. Settled views now rest with animation off. Dinosaur rigs still need assets. | [stories](estudio/stories.md) |
+| 39 | Israel's camp | Elim, the march and the layout worker are in. Distant tent runs are grouped in the worker. Check a physical phone. | [full row](estudio/roadmap-full.md) |
 | 40 | PBR textures | done | [light](estudio/rendering-light.md) |
 | 41 | Towns without a plan | done | [towns](estudio/towns-and-buildings.md) |
 | 42 | Trees and crops | done; next: oak, terebinth, juniper, poplar, reed models (Meshy); quiet-machine measure | [plants](estudio/countryside-and-plants.md) |
 | 43 | Bakes, shadows and AO | bakes and AO done; shadows off by default (as row 5) | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 44 | Fall of Babilonia | first version (narration recorded 2026-12-23); left: sounds, people models, cards | [stories](estudio/stories.md) |
-| 45 | Cleanup and performance | mostly done; open: farmland parcels in a worker, the towns' swap, writing in the world | [performance](estudio/performance.md), `plans/performance-assessment.md` |
+| 45 | Cleanup and performance | Faster ground, fields, placement and year changes. Further work on low-end startup, moving layout off the main thread and inscriptions. | [performance](estudio/performance.md), `plans/performance-assessment.md` |
 | 46 | Post-processing | first version; next: storm clouds, motion vectors for walkers and waves, quiet-machine bench | [post](estudio/post-processing.md) |
 | 47 | Territories by era | first version, with «¿Qué es esto?» and on in the stories told across borders (2026-12-22); left: near Belén the card says «Judea, Samaria e Idumea», one land in the source map; owner review | [terrain](estudio/terrain-and-ground.md) |
 | 48 | Light of the land, reflections | first version; quiet-machine ablation left | [light](estudio/rendering-light.md) |
 | 49 | Clouds in the sky | done | [light](estudio/rendering-light.md) |
-| 50 | Weather | first version (one wind for rain, trees, waves and sails; dew near the ground, 2026-12-23); next: wadis running, snow on roofs from afar | [weather](estudio/weather.md) |
+| 50 | Weather | Weather, dew and running wadis are in. Snow on distant roofs remains open. | [weather](estudio/weather.md) |
 | 51 | The UI rethought | done (durations from the recorded narration, 2026-12-23) | [UI](estudio/ui.md) |
 
-Still open from earlier rounds: modern borders for Hoy (needs the owner's
-data source), the Flood scene. (Roads looking more real: done 2026-12-13
-to 12-15, see "Roads painted on the ground at every zoom".)
+Modern borders for Hoy still need a data source. The Flood's eight scenes
+are live. Local follow-up on December 29 covered [terrain, city changes
+and camp generation](estudio/performance.md#terrain-cities-and-camp-on-december-29-second-session),
+[repeated visits](estudio/performance.md#repeated-visits-december-29),
+[shadow cleanup](estudio/performance.md#settled-visits-and-the-shadow-caster-december-29),
+[terrain buffers](estudio/performance.md#fewer-terrain-buffer-copies-december-29),
+[4K, playback and step 6](estudio/performance.md#full-resolution-and-playback-december-29),
+[recordings](estudio/stories.md#the-flood-guilgal-and-the-crossing-to-siracusa-december-29),
+[portrait framing](estudio/stories.md#fitting-the-ark-on-a-phone-december-29),
+[integrated measurements](estudio/performance.md#integrated-measurements-and-continuation-december-29)
+and [search and navigation](estudio/ui.md#search-and-timeline-december-29).
+The 1.5–2.3 s in-play pause has not recurred. Cold starts still take time.
+The [triage](estudio/open-map-work.md) tracks the remaining work.
 
 
 ## Goals (from the owner, 2026-12-08)

@@ -57,7 +57,9 @@ export function* doorSteps(o: {
   solid: () => { courts: Box[]; built: Box[]; things: Box[] };
   /** Whether it reaches into the town's own wall. */
   inWall: (b: Box) => boolean;
-  /** Whether a flight laid another way than the first may not stand there (a street, a great building, water). */
+  /** Whether a flight extends beyond the allowed street margin. */
+  inStreet: (b: Box, edge?: number) => boolean;
+  /** Whether a flight laid another way than the first may not stand there (a great building, water). */
   taken: (b: Box) => boolean;
 }): Generator<string, (Flight | "none" | null)[], undefined> {
   const { ground } = o;
@@ -142,9 +144,13 @@ export function* doorSteps(o: {
       return { steps: { part: "bank", x, z, y: low - 0.1 * METER, w, h: top - low + 0.1 * METER, d, yaw: a.yaw, color, kind: KIND.terrace }, as: "landing" };
     };
     const boxOf = ({ steps: k }: Flight): Box => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
+    // Keep the original flight if no other one has room to step off.
+    // Let a replacement reach 30 cm over the kerb, leaving another 10 cm
+    // before the strip where the crowd would walk through the steps.
+    let kerb: Flight | null = null;
     const stands = (f: Flight, from = 0) => {
       const b = boxOf(f);
-      return !hits(b, me, TOUCH, from) && !o.inWall(b) && (f.as === "first" || !o.taken(b));
+      return !hits(b, me, TOUCH, from) && !o.inWall(b) && (f.as === "first" || (!o.inStreet(b, kerb ? 0.3 * METER : undefined) && !o.taken(b)));
     };
     const roomToStepOff = (f: Flight, size: Size) => {
       const b = landingOf(boxOf(f), size.room);
@@ -170,17 +176,21 @@ export function* doorSteps(o: {
         continue;
       }
       if (roomToStepOff(f, size)) {
+        if (f.as === "first" && o.inStreet(boxOf(f), 0.4 * METER)) {
+          kerb = f;
+          continue;
+        }
         laid = f;
         break;
       }
       close ??= f;
     }
-    laid ??= close ?? through;
+    laid ??= kerb ?? close ?? through;
     for (const [w, d] of laid ? [] : SLABS) {
       const f = landing(w, d);
       const b = boxOf(f);
       // (It may stand on a neighbour's lower terrace or against a wall, not in a house.)
-      if (hits(b, me, TOUCH, firstHouse) || o.inWall(b) || o.taken(b)) continue;
+      if (hits(b, me, TOUCH, firstHouse) || o.inWall(b) || o.inStreet(b) || o.taken(b)) continue;
       laid = f;
       break;
     }

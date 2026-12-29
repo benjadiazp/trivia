@@ -21,14 +21,13 @@
 // --snapshot also writes heap snapshots after the second and the last round
 // to /tmp/bench-map-heap/; compare them with scripts/bench-map/snapshot.mjs
 // (or DevTools' Memory panel, "Comparison", if they are small enough).
-import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 // source-map-js comes with Next (not a dependency of ours): without it, positions stay unnamed.
 const SourceMapConsumer = await import("source-map-js").then((m) => m.SourceMapConsumer).catch(() => null);
 import { launchChrome, openPage, sleep, waitForMap, waitHttp } from "./chrome.mjs";
 import { CAMERA } from "./camera.mjs";
-import { guard, track } from "./guard.mjs";
+import { guard, killTree, serveBuild } from "./guard.mjs";
 import { TMP } from "./machine.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
@@ -44,7 +43,8 @@ const BASE = opt("url", `http://localhost:${PORT}`);
 const RENDERER = opt("renderer", "webgpu");
 const ROUNDS = Number(opt("rounds", 4));
 const YEARS = (opt("years", "-1943,-1000,30,-539,50")).split(",").map(Number);
-const PAUSE = Number(opt("pause", 4000));
+// An explicit pause reproduces older stress tests that interrupt a build.
+const PAUSE = flag("pause") ? Number(opt("pause", 4000)) : null;
 const OUT = `${TMP}/bench-map-heap`;
 
 // Source maps of the built chunks, to name the allocating code.
@@ -137,7 +137,7 @@ async function main() {
   if (!opt("url", null)) {
     // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
     if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
-    server = track(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" }));
+    server = serveBuild(PORT);
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
   const chrome = await launchChrome({ port: PORT + 1000, width: 1470, height: 745, extra: ["--js-flags=--expose-gc", "--enable-precise-memory-info"] });
@@ -167,7 +167,17 @@ async function main() {
       await page.send("HeapProfiler.collectGarbage");
       return page.eval(`Math.round(performance.memory.usedJSHeapSize / 1e6)`);
     };
-    const round = (years) => page.eval(`(async () => { for (const y of ${JSON.stringify(years)}) { mapa.setYear(y); await new Promise((r) => setTimeout(r, ${PAUSE})); } })()`);
+    await page.eval(`window.__years = (() => { ${CAMERA} return { arrive, sleep }; })(); true`);
+    const round = async (years) => {
+      for (const year of years) {
+        if (PAUSE !== null) {
+          await page.eval(`mapa.setYear(${year}); window.__years.sleep(${PAUSE})`);
+          continue;
+        }
+        const a = await page.eval(`window.__years.arrive(${year}).then(({ arrived, ms }) => ({ arrived, ms }))`);
+        if (!a.arrived) throw new Error(`towns of ${year} not seen to arrive in ${a.ms} ms`);
+      }
+    };
     await page.eval(`(async () => { mapa.setYear(-1000); await new Promise((r) => setTimeout(r, 3000)); mapa.scene.flyTo(["jerusalen"], { distance: 0.1 }); await new Promise((r) => setTimeout(r, 12000)); })()`);
     console.log(`${RENDERER}: settled, heap ${await heap()} MB`);
     await round(YEARS);
@@ -193,7 +203,7 @@ async function main() {
     page.close();
   } finally {
     await chrome.stop();
-    server?.kill();
+    if (server?.pid && server.exitCode === null) killTree(server.pid);
   }
 }
 

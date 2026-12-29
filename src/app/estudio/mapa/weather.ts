@@ -423,6 +423,14 @@ function describe(w: Weather) {
 type Place = { lat: number; lon: number; elev: number };
 let target: Weather = { ...FAIR };
 let lastDraw = -Infinity;
+
+/** A dry cut can end a storm even while its last flash is still lit. */
+export function endLightning() {
+  strikes.length = 0;
+  forced = null;
+  now.storm = 0;
+  lastDraw = -Infinity;
+}
 let lastStrikeBin = -1;
 const wind2 = new THREE.Vector2();
 

@@ -45,8 +45,10 @@ export type CrowdOptions = {
 };
 
 export const TRAIL_STEP = 0.35 * METER;
-// The leader's last positions its group follows: 64 of them (x, z, yaw).
-export const TRAIL = 64;
+// The second camel follows farthest. Keep its lookback plus the current
+// position in both the CPU and GPU rings.
+const LAST_CAMEL = 5.2;
+export const TRAIL = 1 + Math.round((LAST_CAMEL * METER) / TRAIL_STEP);
 const CELL = 5 * METER;
 // Neighbours: a grid of 2 m cells rebuilt each step.
 const NEAR = 2 * METER;
@@ -88,6 +90,7 @@ type People = {
   comp: Int32Array;
   /** The leader's last positions (x, z, yaw), a ring of TRAIL; how many and where the next goes. */
   trail: Float64Array;
+  trailStart: Int32Array; // First point in the ring, only for leaders with followers.
   trailCount: Int32Array;
   trailHead: Int32Array;
 };
@@ -106,7 +109,7 @@ export type CrowdData = {
 export type Crowd = ReturnType<typeof makeCrowd>;
 
 /** The network of these streets, built in steps (the crossings are the slow part). */
-function* netSteps(streets: Street[]): Generator<unknown, Net, undefined> {
+function* netSteps(streets: Street[]): Generator<unknown, { net: Net; grid: ReturnType<typeof nodeGrid> }, undefined> {
   let n = 0;
   for (const st of streets) n += st.points.length;
   const xs = new Float64Array(n);
@@ -163,19 +166,22 @@ function* netSteps(streets: Street[]): Generator<unknown, Net, undefined> {
     sizes.push(size);
   }
   yield "crowd network";
-  return { n, xs, zs, width, linkStart, links, comp, compSize: Int32Array.from(sizes) };
+  return { net: { n, xs, zs, width, linkStart, links, comp, compSize: Int32Array.from(sizes) }, grid };
 }
 
 /** Street points in cells of 5 m (numeric keys; each cell's points in order). */
 function nodeGrid(xs: Float64Array, zs: Float64Array, n: number) {
-  const cells = new Map<number, number[]>();
-  // Unique while |cell z| < 2^21 (a cell is 5 m: thousands of km).
-  const key = (cx: number, cz: number) => cx * 4194304 + cz;
-  for (let i = 0; i < n; i++) {
-    const k = key(Math.floor(xs[i] / CELL), Math.floor(zs[i] / CELL));
-    const list = cells.get(k);
-    if (list) list.push(i);
-    else cells.set(k, [i]);
+  // One linked list per bucket. Insert backwards to visit street points
+  // in order, without keeping a Map and an array per cell in every town.
+  let size = 16;
+  while (size < 2 * n) size *= 2;
+  const head = new Int32Array(size).fill(-1);
+  const next = new Int32Array(n);
+  const bucket = (cx: number, cz: number) => (Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663)) & (size - 1);
+  for (let i = n - 1; i >= 0; i--) {
+    const k = bucket(Math.floor(xs[i] / CELL), Math.floor(zs[i] / CELL));
+    next[i] = head[k];
+    head[k] = i;
   }
   return {
     /** The nodes within r of x, z, into `out` (cleared first), cell by cell as the crowd always took them. */
@@ -186,15 +192,19 @@ function nodeGrid(xs: Float64Array, zs: Float64Array, n: number) {
       const span = Math.ceil(r / CELL);
       for (let a = -span; a <= span; a++)
         for (let b = -span; b <= span; b++) {
-          const list = cells.get(key(cx + a, cz + b));
-          if (list) for (const i of list) if (Math.hypot(xs[i] - x, zs[i] - z) <= r) out.push(i);
+          const u = cx + a;
+          const v = cz + b;
+          for (let i = head[bucket(u, v)]; i >= 0; i = next[i]) {
+            if (Math.floor(xs[i] / CELL) !== u || Math.floor(zs[i] / CELL) !== v) continue;
+            if (Math.hypot(xs[i] - x, zs[i] - z) <= r) out.push(i);
+          }
         }
       return out;
     },
   };
 }
 
-function emptyPeople(count: number, members: number): People {
+function emptyPeople(count: number, members: number, groups: number): People {
   return {
     count,
     inst: [],
@@ -214,7 +224,8 @@ function emptyPeople(count: number, members: number): People {
     goal: new Uint8Array(count),
     travelled: new Float64Array(count),
     comp: new Int32Array(count),
-    trail: new Float64Array(count * TRAIL * 3),
+    trail: new Float64Array(groups * TRAIL * 3),
+    trailStart: new Int32Array(count),
     trailCount: new Int32Array(count),
     trailHead: new Int32Array(count),
   };
@@ -228,10 +239,10 @@ function emptyPeople(count: number, members: number): People {
 export function* createCrowdSteps(o: CrowdOptions): Generator<unknown, Crowd, undefined> {
   const d = o.dress;
   const PEOPLE = [...d.men, ...d.women, ...d.men, ...d.women, d.child];
-  const net = yield* netSteps(o.streets);
+  const { net, grid } = yield* netSteps(o.streets);
   const { n, xs, zs, width, comp, compSize } = net;
-  if (!n) return makeCrowd(net, emptyPeople(0, 0), o);
-  const nav = navigation(net);
+  if (!n) return makeCrowd(net, emptyPeople(0, 0, 0), o);
+  const nav = navigation(net, grid);
   // The biggest part of the network holds most of the town.
   let main = 0;
   for (let c = 1; c < compSize.length; c++) if (compSize[c] > compSize[main]) main = c;
@@ -265,7 +276,7 @@ export function* createCrowdSteps(o: CrowdOptions): Generator<unknown, Crowd, un
     const r = o.random();
     switch (role) {
       case "merchant":
-        return r < 0.5 ? [m("donkey", 1.6, 0)] : r < 0.75 ? [m("camel", 2.2, 0), m("camel", 5.2, 0)] : [];
+        return r < 0.5 ? [m("donkey", 1.6, 0)] : r < 0.75 ? [m("camel", 2.2, 0), m("camel", LAST_CAMEL, 0)] : [];
       case "pilgrim": {
         // A family band on its way up to the feast.
         const size = 2 + Math.floor(o.random() * 4);
@@ -321,8 +332,19 @@ export function* createCrowdSteps(o: CrowdOptions): Generator<unknown, Crowd, un
     const linger = o.random() * 20;
     made.push({ inst, role, members, home, speed, lane, linger });
   }
-  const p = emptyPeople(made.length, made.reduce((a, m) => a + m.members.length, 0));
+  let members = 0;
+  let groups = 0;
+  for (const m of made) {
+    members += m.members.length;
+    if (m.members.length) groups++;
+  }
+  const p = emptyPeople(made.length, members, groups);
+  let nextTrail = 0;
   made.forEach((m, k) => {
+    if (m.members.length) {
+      p.trailStart[k] = nextTrail;
+      nextTrail += TRAIL;
+    }
     p.inst.push(m.inst);
     p.role[k] = ROLES.indexOf(m.role);
     p.memberStart[k + 1] = p.memberStart[k] + m.members.length;
@@ -353,7 +375,7 @@ export function createCrowd(o: CrowdOptions): Crowd {
 }
 
 /** Finding the way: nodes of a part, the nearest node, routes (scratch arrays reused, no garbage per trip but the path). */
-function navigation(net: Net) {
+function navigation(net: Net, grid = nodeGrid(net.xs, net.zs, net.n)) {
   const { n, xs, zs, linkStart, links, comp } = net;
   const nodesOfComp = new Map<number, number[]>();
   for (let i = 0; i < n; i++) {
@@ -361,7 +383,7 @@ function navigation(net: Net) {
     if (list) list.push(i);
     else nodesOfComp.set(comp[i], [i]);
   }
-  const grid = nodeGrid(xs, zs, n);
+  const nearby: number[] = [];
   const nearestCache = new Map<string, number>();
   const prev = new Int32Array(n);
   const seen = new Uint32Array(n);
@@ -377,13 +399,28 @@ function navigation(net: Net) {
       if (hit != null) return hit;
       let best = -1;
       let bd = Infinity;
-      for (const i of nodesOfComp.get(c) ?? []) {
-        const d = (xs[i] - x) ** 2 + (zs[i] - z) ** 2;
-        if (d < bd) {
-          bd = d;
-          best = i;
+      // Most homes are a few metres from a street. Keep the earlier
+      // node on a tie, as in the full scan. A distant goal or an isolated
+      // street may have no node of this component in reach.
+      const nodes = nodesOfComp.get(c) ?? [];
+      if (nodes.length > 256) {
+        for (const i of grid.near(x, z, 15 * METER, nearby)) {
+          if (comp[i] !== c) continue;
+          const d = (xs[i] - x) ** 2 + (zs[i] - z) ** 2;
+          if (d < bd || (d === bd && i < best)) {
+            bd = d;
+            best = i;
+          }
         }
       }
+      if (best < 0)
+        for (const i of nodes) {
+          const d = (xs[i] - x) ** 2 + (zs[i] - z) ** 2;
+          if (d < bd) {
+            bd = d;
+            best = i;
+          }
+        }
       nearestCache.set(k, best);
       return best;
     },
@@ -658,7 +695,7 @@ function makeCrowd(net: Net, p: People, o: CrowdOptions, nav = net.n ? navigatio
         p.travelled[k] += stepLen;
         if (!p.trailCount[k] || p.travelled[k] >= TRAIL_STEP) {
           p.travelled[k] = 0;
-          const slot = (k * TRAIL + p.trailHead[k]) * 3;
+          const slot = (p.trailStart[k] + p.trailHead[k]) * 3;
           p.trail[slot] = x;
           p.trail[slot + 1] = z;
           p.trail[slot + 2] = yaw;
@@ -668,7 +705,7 @@ function makeCrowd(net: Net, p: People, o: CrowdOptions, nav = net.n ? navigatio
         for (let m = m0; m < m1; m++) {
           // How many trail points back (0: the newest).
           const back = Math.min(p.trailCount[k] - 1, Math.round((p.memberBehind[m] * METER) / TRAIL_STEP));
-          const slot = (k * TRAIL + ((p.trailHead[k] - 1 - back + TRAIL * 2) % TRAIL)) * 3;
+          const slot = (p.trailStart[k] + ((p.trailHead[k] - 1 - back + TRAIL * 2) % TRAIL)) * 3;
           const mx = p.trail[slot];
           const mz = p.trail[slot + 1];
           const my = p.trail[slot + 2];

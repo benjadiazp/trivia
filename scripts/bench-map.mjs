@@ -56,7 +56,8 @@
 //                                 over 50 ms in its first 10 s, and what ran
 //   --probe calle,1km,…           GPU passes, CPU per drawn object, JS profile,
 //                                 allocations, every GPU texture and buffer
-//   --hitch storm,story,cine,year,new-era,fly,gabaon   the freeze after an action
+//   --verify-slots                      check GPU copies after the hitch measurement
+//   --hitch storm,story,flood,flood-cold,cine,year,new-era,fly,gabaon   the freeze after an action
 //                                 (--profile: with a JS CPU profile of it, its functions named)
 //   --timers (with --first-minute or --hitch)   setTimeout callbacks of 5 ms and more, and who set them
 //   --load none,4g,slow           load timings with the network throttled
@@ -73,12 +74,12 @@
 // scenario that started with the load average at --quiet (4.5: the owner's own apps keep this machine at ~2.5-3.3 idle) or more, or ended 2 over it, is marked noisy.
 // On Windows so is one while whose measuring other programs used the card or
 // the CPU as much (`others` in the result: mean, peak and the busiest of them).
-import { execSync, spawn, spawnSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { adapterOf, chromePath, deviceFrom, idleChrome, launchChrome as launch, openPage, processesOf, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { CAMERA } from "./bench-map/camera.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
-import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
+import { guard, killTree, serveBuild, shareBenchLock, track } from "./bench-map/guard.mjs";
 import { LIMITS, LOAD_MEASURE, WATCH_LEAD, WINDOWS, machineLoad, otherServers, watchOthers } from "./bench-map/machine.mjs";
 
 const args = process.argv.slice(2);
@@ -277,37 +278,7 @@ ${CAMERA}  let orbiting = false, frames = null, last = 0, angle = 0, center = nu
         tiles: s.fine.ready + "/" + s.fine.wanted + " fine, " + (s.ultra ? s.ultra.ready + "/" + s.ultra.wanted : "-") + " ultra",
       };
     },
-    // A year set, and waited for until its towns are on the map: built and
-    // swapped in, then their copies laid out in the models' list
-    // (webgpu/models.ts driven.onPlaced), nothing more queued, and 1.5 s of
-    // frames after it. At 30 E.C. that takes 10 to 12 s, longer on a busy PC:
-    // a fixed wait closed before it (2026-12-23). 'copies' is the crowds and
-    // whatever else moves, before and after (counted outside the window).
-    async arrive(year, limit) {
-      const { models, towns, work } = d();
-      const copies = () => { try { const c = models.pollCheck(); return c.polled + c.driven; } catch { return null; } };
-      const before = copies();
-      const start = performance.now();
-      let placed = 0;
-      const off = models.driven.onPlaced(() => (placed = performance.now()));
-      mapa.setYear(year);
-      let idle = start, arrived = false;
-      try {
-        for (;;) {
-          await sleep(100);
-          const now = performance.now();
-          const shown = towns.workStats().lastShownAt;
-          if (towns.busy() || (work?.pending?.() ?? 0) > 0) idle = now;
-          arrived = shown > start && placed > shown && now - placed >= 1500 && now - idle >= 500;
-          // Nothing under way for 5 s: this year's towns are those there already.
-          if (arrived || now - idle > 5000 || now - start > limit) break;
-        }
-      } finally {
-        off();
-      }
-      const ms = Math.round(performance.now() - start);
-      return { year, arrived, limitHit: !arrived && ms > limit, placedMs: arrived ? Math.round(placed - start) : null, ms, start, copies: () => [before, copies()] };
-    },
+    arrive,
     // The year switch: the longest freeze going -1000 → 30, then rounds of years.
     async yearSwitch(limit) {
       window.__loaf.length = 0;
@@ -408,16 +379,7 @@ async function main() {
     if (flag("build")) execSync("npm run build", { stdio: "inherit" });
     // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
     if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
-    // The build is a static export (out/), served as Cloudflare serves it:
-    // wrangler dev with the same headers and Worker (wrangler.jsonc). Run
-    // directly, not through npx: killing npx left the server running. Never
-    // the .env (the ElevenLabs key) as a Worker binding.
-    server = track(
-      spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(PORT)], {
-        stdio: "ignore",
-        env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
-      })
-    );
+    server = serveBuild(PORT);
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
   for (const { url } of AGAINST ? SIDES : []) if (!(await waitHttp(`${url}/estudio/mapa`, 5000))) throw new Error(`no server on ${url}`);
@@ -718,7 +680,7 @@ const arrivalText = (a) => (a.arrived ? `towns in after ${round(a.placedMs / 100
 function markdown({ machine, results }) {
   const title = (r) => `${r.scenario}${r.variant ? ` ${r.variant}` : ""}${r.side ? ` ${r.side}` : ""}`;
   const lines = [
-    `Map benchmark ${machine.name ? `«${machine.name}» (${machine.url}${machine.against ? ` and ${machine.against}` : ""}) ` : ""}${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.loadEnd ? ` → ${machine.loadEnd.join(" ")}` : ""}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} ${machine.phone ? `(phone proxy, CPU ÷${machine.throttle})` : "at 1×"}${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.loadMeasure ? ` (load: ${machine.loadMeasure}; above, CPU then GPU)` : ""}${machine.gpuTime ? ", GPU ms of the whole pass" : ""}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
+    `Map benchmark ${machine.name ? `«${machine.name}» (${machine.url}${machine.against ? ` and ${machine.against}` : ""}) ` : ""}${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.loadEnd ? ` → ${machine.loadEnd.join(" ")}` : ""}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size}${machine.phone ? ` (phone proxy, CPU ÷${machine.throttle})` : ""}, ${machine.nitidez ? `sharpness ${machine.nitidez}` : "automatic sharpness"}${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.loadMeasure ? ` (load: ${machine.loadMeasure}; above, CPU then GPU)` : ""}${machine.gpuTime ? ", GPU ms of the whole pass" : ""}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
     "",
     "| Scenario | Renderer | fps | mean | p50 | p95 | p99 | >20 ms | LoAF ms/s | longest | GPU ms | CPU parts (ms) | draws | tris | GPU MB | heap MB | load |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -740,8 +702,9 @@ function markdown({ machine, results }) {
       continue;
     }
     const p = r.profiler;
+    const scale = r.post?.upscale ? " at " + round(r.post.scale * 100, 1) + "%" : "";
     const parts = p ? Object.entries(p.cpuMs).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(", ") : "";
-    lines.push(`| ${title(r)} | ${r.renderer} | ${r.fps} | ${r.frameMs.mean} | ${r.frameMs.p50} | ${r.frameMs.p95} | ${r.frameMs.p99} | ${r.frameMs.over20}% | ${r.loaf.perSecMs} | ${r.loaf.longestMs} | ${p?.gpuMs ?? ""} | ${parts} | ${p?.draws ?? ""} | ${p ? `${p.trisK}k` : ""} | ${r.state.gpuMemMB ?? ""} | ${r.state.heapMB ?? ""} | ${load} |`);
+    lines.push(`| ${title(r)} | ${r.renderer} | ${r.fps}${scale} | ${r.frameMs.mean} | ${r.frameMs.p50} | ${r.frameMs.p95} | ${r.frameMs.p99} | ${r.frameMs.over20}% | ${r.loaf.perSecMs} | ${r.loaf.longestMs} | ${p?.gpuMs ?? ""} | ${parts} | ${p?.draws ?? ""} | ${p ? `${p.trisK}k` : ""} | ${r.state.gpuMemMB ?? ""} | ${r.state.heapMB ?? ""} | ${load} |`);
   }
   const clocks = results.filter((r) => r.gpuClockMHz);
   if (clocks.length) lines.push("", `GPU clock while measured (MHz): ${clocks.map((r) => `${title(r)} ${r.gpuClockMHz}`).join(", ")}. The clock follows the work: frames held to 60 a second run at a low one, so compare GPU ms only at like clocks, or measure with --uncapped.`);
@@ -945,7 +908,7 @@ async function runTool(commit) {
         console.log(r.stdout);
         md.push(`\n### ${item}\n\n\`\`\`\n${r.stdout}\`\`\``);
       } else if (TOOL === "hitch") {
-        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : []), ...(flag("timers") ? ["--timers"] : []), ...(opt("long-ms", null) ? ["--long-ms", opt("long-ms")] : [])]);
+        run("hitch.mjs", ["--view", item, "--out", out, ...(flag("verify-slots") ? ["--verify-slots"] : []), "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : []), ...(flag("timers") ? ["--timers"] : []), ...(opt("long-ms", null) ? ["--long-ms", opt("long-ms")] : [])]);
         const h = JSON.parse(readFileSync(out, "utf8"));
         rows.push([item, h]);
       } else if (TOOL === "shots") {

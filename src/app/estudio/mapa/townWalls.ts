@@ -99,7 +99,7 @@ export function createTownWalls(deps: TownWallsDeps) {
       m.geometry.setDrawRange(0, near ? Infinity : b.wall!.detailStart);
     }
   };
-  const drawWalls = () => {
+  const drawWalls = (cache: Map<string, Built>) => {
     const built = deps.built();
     const now = new Set(built);
     // A town that no longer stands keeps its walls only here, in case its year
@@ -107,8 +107,13 @@ export function createTownWalls(deps: TownWallsDeps) {
     // seen so far. Standing again, the same geometry is uploaded again.
     for (const [b, m] of wallMeshes)
       if (!now.has(b) && m.parent) {
-        group.remove(m);
-        m.geometry.dispose();
+        // A year change can interrupt bringWalls before these meshes
+        // reach the cache. Their map keys would retain entire towns.
+        if (cache.get(b.id) !== b) dropWall(b);
+        else {
+          group.remove(m);
+          m.geometry.dispose();
+        }
       }
     for (const m of wallMeshes.values())
       if (m.userData.ahead) {
@@ -150,6 +155,8 @@ export function createTownWalls(deps: TownWallsDeps) {
     return changed;
   };
   const dispose = () => {
+    // Also release any walls still being prepared when the map closes.
+    for (const b of wallMeshes.keys()) dropWall(b);
     group.remove(standIn);
     standIn.geometry.dispose();
   };

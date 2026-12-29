@@ -155,9 +155,14 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       inf.set([p.speed[k], p.lane[k], -1, p.memberStart[k + 1] - p.memberStart[k]], k * 8);
       inf[k * 8 + 6] = 1;
       st.set([inst.position.x - cx, inst.position.y, inst.position.z - cz, inst.yaw, p.i[k], p.t[k], p.side[k], p.linger[k] > 0 ? WAITING : WALKING, p.travelled[k], p.trailCount[k], p.trailHead[k], 1], k * 12);
-      for (let q = 0; q < TRAIL; q++) {
-        const a = (k * TRAIL + q) * 3;
-        tr.set([p.trail[a] - cx, p.trail[a + 1] - cz, p.trail[a + 2], 0], (k * TRAIL + q) * 4);
+      // The GPU indexes by leader. Expand only the occupied part of each
+      // CPU ring, which is empty when the town first comes from the worker.
+      for (let q = 0; q < p.trailCount[k]; q++) {
+        const a = (p.trailStart[k] + q) * 3;
+        const b = (k * TRAIL + q) * 4;
+        tr[b] = p.trail[a] - cx;
+        tr[b + 1] = p.trail[a + 1] - cz;
+        tr[b + 2] = p.trail[a + 2];
       }
     }
     const mem = members.array as Float32Array;

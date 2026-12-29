@@ -183,7 +183,9 @@ export function createSceneWarm(deps: SceneWarmDeps) {
       (function* () {
         // The weather's layers, hidden until it rains, snows or storms.
         const weather = scene.getObjectByName("weather");
-        if (weather) void warm(weather, true, true, false, true);
+        // Its turn can come after a user has already started a story.
+        // Keep drawing while the driver prepares the hidden layers.
+        if (weather) void warm(weather, true, false, false, true);
         yield;
         // [reflections hook, row 48] The water's mirror's pipelines (its own
         // target and outputs), for what it would draw now: the first flight to
