@@ -210,7 +210,7 @@ export function createSigns(ctx: Context) {
   ctx.scene.add(group);
   const stand = (x: number, z: number) => ctx.standAt?.(x, z) ?? ctx.groundAt(x, z);
   const dark = new Pictures(420, cloudPuff(), false, 5, ctx.camera);
-  const fire = new Pictures(620, tongue(), true, 6, ctx.camera);
+  const fire = new Pictures(1300, tongue(), true, 6, ctx.camera);
   const glow = new Pictures(140, softDot(), true, 7, ctx.camera);
   const drops = new Pictures(460, softDot(), false, 8, ctx.camera);
   const pictures = [dark, fire, glow, drops];
@@ -298,9 +298,15 @@ export function createSigns(ctx: Context) {
   /** A flame `h` metres high standing at x, y, z, alive at second t. */
   const flame = (x: number, y: number, z: number, h: number, alpha: number, t: number, seed: number) => {
     const lick = 0.78 + 0.22 * Math.sin(t * 11 + seed * 7) * Math.sin(t * 7.3 + seed * 3);
-    axis.set(0.16 * Math.sin(t * 5 + seed * 5), 1, 0.16 * Math.cos(t * 4.3 + seed * 2)).normalize();
-    fire.put(x, y + h * lick * 0.4, z, h * 0.5, h * lick, FLAME, alpha, 0, axis);
-    fire.put(x, y + h * lick * 0.26, z, h * 0.26, h * lick * 0.6, HEART, alpha, 0, axis);
+    // Four tongues of their own heights that lick by turns: one alone is a cone.
+    const turn = hash(seed, 71) * 6.28;
+    for (let i = 0; i < 4; i++) {
+      const own = i === 0 ? lick : (0.34 + 0.34 * hash(seed, 72 + i)) * (0.7 + 0.3 * Math.sin(t * (8 + i * 2.3) + seed * 4 + i * 2));
+      const [ox, oz] = i === 0 ? [0, 0] : [Math.cos(turn + i * 2.1) * h * 0.2, Math.sin(turn + i * 2.1) * h * 0.2];
+      axis.set(0.2 * Math.sin(t * 5 + seed * 5 + i * 1.7) + ox / h, 1, 0.2 * Math.cos(t * 4.3 + seed * 2 + i) + oz / h).normalize();
+      fire.put(x + ox, y + h * own * 0.38, z + oz, h * (i === 0 ? 0.3 : 0.24), h * own, FLAME, alpha * 0.8, 0, axis);
+    }
+    fire.put(x, y + h * lick * 0.2, z, h * 0.3, h * lick * 0.42, HEART, alpha * 0.7, 0, axis);
   };
   /**
    * Fire flashing down among the hail and running along the ground (Éxodo
