@@ -235,7 +235,6 @@ export function createContactShadows(scene: THREE.Scene) {
         size[0] = s.yaw;
         size[1] = s.width * 1.7;
         size[2] = s.depth * 1.7;
-        size[3] = 0;
         patch(n++, s.position, eye);
       }
       mesh.count = n;
