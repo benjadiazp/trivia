@@ -1231,7 +1231,7 @@ by it (`siteTowns`, landmarks.ts).
     town's plan must learn to cross it first. The best next one.
   - Samaria's pool, 10 × 5 m: too small to read, and a generated town has no
     `water` yet.
-=======
+
 ## Rooms wall to wall, sixteenth round (December 30)
 
 The walled towns of the land read as houses set apart on bare earth. They are now
