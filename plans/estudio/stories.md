@@ -1871,7 +1871,8 @@ the time), and the fish without eye or mouth (greatFish.ts has both).
 - **`jesus` 10**: a name tag comes down with whoever bends over (`bodyOf`,
   gaze.ts). **`jonas` 1**: the camera stands where the stay does not cross him.
 - The stacks of jars of the town kit looked like brick towers in the shots by
-  the shore and at the inns: all the tableaux have `+amphorae` now.
+  the shore and at the inns: `+amphorae` stands there now. The camps and the
+  houses of other times keep the stacks, so there they still look like that.
 - New in the tableaux: `decks` (floors made in code that people stand on) and
   things laid on the ground as it lies (`DRAPED`, tableau.ts).
 - Each new thing is one mesh and one draw (two for a rope, three for the

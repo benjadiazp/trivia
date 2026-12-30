@@ -368,7 +368,7 @@
         {"model": "terebinth-2", "x": 8.2, "z": 3.6, "face": 80},
         {"model": "oak-1", "x": -13, "z": 17, "face": 10},
         {"model": "oak-0", "x": 4, "z": 17, "face": 200},
-        {"model": "+amphorae", "x": 3.7, "z": 2.6, "face": 20},
+        {"model": "jars", "x": 3.7, "z": 2.6, "face": 20},
         {"model": "camel", "x": -10, "z": 2.5, "face": 80},
         {"model": "camel", "x": -12.2, "z": 4, "face": 110},
         {"model": "donkey", "x": 11.5, "z": 2, "face": 250},
@@ -466,7 +466,7 @@
         {"model": "townswoman", "x": 0.85, "z": 0.1, "face": 265, "clip": "carry"},
         {"model": "israelite-child", "x": 1.7, "z": 0.55, "face": 255, "clip": "look"},
         {"model": "+flourAndOil", "x": 0, "z": 0.5, "face": 0},
-        {"model": "+amphorae", "x": 2.9, "z": 1.6, "face": 20},
+        {"model": "jars", "x": 2.9, "z": 1.6, "face": 20},
         {"model": "bread-oven", "x": 3.9, "z": 0.6, "face": 200},
         {"model": "hand-mill", "x": 1.7, "z": 1.9, "face": 30}
       ]
@@ -522,8 +522,8 @@
         {"model": "house-mes-m1", "x": -11.6, "z": 14.4, "face": 170},
         {"model": "house-mes-m3", "x": 16.2, "z": 4.6, "face": 268},
         {"model": "house-mes-m1", "x": -14.6, "z": 3, "face": 92},
-        {"model": "+amphorae", "x": 5.6, "z": 11, "face": 30},
-        {"model": "+amphorae", "x": -7, "z": 9.4, "face": 200}
+        {"model": "jars", "x": 5.6, "z": 11, "face": 30},
+        {"model": "jars", "x": -7, "z": 9.4, "face": 200}
       ]
     },
     "jope": {
@@ -1322,7 +1322,7 @@
         {"model": "tent", "x": 12, "z": 11, "face": 205},
         {"model": "oak-0", "x": -6, "z": 6.5, "face": 40},
         {"model": "oak-1", "x": 9, "z": 16, "face": 200},
-        {"model": "+amphorae", "x": 3.4, "z": 2.8, "face": 20},
+        {"model": "jars", "x": 3.4, "z": 2.8, "face": 20},
         {"model": "goat", "x": -7.06, "z": 1, "face": 0},
         {"model": "sheep", "x": -9.2, "z": 2.1, "face": 137},
         {"model": "sheep", "x": -7.82, "z": -1.1, "face": 274},
