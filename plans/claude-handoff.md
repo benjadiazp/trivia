@@ -1,10 +1,11 @@
 # Claude Code handoff · Trivia y Rosco and Mapa bíblico
 
-**Checkpoint 2026-12-30, morning · Start here**
+**Checkpoint 2026-12-30, evening · Start here**
 
 Everything described below as local and uncommitted is now committed, pushed
-to GitHub and **live**: deployed on 2026-12-30 as `2cee71fe` (the version
-before it, to go back to: `e515700f`). Pushing starts no build.
+to GitHub and **live**: deployed on 2026-12-30 as `9eaf6ad8`, with Mesopotamia's
+houses round their courts and the new wading and shipwreck sounds (the version
+before it, to go back to: `2cee71fe`). Pushing starts no build.
 Only `bun.lock` is untracked, and unrelated.
 
 - What was done, by topic: the entries of December 30 in
