@@ -225,6 +225,14 @@ like a small wave; both were recorded again, three takes each, and chosen by
 its answers. It reported a faint click under one word («nunca», the hail on
 Egypt) twice over: a lead, not looked into.
 
+The 23 narrations recorded that day were then all heard and set against their
+texts: no word missing, wrong or cut; every difference was a spelling (Abraham,
+Gilgal) or a number written out. It reported a slight roughness in six: «El
+humo de Sodoma» («humo», «horno»), «Jehová no los abandonará» («no»), «Truenos
+en plena cosecha», «La lección de la planta» («veinte mil»), «Una brecha en la
+muralla» («alcanzan en», slurred) and the hail on Egypt («nunca»; heard in two
+asks, not in the third). Not recorded again: nobody has said they bother.
+
 What is below was written before that, about the sound of screen recordings,
 which still have none. To let it check the narration against the text: the
 recorder's page is muted on purpose (`scripts/bench-map/chrome.mjs` silences every
