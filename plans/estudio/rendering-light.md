@@ -744,3 +744,42 @@ Tried or read, and not done:
   already at its least (2.5 m), so nothing would change.
 - Still open: a shadow bounded tightly to the cast, and shade under the
   porticoes.
+
+## Shade without shadow maps, December 30, 2026
+
+With the default (`sombras=0`) nothing darkened under a roof: the baked
+occlusion looks 0.9 m away at most and only at a building's own parts, so the
+temple's porticoes stood in full sun from floor to roof. Now the sun is asked
+for directly, with no map and no extra pass:
+
+- **Great buildings** (`sunCasters.ts`, `webgpu/sunShade.ts`): a short list of
+  plain shapes (walls, roofs, rows of columns; the measures `monuments.ts`
+  builds with, to be changed together) in uniforms. Each lit pixel asks whether
+  its way to the sun goes through one. three takes it as the key light's shadow
+  (`light.shadow.shadowNode`), so it darkens the sunlight alone, on the masonry
+  and on the models that receive shadows (not the far cards, which have no room
+  for another varying). A place with no such building pays one comparison.
+  Two things keep it cheap: nothing under the temple's floors asks (the mount's
+  outer walls fill the view from the streets below, and cost 0.9 ms of GPU at 4K
+  while they did), nor a wall that looks away from the sun. Nor do the houses.
+  At most 8 buildings, 40 boxes, 10 rows.
+- **Houses and town walls on the ground** (`houseShade.ts`, `housesShade` in
+  `webgpu/ground.ts`): a picture from above of 512 x 512 texels (0.75 m each, up
+  to 3 m farther out) of how high over each spot the shade reaches, made on the
+  processor when the camera moves on, the towns change or the sun has turned a
+  degree: what stands there is drawn (2 to 4 ms for 620 pieces in
+  Jerusalén), then its shade is carried away from the sun texel by texel
+  (`castAway`, 5 to 8 ms). The ground reads it once, and once a blurred copy for how
+  closed in a lane is. The first try looked at five points toward the sun from
+  every pixel, and took a tall wall for a house of 7 m; this one
+  gives a town's wall its whole shade, as the shadow maps do.
+  One more texture for the ground: 15. Gone past 600 m, and with `sombras=1`.
+- Both are as strong as the key light's own shadows are (`shadeStrength`): faint
+  by the moon, almost none under a story's cloud.
+- **The porticoes had no ceiling.** Boxes are made without an underside, so from
+  among the columns one saw the sky through the roof. `ceiling` in `monuments.ts`
+  (drawn as wood: a guess, no source found yet).
+
+Left out: houses and people are not shaded by the houses beside them, only the
+ground is; the mount lays no shade on the Kidron's slope or the streets under it
+(the ground does not ask `sunShade.ts`); trees, stalls and awnings lay none.
