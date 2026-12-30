@@ -76,6 +76,7 @@ export const storyStep = (journey, i) => {
     shots: step.scene?.shots,
     scale: step.scene?.scale,
     seconds: step.scene?.seconds,
+    standing: step.scene?.standing,
     // The music (score.ts): the step's own, or the journey's bed.
     music: step.scene?.music ?? journey.music,
     // Who is in the scene: the people the step names, its year (a character's look can change with time).

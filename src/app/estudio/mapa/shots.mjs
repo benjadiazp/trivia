@@ -89,6 +89,10 @@ export const STORY_SUBJECTS = [
   "@stage", // the middle of the scene, facing the way it does
   "@stage2", // its second place: the garden tomb, the three who sleep
   "@stageLead", // who it is about (Jesús, Jacob, José's chariot)
+  // The accounts told in code by modules of their own (acts.ts; @ship, @people, @pablo, @army and @stage too):
+  "@temple", // the temple of Salomón, burning (siege607.ts)
+  "@captives", // the head of those led away
+  "@tower", // the tower of Babel (babel.ts)
 ];
 
 const NUMBERS = ["distance", "height", "angle", "tilt", "fov", "roll"];

@@ -41,7 +41,7 @@ export type TownContext = TownSiteContext & {
   places: TownPlace[];
   /** The node materials (webgpu/materials.ts) for the walls, the great buildings and the streets. */
   gpu: {
-    wall: () => { material: THREE.Material; since: { value: number } };
+    wall: () => { material: THREE.Material; since: { value: number }; near: { value: THREE.Vector3 } };
     monument: () => THREE.Material;
   };
   /** Shadow maps are drawn: the towns cast and receive. */

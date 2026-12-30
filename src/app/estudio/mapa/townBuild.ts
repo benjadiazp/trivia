@@ -1071,7 +1071,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const [x1, z1] = poly[(i + 1) % poly.length];
         model(`wall-stub${tag}`, (x0 + x1) / 2, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0), 1, [Math.hypot(x1 - x0, z1 - z0) / METER / 28, 1, 1]);
       }
-    const count = Math.round((radius / METER) ** 2 / (era.fate === "fire" ? 2600 : 520));
+    const count = Math.round((radius / METER) ** 2 / (era.fate === "fire" ? 2600 : REAL_TOWNS.has(townId) ? 150 : 520));
     for (let k = 0; k < count; k++) {
       const a = random() * Math.PI * 2;
       const r = Math.sqrt(random()) * radius * 0.9;
@@ -1079,7 +1079,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const z = cz + Math.sin(a) * r;
       if (ctx.waterAt(x, z)) continue;
       const v = Math.floor(random() * 3);
-      model(era.fate !== "fire" && random() < 0.45 ? `house-shell${tag}-${v}` : `rubble${tag}-${v}`, x, z, random() * Math.PI * 2, 0.8 + random() * 0.5);
+      const what = era.fate !== "fire" && random() < (REAL_TOWNS.has(townId) ? 0.85 : 0.45) ? `house-shell${tag}-${v}` : `rubble${tag}-${v}`;
+      const [yaw, size] = [random() * Math.PI * 2, 0.8 + random() * 0.5];
+      // A real outline (Jerusalén's) is no circle, and what is left of the temple lies clear of the houses.
+      if (REAL_TOWNS.has(townId) && (!inside(x, z, poly) || era.buildings.some((b) => ((p) => Math.hypot(x - p[0], z - p[1]) < (Math.hypot(b.w, b.d) / 2 + 12) * METER)(ctx.project(b.lat, b.lon))))) continue;
+      model(what, x, z, yaw, size);
     }
   }
 

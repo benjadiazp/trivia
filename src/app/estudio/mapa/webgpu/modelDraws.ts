@@ -624,6 +624,7 @@ export function createModelDraws({ scene, renderer, group, buffers, materials, a
       const a = new Uint32Array((await renderer.getArrayBufferAsync(args)) as ArrayBuffer);
       return draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], level: d.mesh.userData.level, copies: a[i * 5 + 1], tris: d.tris }));
     },
+    partsOf: assets.partsOf,
     dispose() {
       disposed = true;
       clearTimeout(trailing);

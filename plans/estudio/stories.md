@@ -1815,3 +1815,42 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
   worst edge of the fisherman's legs grew 54 cm as made; now 17, sitting.
 - The far cards were baked before this. A new person rigged with
   `autorig.py` can have the fault again: the test says so.
+
+### Three new stories, December 30
+
+Told in code, each by a module of its own through one new effect,
+`{ "type": "act", "scene": … }` (`acts.ts`; small shared tools in
+`actKit.ts`). A new account is a module, its scenes in `SCENES`, and its
+shots' subjects in `shots.mjs`. `check:mapa` reads the scenes from there;
+`check:casas` plays each one against the town of its year.
+
+- **Pablo's shipwreck** (`wreck.ts`, Hechos 27:39-44): two steps in
+  `pablo-roma` before «Naufragio en Malta», so that step and those after it
+  are two numbers higher. The merchant ship's own model is cut in code into a
+  fore part and a stern that comes apart; planks and spars drift in. At
+  Malta's fire what is left of her replaces the whole ship.
+  - The storm's open-sea waves (5 m) stood over the ship at each crest: the
+    scene has a bay's `fetch`. Their troughs laid 100 m of sand bare, because
+    the water took the data's depth (6 m at once) and not the ground's as
+    drawn, which slopes. It now keeps both (webgpu/water.ts `floor`), off
+    every coast drawn on the coarse maps.
+- **Jerusalén, 607** (`siege607.ts`, 2 Reyes 25): journey `jerusalen-607`,
+  five steps: siege, breach, fire, captives, empty land. «Jerusalén
+  destruida» keeps its recorded words, and the single event is `toldBy` it.
+  - `scene.standing` in a step: the towns are drawn as in that year. The city
+    of 608 stands until it has burned.
+  - A wall can fall in one place only (`fallWalls` with a breach).
+  - The era `destruida` was bare ground. It has `"fate": "burned"`
+    (`plans/research/jerusalem.json`): wall stumps and burnt houses, closer
+    together in the researched towns than elsewhere.
+  - `soot` (vfx.ts): dark smoke for a city on fire.
+- **Babel** (`babel.ts`, Génesis 11:1-9): journey `babel`, four steps. The
+  town the map draws there from 2269 stands back (`standing` -2300).
+- Staging, not stated by the Bible: the breach on the north side, where it is
+  level; the captives leaving northward; the look of the siege wall, ramp and
+  ram; the tower's size and three steps, its ramps and scaffolds; how many
+  people are seen.
+- Not shown on purpose: Sedequías' capture and what followed (told in words;
+  Riblá has its own event), anybody hurt, any shrine on the tower. Nemrod is
+  not named: the account of the tower doesn't name him.
+- Unrecorded: ten lines (`npm run voice -- --game mapa --dry-run`).
