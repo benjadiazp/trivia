@@ -17,7 +17,7 @@ import { EXAGGERATION, METER, NEAR_RELIEF } from "./units";
 import { createStoryPrefetch } from "./storyPrefetch";
 import { goneFrom, type Place } from "./atlas.mjs";
 import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
-import { cloudClimate, createSky } from "./sky";
+import { cloudClimate, createSky, skyUniforms } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { createWadis } from "./wadis";
 import { currentWeather, setWeatherYear, subscribeWeather } from "./weather";
@@ -47,6 +47,7 @@ import { createTerritories } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { isLiving } from "./countryside"; // [people hook]
+import { createHouseShade } from "./houseShade";
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
 import { SKY, inRift as inRiftAt } from "./terrain";
 import { createCinema } from "./cinema";
@@ -171,6 +172,8 @@ function assembleScene(
   // Cascaded shadows from the sun (or the moon), ?sombras=0|1|2
   // (webgpu/shadows.ts); off, baked occlusion and contact shadows.
   const shadows = gpu.createShadows({ renderer, camera, light: sky.keyLight as unknown as Parameters<typeof gpu.createShadows>[0]["light"], quality: graphics.shadows });
+  // Off, the great buildings' own shade, worked out from their shapes (webgpu/sunShade.ts).
+  if (!shadows) own({ dispose: gpu.castSunShade(renderer, sky.keyLight as unknown as Parameters<typeof gpu.castSunShade>[1]) });
   // Post-processing (webgpu/post.ts): glow, anti-aliasing, the grade, the
   // Cine effects, light shafts, heat shimmer, and the screen-space AO near the
   // ground that comes with the shadows. The place names are drawn over it.
@@ -519,6 +522,7 @@ function assembleScene(
       monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
     },
     shadows: !!shadows,
+    ...(shadows ? {} : { sunShade: { set: gpu.setSunCasters, stretch: gpu.stretchSunCasters } }),
     crowds: gpuCrowds, // [crowds hook, #13]
     project: terrain.project,
     groundAt,
@@ -966,6 +970,9 @@ function assembleScene(
     gridZones: gpu.gridZones,
     requestRender: () => requestRender(),
   });
+  // The houses' shade on the streets, where no shadow maps are drawn.
+  const houseShade = shadows ? null : createHouseShade(() => towns.casting());
+  if (houseShade) own(houseShade);
   let currentYear = NaN;
   // The towns of another year than the step's own (journeys.json `scene.standing`), until the year moves on or the story ends.
   let standing: { year: number; of?: number } | null = null;
@@ -1362,6 +1369,7 @@ function assembleScene(
       requestRender();
     }
     updateTownSoil(controls.target);
+    if (houseShade?.update(controls.target, distance, `${towns.version()},${groundEpoch}`, skyUniforms.sunDirection.value, now)) requestRender();
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
@@ -1885,6 +1893,7 @@ function assembleScene(
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
+      houseShade: houseShade?.stats,
       ao: post?.ao,
       post,
       ecology, farmland, vegetation, fieldUniforms, project: terrain.project,

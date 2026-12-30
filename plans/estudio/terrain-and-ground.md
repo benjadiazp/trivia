@@ -338,3 +338,27 @@ every device paints its saved tiles once more.
   street 13.1, 11.8, 10.4 before and 9.5, 10.3, 11.1 after. The load moved it
   far more than the change: repeat on a quiet machine for a real figure.
   Smoothing a coast tile's shore and painting its rivers is in the worker; the winding line adds 1-2 ms a tile.
+
+### The ground near and far, December 30, 2026
+
+All in `webgpu/ground.ts`, with no new picture read (the houses' shade is in
+rendering-light.md).
+
+- **The 3 m lattice.** The detail picture is laid bent by the 10 and 30 m noise,
+  its two sizes take turns, stones gather in some spots and leave others swept
+  (`stony`), the soil's tone goes from place to place, sand is rippled in fields
+  with smooth sand between (`blown`), and the metre beside a way is trodden
+  (`trod`).
+- **The far land's lift from low** is one number a picture (`farFromLow`) and
+  judges the photo without its painted relief. Before, a slope painted in shade
+  passed for dark woods and was lifted, then had its shade taken out: too bright
+  on the south-east sides.
+- **Detail by the canvas's pixels.** `px` is multiplied by `drawnScale`
+  (`webgpu/common.ts`, set by `post.ts`): the close-up ground no longer comes and
+  goes with the picture's scale. Only where the pass is scaled; on phones, where the
+  canvas itself is, it is as before.
+- **The Black Sea's seam.** Roma's and Persia's shapes cut across the coast from
+  Sinope to Trebisonda. Their colour and line fade toward that edge over about
+  100 km (`territories.ts` `SEAM`). No border was added or moved.
+- **Low shrubs**: the painted ones beyond the patch are a little denser, nearer
+  the standing ones'.

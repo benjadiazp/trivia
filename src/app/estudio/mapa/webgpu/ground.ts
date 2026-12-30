@@ -12,6 +12,7 @@
 // all this does there.
 import * as THREE from "three/webgpu";
 import { Fn, If, Loop, abs, bool, countTrailingZeros, uint, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, renderGroup, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { houseShade, noHouses } from "../houseShade";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 import { minimumCloudSample } from "../life";
 
@@ -87,7 +88,7 @@ export function* prepareGround() {
 }
 import { roadUniforms } from "../roads";
 import { LIGHT_BALANCE } from "../sky";
-import { territoryTextures, territoryUniforms } from "../territories";
+import { territorySeam, territoryTextures, territoryUniforms } from "../territories";
 import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
 import { storyUniforms } from "../life";
@@ -95,7 +96,7 @@ import { weatherGround } from "./weather";
 import { wadiWater } from "./wadis";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
-import { cloudDensity, hash, noise, parting, reliefOn, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
+import { cloudDensity, drawnScale, hash, noise, parting, reliefOn, shadeStrength, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGroundFactor, giGroundPixel } from "./gi"; // [gi hook, row 48]
 import { OASIS_BEND } from "../campOasis";
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
@@ -114,6 +115,8 @@ export const groundView = uniform(0).setGroup(renderGroup);
 export const soilTune = uniform(new THREE.Vector4(1, 1, 1, 1)).setGroup(renderGroup);
 /** The least brightness of the far land seen from low (linear light): dark woods under a clear sky. */
 const FAR_LAND = 0.075;
+/** How low the camera is for that lift (1 near the ground, 0 from 3 km up): one number a picture, not one a pixel. */
+const farFromLow: N = uniform(0).setGroup(renderGroup).onRenderUpdate(((frame: { camera?: THREE.Camera }) => 1 - THREE.MathUtils.smoothstep(frame.camera?.matrixWorld.elements[13] ?? 1, 0.05, 0.3)) as never);
 // All tiles see the same town list and soil values. Share their buffers
 // across draws, as the lookup grids below already do.
 export const TOWN_ZONES = 32;
@@ -278,6 +281,32 @@ const ringBlend = (a: N, b: N, c: N, d: N, f: N): N => {
   const of = (k: string): N => mix(mix(a[k], b[k], f.x), mix(c[k], d[k], f.x), f.y);
   return { ways: of("ways"), across: of("across"), streets: of("streets") };
 };
+const housesNow = {
+  map: () => houseShade.map.value ?? noHouses,
+  box: shared(houseShade.box, new THREE.Vector4()),
+  base: shared(houseShade.base, 0),
+};
+/**
+ * The houses' shade on the ground at a point (x: the share of the key light
+ * left, y: of the sky's), out of their picture (houseShade.ts): whether the
+ * shade over it reaches this high, and how closed in the place is (a blurred
+ * copy of what stands there).
+ */
+const housesShade = Fn(([ground, y, px]: N[]): N => {
+  const left: N = vec2(1).toVar();
+  const at: N = ground.sub(housesNow.box.xy).div(housesNow.box.z).toVar();
+  const rim: N = min(min(at.x, at.x.oneMinus()), min(at.y, at.y.oneMinus())).toVar();
+  const k: N = housesNow.box.w.mul(smoothstep(0, 0.12, rim)).mul(smoothstep(0.0001, 0.0002, px).oneMinus()).toVar();
+  If(k.greaterThan(0.01), () => {
+    const read = (level: number): N => ((texture(noHouses, at) as N).level(float(level)) as N).onRenderUpdate(housesNow.map);
+    const over: N = read(0).toVar();
+    const high: N = y.sub(housesNow.base).div(METER);
+    const hidden: N = smoothstep(-0.1, 0.5, over.r.div(max(over.g, 0.02)).sub(high)).mul(smoothstep(0.25, 0.75, over.g));
+    const closed: N = smoothstep(0.1, 0.85, read(2.6).b);
+    left.assign(vec2(hidden.mul(k).mul(shadeStrength).mul(0.85).oneMinus(), closed.mul(k).mul(0.42).oneMinus()));
+  });
+  return left;
+});
 /**
  * Draws the roads' mask (roads.ts): each
  * stretch a quad whose texels get the coverage of a soft line, packed with
@@ -340,6 +369,9 @@ const terr = {
   wideBox: shared(territoryUniforms.territoryWideBox, new THREE.Vector4()),
   detailBox: shared(territoryUniforms.territoryDetailBox, new THREE.Vector4()),
   size: shared(territoryUniforms.territorySize, new THREE.Vector4()),
+  seamA: shared(territorySeam.first, new THREE.Vector4()),
+  seamB: shared(territorySeam.second, new THREE.Vector4()),
+  seamOf: shared(territorySeam.of, new THREE.Vector2()),
 };
 // The id textures and the palette live as long as the page (territories.ts):
 // read texel by texel, one binding each however many reads.
@@ -486,7 +518,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const kind: N = tileTexture(opts.kind, "kind");
     const color: N = photo.toVar();
     // Everything with derivatives first: WGSL takes them only outside branches.
-    const px = max(length(fwidth(groundN)), 1e-5);
+    // (In the canvas's pixels, whatever the picture's scale: `drawnScale`.)
+    const px = max(length(fwidth(groundN)).mul(drawnScale), 1e-5);
     const nrm0: N = normalize(cross(dFdx(local) as N, dFdy(local) as N));
     const nrm: N = select(nrm0.y.lessThan(0), nrm0.negate(), nrm0);
     // Hardware wrapping keeps the UVs continuous across each repeat.
@@ -537,15 +570,23 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // plains and Moab, which need no lift, came out greyer. The shore's samples
     // that the photo calls sea are land too where they stand over it (near
     // ones as well: the close-up ground is not painted on them).
-    const fromLow = float(1).sub(smoothstep(0.05, 0.3, cameraPosition.y)).mul(max(smoothstep(0.0008, 0.005, px), sea)).mul(select(groundView.equal(6), float(0), float(1)));
-    If(fromLow.greaterThan(0.001), () => {
-      const hue: N = sqrt(max(photo, vec3(0.0004)));
-      const lum = dot(photo, vec3(0.3, 0.59, 0.11));
-      const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
-      const dark = smoothstep(0.05, 0.15, lum).oneMinus();
-      const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
-      color.assign(mix(color, lifted, fromLow.mul(land).mul(dark)));
-    });
+    // `level`: what the photo is multiplied by to be as level ground would be
+    // in it, without the relief shading painted into it. Judged by the photo
+    // as it is, a slope painted in shade was lifted as if it were dark woods,
+    // and once its shade was taken out (below) it came out pale: the hills'
+    // south-east sides glowed.
+    const liftFar = (level: N) => {
+      If(farFromLow.greaterThan(0.001), () => {
+        const fromLow = farFromLow.mul(max(smoothstep(0.0008, 0.005, px), sea)).mul(select(groundView.equal(6), float(0), float(1)));
+        const flat: N = max(photo.mul(level), vec3(0.0004)).toVar();
+        const hue: N = sqrt(flat).toVar();
+        const lum: N = dot(flat, vec3(0.3, 0.59, 0.11)).toVar();
+        const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
+        const dark = smoothstep(0.05, 0.15, lum).oneMinus();
+        const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
+        color.assign(mix(color, lifted.div(level), fromLow.mul(land).mul(dark)));
+      });
+    };
 
     // Lit by the hour: the relief shading painted into the photo (from a
     // fixed light in the north-west) is taken out again, and the hills are
@@ -574,12 +615,17 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // is hidden. Assign before the branch so TSL emits it here.
       giK.assign(land.factor);
       If(covered.not(), () => {
+        const levelShade = opts.photo === false ? 1.06 : 1.12;
+        liftFar(mix(float(levelShade).div(baked), float(1), max(water, sea)).toVar());
         const skyLight: N = skyAt(land.skyNormal, float(6));
         const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
         const light = mix(vec3(1), hue, 0.3).mul(0.5).mul(giK).mul(u.skyK).add(max(dot(demN, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun).mul(sun));
         color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));
       });
-    } else giK.assign(giGroundFactor(nrm, ground));
+    } else {
+      giK.assign(giGroundFactor(nrm, ground));
+      liftFar(float(1));
+    }
 
     If(covered.not(), () => {
       // Far off, the photo's modern city: its grey takes the soil's colour of
@@ -705,6 +751,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // Across a town's street, 0 at its edge and 1 in its middle.
     const inLane: N = float(0).toVar();
     const nearness: N = float(0).toVar();
+    // Beside a way, the metre or so that feet and hooves also tread (the soft edge of its mask).
+    const trod: N = float(0).toVar();
     const LANE_STONES = 1.6;
     If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
       const dU = inBox(ground, road.detailBox);
@@ -731,6 +779,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const far = smoothstep(0.02, 0.2, px);
       // The regions' fat line fades out near the camera (the ring shows there).
       const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
+      trod.assign(smoothstep(0.01, 0.3, max(max(rm.r, rm.g), smV.x)).mul(nearness));
       const main = smoothstep(0.15, 0.6, rm.r).mul(far.mul(0.5).oneMinus()).mul(handOff);
       const pavedK = smoothstep(0.5, 0.9, rm.b.div(max(rm.r, 0.004)));
       const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus()).mul(handOff);
@@ -851,12 +900,20 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const fd = float(1).sub(smoothstep(0.00008, 0.0004, px)).mul(select(groundView.equal(1), float(0), float(1)));
       // Each picture's PBR set (detailPbr): albedo grain, height and normal;
       // the second size is turned, so its normals are turned back.
+      // One picture covers 3 m, and as laid its lattice showed on open ground
+      // from a man's height: the same stones every three paces. So it is laid
+      // bent (by the 10 and 30 m noise: no row stays straight), the small and
+      // the large size take turns, and stones gather in some spots and leave
+      // others swept: `stony`.
+      const stony: N = smoothstep(0.28, 0.72, n10.mul(0.5).add(n3.mul(0.5))).toVar();
+      const bent: N = groundUV.add(vec2(n10, n30.mul(1.8)).mul(0.8)).toVar();
+      const small: N = mix(float(0.3), float(0.66), fract(n10.mul(2.7).add(n30.mul(1.9))).sub(0.5).abs().mul(2)).toVar();
       const gd = (layer: number) => {
-        const a: N = (texture(detailMap, groundUV) as N).depth(layer).grad(dx, dy);
+        const a: N = (texture(detailMap, bent) as N).depth(layer).grad(dx, dy);
         const b: N = (texture(detailMap, turned) as N).depth(layer).grad(tx, ty);
         const nb: N = b.zw.mul(2).sub(1);
-        const n = a.zw.mul(2).sub(1).add(vec2(nb.x.mul(0.8).sub(nb.y.mul(0.6)), nb.x.mul(0.6).add(nb.y.mul(0.8)))).mul(0.5);
-        const t: N = a.xy.add(b.xy).mul(0.5);
+        const n = mix(vec2(nb.x.mul(0.8).sub(nb.y.mul(0.6)), nb.x.mul(0.6).add(nb.y.mul(0.8))), a.zw.mul(2).sub(1), small);
+        const t: N = mix(b.xy, a.xy, small);
         return { x: pow(t.x.mul(2), soilTune.z).mul(0.5), y: t.y, n };
       };
       // Read only where it lies: where a picture's ground has no weight, and
@@ -875,7 +932,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // Height blending: where two grounds meet, the higher one's stones and
       // tufts stand over the other's (only while the pictures show).
       const over = (w: N, hi: N, lo: N): N => mix(w, smoothstep(0.15, 0.85, w.add(hi.sub(lo).mul(0.8))), fd.mul(step(0.001, w)));
-      const soil = soil0.mul(mix(1, pow(tSoil.x.mul(2), 1.5).mul(smoothstep(0.6, 0.8, tSoil.y).mul(0.25).add(1)), fd));
+      // Its tone goes from place to place (30 and 140 m: `ragged`), and is greyer where the stones gather.
+      const place = smoothstep(-0.28, 0.28, ragged);
+      const toned = soil0.mul(mix(vec3(0.84, 0.8, 0.77), vec3(1.14, 1.15, 1.17), place)).mul(mix(vec3(1.03, 1, 0.96), vec3(0.98, 1.02, 1.08), stony));
+      const soil = toned.mul(mix(1, pow(tSoil.x.mul(2), mix(0.8, 1.7, stony)).mul(smoothstep(0.6, 0.8, tSoil.y).mul(0.25).add(1)), fd));
       const gravel = gravel0.mul(mix(1, tSoil.x.mul(2.1), fd));
       const grass = grass0.mul(mix(1, pow(tLitter.x.mul(2), 1.5), fd));
       const scrub = scrub0.mul(mix(1, tLitter.x.mul(2.2), fd));
@@ -913,7 +973,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const r3 = hash(cell.add(77.1)).toVar();
         const wide = r3.mul(r3).mul(0.16).add(0.14);
         const spot = smoothstep(0.7, 1, length(fract(p).sub(vec2(r1, r2).mul(0.4).add(0.3))).div(wide)).oneMinus();
-        const here = step(fract(r1.mul(7).add(r3.mul(3))), patchN.mul(0.6).add(0.1));
+        const here = step(fract(r1.mul(7).add(r3.mul(3))), patchN.mul(0.68).add(0.14));
         layer(spot.mul(here).mul(scrubK).mul(0.85), mix(vec3(0.075, 0.09, 0.028), vec3(0.15, 0.17, 0.095), step(0.55, r2)), tLitter, 0.95);
       });
       layer(scree, gravel, tSoil, 0.85);
@@ -921,8 +981,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // alive throughout the shrub layers costs time on the GPU.
       If(sandW.greaterThan(0), () => {
         const tSand = gdWhere(bool(true), 2);
-        const sandC = sand0.mul(mix(1, pow(tSand.x.mul(2), 1.3), fd));
-        layer(sandW, sandC, tSand, 0.88);
+        // The wind ripples it in fields, with smooth sand between: one even
+        // corduroy to the horizon was the plainest repeat of all.
+        const blown = smoothstep(0.32, 0.68, n30.mul(0.6).add(n10.mul(0.4))).toVar();
+        const sandC = sand0.mul(mix(vec3(0.95, 0.93, 0.9), vec3(1.05, 1.06, 1.08), ragged.add(0.5))).mul(mix(1, pow(tSand.x.mul(2), blown.mul(1.1).add(0.2)), fd));
+        layer(sandW, sandC, { y: mix(0.5, tSand.y, blown.mul(0.8).add(0.2)), n: tSand.n.mul(blown.mul(0.85).add(0.12)) }, 0.88);
       });
       If(rock.greaterThan(0), () => {
         const tRock = gdWhere(bool(true), 1);
@@ -930,7 +993,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         layer(rock, stone, tRock, 0.7);
       });
       const troddenC = mix(vec3(0.34, 0.27, 0.19), vec3(0.42, 0.34, 0.24), n10).mul(mix(1, tSoil.x.mul(1.2).add(tLitter.x.mul(0.6)).add(0.1), fd)).toVar();
-      layer(trampled.mul(patchN.mul(0.45).add(0.08)).mul(rock.oneMinus()), troddenC, tSoil, 0.92);
+      layer(max(trampled.mul(patchN.mul(0.45).add(0.08)), trod.mul(n3.mul(0.5).add(0.3))).mul(rock.oneMinus()), troddenC, tSoil, 0.92);
       // The ways, over what they cross. Wheel ruts a little off each side of
       // a road's middle (two bands of the across profile), a crown between
       // them, loose stones at its edges; paved ways of flags, with a kerb.
@@ -1012,13 +1075,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // any distance the close-up reaches. Strong (1.5): the two sizes are
       // averaged, which halves it, and below 1 the stones read as pale discs
       // painted on the ground rather than lying on it.
-      const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(1.5).mul(soilTune.x))).sub(vec3(rutTilt.x, 0, rutTilt.y)));
-      const lit = clamp(dot(n, u.sunDirection), 0, 1).mul(sun);
+      const houses: N = (opts.shadow ? vec2(1) : housesShade(ground, world.y, px)).toVar();
+      const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(stony.mul(0.8).add(0.95)).mul(soilTune.x))).sub(vec3(rutTilt.x, 0, rutTilt.y)));
+      const lit = clamp(dot(n, u.sunDirection), 0, 1).mul(sun).mul(houses.x);
       const ao = mix(1, mix(float(1).sub(soilTune.y.mul(0.3)), 1.05, h), fd);
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
-      color.assign(mix(color, g.mul(vec3(lit.mul(0.9 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
+      color.assign(mix(color, g.mul(vec3(lit.mul(0.9 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.45).mul(houses.y))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
     });
 
     // The fields round the towns (farmland.ts's mask): parcels of
@@ -1208,10 +1272,18 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // With the camera near the ground only the chosen one (territories.ts setEyeHeight).
       const has: N = step(0.002, id).mul(max(terr.above, emph)).mul(select(groundView.equal(5), float(0), float(1)));
       const land = float(1).sub(max(water, sea));
-      const wash: N = mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), terr.mode).add(emph.mul(0.25)).mul(smoothstep(0.001, 0.008, px)).mul(has);
+      // Toward the edge that cuts a coast off (territories.ts SEAM) it all fades, over some 100 km.
+      const toSeam = (s: N): N => {
+        const way = s.zw.sub(s.xy);
+        const p = ground.sub(s.xy);
+        return length(p.sub(way.mul(clamp(dot(p, way).div(max(dot(way, way), 1e-6)), 0, 1))));
+      };
+      const cutOff = max(step(id.sub(terr.seamOf.x).abs(), 0.002), step(id.sub(terr.seamOf.y).abs(), 0.002));
+      const whole: N = mix(float(1), smoothstep(1, 13, min(toSeam(terr.seamA), toSeam(terr.seamB))), cutOff).toVar();
+      const wash: N = mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), terr.mode).add(emph.mul(0.25)).mul(smoothstep(0.001, 0.008, px)).mul(has).mul(whole);
       color.assign(mix(color, color.mul(0.6).add(pal.rgb.mul(0.55)), wash));
       const half = terr.mode.mul(0.35).add(0.5).add(emph);
-      const edge: N = smoothstep(half, half.add(1), dPx).oneMinus().mul(smoothstep(0.0003, 0.002, px)).mul(has);
+      const edge: N = smoothstep(half, half.add(1), dPx).oneMinus().mul(smoothstep(0.0003, 0.002, px)).mul(has).mul(whole);
       color.assign(mix(color, mix(pal.rgb.mul(0.55), vec3(1), emph.mul(0.5).add(0.15)), edge.mul(0.85)));
     });
 

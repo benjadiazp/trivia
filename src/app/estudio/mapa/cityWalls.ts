@@ -477,9 +477,11 @@ export function regroundWall(w: CityWall, groundWorld: (x: number, z: number) =>
   const n = anchors.length / 3;
   const delta = new Float32Array(n);
   let moved = false;
+  let most = 0;
   for (let i = 0; i < n; i++) {
     delta[i] = (groundWorld(cx + anchors[i * 3] * METER, cz + anchors[i * 3 + 1] * METER) - y0) / METER - anchors[i * 3 + 2];
     moved ||= Math.abs(delta[i] - w.relief.applied[i]) > 0.01;
+    most = Math.max(most, Math.abs(delta[i]));
   }
   // Most regrounds (finer tiles streaming in near the camera) leave a far
   // town's ground as it was: nothing to move or upload.
@@ -497,6 +499,11 @@ export function regroundWall(w: CityWall, groundWorld: (x: number, z: number) =>
     }
     pos.needsUpdate = true;
     stub.needsUpdate = true;
+    // What keeps bounds of it makes room for the move: its own, and its pieces' (castPieces.ts).
+    w.geometry.userData.movedBy = most;
+    const sphere = w.geometry.boundingSphere;
+    if (sphere) sphere.radius = (w.geometry.userData.reach ??= sphere.radius) + most;
+    (w.geometry as unknown as THREE.EventDispatcher<{ moved: object }>).dispatchEvent({ type: "moved" });
     w.pieces.forEach((piece, i) => (piece.y = pieceY[i] + delta[pieceAnchor[i]] * METER));
   };
 }

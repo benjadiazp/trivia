@@ -60,7 +60,11 @@ in budgeted steps, the WebGL path's leftovers).
 - The focus, the temple's floor and seats, the seated scenes, the standing
   poses, the baskets and four people's legs are done (December 29 and 30,
   stories.md). The rest of the [visual proposal](visual-quality-proposal.md)
-  is open: the shade under the porticoes and the sun near the horizon.
+  is open: the sun near the horizon. Shade under the porticoes and in the
+  streets is done (December 30, rendering-light.md); houses and people are not
+  yet shaded by the houses beside them, only the ground is.
+- The shade under the temple's porticoes takes 0.9 ms at 4K where the paving fills the screen (rendering-light.md, December 30). To make it cheaper: a small grid over the mount, worked out when the sun moves, of which cells any building can shade, so that open paving asks none. S-M. `webgpu/sunShade.ts`.
+- What the ceiling of the temple's porticoes was made of: drawn as wood (December 30), a guess to look up. S. `monuments.ts` `ceiling`.
 
 ### Camp
 
@@ -69,7 +73,7 @@ in budgeted steps, the WebGL path's leftovers).
 ### Water
 
 - What skipping the seabed's copy saves in time: it is made once a frame now, and not at all where no water can be seen (2026-12-23, water.md); counted, not timed (the GPU was busy). Time it on a quiet machine: Jerusalén's street, 31.7767 N 35.2335 E, 30 m off, 4° up, looking north from the south, year 30, `mapa.scene.debug().water.sightOn` false against true; `npm run bench:mapa`'s whole pass. Not measured on an Apple GPU. S. `webgpu/water.ts`, `webgpu/waterSeen.ts`.
-- The wake, after a third pass (2026-12-24, water.md). What a fresh look still found: in the storm the waves swallow it (the bow throws drops since wave 11); seen from afar in the calm (17 s of «Calma una tormenta») its arms break into even dashes; from straight above it is three streaks with too little between them. S-M. `webgpu/wakes.ts`.
+- The wake (water.md, December 30: a fourth pass, little gained): from above a slow boat still draws three streaks, from 400 m its V can't be seen, and in the storm the waves swallow it. S-M. `webgpu/wakes.ts`.
 - The profiler times the whole pass on every machine since 2026-12-23. The Mac's baseline (`bench/baseline.json`) holds the old, shorter GPU times: against it every view with water will look slower. Save it again on the Mac before comparing. S. `scripts/bench-map.mjs`.
 - The sail’s dark wedge is fixed at the mast (December 29, water.md). Review the coarser levels from other angles.
 - Far cards show no dew and people's cards no snow: the far-card material is at WebGPU's limit of 16 varyings. Dew near the ground is done (2026-12-23). S each.
@@ -81,7 +85,6 @@ in budgeted steps, the WebGL path's leftovers).
 ### Post-processing and shadows
 
 - [Terrain remains visible on the first approach](performance.md#two-gaps-in-the-terrain-on-first-approach-december-29) with shadows, including lotes. Profile the remaining 545–628 ms near-view frame. Recheck other flight paths under shadows before changing the default.
-- The shadow pieces' bounds (`castPieces.ts`) are fixed when made, while `regroundWall` moves a far town's wall: harmless today (a town near the camera is built again), wrong if that changes. 2026-12-22. S.
 - Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. Not started in wave 2 (2026-12-22): no time left, and no way to hold it to the budget on a busy GPU. `webgpu/post.ts`, `webgpu/weather.ts`.
 - Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide). Measured on the quiet PC, 2026-12-23 (GTX 1080 Ti, 1470×745, medians of 3 uncapped runs, `--ablate sombras=1`): 1 km 5.5 -> 6.8 ms (p95 6.0 -> 7.7), street 5.7 -> 6.4 (p95 6.2 -> 7.7), storm 5.2 -> 5.7; 50-130 MB more GPU memory. Still to do: the same on the M5, and `?sombraslejos=512`.
 - With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
@@ -90,14 +93,12 @@ in budgeted steps, the WebGL path's leftovers).
 
 - Jerusalén at 3840×2160, 100% render scale (December 29). Quiet fixed 12.16 ms GPU at 77.3 fps. Automatic 12.8 ms at 60.1 fps. Storm fixed 12.71–12.86 ms in the latest runs. See [combined measurements](performance.md#combined-follow-up-measurements-december-29). Still open are consistent 12.5 ms in storms, the first flight on low-end PCs, and the value of a lighting cache.
 - The old wave-13 breakdown of 7 ms for ground is historical. Remeasure the cost of lighting, noise and soil with the explicit gradients, array textures and town interior shortcut of December 29. Keep anisotropy and compare the same pixels in the same tab. `webgpu/ground.ts`.
-- Low over the Mar de Galilea the far shore is drawn twice, in the view and in the water's mirror: 42 terrain draws and 29 batched, and 26 far towns' meshes (a reviewer's count, 2026-12-25; its time not measured). Leave the far towns, or the coarse terrain's detail, out of the mirror. S-M. `webgpu/reflections.ts`.
-- The far land's lift from low works out the camera's height for every pixel: a uniform a frame, tested first, would skip it from above. S, small. `webgpu/ground.ts` (`fromLow`).
+- Low over the Mar de Galilea the far shore's terrain is still drawn twice, in the view and in the water's mirror (42 terrain draws and 29 batched, a reviewer's count, 2026-12-25); walls over 5 km away no longer are (December 30). Time it before going on. S-M. `webgpu/reflections.ts`.
 - The far land's lift from low is applied before the photo's painted relief is divided out, so dark far hills come out brighter on their south-east slopes (1.26-1.43 times; the same before wave 13: performance.md, the main session's check of the ground's shader, 2026-12-25). S. `webgpu/ground.ts`.
 - Opening still has long tasks on slow devices. [The 222 ms measurement included startup](performance.md#after-publishing-december-29). After splitting model placement, profile uploads and the time spent preparing draw objects and laying fields on a physical slow PC. `scene.ts`, `webgpu/models.ts`.
 - Zoomed out from Jerusalén to 200 km, some far towns rest up to ~4 km (at the relief of far, 7 times the real heights) off the ground after their tiles are let go; the same before 2026-12-23's work, and too small to see in a picture from there. S-M. `towns.ts` `late`, `terrain.ts`.
 - «lotes» terrain batches: [geometry grows once per update](performance.md#fewer-terrain-buffer-copies-december-29). Still open are growing texture arrays in place and 16-bit indices per level (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.
 - The Pharos stands on a wide sand cape: the terrain has no Pharos island, and Alejandría lies outside the fine, ultra and detail maps, so a pad can't make one; the sea would have to be cut into the wide map. R21. M. `scripts/build-terrain.mjs` (rerun by hand).
-- The Black Sea's coast has a ruler-straight green seam with a corner, seen from ~300 km: it is the edge of an empire's traced shape (Roma's there is some 30 points that cut across the coast), and beyond it the land lacks the empire's tint. Not the terrain. Filling the strips up to the sea by code was tried and left out: it reached up to 90 km and added coast the source doesn't show (the Adriatic for Grecia). Trace that coast finer, the owner's call. 2026-12-23. S-M. `scripts/territories/`, `territories.json`.
 - The rivers are still wider than life: the Jordán 484 m (it was 968), the Nilo about 850 m (about its real width). The fine tiles draw it at 484, but the detailed map beyond them can't draw one under 545 m, so the narrower the Jordán, the more its bank jumps where the fine tiles end. To go on: draw the bank from the river's line instead of from the kinds. The baptism's place (`stages.ts`) moves with it. 2026-12-23. M. `terrain.ts` (`RIVER_METRES`).
 - At some openings the console shows "Async render pipeline creation failed (MeshStandardNodeMaterial_136): Binding doesn't exist". Openings with it, 2026-12-22: main 1 of 11, the terrain branch 7 of 15, the same branch without its new looks 1 of 6. So the looks are not needed for it; whether the branch makes it more frequent is open. Nothing was seen missing; which material it is was not found. S-M. `webgpu/index.ts`, `webgpu/asyncPipelines.ts`. The bench agent saw a second wording the same day, in the storm and at 1 km: "Binding type in the shader doesn't match the layout" (`MeshStandardNodeMaterial`). The main session saw neither in 4 openings of clear-weather Jerusalén. Not seen in 15 more openings on 2026-12-23 (Pablo's step 6 at tablet size, after 5ae219f; card at 17-75 %, 5 to 10.5 of 11 GB): no code changed.
 
@@ -144,7 +145,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Occlusion and performance
 
-- The picture's scale (performance.md, "The picture's scale, wave 13", 2026-12-25): in a wide view (80 km) the ground's dark facets go or come in one frame when the scale changes (seen at 1 to 0.6), because some detail is chosen by a pixel's size; fade it, or choose it by the canvas's pixels. S-M. `webgpu/ground.ts`.
 - A filmed step can regain sharpness at a hard cut after sustained headroom (December 29). Review this on Apple devices and a fast-refresh display. `pictureScale.ts`, `cinema.ts`.
 - The same, without GPU times (Safari, Firefox; not this PC): a slow desktop can settle near 30 fps at a large size where the old rule gave 46-58 (3+48 ms and the like in the model), and a processor-bound place followed by a flight to a light one stays at full size and 30 fps: the frame it could not shorten (`held`) is kept. Two mends were tried and withdrawn (performance.md, the main session's check, 2026-12-25): both left a 30 Hz screen at half size for good after a flight or a busy opening. Needs a way out of the smallest size that compares the frame one step up. M. `pictureScale.ts`.
 - The picture scale now discards GPU samples from before a pause. Profile a sustained overload during a filmed step and the fallback on a device with no timestamps. December 29, `pictureScale.ts`.
