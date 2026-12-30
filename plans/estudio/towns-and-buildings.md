@@ -1167,11 +1167,15 @@ with the same stair to each house. After that the rooms got framed windows, a
 coping, rain stains and a warmer plaster, more gaps between houses are built
 up, and fewer hillside walls stand in line. The first two need a denser plan and more models.
 
-Seen on the way, on the build before this round too: a town in the view's reach
-may stay on another ground than the one drawn (`offGround()`: 1,572 houses of
-Hesbón 41.6 m off with `busy` false, for 30 s; Hebrón and Emaús at Belén), and
-once at Rabá 30 a whole quarter was missing under the hill in the pictures. Not
-from the layout; `townSites.ts` is where to look.
+Rabá 30's two draws more are the yards' shape and its shadow: a Greek or Roman
+town of the land had no yards before, and pays the same.
+
+Seen on the way: a town in the view's reach may stay on another ground than the
+one drawn (`offGround()`: 1,572 houses of Hesbón 41.6 m off with `busy` false,
+for 30 s; others beside Belén), on the build before this round as on this one.
+Once, on a build of this round only (one opening of four), a quarter of Rabá 30
+itself was hidden under the hill, 5,115 houses and people and 4,586 blocks off. The layout gives
+heights over the ground, so `townSites.ts` is where to look first; the cause is not known.
 
 Doors that need steps and have none, or only a landing: Jerusalén 30 141 + 41 →
 149 + 28 (some 110 of the bare ones stand by the temple mount, where the count
