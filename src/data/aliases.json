@@ -249,7 +249,7 @@
     "melquisedec": {"base": "noe", "named": true, "looks": [{"robe": "#efe8d6", "cloth": "#e8dcc0", "sash": "#c79a45", "bands": [[0.04, 0.09, 0, "#c79a45"]]}], "wears": [{"piece": "headband", "colour": "#d8a93a"}]},
     "jose-joven": {"base": "juan-apostol", "looks": [{"mantle": "#cdb58a", "tunic": "#dccba6", "hair": "#2a1c12"}]},
     "santiago-2": {"base": "isaac", "named": true, "looks": [{"tunic": "#b9a078", "mantle": "#4a5d46", "cloth": "#cbbd98"}]},
-    "jesus-nino": {"base": "juan-apostol", "looks": [{"tunic": "#e9dfc8", "mantle": "#d5c7a4", "hair": "#20150f"}]},
+    "jesus-nino": {"base": "timoteo", "looks": [{}]},
     "abimelec": {"base": "nehemias", "looks": [{"coat": "#6a2f45", "trim": "#d9ae45", "shoes": "#5a3a22"}], "wears": [{"piece": "headband", "colour": "#e0b344"}]},
     "laban": {"base": "merchant", "named": true, "looks": [{"robe": "#6d6a3c", "trim": "#b88a45", "belt": "#7a4a2c", "cap": "#c9b48a", "hair": "#8a8278"}], "wears": [{"piece": "headscarf", "colour": "#c9b48a"}]},
     "hur": {"base": "lot", "looks": [{"coat": "#5c5340", "tunic": "#cdb98e", "cloth": "#8f4a38"}]},

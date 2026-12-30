@@ -241,6 +241,41 @@ export function retargeter(person: Skeleton, clips: ClipSet) {
   };
 }
 
+/**
+ * For the clips made in code (codeClips.ts): the clips' own skeleton as
+ * `clip` has it at t, but for the bones `turned` names: each is turned that
+ * much, in the world, from the T-pose (or a `share` of the way there). What hangs from them follows. Returns
+ * the turn of every bone as a track holds it, by name.
+ */
+export function poserOf(clips: ClipSet) {
+  const S = prepare(clips.skeleton);
+  const hips = S.keys.indexOf("Hips");
+  const rest = new Vector3().setFromMatrixPosition(S.world[hips]);
+  const back = S.base.clone().invert();
+  return {
+    pose(clip: string, t: number, turned: Record<string, Quaternion>, share = 1) {
+      const at = t + clips.layout[clip].from;
+      const world: Quaternion[] = [];
+      const out: Record<string, Quaternion> = {};
+      for (const i of S.order) {
+        const p = S.parents[i];
+        const parent = p >= 0 ? world[p] : S.baseQ;
+        const track = clips.tracks[clip].find((k) => k.path === "rotation" && boneKey(k.bone) === S.keys[i]);
+        const own = [...S.localQ[i].toArray()] as number[];
+        if (track) sample(track, at, own);
+        const turn = turned[S.keys[i]];
+        world[i] = parent.clone().multiply(new Quaternion(...(own as [number, number, number, number])));
+        if (turn) world[i].slerp(turn.clone().multiply(S.ref[i]), share);
+        out[clips.skeleton.names[i]] = parent.clone().invert().multiply(world[i]);
+      }
+      return out;
+    },
+    /** The hips' track value for hips moved by this much of their own height. */
+    hips: (x: number, y: number, z: number) => new Vector3(x, y, z).multiplyScalar(rest.y).add(rest).applyMatrix4(back).toArray(),
+    hipsBone: clips.skeleton.names[hips],
+  };
+}
+
 const inverses = new WeakMap<Matrix4[], Matrix4[]>();
 function inverse(world: Matrix4[], i: number) {
   let inv = inverses.get(world);
