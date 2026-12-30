@@ -63,6 +63,8 @@ export type InscriptionEffect = {
   carved: string[];
   /** What it says, for the caption. */
   note: string;
+  /** From when till when the caption is up (seconds). */
+  when?: [from: number, until: number];
 };
 
 const STONE = "#cfc6b2";

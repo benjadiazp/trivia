@@ -251,6 +251,59 @@ const turn = (n: number) => Array.from({ length: n }, (_, i) => (i / n) * Math.P
 /** The title's words (Juan 19:19) in the three languages of 19:20. The Greek is the Gospel's own; the other two are the usual wording of the same words. */
 const TITLE = [["ישוע הנצרי", "מלך היהודים"], ["IESVS NAZARENVS", "REX IVDAEORVM"], ["ΙΗΣΟΥΣ Ο ΝΑΖΩΡΑΙΟΣ", "Ο ΒΑΣΙΛΕΥΣ", "ΤΩΝ ΙΟΥΔΑΙΩΝ"]];
 
+/** From where the dove comes down to him, in the scene's metres: aslant, so that it is seen from its side and not head on. */
+const DOVE_FROM = [4.5, 3.6];
+const doveAt = (k: number): [number, number] => [0.45 + (1 - k) * DOVE_FROM[0], 0.5 + (1 - k) * DOVE_FROM[1]];
+/** A white dove's body, its beak toward +z: breast, small round head, eyes, and the tail a spread fan. In metres, wings apart. */
+function doveBody() {
+  // Along it: z, how high its middle is, half its breadth and half its height.
+  const line = [[-0.19, 0.004, 0.012, 0.008], [-0.14, 0, 0.034, 0.026], [-0.07, -0.004, 0.058, 0.052], [0, -0.006, 0.07, 0.069], [0.07, 0.004, 0.066, 0.069], [0.115, 0.026, 0.046, 0.052], [0.145, 0.05, 0.033, 0.037], [0.17, 0.062, 0.034, 0.035], [0.195, 0.062, 0.028, 0.028], [0.212, 0.056, 0.011, 0.011], [0.238, 0.048, 0.002, 0.002]];
+  const around = 14;
+  const g = new THREE.PlaneGeometry(1, 1, around, line.length - 1);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const [z, y, w, h] = line[Math.floor(i / (around + 1))];
+    const a = ((i % (around + 1)) / around) * Math.PI * 2;
+    p.setXYZ(i, Math.cos(a) * w, y + Math.sin(a) * h, z);
+  }
+  const c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.set(p.getZ(i) > 0.205 ? [0.5, 0.33, 0.28] : [1, 1, 1], i * 3);
+  g.deleteAttribute("uv");
+  g.computeVertexNormals();
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  const eyes = [-1, 1].map((s) => paint(new THREE.SphereGeometry(0.0062, 6, 5).translate(s * 0.031, 0.068, 0.178), "#1a1210"));
+  return merged([g.toNonIndexed(), ...eyes, feathers(9, (q) => [Math.sin((q - 0.5) * 1.5) * 0.02, 0.002, -0.15], (q) => [Math.sin((q - 0.5) * 1.5) * 0.2, -0.012 * Math.cos((q - 0.5) * 3), -0.15 - Math.cos((q - 0.5) * 1.5) * 0.19])]);
+}
+/** A fan of `n` feathers from a root line to an edge (0-1 along each), a shade between two and each tip rounded. */
+function feathers(n: number, root: (q: number) => number[], edge: (q: number) => number[]) {
+  const [along, out] = [n * 6, 5];
+  const g = new THREE.PlaneGeometry(1, 1, along, out);
+  const p = g.getAttribute("position");
+  const c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const q = (i % (along + 1)) / along;
+    const k = Math.floor(i / (along + 1)) / out;
+    // Across one feather, from edge to edge.
+    const u = (q * n) % 1;
+    const round = 1 - 0.09 * (2 * u - 1) ** 2;
+    const [a, b] = [root(q), edge(q)];
+    p.setXYZ(i, mix(a[0], b[0], k * round), mix(a[1], b[1], k * round), mix(a[2], b[2], k * round));
+    const shade = 1 - 0.3 * k * (2 * u - 1) ** 6;
+    c.set([shade, shade, shade * 1.01], i * 3);
+  }
+  g.deleteAttribute("uv");
+  g.computeVertexNormals();
+  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  return g.toNonIndexed();
+}
+/** One of its wings, open: `s` 1 toward +x. The arm out and forward to the wrist, the long feathers of the hand swept back from there. */
+const doveWing = (s: number) =>
+  feathers(
+    16,
+    (q) => [s * (0.04 + 0.33 * q), 0.03 + 0.03 * Math.sin(q * Math.PI), 0.065 + 0.075 * Math.sin(Math.min(1, q * 1.75) * Math.PI * 0.5) - 0.17 * Math.max(0, q - 0.55) ** 1.2],
+    (q) => [s * (0.04 + 0.33 * q + 0.09 * q ** 3), 0.02, 0.065 - 0.17 - 0.03 * Math.sin(q * 5) - 0.02 * q],
+  );
+
 export function createStages(ctx: StageContext) {
   const stand = (x: number, z: number) => ctx.standAt?.(x, z) ?? ctx.groundAt(x, z);
   const group = new THREE.Group();
@@ -315,19 +368,15 @@ export function createStages(ctx: StageContext) {
     stairMaterial
   );
   // What Juan and Jesús saw come down, "en forma corporal, como una paloma" (Lucas 3:22).
-  const white = "#ffffff";
   // Against a bright sky its shaded underside read as brown: it has some light of its own.
-  const wingMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: "#ffffff", emissiveIntensity: 0.45 });
-  const dove = make(merged([paint(new THREE.SphereGeometry(1, 10, 8).scale(0.07, 0.065, 0.16), white), paint(new THREE.SphereGeometry(0.045, 8, 6).translate(0, 0.045, 0.17), white), paint(new THREE.ConeGeometry(0.07, 0.17, 5).rotateX(Math.PI / 2).scale(1.2, 0.25, 1).translate(0, 0, -0.2), white)]), wingMaterial);
-  const wing = (s: number) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.09, s * 0.2, 0, 0.12, 0, 0, -0.08, s * 0.2, 0, 0.12, s * 0.42, 0, -0.04, 0, 0, -0.08], 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(12), 2));
-    return make(paint(g, white), wingMaterial);
-  };
-  const wings = [wing(-1), wing(1)];
+  const wingMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: "#ffffff", emissiveIntensity: 0.32 });
+  const dove = new THREE.Group();
+  dove.add(new THREE.Mesh(doveBody(), wingMaterial));
+  const wings = [-1, 1].map((s) => new THREE.Mesh(doveWing(s), wingMaterial));
+  dove.add(...wings);
   // A little over life size, to be seen from the shot.
-  for (const m of [dove, ...wings]) m.scale.setScalar(METER * 1.5);
+  dove.scale.setScalar(METER * 1.9);
+  group.add(dove);
   // The rings on the river, where they stand in it and as he goes under and comes up.
   // Soft at both edges: a crest, not a hoop.
   const ringGeometry = new THREE.RingGeometry(0.9, 1, 56, 4).rotateX(-Math.PI / 2);
@@ -374,7 +423,7 @@ export function createStages(ctx: StageContext) {
   const props: Record<StageScene, THREE.Object3D[]> = {
     ladder: [pillar, stairs],
     chariot: [],
-    baptism: [dove, ...wings, ...collars, ...rings],
+    baptism: [dove, ...collars, ...rings],
     lazarus: [cave, caveStone],
     gethsemane: [...poles, ...flames],
     golgotha: [...stakes, board, title.mesh, tomb, roundStone],
@@ -601,7 +650,7 @@ export function createStages(ctx: StageContext) {
       // What comes down draws both their eyes (Mateo 3:16; Juan 1:32).
       const dove = t > J.dove + 0.4 && t < J.on + 0.6;
       const k = smooth(J.dove, J.on, t);
-      const at = dove ? pointAt(scene, 0.5, mix(16, 2.1, k), 0.6 + (1 - k) * 5) : null;
+      const at = dove ? pointAt(scene, doveAt(k)[0], mix(16, 2.1, k), doveAt(k)[1]) : null;
       lookAll([jesus], at ?? juan);
       lookAll([juan], at ?? jesus);
     } else if (scene === "lazarus") {
@@ -683,13 +732,14 @@ export function createStages(ctx: StageContext) {
       if (k > 0 && t < J.on + 0.6) {
         const j = list[0].position;
         const y = mix(16, 2.1, k);
-        set(scene, dove, 0.5, y, 0.6 + (1 - k) * 5, Math.PI);
-        dove.position.set(j.x + (dove.position.x - j.x), j.y + y * METER, dove.position.z);
-        wings.forEach((w, i) => {
-          w.position.copy(dove.position);
-          w.rotation.set(0, dove.rotation.y, (i ? 1 : -1) * (0.25 + 0.6 * Math.sin(t * 15)), "YXZ");
-          w.visible = true;
-        });
+        const [x, z] = doveAt(k);
+        set(scene, dove, x, y, z, Math.atan2(-DOVE_FROM[0], -DOVE_FROM[1]));
+        dove.position.y = j.y + y * METER;
+        // Gliding down on raised wings between short bursts of beats, then
+        // reared back on them, its tail spread, as a dove comes to rest.
+        dove.rotation.set(-0.1 - 0.55 * k, dove.rotation.y, 0, "YXZ");
+        const beats = 0.35 + 0.65 * Math.max(smooth(0.75, 0.95, k), 0.5 + 0.5 * Math.sin(t * 2.6));
+        wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (0.42 + 0.62 * beats * Math.sin(t * 17))));
       }
     } else if (scene === "lazarus") {
       set(scene, cave, 0, 0, 0);
@@ -853,7 +903,7 @@ export function createStages(ctx: StageContext) {
     dispose() {
       this.clear();
       ctx.scene.remove(group);
-      for (const m of all) if (m !== title.mesh) (m as THREE.Mesh).geometry.dispose();
+      for (const m of all) if (m !== title.mesh) m.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       title.dispose();
       for (const m of [...rings, ...collars]) (m.material as THREE.Material).dispose();
       for (const m of [solid, rock, stairMaterial, wingMaterial, flameMaterial]) m.dispose();

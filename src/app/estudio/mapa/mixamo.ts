@@ -59,7 +59,7 @@ type Prepared = {
   base: Matrix4;
 };
 
-function prepare(s: Skeleton): Prepared {
+export function prepare(s: Skeleton): Prepared {
   const n = s.names.length;
   const keys = s.names.map(boneKey);
   // Parents before children.
