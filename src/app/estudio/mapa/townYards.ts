@@ -35,7 +35,7 @@ const DOORWAY = 1.05 * METER;
 const SPANNED = 5.4 * METER;
 const BACK_ROOM = 8 * METER;
 /** The share of the gaps so built up, in the openest quarter and the closest. */
-const BUILT_UP = [0.2, 0.75];
+const BUILT_UP = [0.4, 0.85];
 /** The most the ground may fall under such a room (m): its floor is one. */
 const ROOM_FALL = 1.5 * METER;
 
@@ -107,7 +107,7 @@ const APRON_RISE = 2;
 const LENGTH = 2.4 * METER;
 const LENGTHS = 7;
 /** The share of the houses' sides with such a lane at all: with one at each, a hillside read as ruled with long parallel walls. */
-const LANED = 0.6;
+const LANED = 0.35;
 
 /** A terrace's steps, where one steps off them, and the room kept free there. */
 type Way = { st: Box; foot: Foot; off?: Box; poor?: boolean };
