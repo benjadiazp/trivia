@@ -1353,3 +1353,45 @@ before), to Nínive in 6 as before; the worst frames are alike (74 to 151 ms, be
 
 Checked: nothing off the ground and no wrong slot in five fresh tabs of each city; `check:casas` in every year with a scene there;
 pictures of Jonás in Nínive, the fall of Babilonia, Babel, and the six other cities.
+
+## Egipto, Roma, the Greek cities and the villages, eighteenth round (December 30)
+
+The last towns that read as houses set apart on bare earth. All by `townInsulae.ts`, each land with
+what its sources say:
+
+| Where | Built as | What supports it | Ours |
+|---|---|---|---|
+| Egipto | Mesopotamia's houses round open courts, in Egypt's plaster (`river`) | Perspicacia «Egipto»: common houses, and even palaces, of adobe; those of some size round open courts, where bread was kneaded and food cooked; the rich had gardens, orchards and pools | that they stood wall to wall; flat roofs; the plaster's colour |
+| Roma | blocks of 3 to 6 floors under tiles, at most 21 m (`tiled: "roma"`) | Perspicacia «Roma»: people crowded in tenements of several floors, at most 21 m by Augusto's order, between narrow winding streets. The study Bible's drawing of Roma's blocks: an inner court, every front on a street, flats let as shops on the ground floor, pitched roofs, red over the windows | how many floors each has |
+| The other Greek and Roman cities | the same shape, 1 to 3 floors, gardens deep in the blocks (`tiled: "other"`) | La Atalaya 1/1/2010, pages 16-18, of a typical first-century city: houses of more than one floor along paved streets, small ones heaped in alleys or round little courts, mansions with walled gardens | that they had courts and tiles like Roma's |
+| Places without walls | a few rooms and shared courts by each house, one storey, open ground between (`village`) | the same article, of Capernaúm: one-storey houses likely gathered round a shared court, whose groups made the streets and passages | that Nazaret, Betania and the others were alike |
+
+- The new shape `tiled` (cities.ts, 40 triangles): four wings round a court, each roof pitched to the street and
+  to the court. Its walls are drawn in `webgpu/blocks.ts` (`KIND.tiled`, a tenth more for each floor): windows with
+  red over them, shops and doors along the street.
+- Greek and Roman towns filled by the land's own rooms already (south of Damasco) stay as they were. A village keeps
+  every modelled house: each may be an account's.
+- **Fixed on the way: towns kept their far version.** A town built while the camera is far is built without its yards
+  and rooms, and again on arriving; `noYards`, which asks for that, was set only where the houses had yards
+  between them (`joined`). Éfeso, Babilonia and Nínive reached in one flight on a fresh page could stay as a few houses
+  on bare earth: Babilonia's new houses, live since the round before, too. Now any town says so (`far-towns.test.mjs`).
+- A speckle in the windows: a random number made from a varying's last digits differs from pixel to pixel. Taken in steps
+  of a 64th first.
+
+Checked: `check:casas` (120 scenes, nobody in a house or a wall); 31 story steps in these towns looked at; five fresh tabs
+each of Menfis and Roma: nothing off the ground, no wrong slot, a year change as long as before (Menfis 3.3 to 3.6 s,
+Roma 0.6 to 0.7), worst frames alike.
+
+The price, new less live in turns, 2560×1440 at 1.5 with the sharpness held, three pairs each (two in Menfis). The
+street people are in it too:
+
+| View | GPU ms, live | GPU ms, pair by pair | GPU memory |
+|---|---|---|---|
+| Jerusalén 30, in the street | 8.3 | +0.05, +0.01, -0.18 | +14 MB |
+| Babilonia -539, from 300 m | 15.5 | -18.33, +0.2, +0.3 | +26 MB |
+| Roma 60, from 300 m (`roma-60-calles`, new) | 21.6 | +7.54, -7.81, -8.02 | +22 MB |
+| Menfis -1500, from 300 m (`menfis-1500-calles`, new) | 15.9 | -1.04, -0.65 | +15 MB |
+
+The card's time is no worse. The slowest frames are less sure: other programs kept the processor busy in every run. In a
+first run Jerusalén's 95th percentile was 12 to 14 ms worse in two pairs of three; in the second it was -5.2, -1.4 and +0.3.
+To time again on a quiet PC. (Menfis was measured before its camera was set by hand; its third pair had another view and is left out.)

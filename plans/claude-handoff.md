@@ -8,6 +8,11 @@ houses round their courts and the new wading and shipwreck sounds (the version
 before it, to go back to: `2cee71fe`). Pushing starts no build.
 Only `bun.lock` is untracked, and unrelated.
 
+**After that deploy, pushed and not live yet:** people who stay along the lanes, and the towns of Egipto, Roma,
+the Greek cities and the villages built up ([towns](estudio/towns-and-buildings.md), eighteenth round;
+[people](estudio/people-and-crowds.md)). With it goes a fix the live site lacks: Éfeso, Babilonia and Nínive, reached in
+one flight on a fresh page, could stay as a few houses on bare earth. Deploying needs the owner's yes.
+
 - What was done, by topic: the entries of December 30 in
   [stories](estudio/stories.md), [towns](estudio/towns-and-buildings.md),
   [light](estudio/rendering-light.md), [ground](estudio/terrain-and-ground.md),

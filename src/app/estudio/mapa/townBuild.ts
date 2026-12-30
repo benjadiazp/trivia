@@ -47,6 +47,8 @@ const GATE_MODEL_WIDTH = 16;
 const STREETS_PER_HA = 40;
 const gateModelFor = (spec: WallSpec) => spec.baseH > 0;
 
+/** The plaster of the Greek and Roman cities' blocks: cream in the drawing of Roma's (TNM de estudio); the others are ours. */
+const STREET_FRONTS = ["#e4d6bd", "#e4d6bd", "#dcc39c", "#d3ae8c", "#e9e0d0"];
 /**
  * A town as it stood in a year, built in steps (each `yield` a few
  * milliseconds at most for Jerusalén on a phone): the frame budget
@@ -296,11 +298,16 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // (townInsulae.ts), some of whose plots go to that too. (From afar neither.)
   const landHouses = localHousesFor(era, ctx.centerOf(townId));
   // (Of the Greek and Roman ones only as far north as Damasco: in Antioquía or
-  // Tarso such houses are a few among others, and nothing read says they stood so.)
+  // Tarso such houses are a few among others.)
   const inLand = (ctx.centerOf(townId)?.[0] ?? 90) < 33.7;
   // And of Mesopotamia's, all of them (townInsulae.ts `river`).
-  const riverLand = look.style === "mesopotamia";
-  const dense = walled && !era.razed && (look.style === "levant" || riverLand || (!!landHouses?.length && inLand)) && !skipYards && houseVariety();
+  // Egypt's too: its larger houses stood round open courts (Perspicacia «Egipto»).
+  const riverLand = look.style === "mesopotamia" || look.style === "egypt";
+  // And the villages, more loosely (`village`).
+  const village = era.open === "village" && look.style === "levant" && !!poly && !era.fate;
+  // And the Greek and Roman cities, where the land's own rooms do not fill them: blocks under tiles.
+  const tiled = look.style === "classical" && !(landHouses?.length && inLand) ? (townId === "roma" ? "roma" : "other") : undefined;
+  const dense = (walled || village) && !era.razed && (look.style === "levant" || riverLand || !!tiled || (!!landHouses?.length && inLand)) && !skipYards && houseVariety();
   const gateModel = gateModelFor(spec);
   const planGatePoints = era.gates.map((g) => ctx.project(g.lat, g.lon));
   // Where each gate of the ring stands and its way out, square to the wall.
@@ -823,7 +830,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       for (const [n, h] of fitted.entries()) {
         if (n % 32 === 31) yield "stand";
         houses.push([h.x, h.z]);
-        if (dense && givenUp(h.kind, h.x, h.z)) continue;
+        // (Not in a village: each house may be an account's.)
+        if (dense && !village && givenUp(h.kind, h.x, h.z)) continue;
         model(h.kind, h.x, h.z, h.yaw, h.scale, h.stretch, h.dig);
       }
     };
@@ -1119,10 +1127,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   let filled: ((x: number, z: number) => boolean) | null = null;
   if (dense && poly) {
     const round = (x: number, z: number, r: number): [number, number, number] => [x, z, r * METER];
-    const own = riverLand ? "house-mes-m0" : look.style === "levant" ? (homes[0]?.inst.model ?? "house-jud-m0") : landHouses![0];
+    const own = look.style === "egypt" ? "house-egy-m0" : riverLand ? "house-mes-m0" : tiled ? "house-cla-m0" : look.style === "levant" ? (homes[0]?.inst.model ?? "house-jud-m0") : landHouses![0];
     const insulae = yield* insulaSteps({
-      river: riverLand,
-      // Babilonia, Ur and Susa; not Asiria, Harán nor the heights of Ecbátana.
+      river: riverLand || !!tiled,
+      tiled,
+      village,
+      // Babilonia, Ur, Susa and Egypt; not Asiria, Harán nor the heights of Ecbátana.
       palms: (ctx.centerOf(townId)?.[0] ?? 90) < 34,
       poly,
       streets,
@@ -1138,7 +1148,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       courts: courts.map((k) => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.half, hd: k.half })),
       ground,
       wet: ctx.waterAt,
-      look: (x, z) => roomLook(own, yardColor(own, land), x, z),
+      look: (x, z) => (tiled ? { color: agedColor(STREET_FRONTS[Math.floor(hashOf(x, z, 312) * STREET_FRONTS.length)], x, z), kind: KIND.tiled } : roomLook(own, yardColor(own, land), x, z)),
       stone: (x, z) => agedColor(yardColor(own, land), x, z),
     });
     blocks.push(...insulae.blocks);
@@ -1456,5 +1466,6 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // follows the ground when the relief changes).
   const raised: Raised[] = platforms.map((p) => ({ ...p, c: Math.cos(p.yaw), s: Math.sin(p.yaw), over: p.top - ctx.groundAt(p.x, p.z) }));
   const surfaceAt = surfaceOf(raised, ctx.groundAt);
-  return { plazas: [...(plazaR ? [[mx, mz, plazaR] as [number, number, number]] : []), ...clearings], paving, paved, paths, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, noYards: joined && skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
+  return { plazas: [...(plazaR ? [[mx, mz, plazaR] as [number, number, number]] : []), ...clearings], paving, paved, paths, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, // (Of any land: the rooms, courts and people left out are not only the yards of `joined`.)
+    noYards: skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
 }

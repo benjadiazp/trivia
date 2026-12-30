@@ -22,9 +22,30 @@
 // walls, and the exiles in Babilonia were told to plant theirs (Jeremías 29:5). How
 // large the houses are, how many gardens and where, is ours.
 //
+// Egypt's the same way (`river`): Perspicacia «Egipto»: common houses, and even
+// palaces, of adobe; those of some size round open courts, where the bread was
+// kneaded and the food cooked (Éxodo 8:3); the rich had gardens and orchards.
+// That they stood wall to wall, and their flat roofs, is ours: nothing read says.
+//
+// In the Greek and Roman cities (`tiled`), blocks under tiles round an inner
+// court. Roma's people lived crowded in tenements of several floors, at most 21 m
+// high by Augusto's order, between narrow winding streets (Perspicacia «Roma»);
+// they had an inner court, every front on a street and, on the ground floor,
+// flats let as shops (TNM de estudio, "Bloques de viviendas en la antigua Roma",
+// drawn with pitched roofs and red over the windows). A city of the first century
+// had houses of more than one floor along its paved streets and, lower down,
+// small ones heaped in alleys or round little courts, and mansions with walled
+// gardens (La Atalaya 1/1/2010). That those of the other cities had courts and
+// tiles like Roma's, of one to three floors, is ours.
+//
+// In a place without walls (`village`), groups of them and open ground between:
+// in Capernaúm, houses of one storey, likely gathered round a court they shared,
+// whose groups made the streets and passages (La Atalaya 1/1/2010, pages 16-18).
+// That other villages were alike, and how far apart, is ours.
+//
 // Worked out from where the houses stand, never from the town's seeded draws,
 // and all of one shape with the yards and rooms there were (no draws of their own).
-import { KIND, WING, type Instance } from "./cities";
+import { FLOOR, KIND, PITCH, WING, type Instance } from "./cities";
 import { METER } from "./models";
 import { hashOf, quarterOf, sampleFootprint, type Box } from "./townStanding";
 import type { Street } from "./streets";
@@ -50,6 +71,11 @@ const TIGHT: Cut = { ...ROOM, sizes: [0.72, 0.5] };
 /** Mesopotamia's: a house round its court, a walled garden, and the rooms and stores between them, larger so as to be fewer. */
 const HOUSE: Cut = { side: [10, 15], deep: [10, 14.5], least: 8, sizes: [1, 0.75], split: Infinity };
 const GARDEN: Cut = { side: [13, 24], deep: [12, 20], least: 9, sizes: [1, 0.7], split: Infinity };
+/** Roma's tenements, and what fills the ground they leave; the other cities' houses. */
+const TENEMENT: Cut = { side: [15, 26], deep: [14, 22], least: 10, sizes: [1, 0.72], split: Infinity };
+const SMALL: Cut = { side: [6.5, 11], deep: [6.5, 10], least: 5.6, sizes: [1, 0.85], split: Infinity };
+/** How many floors, least and most: Roma, and elsewhere. */
+const FLOORS = { roma: [3, 6], other: [1, 3] };
 const STORE: Cut = { side: [4, 8], deep: [3.4, 5.4], least: 3.2, sizes: [1, 0.75], split: 7 };
 /** The share of its places that become a garden, by quarter; and from this many houses in from the lane, most do. */
 const GARDENS = [0.02, 0.2];
@@ -61,6 +87,11 @@ const SLOT = 2.2;
 /** A courtyard's sides (m), and the share of the places that become one, in the closest quarter and the openest. */
 const YARD = [3.6, 6];
 const YARDS = [0.16, 0.34];
+/** In a village: how many rooms and yards out from a house its group goes, and the share of the places by it that are yards. */
+const GROUP = 2;
+const SHARED_YARDS = 0.34;
+/** And the share of a house's sides nothing is built against: open ground between the groups. */
+const LEFT_OPEN = 0.42;
 /** How far a room runs into the wall it is built against (m): the two share it. */
 const SHARED = 0.32;
 /** And into a terrace before a door (m): beside it a slot narrower than a man was left, and who dropped into it stayed there. */
@@ -84,15 +115,19 @@ export const NO_DOOR = 0.4;
  * which among the land's flat roofs read as another country's; and of the ones
  * modelled open to the sky, which side by side read as ruins.
  */
-const GIVEN: Record<string, number> = { "house-jud-m0": 0.85, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-cla-m0": 0.8, "house-cla-m1": 0.8, "house-cla-m2": 0.8, "house-mes-m0": 0.85, "house-mes-m2": 0.85, "house-mes-m3": 0.85 };
+const GIVEN: Record<string, number> = { "house-jud-m0": 0.85, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-cla-m0": 0.8, "house-cla-m1": 0.8, "house-cla-m2": 0.8, "house-mes-m0": 0.85, "house-mes-m2": 0.85, "house-mes-m3": 0.85, "house-egy-m0": 0.8, "house-egy-m1": 0.8, "house-egy-m2": 0.8, "house-egy-m3": 0.8 };
 export const givenUp = (kind: string, x: number, z: number) => hashOf(x, z, 400) < (GIVEN[kind] ?? 0.38) * (0.7 + 0.6 * quarterOf(x, z, 401));
 
 type Placed = Box & { is: "house" | "room" | "court" | "home" | "garden"; /** How many stand between it and what it grew from. */ far?: number };
 export type Household = { id: string; x: number; z: number; yaw: number; scale: number; /** On a roof: its height; else the ground's. */ y?: number };
 
 export function* insulaSteps(o: {
-  /** A town of Mesopotamia: houses round their courts, and gardens. */
+  /** A town of Mesopotamia or Egypt: houses round their courts, and gardens. */
   river?: boolean;
+  /** A Greek or Roman city: blocks under tiles, Roma's of many floors. (Laid as `river` is.) */
+  tiled?: "roma" | "other";
+  /** A place without walls: a few rooms and a court by each house, of one storey, and nothing where none stands. */
+  village?: boolean;
   /** Whether date palms grow there; if not, olive trees (2 Reyes 18:32: Asiria, a land of vineyards and olive trees). */
   palms?: boolean;
   poly: [number, number][];
@@ -113,6 +148,9 @@ export function* insulaSteps(o: {
   stone: (x: number, z: number) => string;
 }): Generator<string, { blocks: Instance[]; things: Household[]; /** Whether a room or its yard's wall stands there. */ built: (x: number, z: number) => boolean }, undefined> {
   const { ground } = o;
+  const whole = o.tiled === "roma" ? TENEMENT : HOUSE;
+  // (Roma's common people were crowded: fewer gardens within its blocks.)
+  const inner = o.tiled === "roma" ? 0.3 : 0.75;
   const xs = o.poly.map((p) => p[0]);
   const zs = o.poly.map((p) => p[1]);
   const x0 = Math.min(...xs);
@@ -263,18 +301,20 @@ export function* insulaSteps(o: {
   const grow = function* () { for (; i < placed.length; i++) {
     if (i % 64 === 63) yield "insulae";
     const p = placed[i];
-    const yards = YARDS[0] + (YARDS[1] - YARDS[0]) * quarterOf(p.x, p.z, 402);
+    if (o.village && (p.far ?? 0) >= GROUP) continue;
+    const yards = o.village ? SHARED_YARDS : YARDS[0] + (YARDS[1] - YARDS[0]) * quarterOf(p.x, p.z, 402);
     const first = Math.floor(own(p, 403) * 4);
     for (let n = 0; n < 4; n++) {
       const side = (first + n) % 4;
+      if (o.village && own(p, 456 + side) < LEFT_OPEN) continue;
       const corner = own(p, 404 + side) < 0.5 ? 1 : -1;
       if (o.river) {
         const far = p.far ?? 0;
-        const share = far >= DEEP_IN ? 0.75 : GARDENS[0] + (GARDENS[1] - GARDENS[0]) * quarterOf(p.x, p.z, 402);
+        const share = far >= DEEP_IN ? inner : GARDENS[0] + (GARDENS[1] - GARDENS[0]) * quarterOf(p.x, p.z, 402);
         const green = p.is !== "garden" && far > 0 && own(p, 408 + side) < share;
         for (const [k, c] of [corner, -corner].entries()) {
           const salt = 412 + side * 8 + k * 4;
-          const b = (green && k === 0 ? against(p, side, c, true, salt, GARDEN, "garden") : null) ?? against(p, side, c, false, salt, HOUSE, "home");
+          const b = (green && k === 0 ? against(p, side, c, true, salt, GARDEN, "garden") : null) ?? against(p, side, c, false, salt, whole, "home");
           if (b) placed.push(b);
         }
         continue;
@@ -289,13 +329,13 @@ export function* insulaSteps(o: {
   } };
   yield* grow();
   // The blocks no modelled house stands in: from their lanes in.
-  for (const st of o.streets)
+  for (const st of o.village ? [] : o.streets)
     for (let k = 1; k < st.points.length; k += 2) {
       const [ax, az] = st.points[k - 1];
       const [x, z] = st.points[k];
       for (const side of [0, Math.PI]) {
         const lane: Placed = { x, z, yaw: Math.atan2(-(z - az), x - ax) + side, hw: 2 * M, far: -1, hd: st.width / 2 + 0.7 * M, is: "court" };
-        const b = o.river ? against(lane, 0, 1, false, side ? 460 : 464, HOUSE, "home") : against(lane, 0, 1, false, side ? 460 : 464);
+        const b = o.river ? against(lane, 0, 1, false, side ? 460 : 464, whole, "home") : against(lane, 0, 1, false, side ? 460 : 464);
         if (b) placed.push(b);
       }
       if (i < placed.length) yield* grow();
@@ -303,17 +343,17 @@ export function* insulaSteps(o: {
   yield "insulae";
 
   // What is still bare between them: smaller rooms, against any wall that has the ground.
-  const stood = placed.length;
+  const stood = o.village ? 0 : placed.length;
   for (let n = 0; n < stood; n++) {
     if (n % 128 === 127) yield "insulae";
     for (let side = 0; side < 4; side++)
       for (const c of [1, -1]) {
-        const b = placed[n].is === "court" || placed[n].is === "garden" ? null : against(placed[n], side, c, false, 470 + side * 4 + c, o.river ? STORE : TIGHT);
+        const b = placed[n].is === "court" || placed[n].is === "garden" ? null : against(placed[n], side, c, false, 470 + side * 4 + c, o.tiled ? SMALL : o.river ? STORE : TIGHT, o.tiled ? "home" : undefined);
         if (b) placed.push(b);
       }
   }
   // (Mesopotamia's stores are the last: another round of houses against them would find no room.)
-  if (!o.river) yield* grow();
+  if (!o.river && !o.village) yield* grow();
   const blocks: Instance[] = [];
   const things: Household[] = [];
   /** What lies `out` before a side of a box: the share of it that is each kind of square. */
@@ -423,7 +463,15 @@ export function* insulaSteps(o: {
     const floor = Math.max(before + 0.12 * M, f.max - DUG * M);
     const entered = door >= 0 && floor - before < SILL * M;
     const r = own(b, 440);
-    const two = r < (home ? 0.22 + 0.4 * quarterOf(b.x, b.z, 441) : o.river ? 0 : 0.1 + 0.16 * quarterOf(b.x, b.z, 441));
+    const two = r < (home ? 0.22 + 0.4 * quarterOf(b.x, b.z, 441) : o.river || o.village ? 0 : 0.1 + 0.16 * quarterOf(b.x, b.z, 441));
+    if (o.tiled) {
+      const [least, most] = FLOORS[o.tiled];
+      const small = Math.min(hw, hd) < 5 * M;
+      const floors = Math.max(1, Math.min(most, least + Math.floor((r * 0.6 + quarterOf(b.x, b.z, 441) * 0.4) * (most - least + 1))) - (small ? 1 : 0));
+      const y = f.min - 0.3 * M;
+      blocks.push({ part: "tiled", x: b.x, z: b.z, y, w: hw * 2, h: floor + floors * FLOOR * M + Math.min(hw, hd) * 2 * PITCH - y, d: hd * 2, yaw, color: o.look(b.x, b.z).color, kind: KIND.tiled + floors / 10 });
+      continue;
+    }
     const top = floor + between(HIGH, own(b, 442)) + (two ? STOREY * M : 0);
     const look = o.look(b.x, b.z);
     const y = f.min - 0.3 * M;

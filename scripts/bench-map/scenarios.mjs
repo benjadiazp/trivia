@@ -48,6 +48,17 @@ export const SCENARIOS = [
     setup: `await B.go(-539, "babilonia", 0.03); const { controls, camera, groundAt } = mapa.scene.debug(); const t = controls.target; const x = t.x + 0.055, z = t.z + 0.035, y = groundAt(x, z); const by = [camera.position.x - t.x, camera.position.y - t.y, camera.position.z - t.z]; t.set(x, y, z); camera.position.set(x + by[0], y + by[1], z + by[2]); controls.update(); await B.sleep(1500);`,
   },
   {
+    // Blocks under tiles, each with its rows of windows (cities.ts "tiled"). (The camera set by hand: the flight there had not ended.)
+    id: "roma-60-calles",
+    label: "Roma 60 E.C., its blocks from 300 m",
+    setup: `await B.go(60, "roma", 0.03); const { controls, camera, groundAt } = mapa.scene.debug(); const { x, z } = controls.target; const y = groundAt(x, z); controls.target.set(x, y, z); camera.position.set(x, y + 0.0155, z + 0.0257); controls.update(); await B.sleep(1500);`,
+  },
+  {
+    id: "menfis-1500-calles",
+    label: "Menfis 1500 a.E.C., its houses from 300 m",
+    setup: `await B.go(-1500, "menfis", 0.03); const { controls, camera, groundAt } = mapa.scene.debug(); const { x, z } = controls.target; const y = groundAt(x, z); controls.target.set(x, y, z); camera.position.set(x, y + 0.0155, z + 0.0257); controls.update(); await B.sleep(1500);`,
+  },
+  {
     id: "tormenta",
     label: "Storm over Jerusalén 30 E.C., 1 km",
     setup: `await B.go(30, "jerusalen", 0.1); mapa.weather.setWeatherMode("storm");`,

@@ -7,7 +7,7 @@ import * as THREE from "three/webgpu";
 import { Fn, If, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, instanceIndex, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
 import { MASONRY_ATLAS, MASONRY_INDEX, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { METER } from "../units";
-import { SUNK } from "../cities";
+import { FLOOR, PITCH, SUNK } from "../cities";
 import { withGi } from "./gi";
 import type { N } from "./common";
 
@@ -127,7 +127,7 @@ export function blockNodeMaterial(stone = false) {
   const size: N = attribute("aSize", "vec3");
   const kind: N = attribute("aKind", "float");
   // The floor inside a "yard" shape's rim: behind a room's parapet, or level with the rim (cities.ts).
-  const sunk: N = select(abs(positionGeometry.y.sub(SUNK)).lessThan(0.001), size.y.mul(1 - SUNK).sub(select(kind.greaterThan(12.5), float(PARAPET), float(0))), float(0));
+  const sunk: N = select(abs(positionGeometry.y.sub(SUNK)).lessThan(0.001), size.y.mul(1 - SUNK).sub(select(kind.greaterThan(14.95), min(size.x, size.z).mul(PITCH), select(kind.greaterThan(12.5), float(PARAPET), float(0)))), float(0));
   const p: N = varying(stone ? positionGeometry.mul(size).add(vec3(0, sunk, 0)) : positionGeometry.mul(size));
   const n: N = varying(normalGeometry);
   const s: N = varying(size);
@@ -174,7 +174,7 @@ export function blockNodeMaterial(stone = false) {
   // sun-dried brick (tan); the rest fieldstone.
   const dressed = own.r.greaterThan(0.3).and(own.r.sub(own.b).div(own.r).lessThan(0.36));
   const brick = own.r.sub(own.b).div(own.r).greaterThan(0.62);
-  const cell = select(flat, cellOf(MASONRY_INDEX.earth), select(abs(k.sub(13)).lessThan(0.5), cellOf(MASONRY_INDEX.plaster), select(dressed.and(k.lessThan(12.5)), cellOf(MASONRY_INDEX.ashlar), select(brick, cellOf(MASONRY_INDEX.mudbrick), cellOf(MASONRY_INDEX.fieldstone)))));
+  const cell = select(flat, cellOf(MASONRY_INDEX.earth), select(abs(k.sub(13)).lessThan(0.5).or(k.greaterThan(14.95)), cellOf(MASONRY_INDEX.plaster), select(dressed.and(k.lessThan(12.5)), cellOf(MASONRY_INDEX.ashlar), select(brick, cellOf(MASONRY_INDEX.mudbrick), cellOf(MASONRY_INDEX.fieldstone)))));
   /** A footing, a yard's wall or a terrace (KIND from footing on), a part of the colour at a time. */
   const built = (dx: N, dy: N, px: N) => {
     // (The gradients of the unwrapped position: no seam where the tile repeats.)
@@ -223,7 +223,7 @@ export function blockNodeMaterial(stone = false) {
     // of planks under a lintel, small high windows, and the ends of the roof's
     // beams under the parapet. All measured from its top: its foot follows the
     // hill. (A plain dark hole for a door read as an unfinished shed.)
-    If(k.greaterThan(12.5), () => {
+    If(k.greaterThan(12.5).and(k.lessThan(14.95)), () => {
       const roof = s.y.sub(PARAPET);
       const up = p.y.sub(roof).add(METER * 2.45);
       const nearBy = smoothstep(METER * 0.05, METER * 0.3, px).oneMinus();
@@ -287,6 +287,57 @@ export function blockNodeMaterial(stone = false) {
       c.mulAssign(select(inner, mix(0.5, 1, smoothstep(0, roof, p.y)), float(1)));
       c.assign(select(within, vec3(0.06, 0.045, 0.035).div(own), c));
       c.assign(select(pane.and(doorway.not()), select(shut, wood.mul(1.15), vec3(0.045, 0.036, 0.03).div(own)), c));
+    });
+    // A block under tiles (KIND.tiled): rows of windows with red over them, shops
+    // and doors along the street, and its roof. Measured down from the eaves.
+    If(k.greaterThan(14.95), () => {
+      const eaves = s.y.sub(min(s.x, s.z).mul(PITCH));
+      const floors = floor(k.sub(15).mul(10).add(0.5));
+      // (In whole steps: the last digits differ from pixel to pixel, and `luck`
+      // below made a speckle of them.)
+      const own1 = floor(fract(s.x.mul(91733)).mul(64)).div(64);
+      const own2 = floor(fract(s.z.mul(57721)).mul(64)).div(64);
+      const wide = select(an.x.greaterThan(an.z), s.z, s.x);
+      const inner = max(abs(p.x).div(s.x), abs(p.z).div(s.z)).lessThan(0.4);
+      const down = eaves.sub(p.y);
+      const storey: N = floor(down.div(METER * FLOOR));
+      const up = storey.add(1).mul(METER * FLOOR).sub(down);
+      const street = storey.greaterThan(floors.sub(1.5));
+      const below = down.greaterThan(floors.mul(METER * FLOOR));
+      const span = select(inner, wide.mul(0.38), wide);
+      const bays = max(floor(span.div(select(street, float(METER * 3.3), float(METER * 2.5)))), 1);
+      const bay = span.div(bays);
+      const along = across.add(span.mul(0.5)).div(bay);
+      const luck = fract(sin(floor(along).mul(12.99).add(storey.mul(78.23)).add(own1.mul(311)).add(floor(n.x.add(0.5)).mul(17)).add(floor(n.z.add(0.5)).mul(29))).mul(43758.5453));
+      const off = abs(fract(along).sub(0.5)).mul(bay);
+      const soft = smoothstep(METER * 0.35, METER * 1.3, px).oneMinus();
+      // Two in three of the street's openings are shops; the rest, doors.
+      const shop = street.and(inner.not()).and(luck.lessThan(0.66));
+      const half = select(street, select(shop, float(METER * 1.05), float(METER * 0.5)), float(METER * 0.42));
+      const [foot, head] = [select(street, float(0), float(METER * 0.95)), select(street, float(METER * 2.25), float(METER * 2.3))];
+      const has = below.not().and(select(street, luck.lessThan(0.9), luck.lessThan(0.84)));
+      const hole = has.and(off.lessThan(half)).and(up.greaterThan(foot)).and(up.lessThan(head));
+      const trim = has.and(off.lessThan(half.add(METER * 0.16))).and(up.greaterThan(head.sub(METER * 0.01))).and(up.lessThan(head.add(METER * 0.24)));
+      const shut = fract(luck.mul(17.3)).lessThan(select(street, float(0.25), float(0.4)));
+      const plank = fract(across.div(METER * 0.22));
+      const wood = vec3(0.15, 0.085, 0.045).mul(smoothstep(0, 0.14, min(plank, plank.oneMinus())).mul(0.4).add(0.6)).div(own);
+      const red = vec3(0.24, 0.06, 0.035).div(own);
+      // The red band over the street's floor.
+      const band = inner.not().and(abs(down.sub(floors.sub(1).mul(METER * FLOOR))).lessThan(METER * 0.11)).and(floors.greaterThan(1.5));
+      const wall: N = c.mul(select(inner, mix(0.5, 1, smoothstep(0, eaves, p.y)), float(1))).mul(smoothstep(0, METER * 0.5, down).mul(0.3).add(0.7)).toVar();
+      wall.assign(mix(wall, red, select(trim.or(band), soft.mul(0.85), float(0))));
+      wall.assign(mix(wall, select(shut, wood, vec3(0.04, 0.032, 0.026).div(own)), select(hole, soft, float(0))));
+      // The roof: rounded tiles down the slope, in courses, each roof fired its own red.
+      const slope = select(an.x.greaterThan(an.z), p.x, p.z);
+      const near = smoothstep(METER * 0.05, METER * 0.2, px).oneMinus();
+      const rib = abs(fract(across.div(METER * 0.32)).sub(0.5)).mul(2);
+      const course = fract(slope.div(METER * 0.42));
+      const tiles = mix(vec3(0.33, 0.1, 0.05), vec3(0.42, 0.17, 0.09), own2)
+        .mul(own1.mul(0.35).add(0.75))
+        .mul(tex.r.mul(0.5).add(0.72))
+        .mul(mix(float(0.86), rib.mul(0.45).add(0.6).mul(smoothstep(0, 0.16, course).mul(0.25).add(0.75)), near))
+        .div(own);
+      c.assign(select(flat, select(n.y.greaterThan(0), tiles, wood), wall));
     });
     return c;
   };

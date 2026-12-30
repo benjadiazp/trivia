@@ -47,7 +47,7 @@ const seeded = (text: string) => {
 // windows; yard: the walls of a yard between two houses (townYards.ts); room and
 // shed: a room built on to a house, plastered or of bare field stone, with a
 // parapet round its flat roof (townRooms.ts).
-export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8, steps: 9, cellar: 10, yard: 11, terrace: 12, room: 13, shed: 14 } as const;
+export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8, steps: 9, cellar: 10, yard: 11, terrace: 12, room: 13, shed: 14, /** Walls of plaster under a tiled roof ("tiled" shape); a tenth more for each storey (webgpu/blocks.ts). */ tiled: 15 } as const;
 export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number; /** Its outline in its own frame (metres, x z pairs), when it is no box: the temple mount. */ shape?: number[] } };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
@@ -105,7 +105,10 @@ const RIM = 0.05;
 export const SUNK = 0.9;
 /** How wide the wings of a "court" shape are (of its side), round its open court. */
 export const WING = 0.31;
-const TOWN_SHAPES = ["box", "steps", "yard", "bank", "court"];
+/** Of a "tiled" shape: a storey's height (m), and how high its roof rises over its eaves, of its shorter side. */
+export const FLOOR = 3.1;
+export const PITCH = 0.08;
+const TOWN_SHAPES = ["box", "steps", "yard", "bank", "court", "tiled"];
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
   // The same without the underside, which nobody sees (townYards.ts; thousands),
@@ -155,6 +158,29 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
       // From the foot up, over the parapet, across the roof and down into the court.
       const lines = [ring(0.5, 0), ring(0.5, 1), ring(i, 1), ring(i, SUNK), ring(c, SUNK), ring(c, 0)];
       for (let k = 1; k < lines.length; k++) quad(lines[k - 1][0], lines[k - 1][1], lines[k][1], lines[k][0]);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  },
+  // The same under tiles, for the Greek and Roman cities (townInsulae.ts): the
+  // roof of each wing pitched to the street and to the court, its eaves a little
+  // out. They are at `SUNK`, which the material sets to the roof's own height.
+  tiled: () => {
+    const at: number[] = [];
+    const index: number[] = [];
+    const [ridge, c] = [0.5 - WING / 2, 0.5 - WING];
+    for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) {
+      const ring = (r: number, y: number) => [[ax * r, y, az * r], [bx * r, y, bz * r]];
+      const lines = [ring(0.5, 0), ring(0.5, SUNK), ring(0.522, SUNK), ring(ridge, 1), ring(c, SUNK), ring(c, 0)];
+      for (let k = 1; k < lines.length; k++) {
+        const n = at.length / 3;
+        for (const p of [lines[k - 1][0], lines[k - 1][1], lines[k][1], lines[k][0]]) at.push(...p);
+        index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));

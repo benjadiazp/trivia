@@ -67,7 +67,7 @@ short: details go in the topic files.
 | 38 | Creation | Narrated, with flowing lava. Settled views now rest with animation off. Dinosaur rigs still need assets. | [stories](estudio/stories.md) |
 | 39 | Israel's camp | Elim, the march and the layout worker are in. Distant tent runs are grouped in the worker. Check a physical phone. | [full row](estudio/roadmap-full.md) |
 | 40 | PBR textures | done | [light](estudio/rendering-light.md) |
-| 41 | Towns without a plan | done; walled towns of the land filled with rooms wall to wall (townInsulae.ts, 2026-12-30), and Mesopotamia's (Babilonia, Nínive…) with houses round courts; next: people and things in the lanes | [towns](estudio/towns-and-buildings.md) |
+| 41 | Towns without a plan | done; walled towns of the land filled with rooms wall to wall (townInsulae.ts, 2026-12-30), Mesopotamia's and Egipto's with houses round courts, Roma and the Greek cities with blocks under tiles, villages with rooms round shared courts; people stay along the lanes | [towns](estudio/towns-and-buildings.md) |
 | 42 | Trees and crops | done; next: oak, terebinth, juniper, poplar, reed models (Meshy); quiet-machine measure | [plants](estudio/countryside-and-plants.md) |
 | 43 | Bakes, shadows and AO | bakes and AO done; shadows on by default since 2026-12-30 (as row 5) | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 44 | Fall of Babilonia | first version (narration recorded 2026-12-23); sounds of its own 2026-12-30; left: people models, cards | [stories](estudio/stories.md) |

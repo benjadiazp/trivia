@@ -320,3 +320,18 @@ Jerusalén, a caravan of camels and two or three walkers.
   opens like a wing when he raises the arm. The far cards were baked from the
   files before the mending: the same shapes, but `bake-cards.mjs` (it needs
   KTX-Software) will list them as changed.
+
+## People who stay along the lanes (2026-12-30)
+
+A great city's 600 walkers are shared between tens of kilometres of lanes (Babilonia 115, Menfis 45), so
+most lanes had nobody. `townFolk.ts` sets people who stay in one place by the lanes' edges, about one
+group every 17 m of lane where nothing thins them, at most six times the crowd's cap in a town:
+
+- Two talking (Ezequiel 33:30), one or two seated by the wall (Zacarías 8:4), a seller seated by jars and a mat
+  (Nehemías 13:16, 20), women kneeling at the hand mill (Mateo 24:41), children (Zacarías 8:5; Mateo 11:16),
+  a tied donkey. How many, where and by whose door is ours.
+- They are placed by a hash of the spot, never by the town's seeded draws: no layout or walker changed. They stay
+  clear of houses, rooms, stalls, walls, stairs, water and what an account keeps open, and off lanes under 2.2 m.
+- Those who sit have a stone under them (the clip `sit` is of someone on a chair).
+- `townPack.ts` carries a copy's looping clip out of the worker. The land's plainest models only walk and stand, so
+  who sits or talks there is `townsman` or `townswoman`.

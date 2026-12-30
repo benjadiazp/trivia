@@ -82,3 +82,30 @@ test("a town of Mesopotamia is built of whole houses round their courts, with ga
 });
 
 test("the same houses always give the same rooms", () => assert.deepEqual(build().blocks, built.blocks));
+
+test("a Greek or Roman city is built of blocks under tiles, Roma's taller but never over 21 m", () => {
+  const flat = { river: true, ground: () => 0, look: () => ({ color: "#e4d6bd", kind: KIND.tiled }) };
+  for (const [tiled, least, most] of [["roma", 2, 6], ["other", 1, 3]]) {
+    const { blocks } = build({ ...flat, tiled });
+    const houses = blocks.filter((k) => k.part === "tiled");
+    assert.ok(houses.length > 12, `${houses.length} blocks`);
+    assert.ok(!blocks.some((k) => k.part === "court" || k.part === "yard"), "a flat roof among the tiles");
+    for (const k of houses) {
+      const floors = Math.round((k.kind - KIND.tiled) * 10);
+      assert.ok(floors >= least && floors <= most, `${floors} floors`);
+      assert.ok(k.h < 21.4 * M, `${k.h / M} m high`);
+      for (const st of streets) for (const [x, z] of st.points) assert.ok(gapBetween({ x, z, yaw: 0, hw: 0, hd: 0 }, box(k)) > st.width / 2 - 0.5 * M, "a block in the street");
+      for (const h of homes) assert.ok(gapBetween({ x: h.x + Math.sin(h.yaw) * (h.hd + 0.8 * M), z: h.z + Math.cos(h.yaw) * (h.hd + 0.8 * M), yaw: h.yaw, hw: 0.4 * M, hd: 0.4 * M }, box(k)) > 0, "a block before a door");
+    }
+  }
+});
+
+test("a village has rooms and courts only by its houses, of one storey", () => {
+  const { blocks } = build({ village: true, ground: () => 0 });
+  const rooms = blocks.filter((k) => k.kind >= KIND.room && k.y < 1 * M);
+  assert.ok(rooms.length > 4 && rooms.length < built.blocks.filter((k) => k.kind >= KIND.room).length * 0.7, `${rooms.length} rooms`);
+  for (const k of rooms) {
+    assert.ok(homes.some((h) => gapBetween(h, box(k)) < 9 * M), "a room far from every house");
+    assert.ok(k.h < 4.5 * M, "a second storey");
+  }
+});
