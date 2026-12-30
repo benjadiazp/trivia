@@ -84,8 +84,8 @@ export function createContactShadows(scene: THREE.Scene) {
 
   let seats: Seat[] = [];
 
-  /** Writes a card at slot n, `w` by `d`, `up` over `p` (shrinking away at the edge of the range). */
-  const patch = (n: number, p: THREE.Vector3, yaw: number, w: number, d: number, eye: THREE.Vector3, up = 0) => {
+  /** Writes a card at slot n, `w` by `d`, under `p` (shrinking away at the edge of the range). */
+  const patch = (n: number, p: THREE.Vector3, yaw: number, w: number, d: number, eye: THREE.Vector3) => {
     const dx = p.x - eye.x;
     const dz = p.z - eye.z;
     const d2 = dx * dx + dz * dz;
@@ -111,7 +111,7 @@ export function createContactShadows(scene: THREE.Scene) {
     matrices[o + 11] = 0;
     // (From the mesh, which stands by the camera: a 32-bit number at Roma moves in steps of 15 cm.)
     matrices[o + 12] = p.x - mesh.position.x;
-    matrices[o + 13] = p.y + up + 0.02 * METER;
+    matrices[o + 13] = p.y + 0.02 * METER;
     matrices[o + 14] = p.z - mesh.position.z;
     matrices[o + 15] = 1;
     return true;
@@ -120,7 +120,7 @@ export function createContactShadows(scene: THREE.Scene) {
   const card = (n: number, inst: ModelInstance, eye: THREE.Vector3) => {
     const m = MODELS[inst.model].meters;
     const s = inst.scale * METER * (inst.stretch ? Math.max(inst.stretch[0], inst.stretch[2]) : 1);
-    return patch(n, inst.position, inst.yaw, Math.max(m[0] * 1.7, 0.9) * s, Math.max(m[2] * 1.7, 0.9) * s, eye, inst.sunk);
+    return patch(n, inst.position, inst.yaw, Math.max(m[0] * 1.7, 0.9) * s, Math.max(m[2] * 1.7, 0.9) * s, eye);
   };
 
   return {
