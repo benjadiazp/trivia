@@ -20,7 +20,7 @@
       { "id": "acueducto-cesarea-6", "name": "Acueducto de Cesarea", "lat": 32.5084, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 }
     ],
     "ninive": [
-      { "id": "palacio-rey-ninive", "name": "Palacio del rey de Nínive", "lat": 36.35882, "lon": 43.14826, "w": 100, "d": 78, "h": 9, "yaw": 90, "until": -732, "whenSource": "Jonás 3:6 (en tiempos de Jonás, el rey tenía su trono en Nínive); su lugar, su tamaño y su forma son una ilustración, y está hasta que se dibuja el de Senaquerib" },
+      { "id": "palacio-rey-ninive", "name": "Palacio del rey de Nínive", "lat": 36.35882, "lon": 43.14826, "w": 100, "d": 78, "h": 9, "yaw": 90, "from": -844, "until": -732, "whenSource": "Jonás 3:6 (en tiempos de Jonás, el rey tenía su trono en Nínive); su lugar, su tamaño y su forma son una ilustración, y está desde hacia el 844 a.E.C., el año de la historia, hasta que se dibuja el de Senaquerib" },
       { "id": "palacio-senaquerib", "name": "Palacio de Senaquerib", "lat": 36.35873, "lon": 43.14787, "w": 450, "d": 210, "h": 13, "yaw": 90, "from": -732, "until": -632, "whenSource": "Perspicacia «Senaquerib» (salones, patios y cuartos en una zona de unos 450 × 210 m; sin año: se dibuja desde el 732 a.E.C., el año catorce de Ezequías, en que él ya reinaba) y «Nínive» (destruida en 632 a.E.C.); el alto y la distribución son una ilustración" }
     ],
     "samaria": [

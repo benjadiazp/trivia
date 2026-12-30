@@ -136,7 +136,7 @@ export type Foot = { from: [number, number]; at: [number, number]; aside?: Foot 
  * (Walls laid by themselves over the open ground, not joined to a house, read
  * as loose beams.)
  */
-export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; colorOf: (h: Home) => string; /** The walls of the yards and the shared courtyards: none of the steps ends against one. */ walls: Box[]; /** Whether a market stall stands there: no steps run through one. */ atStall: (box: Box) => boolean }): Generator<string, { blocks: Instance[]; /** Where each door's way down reaches the hill, or the house itself where its door has no terrace: its steps are laid last (townDoors.ts). */ feet: (Foot | Fronted)[]; /** The level before a door, where the household's things stand: x, z, its height and the house's turn. */ sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] }, undefined> {
+export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; colorOf: (h: Home) => string; /** The walls of the yards and the shared courtyards: none of the steps ends against one. */ walls: Box[]; /** In a town built up wall to wall: a terrace no wider than its house, and no lane on from it. */ close?: boolean; /** Whether a market stall stands there: no steps run through one. */ atStall: (box: Box) => boolean }): Generator<string, { blocks: Instance[]; /** Where each door's way down reaches the hill, or the house itself where its door has no terrace: its steps are laid last (townDoors.ts). */ feet: (Foot | Fronted)[]; /** The level before a door, where the household's things stand: x, z, its height and the house's turn. */ sills: { inst: ModelInstance; x: number; z: number; y: number; yaw: number }[] }, undefined> {
   const { homes, ground, inStreet } = o;
   const out: Instance[] = [];
   const feet: (Foot | Fronted)[] = [];
@@ -254,7 +254,7 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
     let set: { b: Box; low: number; deep: number; way: Way | null } | null = null;
     for (const deep of h.floor - ground(px, pz) > APRON_RISE * METER ? [] : APRON) {
       let done = false;
-      for (const wide of [1, 0]) {
+      for (const wide of o.close ? [0] : [1, 0]) {
         // (From the wall itself, under the eaves.)
         const [x, z] = at(0, a.hd + ((deep - SET_BACK) / 2) * METER);
         const b: Box = { x, z, yaw: a.yaw, hw: a.hw + wide * METER, hd: ((deep + SET_BACK) / 2) * METER };
@@ -304,7 +304,7 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
       const high = Math.max(0.7 * METER, Math.min(2 * METER, h.floor - ground(from.x + from.hd * s, from.z + from.hd * c)));
       const row: { b: Box; low: number }[] = [];
       let met = false;
-      const most = hashOf(from.x, from.z, 202 + side) < LANED ? 3 + Math.floor(hashOf(from.x, from.z, 205 + side) * (LENGTHS - 2)) : 0;
+      const most = !o.close && hashOf(from.x, from.z, 202 + side) < LANED ? 3 + Math.floor(hashOf(from.x, from.z, 205 + side) * (LENGTHS - 2)) : 0;
       for (let k = 0; k < most; k++) {
         let f = fall(x, z);
         for (let it = 0; it < 3; it++) {
