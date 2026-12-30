@@ -10,7 +10,7 @@ import { ADAN_YEAR, formatYear, stageYear } from "../years.mjs";
 /**
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
- *   aka?: string[], fromApprox?: boolean, until?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
+ *   aka?: string[], fromApprox?: boolean, until?: number, stoodUntil?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
  * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], party?: string[], at?: [number, number], shots?: import("./cinema").Shot[], scale?: number, seconds?: number, music?: import("./score").MusicPlan,
  *   view?: { lat: number, lon: number, distance: number } }} SceneData
  * `period`: a step before Adán, which has no year: 0 is the beginning
@@ -46,10 +46,14 @@ export const features = /** @type {Feature[]} */ (featuresData);
 /**
  * Whether a place existed in a year: cities appear from their founding or
  * first mention (estimates are fine) and go when destroyed; seas, mountains
- * and lands are always there.
- * @param {{ from?: number | null, until?: number }} place @param {number} year
+ * and lands are always there. `stoodUntil`: it goes later than its card says
+ * (Sodoma stands all through the year it was destroyed in, for the step in
+ * which Lot leaves it).
+ * @param {{ from?: number | null, until?: number, stoodUntil?: number }} place @param {number} year
  */
-export const existsAt = (place, year) => (place.from == null || year >= place.from) && (place.until == null || year < place.until);
+export const existsAt = (place, year) => (place.from == null || year >= place.from) && year < (goneFrom(place) ?? Infinity);
+/** The first year a place is no longer drawn standing. @param {{ until?: number, stoodUntil?: number }} place */
+export const goneFrom = (place) => place.stoodUntil ?? place.until;
 /** @type {Journey[]} */
 export const journeys = journeysData;
 

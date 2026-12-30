@@ -1,7 +1,8 @@
 // Poses the shared motions (mixamo.ts) lack, made in code when they load
 // (animation.ts), after `hold-walk`: sitting on the ground, both arms held up
-// and those who hold them (Éxodo 17:12), an embrace (Génesis 46:29) and an
-// angry crowd (Lucas 4:28, 29).
+// and those who hold them (Éxodo 17:12), an embrace (Génesis 46:29), an
+// angry crowd (Lucas 4:28, 29), a staff or both hands held out toward the sky
+// (Éxodo 9:23, 33) and people led by the hand (Génesis 19:16).
 //
 // Each says where a few bones point, from the T-pose: a limb along `to`, with
 // its front (the kneecap; for an arm, the thumb) toward `front`. The rest of
@@ -42,6 +43,22 @@ export const HOLD_UP = "hold-up";
 export const EMBRACE = "embrace";
 export const ANGRY = "angry";
 export const ANGRY_WALK = "angry-walk";
+export const RAISE_STAFF = "raise-staff";
+export const SPREAD_HANDS = "spread-hands";
+/** Walking hand in hand: who leads one on each side, and who goes at the left or at the right of whom. */
+export const LEAD_WALK = "lead-walk";
+export const LED_LEFT = "led-left";
+export const LED_RIGHT = "led-right";
+
+/** An arm out and down to the hand of whoever walks beside. The same for both, so that their hands meet halfway. */
+const handOut = (side: "Left" | "Right", m: 1 | -1, p: number): Turns => {
+  const swing = wave(p) * 0.03;
+  return {
+    [`${side}Arm`]: arm(side, [0.6 * m, -0.78, 0.06 + swing], [0, 0.1, 1]),
+    [`${side}ForeArm`]: arm(side, [0.66 * m, -0.7, 0.2 + swing], [0, 0.2, 1]),
+    [`${side}Hand`]: arm(side, [0.75 * m, -0.6, 0.2], [0, 0.2, 1]),
+  };
+};
 
 const MADE: Record<string, Made> = {
   // Legs crossed: the knees out and near the ground, the shins folded under
@@ -166,6 +183,44 @@ const MADE: Record<string, Made> = {
       }),
     }),
   },
+  // Played once: the right arm goes straight up, and what it holds with it
+  // (Moisés's staff goes with his forearm).
+  [RAISE_STAFF]: {
+    body: "idle",
+    ease: 0.6,
+    seconds: 2,
+    frames: 30,
+    at: () => ({
+      Spine2: bent(-4),
+      Neck: bent(-6),
+      Head: bent(-12),
+      RightArm: arm("Right", [-0.45, 0.86, 0.24], [0.3, 0, 0.95]),
+      RightForeArm: arm("Right", [-0.1, 0.98, 0.16], [0.3, 0, 0.95]),
+      RightHand: arm("Right", [-0.05, 0.98, 0.1], [0.3, 0, 0.95]),
+    }),
+  },
+  // Played once: both hands are held out toward the sky, open. (No higher:
+  // a mantle bound to the arms is torn from the back.)
+  [SPREAD_HANDS]: {
+    body: "idle",
+    ease: 0.7,
+    seconds: 2,
+    frames: 30,
+    at: () => ({
+      Spine2: bent(-5),
+      Neck: bent(-8),
+      Head: bent(-14),
+      ...both((side, m) => ({
+        [`${side}Arm`]: arm(side, [0.55 * m, -0.5, 0.66], [0.5 * m, 0.6, 0]),
+        [`${side}ForeArm`]: arm(side, [0.36 * m, 0.72, 0.58], [0.85 * m, -0.1, -0.4]),
+        [`${side}Hand`]: arm(side, [0.38 * m, 0.6, 0.7], [0.85 * m, -0.1, -0.4]),
+      })),
+    }),
+  },
+  [LEAD_WALK]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => both((side, m) => handOut(side, m, p)) },
+  // (At his left, one gives him the right hand.)
+  [LED_LEFT]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Spine2: bent(3), ...handOut("Right", -1, p) }) },
+  [LED_RIGHT]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Spine2: bent(3), ...handOut("Left", 1, p) }) },
 };
 export const CODE_CLIPS = Object.keys(MADE);
 

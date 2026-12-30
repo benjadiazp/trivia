@@ -1,7 +1,8 @@
 # Story research, by story
 
-One short file per story still to be made: its stages, references, the
-places the map has, and what is unsure. The first five shorten
+One short file per story: its stages, references, the places the map has,
+and what is unsure. Made since: Sodoma, the seventh plague, Samuel's thunder
+(`../../estudio/stories.md`, December 30). The first five shorten
 `../flood.md` and `../stories.md`, which keep the sources, the illustrations
 and the narration drafts. The hail and the thunder were researched for
 these files (2026-12-23).

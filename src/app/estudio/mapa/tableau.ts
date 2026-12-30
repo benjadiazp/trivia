@@ -39,7 +39,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import data from "@/data/tableaux.json";
 import { steppedClip } from "./animation";
 import type { Subject } from "./cinema";
-import { ANGRY, ANGRY_WALK } from "./codeClips";
+import { ANGRY, ANGRY_WALK, LEAD_WALK, LED_LEFT, LED_RIGHT } from "./codeClips";
 import { HOLD_WALK } from "./holdWalk";
 import { booth, gourd, worm } from "./jonahPlant";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
@@ -85,6 +85,8 @@ function frameOf({ at, facing }: Tableau, project: Context["project"]) {
   const [sx, sz] = [Math.sin(b), -Math.cos(b)];
   return { xz: (x: number, z: number): [number, number] => [ox + (sx * z - sz * x) * METER, oz + (sz * z + sx * x) * METER], yaw: (heading: number) => Math.PI - b - heading };
 }
+/** The same of one by its id, for what goes on over it (signs.ts). */
+export const tableauFrame = (id: string, project: Context["project"]) => frameOf(TABLEAUX[id], project);
 /** Whether a point is on ground no field may reach (sceneLand.ts). */
 export function wildGround(project: Context["project"]) {
   const spots = Object.values(TABLEAUX).flatMap((t) => (t.wild ? [{ at: project(...t.at), r: t.wild * METER }] : []));
@@ -567,7 +569,7 @@ function romanCourt() {
 /** How many puffs the bright cloud is made of (a draw each). */
 const PUFFS = 28;
 /** A torn puff of cloud, lit from above, clear at its edges. */
-function cloudPuff() {
+export function cloudPuff() {
   const N = 128;
   const at = (x: number, y: number) => (((Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1) + 1) % 1;
   const noise = (x: number, y: number) => {
@@ -595,11 +597,42 @@ function cloudPuff() {
   return map;
 }
 /** Of weathered limestone (webgpu/materials.ts), not flat colour. */
+/** A palm the hail broke (Éxodo 9:25): its trunk snapped, the head lying beside it. */
+function brokenPalm() {
+  const parts = [tinted(new THREE.CylinderGeometry(0.17, 0.25, 2.5, 9, 6).translate(0, 1.2, 0), "#8a7355")];
+  // Splinters where it gave way.
+  for (let i = 0; i < 6; i++) parts.push(tinted(new THREE.ConeGeometry(0.05, 0.3 + (i % 3) * 0.14, 4).translate(Math.cos(i) * 0.11, 2.55, Math.sin(i) * 0.11), "#c3a877", i));
+  // The rest of it, one end on the ground.
+  parts.push(tinted(new THREE.CylinderGeometry(0.13, 0.17, 4.6, 9, 8).rotateZ(Math.PI / 2 - 0.16).translate(2.6, 0.55, 0.25), "#8a7355", 2));
+  for (let i = 0; i < 15; i++) {
+    const g = new THREE.PlaneGeometry(2.3, 0.34, 9, 1).rotateX(-Math.PI / 2).translate(1.15, 0, 0);
+    const p = g.getAttribute("position");
+    for (let v = 0; v < p.count; v++) {
+      const k = p.getX(v) / 2.3;
+      p.setXYZ(v, p.getX(v) * (1 - 0.12 * k), 0.55 * Math.sin(k * 2.2) * (0.35 + (i % 3) * 0.3) - 0.3 * k, p.getZ(v) * (1 - 0.75 * k) + 0.02 * (v % 2));
+    }
+    g.computeVertexNormals();
+    parts.push(tinted(g.rotateY((i / 15) * 5 - 2.5).translate(4.85, 0.28, 0.25), i % 3 ? "#6b7d3c" : "#94874a", i));
+  }
+  return mergeGeometries(parts);
+}
+/** The pillar of salt (Génesis 19:26), seen from afar: a shape wrapped as she was, no face. */
+function saltPillar() {
+  const line = [[0.001, 0], [0.36, 0], [0.33, 0.12], [0.25, 0.4], [0.21, 0.8], [0.24, 1.15], [0.23, 1.28], [0.12, 1.38], [0.13, 1.48], [0.11, 1.6], [0.001, 1.65]].map(([x, y]) => new THREE.Vector2(x, y));
+  const g = new THREE.LatheGeometry(line, 30);
+  const p = g.getAttribute("position");
+  for (let v = 0; v < p.count; v++) {
+    const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)];
+    const k = 1 + 0.12 * rough(x * 3, y * 2, z * 3, 1.6, 4) + 0.05 * Math.sin(Math.atan2(z, x) * 9 + y * 2);
+    p.setXYZ(v, x * k, y, z * k * 0.8);
+  }
+  return tinted(smooth(g), "#e9e4d8");
+}
 const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef", "+areopago"]);
 /** Where the hands hold something, ahead of the body and up (metres): standing (the clip `carry`), and lower as they walk (holdWalk.ts). */
 const HANDS = { stand: [0.36, 1.08], walk: [0.34, 0.94] };
 /** What some do on the way as they do it standing. */
-const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK };
+const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK, [LEAD_WALK]: LEAD_WALK, [LED_LEFT]: LED_LEFT, [LED_RIGHT]: LED_RIGHT };
 /** What is laid on the ground as it lies, soft at its edges: so far over it (metres), and whoever walks on it as much; nearer, the ground as drawn came through in great straight-edged pieces. */
 const DRAPED = new Set(["+strand"]);
 const LAID = 0.1;
@@ -629,6 +662,8 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+cairn": cairn,
   "+pillar": pillarStone,
   "+reef": reef,
+  "+brokenPalm": brokenPalm,
+  "+saltPillar": saltPillar,
   "+firewood": firewood,
   "+altarWood": altarWood,
   "+ramHorns": ramHorns,

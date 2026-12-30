@@ -209,7 +209,6 @@ What was done, and every fact the owner should review:
 - Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
 - The moments on water, left (2026-12-24, stories.md, "The moments on water, wave 12"). Need a model: a viper. Can be done: the ropes at Cauda look like stiff poles in the men's hands; Cnido's headwind shows only a little and no Cnido is seen; nobody steps ashore at Regio; the sailors don't react when the fish takes Jonás; the skiff hoisted in at Cauda; rain rings on decks and hulls (`webgpu/weather.ts`); a model, a hull or Jesús, gone for a moment as it changes level of detail (`webgpu/models.ts`; cause in stories.md, "second round"). S-M. `tales.ts`, `voyage.ts`, `journeys.json`.
-- Stories to make, researched in `plans/research/stories/`: Sodoma, the seventh plague's hail, Samuel's thunder.
 
 ## C: Meshy credits (waits for a new 3D workflow)
 
