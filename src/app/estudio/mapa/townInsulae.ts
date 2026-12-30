@@ -52,8 +52,13 @@ const BASE = 2.6;
 export const LOWER_DOOR = 0.2;
 export const NO_DOOR = 0.4;
 
-/** The share of a kind of house that gives its plot to such rooms: the arched one of two storeys was recognised everywhere. */
-const GIVEN: Record<string, number> = { "house-jud-m0": 0.7, "house-can-m1": 0.6 };
+/**
+ * The share of a kind of house that gives its plot to such rooms: most of the
+ * arched one of two storeys, recognised everywhere, and of the tiled villas,
+ * which among the land's flat roofs read as another country's; and of the ones
+ * modelled open to the sky, which side by side read as ruins.
+ */
+const GIVEN: Record<string, number> = { "house-jud-m0": 0.85, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-cla-m0": 0.8, "house-cla-m1": 0.8, "house-cla-m2": 0.8 };
 export const givenUp = (kind: string, x: number, z: number) => hashOf(x, z, 400) < (GIVEN[kind] ?? 0.38) * (0.7 + 0.6 * quarterOf(x, z, 401));
 
 type Placed = Box & { is: "house" | "room" | "court" };
@@ -175,9 +180,12 @@ export function* insulaSteps(o: {
     met = FREE;
     return most;
   };
+  /** A room's sizes tried, of what it would be; and the last ones, for what is still bare. */
+  const SIZES = [1, 0.72];
+  const TIGHT = [0.72, 0.5];
   const placed: Placed[] = o.homes.map((b) => ({ ...b, is: "house" as const }));
   /** A room or a yard against one side of what stands (0 its front, then round to its right), from one corner of it; null where there is none. */
-  const against = (p: Placed, side: number, corner: number, court: boolean, salt: number): Placed | null => {
+  const against = (p: Placed, side: number, corner: number, court: boolean, salt: number, sizes = SIZES): Placed | null => {
     const yaw = p.yaw + (side * Math.PI) / 2;
     // Outward, and along the wall from the corner it starts at.
     const [ox, oz] = [Math.sin(yaw), Math.cos(yaw)];
@@ -188,7 +196,7 @@ export function* insulaSteps(o: {
     const pz = p.z + oz * out - tz * half;
     // (Most sides are taken already: told by their first square.)
     if (at(px + tx * 0.15 * M + ox * 0.45 * M, pz + tz * 0.15 * M + oz * 0.45 * M) !== FREE) return null;
-    for (const small of [1, 0.72]) {
+    for (const small of sizes) {
       let len = Math.max(LEAST * M, between(court ? YARD : SIDE, own(p, salt)) * small);
       let deep = freeFrom(px, pz, tx, tz, len, ox, oz, 9 * M);
       const end = met;
@@ -250,6 +258,17 @@ export function* insulaSteps(o: {
     }
   yield "insulae";
 
+  // What is still bare between them: smaller rooms, against any wall that has the ground.
+  const stood = placed.length;
+  for (let n = 0; n < stood; n++) {
+    if (n % 128 === 127) yield "insulae";
+    for (let side = 0; side < 4; side++)
+      for (const c of [1, -1]) {
+        const b = placed[n].is === "court" ? null : against(placed[n], side, c, false, 470 + side * 4 + c, TIGHT);
+        if (b) placed.push(b);
+      }
+  }
+  yield* grow();
   const blocks: Instance[] = [];
   const things: Household[] = [];
   /** What lies `out` before a side of a box: the share of it that is each kind of square. */
@@ -311,6 +330,12 @@ export function* insulaSteps(o: {
     }
   }
   for (const [n, b] of placed.entries()) {
+    // (Firewood, or the water jars, in another corner of some.)
+    if (b.is === "court" && own(b, 434) < 0.45) {
+      const side = own(b, 435) < 0.5 ? -1 : 1;
+      const [lx, lz] = [side * (b.hw - 1.1 * M), b.hd - 1.3 * M];
+      things.push({ id: own(b, 436) < 0.5 ? "woodpile" : "jars", x: b.x + lx * Math.cos(b.yaw) + lz * Math.sin(b.yaw), z: b.z - lx * Math.sin(b.yaw) + lz * Math.cos(b.yaw), yaw: b.yaw + (side * Math.PI) / 2, scale: 0.65 });
+    }
     if (n % 128 === 127) yield "insulae rooms";
     if (b.is !== "room") continue;
     // Its door on the side that opens onto a lane or a yard.
@@ -336,6 +361,23 @@ export function* insulaSteps(o: {
     const y = f.min - 0.3 * M;
     blocks.push({ part: "yard", x: b.x, z: b.z, y, w: hw * 2, h: top - y, d: hd * 2, yaw, color: look.color, kind: look.kind + (entered ? (two ? LOWER_DOOR : 0.1) : NO_DOOR) });
     const roof = top - 0.45 * M;
+    // By a door on the lane, what a household leaves there: a bench of stones
+    // (they sat and talked at their doors, Ezequiel 33:30), jars, firewood.
+    // (Where the door is not: webgpu/blocks.ts puts it by the room's width.)
+    if (entered && open[door][KEPT] > 0.6 && hw > 1.6 * M) {
+      const lean = own(b, 460);
+      const doorAt = (((hw * 2 * 91733) % 1) - 0.5) * Math.max(hw * 2 - 1.9 * M, 0);
+      const [from, to] = doorAt > 0 ? [-hw + 0.1 * M, doorAt - 0.65 * M] : [doorAt + 0.65 * M, hw - 0.1 * M];
+      if (lean < 0.42 && to - from > 0.9 * M) {
+        const long = Math.min(to - from, (1 + own(b, 461) * 0.9) * M);
+        const lx = doorAt > 0 ? to - long / 2 : from + long / 2;
+        const [x, z] = [b.x + lx * Math.cos(yaw) + (hd + 0.2 * M) * Math.sin(yaw), b.z - lx * Math.sin(yaw) + (hd + 0.2 * M) * Math.cos(yaw)];
+        if (lean < 0.3) {
+          const g = sampleFootprint(ground, x, z, yaw, long / 2, 0.2 * M, 2);
+          if (g.max - g.min < 0.4 * M) blocks.push({ part: "box", x, z, y: g.min - 0.2 * M, w: long, h: g.max - g.min + 0.62 * M, d: 0.42 * M, yaw, color: o.stone(b.x, b.z), kind: KIND.footing });
+        } else things.push({ id: lean < 0.37 ? "jars" : "woodpile", x, z, yaw, scale: 0.55 });
+      }
+    }
     // The roof: an upper room (2 Reyes 4:10), or what is dried on it (Josué 2:6).
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
@@ -346,8 +388,8 @@ export function* insulaSteps(o: {
       const side = own(b, 446) < 0.5 ? -1 : 1;
       const [x, z] = on(side * (hw - w - 0.12 * M), -(hd - d - 0.12 * M));
       blocks.push({ part: "yard", x, z, y: roof - 0.2 * M, w: w * 2, h: (2.5 + own(b, 447) * 0.4) * M + 0.2 * M, d: d * 2, yaw, color: look.color, kind: look.kind + 0.1 });
-    } else if (up > 0.93 && Math.min(hw, hd) > 1.6 * M) {
-      const id = up < 0.95 ? "drying-flax" : up < 0.965 ? "roof-shade" : up < 0.98 ? `drying-mat-${Math.floor(own(b, 448) * 3)}` : up < 0.99 ? "jars" : `laundry-${Math.floor(own(b, 448) * 3)}`;
+    } else if (up > 0.9 && Math.min(hw, hd) > 1.6 * M) {
+      const id = up < 0.93 ? "drying-flax" : up < 0.955 ? "roof-shade" : up < 0.98 ? `drying-mat-${Math.floor(own(b, 448) * 3)}` : up < 0.99 ? "jars" : `laundry-${Math.floor(own(b, 448) * 3)}`;
       things.push({ id, x: b.x, z: b.z, yaw, scale: id === "jars" ? 0.6 : 0.7, y: roof });
     }
     // An outside stair up to it, in the yard or along the free ground beside it.

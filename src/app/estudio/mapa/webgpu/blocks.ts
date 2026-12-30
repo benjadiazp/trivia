@@ -184,11 +184,14 @@ export function blockNodeMaterial(stone = false) {
     // (Not a yard's floor, all of it at its slab's top.)
     // (Its joints and hollows by the picture's occlusion: without it the
     // courses washed out some metres away.)
-    const hollow = select(flat, float(1), tex.b.mul(tex.b));
+    // (Near by its joints are mud of the stones' own colour, a little darker: at
+    // the picture's full depth each stone had a black outline, as if drawn.)
+    const joint = mix(tex.b.mul(tex.b), tex.b.mul(0.5).add(0.5), smoothstep(METER * 0.015, METER * 0.1, px).oneMinus());
+    const hollow = select(flat, float(1), joint);
     // (Plaster: its picture's cracks fainter, and blotches of damp larger than its
     // tiles: every wall showed the same few cracks at every two metres.)
     const damp = sin(face.x.mul(1.7).add(s.x.mul(9173))).mul(sin(face.y.mul(2.3).add(face.x.mul(0.8)).add(s.z.mul(5167)))).mul(0.09).add(0.9);
-    tex.r.assign(select(abs(k.sub(13)).lessThan(0.5).and(flat.not()), mix(tex.r, float(0.78), 0.62).mul(damp), tex.r));
+    tex.r.assign(select(abs(k.sub(13)).lessThan(0.5).and(flat.not()), mix(tex.r, float(0.78), 0.8).mul(damp), tex.r));
     const shade = tex.r.mul(1.35).mul(hollow).mul(select(flat, float(1), mix(0.62, 1, smoothstep(METER * 0.2, METER * 1.9, p.y))));
     // Earth washed against its lowest courses, higher here and lower there: a
     // clean pale base ended in a line on the hill, as if set down on it.
@@ -263,7 +266,7 @@ export function blockNodeMaterial(stone = false) {
       const worn = smoothstep(METER * 0.2, METER * 1.1, rim).mul(0.3).add(0.72).add(sin(p.x.div(METER * 0.9).add(own1.mul(50))).mul(sin(p.z.div(METER * 0.7).add(own2.mul(50)))).mul(0.07));
       const mx = p.x.sub(own1.sub(0.5).mul(max(s.x.sub(METER * 3), 0)));
       const mz = p.z.sub(own2.sub(0.5).mul(max(s.z.sub(METER * 2.6), 0)));
-      const mat = fract(own1.mul(13.7).add(own2.mul(5.3))).lessThan(0.22).and(abs(mx).lessThan(METER * 0.95)).and(abs(mz).lessThan(METER * 0.6));
+      const mat = fract(own1.mul(13.7).add(own2.mul(5.3))).lessThan(0.14).and(abs(mx).lessThan(own2.mul(0.5).add(0.55).mul(METER))).and(abs(mz).lessThan(METER * 0.55));
       const top = flat.and(p.y.lessThan(s.y.sub(METER * 0.1)));
       // Rain runs down from the parapet's foot, further here and there; a course of coping over it.
       const run = sin(across.div(METER * 0.31).add(own2.mul(40))).mul(sin(across.div(METER * 0.83).add(own1.mul(40)))).mul(0.5).add(0.5);
@@ -272,7 +275,7 @@ export function blockNodeMaterial(stone = false) {
       c.mulAssign(select(flat, float(1), stain.oneMinus().mul(coping.mul(0.2).add(1))));
       // (Each roof its own: rolled lately, or dry and pale.)
       c.mulAssign(select(top, worn, float(1)));
-      c.mulAssign(select(top, select(mat, vec3(0.62, 0.47, 0.26), color(EARTH)).mul(own2.mul(0.32).add(0.84)).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
+      c.mulAssign(select(top, select(mat, vec3(0.4, 0.29, 0.14).mul(sin(mz.div(METER * 0.035)).mul(nearBy).mul(0.12).add(1)), color(EARTH)).mul(own2.mul(0.32).add(0.84)).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
       c.assign(mix(mix(c, wood.mul(1.6), beams), wood, select(doorway, float(1), float(0))));
       // (A hole in the dark: its wall's stones showed through it.)
       c.assign(select(pane.and(doorway.not()), select(shut, wood.mul(1.15), vec3(0.045, 0.036, 0.03).div(own)), c));
