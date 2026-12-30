@@ -1933,3 +1933,16 @@ the time), and the fish without eye or mouth (greatFish.ts has both).
   cure it) and a faint straight change of tone in the sand at Bellos Puertos.
 - Left: a lioness for the Flood (the mane is part of the lion's mesh and its
   picture, so it needs a model).
+
+## Jonás 4, December 30
+
+The journey's steps 4 and 5 (`jonas-planta`, `jonas-gusano` in
+`tableaux.json`; research and what is illustration in
+`../research/stories/jonas-planta.md`).
+
+- The shelter, the plant, the dry plant and the worm are made in code
+  (`jonahPlant.ts`). The leaves are listed from the root outward, so the plant
+  grows and withers along its stem by its draw range alone (`grow`, `wilt`).
+- `dark` [from, until] of a tableau: its `night` comes and goes, for the night
+  the plant grew in and the dawn of the worm.
+- Two new lines to record.

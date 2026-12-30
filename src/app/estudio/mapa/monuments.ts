@@ -409,7 +409,7 @@ function assyrianPalace(b: Builder, W: number, D: number, H: number, plan: Assyr
     row.forEach((w, i) => {
       if (i % 2 === 0) wing(x, far, x + w, near, i === 0 || i === row.length - 1 ? H : H * (0.72 + 0.1 * ((i * 7) % 4)));
       else {
-        b.box(x, T, far, x + w, T + 0.12, near, PAVING, 0.03);
+        b.box(x, T, far, x + w, T + 0.12, near, "#a38c69", 0.03);
         for (let u = 5; u < w - 3; u += 9) b.box(x + u, T, far, x + u + 1.7, T + 3, far + 0.12, DARK, 0);
         for (let v = 6; v < near - far - 4; v += 10)
           for (const [a, c] of [[x, x + 0.12], [x + w - 0.12, x + w]]) b.box(a, T, far + v, c, T + 3, far + v + 1.7, DARK, 0);

@@ -48,27 +48,21 @@ export function booth() {
     const [a, b] = [HALF.d + 0.15 + rnd(i + 20) * 0.4, -HALF.d - 0.1 - rnd(i + 40) * 0.35];
     parts.push(pole([V(x, roofAt(a) + 0.08, a), V(x + (rnd(i + 60) - 0.5) * 0.3, roofAt(0) + 0.06 + 0.04 * rnd(i), 0), V(x + (rnd(i + 80) - 0.5) * 0.4, roofAt(b) + 0.08, b)], 0.014 + rnd(i + 9) * 0.012, bark[i % 3], i, 5));
   }
-  // Dry brush on it, and leaning on the back and the left side.
-  const twig = (x: number, y: number, z: number, lean: THREE.Euler, long: number, n: number) => {
-    const g = new THREE.ConeGeometry(0.05 + rnd(n) * 0.05, long, 4, 1, true);
-    const flip = g.clone();
-    const ix = flip.index!;
-    for (let i = 0; i < ix.count; i += 3) {
-      const k = ix.getX(i);
-      ix.setX(i, ix.getX(i + 1));
-      ix.setX(i + 1, k);
-    }
-    for (const q of [g, flip]) parts.push(tint(q.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(lean)).translate(x, y, z), ["#9a8357", "#85704a", "#a8935f", "#77684a"][n % 4], n));
-  };
-  for (let i = 0; i < 60; i++) {
-    const [x, z] = [(rnd(i + 100) - 0.5) * 2.9, (rnd(i + 200) - 0.5) * 2.3];
-    twig(x, roofAt(z) + 0.12, z, new THREE.Euler(Math.PI / 2 + (rnd(i + 300) - 0.5) * 0.5, 0, (rnd(i + 400) - 0.5) * 2.6), 0.5 + rnd(i) * 0.5, i);
+  // Brushwood stood close together against the back and one side, no two alike.
+  for (let i = 0; i < 130; i++) {
+    const back = i < 84;
+    const along = back ? -HALF.w + (2 * HALF.w * i) / 83 : -HALF.d + (1.7 * HALF.d * (i - 84)) / 45;
+    const top = (back ? ROOF.back : roofAt(along)) * (0.62 + 0.42 * rnd(i + 600));
+    const [lean, bow, out] = [(rnd(i + 700) - 0.5) * 0.34, (rnd(i + 800) - 0.5) * 0.16, 0.05 + 0.07 * rnd(i + 900)];
+    const at = (u: number, y: number, k: number) => (back ? V(u, y, -HALF.d - out + k) : V(-HALF.w - out + k, y, u));
+    parts.push(pole([at(along, -0.1, 0), at(along + lean / 2 + bow, top * 0.5, bow * 0.4), at(along + lean, top, 0.03)], 0.009 + 0.012 * rnd(i), ["#8a7350", "#75603f", "#9a845c", "#665238"][i % 4], i, 4));
   }
-  for (let i = 0; i < 46; i++) {
-    const back = i < 26;
-    const along = back ? (rnd(i + 500) - 0.5) * 2.4 : (rnd(i + 500) - 0.6) * 1.7;
-    const y = 0.35 + rnd(i + 600) * 1.05;
-    twig(back ? along : -HALF.w - 0.06, y, back ? -HALF.d - 0.06 : along, new THREE.Euler((rnd(i + 700) - 0.5) * 0.7, 0, (rnd(i + 800) - 0.5) * 0.7), 0.7 + rnd(i) * 0.5, i + 7);
+  // Leafy branches thrown over the roof and hung on the back, drying already.
+  for (let i = 0; i < 190; i++) {
+    const roof = i < 140;
+    const [x, z] = [(rnd(i + 100) - 0.5) * 2.9, roof ? (rnd(i + 200) - 0.5) * 2.4 : -HALF.d - 0.12];
+    const y = roof ? roofAt(z) + 0.09 + 0.07 * rnd(i + 300) : 0.4 + 1.3 * rnd(i + 200);
+    parts.push(leaf(0.13 + 0.1 * rnd(i + 5), 0.8, ["#8c8450", "#75713f", "#9b8d5a", "#6a673c"][i % 4], i).scale(0.55, 1, 1).rotateX((roof ? 0.1 : 1) + 0.5 * rnd(i + 400)).rotateY(rnd(i + 500) * 6.28).translate(x, y, z));
   }
   return mergeGeometries(parts);
 }
@@ -95,9 +89,8 @@ function leaf(size: number, droop: number, hex: string, seed: number) {
   return tint(g, hex, seed);
 }
 
-/** The plant's ways up from its root at (0, 0): the shelter it covers stands to its left (`BOOTH_X`). */
-export const BOOTH_X = -1.62;
-const B = BOOTH_X;
+/** The plant's ways up from its root at (0, 0): the middle of the shelter it covers, on its own x (a tableau's x runs the other way: there the shelter stands 1.62 m to the right of the root). */
+const B = -1.62;
 const post = B + HALF.w;
 const VINES: THREE.Vector3[][] = [
   // Up the front post, along the roof's front edge.
@@ -121,12 +114,13 @@ export function gourd(dry: boolean) {
     for (let i = 0; i < PARTS; i++) {
       const [a, b] = [i / PARTS, (i + 1) / PARTS];
       const seg = new THREE.CatmullRomCurve3([curve.getPointAt(a), curve.getPointAt((a + b) / 2), curve.getPointAt(b)]);
-      pieces.push({ key: a, g: tint(new THREE.TubeGeometry(seg, 3, 0.03 - 0.019 * a, 6), dry ? "#7d6a45" : "#5f7a3a", v) });
+      pieces.push({ key: a, g: tint(new THREE.TubeGeometry(seg, 3, 0.034 - 0.022 * a, 7), dry ? "#7d6a45" : "#5f7a3a", v) });
     }
     const LEAVES = 62;
     for (let i = 0; i < LEAVES; i++) {
       const n = v * 100 + i;
-      const u = 0.1 + (0.9 * (i + rnd(n) * 0.8)) / LEAVES;
+      // (Its foot bare: the worm is seen on the stem.)
+      const u = 0.16 + (0.84 * (i + rnd(n) * 0.8)) / LEAVES;
       const at = curve.getPointAt(Math.min(1, u));
       const onRoof = at.y > roofAt(THREE.MathUtils.clamp(at.z, -1, 1)) - 0.1;
       const turn = rnd(n + 31) * Math.PI * 2;
@@ -163,5 +157,6 @@ export function worm() {
     const g = new THREE.SphereGeometry(r, 10, 7).scale(1, 0.86, 1);
     parts.push(tint(g.translate(0, (k - 0.5) * 0.052, 0.006 + 0.009 * Math.sin(Math.PI * k) ** 2), i === N - 1 ? "#4a3222" : i % 2 ? "#c9b27a" : "#b79c62", i));
   }
-  return mergeGeometries(parts);
+  // Leaning as the stem does there.
+  return mergeGeometries(parts).rotateX(0.55);
 }
