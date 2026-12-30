@@ -292,7 +292,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const half = spec.thick / 2;
   // A walled town of the land: built up wall to wall between its houses
   // (townInsulae.ts), some of whose plots go to that too. (From afar neither.)
-  const dense = walled && !era.razed && look.style === "levant" && !skipYards && houseVariety();
+  const landHouses = localHousesFor(era, ctx.centerOf(townId));
+  const dense = walled && !era.razed && (look.style === "levant" || !!landHouses?.length) && !skipYards && houseVariety();
   const gateModel = gateModelFor(spec);
   const planGatePoints = era.gates.map((g) => ctx.project(g.lat, g.lon));
   // Where each gate of the ring stands and its way out, square to the wall.
@@ -991,7 +992,6 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // Left out of a town far from the camera: thousands of walls too small to
   // see from there (towns.ts builds it again on the way in).
   // (Of a Greek or Roman town, only between the land's own houses.)
-  const landHouses = localHousesFor(era, ctx.centerOf(townId));
   const joined = !!poly && !era.razed && era.open !== "camp" && (look.style === "levant" || !!landHouses);
   const yardWalls: Instance[] = [];
   const yardBoxes: Box[] = [];
@@ -1111,7 +1111,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   let filled: ((x: number, z: number) => boolean) | null = null;
   if (dense && poly) {
     const round = (x: number, z: number, r: number): [number, number, number] => [x, z, r * METER];
-    const own = homes[0]?.inst.model ?? "house-jud-m0";
+    const own = look.style === "levant" ? (homes[0]?.inst.model ?? "house-jud-m0") : landHouses![0];
     const insulae = yield* insulaSteps({
       poly,
       streets,

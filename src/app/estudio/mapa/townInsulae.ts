@@ -216,7 +216,8 @@ export function* insulaSteps(o: {
     }
     return null;
   };
-  for (let i = 0; i < placed.length; i++) {
+  let i = 0;
+  const grow = function* () { for (; i < placed.length; i++) {
     if (i % 64 === 63) yield "insulae";
     const p = placed[i];
     const yards = YARDS[0] + (YARDS[1] - YARDS[0]) * quarterOf(p.x, p.z, 402);
@@ -231,7 +232,20 @@ export function* insulaSteps(o: {
         if (b) placed.push(b);
       }
     }
-  }
+  } };
+  yield* grow();
+  // The blocks no modelled house stands in: from their lanes in.
+  for (const st of o.streets)
+    for (let k = 1; k < st.points.length; k += 2) {
+      const [ax, az] = st.points[k - 1];
+      const [x, z] = st.points[k];
+      for (const side of [0, Math.PI]) {
+        const lane: Placed = { x, z, yaw: Math.atan2(-(z - az), x - ax) + side, hw: 2 * M, hd: st.width / 2 + 0.6 * M, is: "court" };
+        const b = against(lane, 0, 1, false, side ? 460 : 464);
+        if (b) placed.push(b);
+      }
+      if (i < placed.length) yield* grow();
+    }
   yield "insulae";
 
   const blocks: Instance[] = [];
