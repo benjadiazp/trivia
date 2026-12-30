@@ -49,10 +49,11 @@ const STILL = 0.8;
 
 /**
  * The oars of a rowed boat, two a side (metres, the boat's own axes): where
- * along it the rowers sit, how far ahead of them a blade goes in (and behind
- * them comes out), how far out from the middle.
+ * along it they lie on the rail (their rowers sit on the thwarts just ahead:
+ * rowing.ts), how far ahead of there a blade goes in (and behind it comes
+ * out), how far out from the middle.
  */
-export const OARS = { seats: [1.5, -0.6], reach: 1.1, out: 3.1 };
+export const OARS = { seats: [0.68, -1.42], reach: 0.8, out: 3.1 };
 /**
  * The boats being rowed: the seconds a stroke takes, given by who draws the
  * oars (tales.ts), and where in the stroke they are (0 the blades go in, 1

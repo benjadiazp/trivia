@@ -4,7 +4,7 @@
 
 import * as THREE from "three/webgpu";
 import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_KNOWN, WARM_LATER, WARM_NOW, WARM_STORY } from "../sceneWarm";
-import { MODELS, LEVELS, STAND_IN, TRIANGLE_BUDGET } from "../models";
+import { LEAFY, MODELS, LEVELS, STAND_IN, TRIANGLE_BUDGET } from "../models";
 import type { FrameWork } from "../frameWork";
 import { CAST_LAYER } from "./shadows";
 import type { AnimData } from "../animation";
@@ -26,6 +26,7 @@ import {
   FADES,
   WANTS,
   CARD_SHOWN,
+  LEAVES,
   PALM,
   LEVEL_SHOWN,
   CAST_SHOWN,
@@ -65,6 +66,10 @@ export function createModelDraws({ scene, renderer, group, buffers, materials, a
       modelIndex.set(model, i);
       if (model === "date-palm") {
         loadedMask.array[i] |= PALM;
+        loadedDirty = true;
+      }
+      if (LEAFY.has(model)) {
+        loadedMask.array[i] |= LEAVES;
         loadedDirty = true;
       }
       if (reflects(model)) {
@@ -593,7 +598,7 @@ export function createModelDraws({ scene, renderer, group, buffers, materials, a
     seen(model: string) {
       if (seenOnce.has(model)) return true;
       const m = indexOf(model);
-      if (!((loadedMask.array as Uint32Array)[m] & ~REFLECTS)) return false;
+      if (!((loadedMask.array as Uint32Array)[m] & ~(REFLECTS | LEAVES))) return false;
       const drawn = draws.some(({ mesh }, i) => lastDrawn[i] > 0 && mesh.visible && mesh.userData.model === m && (mesh.userData.level as number) <= CARD);
       if (drawn) seenOnce.add(model);
       return drawn;
@@ -624,6 +629,7 @@ export function createModelDraws({ scene, renderer, group, buffers, materials, a
       const a = new Uint32Array((await renderer.getArrayBufferAsync(args)) as ArrayBuffer);
       return draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], level: d.mesh.userData.level, copies: a[i * 5 + 1], tris: d.tris }));
     },
+    partsOf: assets.partsOf,
     dispose() {
       disposed = true;
       clearTimeout(trailing);

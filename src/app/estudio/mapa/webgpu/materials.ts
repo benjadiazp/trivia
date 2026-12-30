@@ -283,13 +283,16 @@ export function rockNodeMaterial() {
  */
 export function wallNodeMaterial() {
   const since = { value: -1 };
+  // A breach alone: only what stands within `z` metres of (x, y) along the ground comes down.
+  const near = { value: new THREE.Vector3(0, 0, 1e6) };
   const material = masonryNodeMaterial(1);
   const s: N = uniform(-1).onObjectUpdate(() => since.value);
   const delay: N = attribute("aDelay", "float");
   const stub: N = attribute("aStub", "float");
+  const spot: N = uniform(new THREE.Vector3()).onObjectUpdate(() => near.value);
   const p: N = positionLocal;
-  material.positionNode = select(s.greaterThanEqual(delay.add(0.05)), vec3(p.x, min(p.y, stub), p.z), p);
-  return { material, since };
+  material.positionNode = select(s.greaterThanEqual(delay.add(0.05)).and(length(p.xz.sub(spot.xy)).lessThan(spot.z)), vec3(p.x, min(p.y, stub), p.z), p);
+  return { material, since, near };
 }
 
 

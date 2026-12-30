@@ -1842,3 +1842,121 @@ Three accounts of `plans/research/stories/`, eleven new steps, none recorded.
   of the ones around, it sees the lowest over the south basin, by the relief), where in the
   plain the other fires burn, the size of the hail, the hours of the day where
   the text gives none, and Saúl's look (a townsman, taller: he has no model).
+
+### Three new stories, December 30
+
+Told in code, each by a module of its own through one new effect,
+`{ "type": "act", "scene": … }` (`acts.ts`; small shared tools in
+`actKit.ts`). A new account is a module, its scenes in `SCENES`, and its
+shots' subjects in `shots.mjs`. `check:mapa` reads the scenes from there;
+`check:casas` plays each one against the town of its year.
+
+- **Pablo's shipwreck** (`wreck.ts`, Hechos 27:39-44): two steps in
+  `pablo-roma` before «Naufragio en Malta», so that step and those after it
+  are two numbers higher. The merchant ship's own model is cut in code into a
+  fore part and a stern that comes apart; planks and spars drift in. At
+  Malta's fire what is left of her replaces the whole ship.
+  - The storm's open-sea waves (5 m) stood over the ship at each crest: the
+    scene has a bay's `fetch`. Their troughs laid 100 m of sand bare, because
+    the water took the data's depth (6 m at once) and not the ground's as
+    drawn, which slopes. It now keeps both (webgpu/water.ts `floor`), off
+    every coast drawn on the coarse maps.
+- **Jerusalén, 607** (`siege607.ts`, 2 Reyes 25): journey `jerusalen-607`,
+  five steps: siege, breach, fire, captives, empty land. «Jerusalén
+  destruida» keeps its recorded words, and the single event is `toldBy` it.
+  - `scene.standing` in a step: the towns are drawn as in that year. The city
+    of 608 stands until it has burned.
+  - The city of that siege keeps a lane open behind the breach
+    (`stageSpots.mjs` BREACH_LANE, a clearing with a year): when the towns'
+    lanes began to wind, its soldiers walked into houses.
+  - A wall can fall in one place only (`fallWalls` with a breach).
+  - The era `destruida` was bare ground. It has `"fate": "burned"`
+    (`plans/research/jerusalem.json`): wall stumps and burnt houses, closer
+    together in the researched towns than elsewhere.
+  - `soot` (vfx.ts): dark smoke for a city on fire.
+- **Babel** (`babel.ts`, Génesis 11:1-9): journey `babel`, four steps. The
+  town the map draws there from 2269 stands back (`standing` -2300).
+- Staging, not stated by the Bible: the breach on the north side, where it is
+  level; the captives leaving northward; the look of the siege wall, ramp and
+  ram; the tower's size and three steps, its ramps and scaffolds; how many
+  people are seen.
+- Not shown on purpose: Sedequías' capture and what followed (told in words;
+  Riblá has its own event), anybody hurt, any shrine on the tower. Nemrod is
+  not named: the account of the tower doesn't name him.
+- Unrecorded: ten lines (`npm run voice -- --game mapa --dry-run`).
+
+## Staging faults, December 30
+
+Each step was looked at first as it was. Gone already, or not seen in the
+paused pictures taken at the seconds noted: the pale ring under Jesús and
+Pedro, the people cut at the waterline, the label on a teacher in `jesus` 3,
+the straight edge of the hills' reflection in `jesus` 10, the white faces in
+`gabaon` 3, the grass that appeared at once in `elias` 2 (it was there all
+the time), and the fish without eye or mouth (greatFish.ts has both).
+
+- **`abrahan` 10, Monte Moria** (tableau `moria`; Génesis 22:3-14). Abrahán
+  and Isaac come up, Isaac with the wood; the altar of unhewn stones with the
+  wood set out on it; then Abrahán points to the ram, its horns in a thicket.
+  Isaac is never bound nor on the altar, and there is no knife. `+firewood`,
+  `+altarWood` and `+ramHorns` (put on the sheep) are new. A field's
+  rows were painted on the ground there: with `wild` (of a tableau) no field
+  is laid out within so many metres.
+- **`pablo-2` 11, Atenas** (tableau `areopago`; Hechos 17:22-34). First the
+  altar, with Pablo looking at it, then Pablo speaking from a shelf of bare
+  limestone to some twenty listeners, a few of them seated. The caption with
+  what the altar says is up while the altar is on screen (`when` of the
+  effect `inscription`). Scholars differ on whether he spoke on the hill or
+  near it; the seats and who stands where are illustration.
+- **`jesus` 13, the walk on the water**. Four men sit to the oars, their backs
+  to the bow (Marcos 6:48). `row` (rowing.ts) is made when the clips load, as
+  `hold-walk` is: the legs of `sit`, the back swinging, the arms bent so that
+  the hands follow the handle. It adds 30 rows. The oars were moved so that
+  each lies behind a thwart, and rest when the wind stops. The hands are up
+  to some 30 cm from the handle at the far end of the stroke
+  (`scripts/test-map/rowing.test.mjs`).
+- **The baptism's dove** has a breast, head, beak, eyes, a tail spread like a
+  fan and wings with feathers. It comes down aslant, so it is seen from the
+  side, and rears back on its wings as it arrives.
+- **Mira**: the small boat keeps its sail until it is nearly alongside
+  (7-9.2 s), so its wake has a cause.
+- **Cauda**: each rope is paid out over the side, under the keel and up the
+  other in 1.5 s, sags from the rail to the hands, and ends in a bight on the
+  deck.
+- **Malta**: Pablo holds the bundle he gathered (Hechos 28:3).
+- **Jope** has a stone quay with the ship across its end and a gangway, and
+  trodden sand instead of a lawn. Perspicacia («Jope») tells of a reef and of
+  probable works; what the quay was like is illustration. **Nínive**: houses
+  closer behind the hearers and beside them.
+- **Roma**: the court of a Roman house (`+romanCourt`) round Pablo and those
+  who listen, a porch on posts round three sides. The text says only that he
+  rented it (Hechos 28:30).
+- **Sidón and Bellos Puertos**: the "pale sand" was the sea. Both scenes
+  stood 40-60 m out from the shore as the finest tiles have it. They are on
+  the beach now, and `npm run check:casas` fails if anybody of a tableau
+  stands where the sea is.
+- **`elias` 2**: nothing grows round the altar on the Carmelo, in the third
+  year of the drought (`taleGround`, tales.ts). It is bare in every other
+  year too, 52 m round, as the other stages are.
+  With the grass gone, both altars' stones showed as twelve-sided blocks, the
+  lower ones hanging over the slope: each is a worn stone on its own ground
+  now, and the tops are level under the wood.
+- **`jesus` 10**: a name tag comes down with whoever bends over (`bodyOf`,
+  gaze.ts). **`jonas` 1**: the camera stands where the stay does not cross him.
+- The stacks of jars of the town kit looked like brick towers in the shots by
+  the shore and at the inns: `+amphorae` stands there now. The camps and the
+  houses of other times keep the stacks, so there they still look like that.
+- New in the tableaux: `decks` (floors made in code that people stand on) and
+  things laid on the ground as it lies (`DRAPED`, tableau.ts).
+- Each new thing is one mesh and one draw (two for a rope, three for the
+  dove). Not benchmarked.
+- **`jesus` 13**: feet came out through the hull at its ends, where it is
+  20-60 cm to a side at the floor: whoever is there sits 20 cm higher
+  (`ENDS`, tales.ts).
+- The clips made in code go through one chain, `withMadeClips` (rowing.ts), in
+  the order they are listed as they load. In another order people play one
+  another's clips; `scripts/test-map/rowing.test.mjs` checks every row.
+- Left, small: the wood on the Carmelo's altars is a plain brown block; a
+  field's straight edge shows beside the sand as Sidón opens (`wild` would
+  cure it) and a faint straight change of tone in the sand at Bellos Puertos.
+- Left: a lioness for the Flood (the mane is part of the lion's mesh and its
+  picture, so it needs a model).

@@ -63,6 +63,8 @@ export const LEVEL_SHOWN = CARD_SHOWN + 2;
 // And a bit a cast list (from VIEW_LISTS on), the same for the shadow maps' draws.
 export const CAST_SHOWN = LEVEL_SHOWN + L;
 export const REFLECTS = 1 << (CAST_SHOWN + CAST_LISTS);
+// And last: an olive or a vine, whose middle level ends nearer (models.ts LEAFY).
+export const LEAVES = 1 << (CAST_SHOWN + CAST_LISTS + 1);
 // What the GPU asks of a level (bits): its file, and its draws shown.
 export const ASK_LOAD = 1;
 export const ASK_SHOW = 2;
