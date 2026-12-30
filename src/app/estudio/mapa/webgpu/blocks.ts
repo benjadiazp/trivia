@@ -188,7 +188,7 @@ export function blockNodeMaterial(stone = false) {
     // (Plaster: its picture's cracks fainter, and blotches of damp larger than its
     // tiles: every wall showed the same few cracks at every two metres.)
     const damp = sin(face.x.mul(1.7).add(s.x.mul(9173))).mul(sin(face.y.mul(2.3).add(face.x.mul(0.8)).add(s.z.mul(5167)))).mul(0.09).add(0.9);
-    tex.r.assign(select(abs(k.sub(13)).lessThan(0.5).and(flat.not()), mix(tex.r, float(0.78), 0.45).mul(damp), tex.r));
+    tex.r.assign(select(abs(k.sub(13)).lessThan(0.5).and(flat.not()), mix(tex.r, float(0.78), 0.62).mul(damp), tex.r));
     const shade = tex.r.mul(1.35).mul(hollow).mul(select(flat, float(1), mix(0.62, 1, smoothstep(METER * 0.2, METER * 1.9, p.y))));
     // Earth washed against its lowest courses, higher here and lower there: a
     // clean pale base ended in a line on the hill, as if set down on it.
@@ -241,16 +241,29 @@ export function blockNodeMaterial(stone = false) {
       // A window on the other faces, and on the front beside the door where there is room.
       const wide = select(an.x.greaterThan(an.z), s.z, s.x);
       const wx = across.sub(select(n.z.greaterThan(0.5), select(own1.lessThan(0.5), wide.mul(0.28), wide.mul(-0.28)), own2.sub(0.5).mul(wide.mul(0.4))));
-      const has = flat.not().and(wide.greaterThan(METER * 2.2)).and(n.z.lessThan(0.5).or(wide.greaterThan(METER * 3.4)));
+      // (Few and small, as such houses had them, and no two walls alike: about one in
+      // three has none. One of a size in the middle of every wall read as a die's.)
+      const own3 = fract(own1.mul(7.31).add(own2.mul(3.17)).add(n.x.mul(0.37)).add(n.z.mul(0.21)).add(1));
+      const has = flat.not().and(wide.greaterThan(METER * 2.2)).and(n.z.lessThan(0.5).or(wide.greaterThan(METER * 3.4))).and(own3.greaterThan(0.3));
+      const slit = fract(own3.mul(5.7));
       // (In a frame of dressed stone, as the houses' windows: bare holes, it read as a box.)
       // (On a steep plot, of a lower storey too, to one side of the upper ones.)
       const low = s.y.greaterThan(METER * 4.6).and(p.y.lessThan(roof.sub(METER * 2.5)));
-      const hole = max(abs(select(low, wx.add(wide.mul(0.12)), wx)).sub(METER * 0.3), abs(select(low, up.add(METER * 2.75), up).sub(METER * 1.6)).sub(METER * 0.4));
+      const hole = max(abs(select(low, wx.add(wide.mul(0.12)), wx)).sub(slit.mul(0.18).add(0.15).mul(METER)), abs(select(low, up.add(METER * 2.75), up).sub(METER * 1.62)).sub(fract(slit.mul(3.3)).mul(0.17).add(0.24).mul(METER)));
       const pane = has.and(hole.lessThan(0));
-      const frame = has.and(hole.lessThan(METER * 0.16)).and(doorway.not());
+      const frame = has.and(hole.lessThan(METER * 0.13)).and(doorway.not()).and(slit.greaterThan(0.45));
+      // (Half of them closed with a shutter of planks.)
+      const shut = pane.and(fract(own3.mul(11.3)).lessThan(0.45));
       const beam = length(vec2(fract(across.div(METER * 0.75)).sub(0.5).mul(METER * 0.75), up.sub(METER * 2.3)));
       const beams = select(flat.not(), smoothstep(METER * 0.06, METER * 0.09, beam).oneMinus(), float(0));
-      // Its roof in trodden earth, the parapet as its walls.
+      // Its roof in trodden earth, the parapet as its walls. Darker along the
+      // parapet's foot, where the rain gathers and the roller does not reach, and
+      // on some a mat spread to one side.
+      const rim = min(s.x.mul(0.5).sub(abs(p.x)), s.z.mul(0.5).sub(abs(p.z)));
+      const worn = smoothstep(METER * 0.2, METER * 1.1, rim).mul(0.3).add(0.72).add(sin(p.x.div(METER * 0.9).add(own1.mul(50))).mul(sin(p.z.div(METER * 0.7).add(own2.mul(50)))).mul(0.07));
+      const mx = p.x.sub(own1.sub(0.5).mul(max(s.x.sub(METER * 3), 0)));
+      const mz = p.z.sub(own2.sub(0.5).mul(max(s.z.sub(METER * 2.6), 0)));
+      const mat = fract(own1.mul(13.7).add(own2.mul(5.3))).lessThan(0.22).and(abs(mx).lessThan(METER * 0.95)).and(abs(mz).lessThan(METER * 0.6));
       const top = flat.and(p.y.lessThan(s.y.sub(METER * 0.1)));
       // Rain runs down from the parapet's foot, further here and there; a course of coping over it.
       const run = sin(across.div(METER * 0.31).add(own2.mul(40))).mul(sin(across.div(METER * 0.83).add(own1.mul(40)))).mul(0.5).add(0.5);
@@ -258,9 +271,11 @@ export function blockNodeMaterial(stone = false) {
       const coping = smoothstep(METER * 0.05, METER * 0.07, abs(p.y.sub(s.y).add(METER * 0.08))).oneMinus();
       c.mulAssign(select(flat, float(1), stain.oneMinus().mul(coping.mul(0.2).add(1))));
       // (Each roof its own: rolled lately, or dry and pale.)
-      c.mulAssign(select(top, color(EARTH).mul(own2.mul(0.32).add(0.84)).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
+      c.mulAssign(select(top, worn, float(1)));
+      c.mulAssign(select(top, select(mat, vec3(0.62, 0.47, 0.26), color(EARTH)).mul(own2.mul(0.32).add(0.84)).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
       c.assign(mix(mix(c, wood.mul(1.6), beams), wood, select(doorway, float(1), float(0))));
-      c.mulAssign(select(pane.and(doorway.not()), float(0.14), float(1)));
+      // (A hole in the dark: its wall's stones showed through it.)
+      c.assign(select(pane.and(doorway.not()), select(shut, wood.mul(1.15), vec3(0.045, 0.036, 0.03).div(own)), c));
     });
     return c;
   };
