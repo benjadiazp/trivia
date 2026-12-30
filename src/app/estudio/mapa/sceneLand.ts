@@ -2,6 +2,7 @@
 // where, the land's ecology, the fields and their terraces, Babilonia's
 // river, the trees, and the grass, flowers, stones and shrubs round the
 // camera. Built at the same point of createMapScene as before.
+import { actGround } from "./acts";
 import * as THREE from "three";
 import type { SceneLifetime } from "./sceneLifetime";
 import { createBabylonRiver } from "./babylon";
@@ -237,9 +238,9 @@ export function createSceneLand(deps: SceneLandDeps) {
    * fine one, and what was planted on it was left standing in the lake.
    */
   const underWater = (x: number, z: number) => underLake(x, z) || inWater(x, z);
-  // The bare spots the staged accounts are told on (stages.ts, tableau.ts).
-  const [staged, setOut, byArk, told] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project), taleGround(terrain.project)];
-  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z) || told(x, z);
+  // The bare spots the staged accounts are told on (stages.ts, tableau.ts, tales.ts, acts.ts).
+  const [staged, setOut, byArk, told, inAct] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project), taleGround(terrain.project), actGround(terrain.project)];
+  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z) || told(x, z) || inAct(x, z);
   const vegetation = createVegetation({
     ecology,
     farmland,

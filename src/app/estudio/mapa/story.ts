@@ -29,6 +29,7 @@ import { ARK as NOAHS_ARK } from "./floodSpots";
 import type { FloodParts } from "./webgpu/flood";
 import type { Seat } from "./contactShadows";
 import { createTableaux } from "./tableau";
+import { createActs } from "./acts";
 import { personOfModel } from "./landmarks";
 import { JERICHO, sceneSeconds } from "./storyTimes";
 
@@ -68,6 +69,8 @@ export type Effect =
   | { type: "flood"; scene: FloodScene }
   // A few people set out at the step's place, in data (tableau.ts, src/data/tableaux.json).
   | { type: "tableau"; id: string }
+  // An account told in code by a module of its own (acts.ts): the shipwreck at Malta.
+  | { type: "act"; scene: string }
   // The picture's colours while the step plays (webgpu/post.ts, «Color»): a
   // mood of the grade or a look of its own, `amount` 0-1 of it.
   | ({ type: "grade"; amount?: number } & StoryGrade)
@@ -94,6 +97,8 @@ export type StoryStep = {
   scale?: number;
   /** How long a filmed step lasts, in seconds, when the way there doesn't say. */
   seconds?: number;
+  /** The year whose towns stand while it is told, when not its own: Jerusalén is breached, burned and gone within 607 a.E.C., and the map draws one city a year. */
+  standing?: number;
   /** Its music (score.ts). */
   music?: MusicPlan;
 };
@@ -116,8 +121,8 @@ export type StoryContext = {
   groundAt: (x: number, z: number) => number;
   /** A real-size town's wall (world x, z), once it is built close in. */
   townOutline: (id: string) => [number, number][] | null;
-  /** Brings a town's walls down, 0 standing to 1 fallen. */
-  fallWalls: (id: string, since: number | null) => void;
+  /** Brings a town's walls down, `since` seconds after they gave way (null: standing); with `breach`, only within so many metres (`r`) of a point. */
+  fallWalls: (id: string, since: number | null, breach?: { x: number; z: number; r: number }) => void;
   /** Real 3D models (at their true size) shown for the scene. */
   showModels: (list: ModelInstance[]) => void;
   sound: (name: StorySound, volume?: number) => void;
@@ -139,6 +144,10 @@ export type StoryContext = {
   inRiver?: (lat: number, lon: number) => boolean;
   /** Weathered limestone (webgpu/materials.ts), for the staged tombs. */
   rock?: () => THREE.Material;
+  /** Brick, stone or wood by the colour a thing made here is given (webgpu/materials.ts masonryNodeMaterial); its shape in metres. */
+  masonry?: () => THREE.Material;
+  /** A model's own shapes at a level of detail, to be cut up (wreck.ts). */
+  modelParts?: (model: string, level: number) => Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 }[]>;
   /** A brook's water and the gravel under it (webgpu/brook.ts). */
   brook?: () => { water: THREE.Material; bed: THREE.Material };
   /** The Flood's water, the ark's wood, the springs and the rainbow (webgpu/flood.ts). */
@@ -508,6 +517,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const floodMade = () => (deluge ??= createFlood(ctx));
   // The steps set out in data (tableau.ts).
   const tableaux = createTableaux(ctx);
+  // The accounts told in code by modules of their own (acts.ts).
+  const acts = createActs(ctx);
   const altar = createInscribedAltar(ctx);
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
@@ -551,6 +562,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     flood?: FloodScene;
     /** A few people set out at its place (tableau.ts). */
     tableau?: string;
+    /** A scene told in code (acts.ts). */
+    act?: string;
   };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
@@ -579,7 +592,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // its people: they stand at the place, as many as are named. Not a
     // step whose scripted scene (tale, Gabaón, Babilonia) stages its own
     // people, and not a moved step, whose stand-ins would walk the way.
-    const staged = step.effects.some((e) => e.type === "tale" || e.type === "gabaon" || e.type === "babylon" || e.type === "stage" || e.type === "flood" || e.type === "tableau");
+    const staged = step.effects.some((e) => e.type === "tale" || e.type === "gabaon" || e.type === "babylon" || e.type === "stage" || e.type === "flood" || e.type === "tableau" || e.type === "act");
     if (!members.length && travel !== "ship" && !staged && !step.from && named.length) members.push(...company("group").slice(0, named.length));
     members.filter((m) => m.kind === "person").forEach((m, i) => (m.character = named[i]));
     const g = step.effects.find((e): e is Extract<Effect, { type: "gabaon" }> => e.type === "gabaon");
@@ -594,6 +607,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (flooded) floodMade().begin(flooded.scene);
     return {
       tableau: step.effects.find((e): e is Extract<Effect, { type: "tableau" }> => e.type === "tableau")?.id,
+      act: step.effects.find((e): e is Extract<Effect, { type: "act" }> => e.type === "act")?.scene,
       stage: stage?.scene,
       flood: flooded?.scene,
       tale: tale?.scene,
@@ -732,7 +746,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const byRef = (ref: SubjectRef | undefined): Subject => {
       if (ref == null) return placeAt(step.to);
       if (Array.isArray(ref)) return placeAt(ref);
-      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylonMade().subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8)) || (b.stage && stagesMade().subject(ref, b.stage)) || (b.flood && floodMade().subject(ref, b.flood)) || (b.tableau && tableaux.subject(ref, b.tableau));
+      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylonMade().subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8)) || (b.stage && stagesMade().subject(ref, b.stage)) || (b.flood && floodMade().subject(ref, b.flood)) || (b.tableau && tableaux.subject(ref, b.tableau)) || (b.act && acts.subject(ref, b.act));
       if (own) return own;
       switch (ref) {
         case "@inscription": {
@@ -997,7 +1011,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
 
     if (b.walls) jericho(step.to, b.walls, t, live);
-    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylonMade().at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stagesMade().at(b.stage, t, live) : b.flood ? floodMade().at(b.flood, t, live) : b.tableau ? tableaux.at(b.tableau, t, live) : null;
+    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylonMade().at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stagesMade().at(b.stage, t, live) : b.flood ? floodMade().at(b.flood, t, live) : b.tableau ? tableaux.at(b.tableau, t, live) : b.act ? acts.at(b.act, t, live) : null;
+    // Beside a tableau, an act sets out things alone: the wreck behind the fire at Malta.
+    if (b.act && b.tableau) acts.at(b.act, t, live);
 
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
@@ -1050,6 +1066,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     stages?.clear();
     deluge?.clear();
     tableaux.clear();
+    acts.clear();
     if (altar.group.visible) {
       altar.clear();
       ctx.note?.(null);
@@ -1077,7 +1094,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // scenes' people and Jericó's march have a size of their own.
   const rest = (step: StoryStep, b: Built, t: number) => {
     if (b.tableau && tableaux.waits(b.tableau)) waiting = { step, build: b, t };
-    if ((b.members.length || b.ship) && !b.walls && !b.gabaon && !b.babylon && !b.tale && !b.stage && !b.flood && !b.tableau) resting = { step, build: b, t, size: sizeFor(b, true) };
+    if ((b.members.length || b.ship) && !b.walls && !b.gabaon && !b.babylon && !b.tale && !b.stage && !b.flood && !b.tableau && !b.act) resting = { step, build: b, t, size: sizeFor(b, true) };
   };
   const settle = () => {
     if (!resting || directed()) return;
@@ -1179,7 +1196,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     cast(step) {
       // (Aboard, nobody is drawn but the ship.)
       const named = step.travel === "ship" ? [] : charactersOf(step.people, step.year);
-      const all = step.effects.flatMap((e): string[] => (e.type === "tableau" ? tableaux.models(e.id) : e.type === "stage" ? stagesMade().models(e.scene) : e.type === "flood" ? floodMade().models(e.scene) : e.type === "tale" ? tales.models(e.scene) : e.type === "babylon" ? (babylon?.models(e.stage) ?? []) : []));
+      const all = step.effects.flatMap((e): string[] => (e.type === "tableau" ? tableaux.models(e.id) : e.type === "stage" ? stagesMade().models(e.scene) : e.type === "flood" ? floodMade().models(e.scene) : e.type === "tale" ? tales.models(e.scene) : e.type === "babylon" ? (babylon?.models(e.stage) ?? []) : e.type === "act" ? acts.models(e.scene) : []));
       // Of a scene set out, only who is in it: Jesús at twelve has a model of his own.
       const people = all.length ? all.filter((m) => named.includes(m) || step.people?.includes(personOfModel(m, () => true) ?? "")) : named;
       const own = [...new Set([...people, ...step.effects.flatMap((e) => (e.type === "tableau" ? tableaux.first(e.id) : []))])];
@@ -1191,6 +1208,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       actors.float();
       tales.afloat();
       deluge?.afloat();
+      acts.afloat();
       if (waiting && !tableaux.waits(waiting.build.tableau!)) {
         const { step, build: b, t } = waiting;
         waiting = null;
@@ -1223,6 +1241,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       stages?.dispose();
       deluge?.dispose();
       tableaux.dispose();
+      acts.dispose();
       altar.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();

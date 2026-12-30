@@ -9,7 +9,7 @@ import type { Built } from "./townBuild";
 export type TownWallsDeps = {
   group: THREE.Group;
   /** The walls' node material (webgpu/materials.ts), a new one each call. */
-  wall: () => { material: THREE.Material; since: { value: number } };
+  wall: () => { material: THREE.Material; since: { value: number }; near: { value: THREE.Vector3 } };
   shadows?: boolean;
   /** The towns standing now. */
   built: () => Built[];
@@ -17,13 +17,15 @@ export type TownWallsDeps = {
   focus: () => { x: number; z: number } | null;
   /** Walls brought down by a story: seconds since they gave way, by town. */
   fallen: Map<string, number>;
+  /** Those of which only a breach comes down: round a point (world units), within so many metres. */
+  breaches: Map<string, { x: number; z: number; r: number }>;
 };
 
 export function createTownWalls(deps: TownWallsDeps) {
-  const { group, fallen } = deps;
+  const { group, fallen, breaches } = deps;
   // The walls (cityWalls.ts): one mesh for each town, built in metres around
   // its middle and placed there.
-  const makeWall = (): { material: THREE.Material; since: { value: number } } => deps.wall();
+  const makeWall = (): { material: THREE.Material; since: { value: number }; near: { value: THREE.Vector3 } } => deps.wall();
   const wallMaterial = makeWall();
   // A town whose walls are falling gets a material of its own (the same
   // shader), with its own time since they gave way.
@@ -141,13 +143,18 @@ export function createTownWalls(deps: TownWallsDeps) {
           let f = fallMaterials.get(b.id);
           if (!f) fallMaterials.set(b.id, (f = makeWall()));
           f.since.value = since;
+          const breach = breaches.get(b.id);
+          if (breach) f.near.value.set((breach.x - b.wall!.origin[0]) / METER, (breach.z - b.wall!.origin[2]) / METER, breach.r);
+          else f.near.value.set(0, 0, 1e6);
           m.material = f.material;
         }
       }
       // The gate models, gone once their blocks take over (debris.ts draws
       // them falling). Rahab's house stood (Josué 6:22, 23).
       for (const w of b.wallModels) {
-        const shown = since == null || since < w.delay + 0.05;
+        const breach = breaches.get(b.id);
+        const holds = breach && Math.hypot(w.inst.position.x - breach.x, w.inst.position.z - breach.z) > breach.r * METER;
+        const shown = since == null || since < w.delay + 0.05 || !!holds;
         if ((w.inst.visible !== false) !== shown) changed = true;
         w.inst.visible = shown;
       }
