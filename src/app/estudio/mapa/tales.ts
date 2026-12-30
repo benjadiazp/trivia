@@ -92,7 +92,9 @@ const STROKE = 1.9;
 /** The walk on the water: when the men stop rowing (the wind has stopped), their blades held clear of the water, and where in the stroke that is. */
 const REST = { from: 17.4, at: 0.62 };
 /** Who else is in that boat, along it and across, clear of the oars and of the men at them: Juan, then the others. */
-const WALK_PLACES: [number, number][] = [[-2.0, 0.55], [2.72, 0.08], [1.95, -0.5], [1.9, 0.5], [0.08, -0.62], [-2.0, -0.5]];
+const WALK_PLACES: [number, number][] = [[-2.0, 0.45], [2.72, 0.05], [1.95, -0.45], [1.9, 0.45], [0.08, -0.62], [-2.0, -0.45]];
+/** Past here from its middle the boat is decked a little higher (metres): on its floor there, where the hull is 20-60 cm to a side, their feet came out through it. */
+export const ENDS = { from: 1.8, up: 0.2 };
 /** The fishing boat's rail where the oars lie on it: out from its middle and up from its keel (metres). */
 const RAIL_OUT = 1.2;
 const RAIL_UP = 1.42;
@@ -835,8 +837,10 @@ export function createTales(g: TaleContext) {
         const walkOn = waterAt(jxz.x, jxz.z);
         const ji = list[n++];
         // Back in the boat, they sit with the rest at the stern.
-        if (back >= 0.98) inBoat(-2.7, 0.35, ji);
-        else {
+        if (back >= 0.98) {
+          inBoat(-2.7, 0.35, ji);
+          ji.position.y += ENDS.up * unit;
+        } else {
           // On the sea his steps are his own (a seek back out of the boat too).
           ji.ride = false;
           put(ji, jxz.x, jxz.z, Math.atan2(b.x - jxz.x, b.z - jxz.z) + (t > 13.4 && t < 15.4 ? Math.PI : 0), scale, walkOn + 0.02 * unit);
@@ -846,8 +850,10 @@ export function createTales(g: TaleContext) {
         const pxz = { x: mix(mix(b.x + side.x * 1.2 * unit, meet.x, pedroOut), b.x + side.x * 2.6 * unit, back), z: mix(mix(b.z + side.z * 1.2 * unit, meet.z, pedroOut), b.z + side.z * 2.6 * unit, back) };
         const pi = list[n++];
         if (t < 10) inBoat(0.4, 0.8, pi, b.yaw + Math.PI / 2);
-        else if (back >= 0.98) inBoat(-2.7, -0.35, pi);
-        else {
+        else if (back >= 0.98) {
+          inBoat(-2.7, -0.35, pi);
+          pi.position.y += ENDS.up * unit;
+        } else {
           // Sinking, the water held where his feet were: up to his chest.
           pi.ride = false;
           const walkOn = waterAt(pxz.x, pxz.z);
@@ -871,6 +877,7 @@ export function createTales(g: TaleContext) {
           const o = list[n++];
           const watching = i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2;
           inBoat(along, across, o, b.yaw + mix(watching, Math.PI + (i % 2 ? -0.15 : 0.15), homage));
+          if (Math.abs(along) > ENDS.from) o.position.y += ENDS.up * unit;
           const from = 18.7 + hash(i, 15) * 0.4;
           o.clip = t >= from && has(o, "bow") ? { name: "bow", start: from, once: true } : undefined;
         }

@@ -1880,6 +1880,12 @@ the time), and the fish without eye or mouth (greatFish.ts has both).
   things laid on the ground as it lies (`DRAPED`, tableau.ts).
 - Each new thing is one mesh and one draw (two for a rope, three for the
   dove). Not benchmarked.
+- **`jesus` 13**: feet came out through the hull at its ends, where it is
+  20-60 cm to a side at the floor: whoever is there sits 20 cm higher
+  (`ENDS`, tales.ts).
+- The clips made in code go through one chain, `withMadeClips` (rowing.ts), in
+  the order they are listed as they load. In another order people play one
+  another's clips; `scripts/test-map/rowing.test.mjs` checks every row.
 - Left, small: the wood on the Carmelo's altars is a plain brown block; a
   field's straight edge shows beside the sand as Sidón opens (`wild` would
   cure it) and a faint straight change of tone in the sand at Bellos Puertos.
