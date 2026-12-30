@@ -1055,6 +1055,8 @@ export function createTowns(ctx: TownContext) {
       const b = built.find((t) => t.id === id);
       return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, model: a.inst.model, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger, inst: a.inst })) ?? [];
     },
+    /** Before `reground`, in steps: how far each town of the year reaches, for telling which of them the new ground touches. */
+    measureSteps: () => sites.measureSteps([...cache.values(), ...(job?.done.values() ?? []), ...(job?.old.values() ?? [])]),
     /**
      * The ground changed (relief, fine tiles): build again on it. With
      * `areas` (tiles streamed in or let go, boxes in world units) only the

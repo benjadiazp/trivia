@@ -134,18 +134,39 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
   const extentOf = (b: Built) => {
     const cached = extents.get(b);
     if (cached !== undefined) return cached;
-    let r = 0;
-    const reach = (x: number, z: number) => (r = Math.max(r, Math.hypot(x - b.center[0], z - b.center[1])));
-    for (const st of [...b.streets, ...b.exits]) for (const [x, z] of st.points) reach(x, z);
-    for (const [x, z] of b.houses) reach(x, z);
+    // Squared: a new year asks for all its towns at once, some 400,000
+    // points, and Math.hypot took 21 ms of one frame over them.
+    const [cx, cz] = b.center;
+    let square = 0;
+    const reach = (x: number, z: number) => {
+      const d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+      if (d > square) square = d;
+    };
+    for (const st of b.streets) for (const p of st.points) reach(p[0], p[1]);
+    for (const st of b.exits) for (const p of st.points) reach(p[0], p[1]);
+    for (const h of b.houses) reach(h[0], h[1]);
     for (const k of b.blocks) reach(k.x, k.z);
     for (const m of b.models) reach(m.position.x, m.position.z);
     for (const p of b.poly ?? []) reach(p[0], p[1]);
     // A margin for the pads and anything placed past the last point.
-    r += 0.02;
+    const r = Math.sqrt(square) + 0.02;
     extents.set(b, r);
     return r;
   };
+  /**
+   * Measures the towns not measured yet, about a millisecond a step: the
+   * first `update` after a new year wants every town's reach at once.
+   */
+  function* measureSteps(towns: Iterable<Built>): Generator<unknown, void, undefined> {
+    let since = performance.now();
+    for (const b of towns) {
+      if (extents.has(b)) continue;
+      extentOf(b);
+      if (performance.now() - since < 1) continue;
+      yield "measure";
+      since = performance.now();
+    }
+  }
 
   const waitingForTiles = (towns: Built[]) => {
     if (!ctx.ground) return false;
@@ -292,7 +313,7 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
     reachOf, tilesOver, groundFor, settleBuilt, waitingForTiles, groundCheck,
     get epoch() { return epoch; },
     needsPlacement: (b: Built, relief: number) => b.epoch !== epoch || stoodAt.get(b) !== relief,
-    regroundOne, update,
+    regroundOne, update, measureSteps,
     drop: (b: Built) => late.delete(b),
     hasDeferred: () => late.size > 0,
     expireDeferred() {
