@@ -493,3 +493,15 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     land just east of the gulf of ʽAqaba, where ours is.
   - `certain`: B3 marks Ramesés, Sucot, Ezam and Elim with "(?)", and ours
     are `false`; Mará has none and is `true`.
+- **Regions of Acts and Romans named (2026-12-30).** Eleven, in
+  `features.json`, each with its refs and `whenSource`: Frigia, Misia,
+  Pisidia, Licaonia, Ilírico, Italia, Chipre and Creta (from 33 E.C.), Libia,
+  Elam and Media (from their first mention).
+  - For the owner to review: the point each name stands on is the middle of
+    the region as Perspicacia describes it, chosen by
+    me; so are the years Libia 993 (2 Crónicas 12:3), Elam 1933 (Génesis
+    14:1) and Media 740 (2 Reyes 17:6).
+  - Left out: Bitinia, Ponto and Galacia (already named as provinces, as are
+    Asia, Capadocia, Panfilia, Licia, Cilicia, Macedonia and Acaya); Dalmacia
+    (the southern part of Ilírico, at the map's edge: two names on one land);
+    Partia (its homeland, southeast of the Caspian, is off the map).

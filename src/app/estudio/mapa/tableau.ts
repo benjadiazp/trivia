@@ -30,7 +30,10 @@
 // (models.ts). `decks` (of the tableau) [x0, z0, x1, z1, up]: floors made here
 // (a quay, a paved court), `up` metres over the ground of the middle, and whoever
 // comes onto one stands on it. `wild` (of the tableau): no field is laid out
-// within so many metres, whose rows are painted on the ground.
+// within so many metres, whose rows are painted on the ground. A plant made here
+// comes out from its root to its tips between the seconds `grow`, and is gone the
+// same way between those of `wilt` (Jonás's, jonahPlant.ts). `dark` (of the
+// tableau) [from, until]: its `night` comes and goes between those seconds.
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
@@ -38,6 +41,7 @@ import { steppedClip } from "./animation";
 import type { Subject } from "./cinema";
 import { ANGRY, ANGRY_WALK } from "./codeClips";
 import { HOLD_WALK } from "./holdWalk";
+import { booth, gourd, worm } from "./jonahPlant";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { clearingsOf } from "./stageSpots.mjs";
@@ -47,8 +51,8 @@ import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
 
 /** `holds`: a prop in the hands of someone whose clip is `carry`. */
-type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
-type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number][]; cast: Cast[] };
+type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean; grow?: [number, number]; wilt?: [number, number] };
+type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; dark?: [from: number, until: number]; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
 export const CLEARINGS = clearingsOf(TABLEAUX);
@@ -632,6 +636,10 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+quay": quay,
   "+strand": strand,
   "+romanCourt": romanCourt,
+  "+booth": booth, // the shelter Jonás made (Jonás 4:5)
+  "+gourd": () => gourd(false),
+  "+dryGourd": () => gourd(true),
+  "+worm": worm,
 };
 
 export function createTableaux(ctx: Context) {
@@ -957,6 +965,13 @@ export function createTableaux(ctx: Context) {
           prop.rotation.y = f.yaw(p.heading);
           prop.scale.setScalar((c.scale ?? 1) * METER);
           prop.visible = true;
+          if (c.grow || c.wilt) {
+            const done = (span?: [number, number]) => (span ? Math.floor((prop.geometry.getAttribute("position").count / 3) * THREE.MathUtils.smoothstep(s, ...span)) * 3 : 0);
+            const from = done(c.wilt);
+            const count = (c.grow ? done(c.grow) : prop.geometry.getAttribute("position").count) - from;
+            prop.geometry.setDrawRange(from, Math.max(0, count));
+            prop.visible = count > 0;
+          }
           if (DRAPED.has(c.model)) drape(prop, c, f);
           if (SEATS[c.model]) {
             const [w, d] = SEATS[c.model];
@@ -1006,7 +1021,8 @@ export function createTableaux(ctx: Context) {
       }
       ctx.seats?.(seats);
       turnHeads(id, list);
-      return { list: shown(id, list), night: (t.night ?? 0) * (1 - 0.35 * lit) };
+      const dark = t.dark ? THREE.MathUtils.smoothstep(s, t.dark[0], t.dark[0] + 1) * (1 - THREE.MathUtils.smoothstep(s, t.dark[1] - 1, t.dark[1])) : 1;
+      return { list: shown(id, list), night: (t.night ?? 0) * dark * (1 - 0.35 * lit) };
     },
     /** Whether its people wait for the town they stand in. */
     waits(id: string) {
