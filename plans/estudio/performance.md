@@ -2538,3 +2538,15 @@ at worst in one pass of 420 frames.
 `towns.offGround()`, `slotsCheck()` and `pollCheck()`: all nought on fresh
 tabs of c9805175 at Jerusalén, Rabá, Belén and Hesbón at 30, and Rabá and
 Hesbón at -1000.
+
+**Changing the year**, the same evening build against the night's (with the
+breach fix 1c081c3c), one pass each, twice:
+
+| Change to | Towns placed after, before → after | Longest frame, before → after |
+|---|---|---|
+| Jerusalén 30 | 7.3, 7.2 → 7.6, 7.6 s | 57, 79 → 83, 109 ms |
+| Jerusalén -1000 | 5.4, 5.5 → 5.5, 5.7 s | 207, 214 → 72, 71 ms |
+| Babilonia -539 | 7.0, 7.1 → 7.0, 7.1 s | 58, 48 → 60, 57 ms |
+
+So the towns of 30 come some 0.3 s later, with a longer worst frame (its
+script was not looked for); the hitch of 0.2 s on going to -1000 is gone.

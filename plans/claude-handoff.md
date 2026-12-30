@@ -5,7 +5,7 @@
 Everything described below as local and uncommitted is now committed on
 local `main`, with a night of further work on top: over 160 commits past
 `origin/main` (`7452f25c`), **not pushed and not deployed**. Only `bun.lock`
-is untracked, and unrelated. All checks passed at `c9805175` and again after
+is untracked, and unrelated. All checks passed at `1c081c3c` (the breach of 607 brings down whole pieces of wall) and after
 a power cut that morning. The work was done by agents in worktrees and
 merged one branch at a time; every branch of that night is merged.
 
