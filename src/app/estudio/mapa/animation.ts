@@ -29,6 +29,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import MESHY_LEGS from "@/data/meshy-legs.json";
 import { OFF_MIDDLE, holdStaff } from "./staff";
 import { withHoldWalk } from "./holdWalk";
+import { withRow } from "./rowing";
 import { withProstrate } from "./prostrate";
 import { bakeClipsGently, type ClipSet, type Legs, type Skeleton, type Track, type Upper } from "./mixamo";
 
@@ -156,7 +157,7 @@ function mixamoClips(file: string) {
           const path = prop === "quaternion" ? "rotation" : prop === "position" ? "translation" : null;
           return path ? [{ bone: t.name.slice(0, dot), path, times: t.times, values: t.values }] : [];
         });
-      return withHoldWalk({ ...(gltf.scene.userData.mixamo as Omit<ClipSet, "tracks">), tracks });
+      return withRow(withHoldWalk({ ...(gltf.scene.userData.mixamo as Omit<ClipSet, "tracks">), tracks }));
     });
     clipSets.set(file, p);
   }

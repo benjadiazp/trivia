@@ -121,6 +121,7 @@ const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("
  */
 const { waterCuts } = await map("water.ts");
 const { CLIMB, VOYAGE_SCENES, deckAt } = await map("voyage.ts");
+const { ROW, ROWER } = await map("rowing.ts");
 const AT_SEA = new Set(["jonahStorm", "calm", "walkWater", ...VOYAGE_SCENES]);
 const overboard = (part, t, list, unit, aboard) => {
   for (const o of list) {
@@ -138,7 +139,8 @@ const overboard = (part, t, list, unit, aboard) => {
       // The gunwale of a fishing boat's cut is 58 cm over its floor; a ship's is its waist deck.
       const floor = (h.gunwale + (h.bow * along + h.side * across) * unit) / unit + (ship ? deckAt(along) - deckAt(0) : -0.58) + planks(along);
       if (Math.abs(along) > h.halfLength / unit - 0.3 || Math.abs(across) > (h.halfWidth / unit) * Math.sqrt(1 - (along / (h.halfLength / unit)) ** 2 * 0.8)) return "is outside the hull";
-      const off = o.position.y / unit - floor;
+      // Who rows is raised by the thwart he sits on.
+      const off = o.position.y / unit - floor - (o.clip?.name === ROW ? ROWER.up : 0);
       return Math.abs(off) > (part === "calm" && o.model === "jesus" ? 0.3 : 0.1) ? `stands ${off.toFixed(2)} m off the deck` : null;
     });
     if (why.some((w) => w === null)) continue;

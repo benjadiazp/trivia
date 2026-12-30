@@ -59,6 +59,7 @@ import type { WeatherMode } from "./weather";
 import { TALE_LENGTH } from "./storyTimes";
 import { MOUTH, createGreatFish, fishAt } from "./greatFish";
 import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, ROPES, ladderGeometry, onShore, VOYAGE_SCENES, WAIST, deckAt, isDrawn, isVoyage, man, ropeGeometry, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
+import { ROW, ROWER, strokeAt } from "./rowing";
 import { OARS, rowing, underWay } from "./wakes";
 
 type LatLon = [number, number];
@@ -86,9 +87,12 @@ type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover
 
 /** How deep the fishing boat's keel lies with its crew aboard (metres). */
 const BOAT_DRAFT = 0.7;
-/** Seconds a stroke of the oars takes, and the share of it the blades are in the water. */
+/** Seconds a stroke of the oars takes. */
 const STROKE = 1.9;
-const PULL = 0.32;
+/** The walk on the water: when the men stop rowing (the wind has stopped), their blades held clear of the water, and where in the stroke that is. */
+const REST = { from: 17.4, at: 0.62 };
+/** Who else is in that boat, along it and across, clear of the oars and of the men at them: Juan, then the others. */
+const WALK_PLACES: [number, number][] = [[-2.0, 0.55], [2.72, 0.08], [1.95, -0.5], [1.9, 0.5], [0.08, -0.62], [-2.0, -0.5]];
 /** The fishing boat's rail where the oars lie on it: out from its middle and up from its keel (metres). */
 const RAIL_OUT = 1.2;
 const RAIL_UP = 1.42;
@@ -410,7 +414,7 @@ export function createTales(g: TaleContext) {
         list = [...many(N.boatsCalm, ["fishing-boat"]), inst("jesus"), inst("pedro"), inst("juan-apostol"), ...many(N.disciples - 2, CREW), ...many(8, CREW)];
         break;
       case "walkWater":
-        list = [inst("fishing-boat"), inst("jesus"), inst("pedro"), inst("juan-apostol"), ...many(N.disciples - 2, CREW)];
+        list = [inst("fishing-boat"), inst("jesus"), inst("pedro"), ...many(OARS.seats.length * 2, ["israelite-fisherman"]), inst("juan-apostol"), ...many(N.disciples - 2 - OARS.seats.length * 2, CREW)];
         break;
       case "sinai":
         list = [inst("moises"), inst("aaron"), ...many(N.sinaiPeople, TOWNS)];
@@ -826,10 +830,20 @@ export function createTales(g: TaleContext) {
         // The wind stopped, "los que estaban en la barca" bow to him (Mateo
         // 14:33; study note: or kneel): turned to the stern where he sits.
         const homage = smooth(18.2, 18.9, t);
-        for (let i = 0; i < N.disciples - 1; i++) {
+        // Four at the oars, their backs to the bow (Marcos 6:48), each on the
+        // thwart by his; they see Jesús come, over the side, last.
+        const stroke = strokeOf(list[0], t);
+        for (const seat of OARS.seats)
+          for (const hand of [1, -1]) {
+            const o = list[n++];
+            inBoat(seat + ROWER.behind, 0.5 * hand, o, b.yaw + Math.PI);
+            o.position.y += ROWER.up * unit;
+            o.clip = has(o, ROW) ? { name: ROW, start: t - stroke, once: true } : undefined;
+          }
+        for (const [i, [along, across]] of WALK_PLACES.entries()) {
           const o = list[n++];
           const watching = i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2;
-          inBoat(1.95 - (i % 5) * 0.95, i % 2 ? 0.55 : -0.55, o, b.yaw + mix(watching, Math.PI + (i % 2 ? -0.15 : 0.15), homage));
+          inBoat(along, across, o, b.yaw + mix(watching, Math.PI + (i % 2 ? -0.15 : 0.15), homage));
           const from = 18.7 + hash(i, 15) * 0.4;
           o.clip = t >= from && has(o, "bow") ? { name: "bow", start: from, once: true } : undefined;
         }
@@ -1086,19 +1100,29 @@ export function createTales(g: TaleContext) {
   const oarX = new THREE.Vector3();
   const oarY = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
+  /** Where in the stroke the rowed boat's oars are at `t` (0-1): by the way it has gone (wakes.ts); once they rest, on to where they are held. */
+  let restsFrom: { t: number; at: number } | null = null;
+  const strokeOf = (boat: ModelInstance, t: number) => {
+    const row = rowing.get(boat);
+    const at = row?.stroke ? row.at : (t / STROKE) % 1;
+    if (t < REST.from) {
+      restsFrom = null;
+      return at;
+    }
+    // Finishes the stroke it is in, no faster than it was going.
+    restsFrom ??= { t: Math.min(t, REST.from), at };
+    const left = (REST.at - restsFrom.at + 1) % 1;
+    return (restsFrom.at + Math.min(left, (t - restsFrom.t) / STROKE)) % 1;
+  };
   /** The rowed boat's oars, over its rail and down to the water, where their stroke has them. */
   const layOars = (scene: TaleScene, t: number, unit: number) => {
     let n = 0;
     const level = lakeY() + LAKE_RAISE;
     if (scene === "walkWater")
       for (const boat of listOf(scene, false)) {
-        const row = rowing.get(boat);
-        if (boat.model !== "fishing-boat" || !row || !isDrawn(boat)) continue;
-        const at = row.stroke ? row.at : (t / STROKE) % 1;
+        if (boat.model !== "fishing-boat" || !rowing.has(boat) || !isDrawn(boat)) continue;
         // In the water drawn back past the seat, then up and forward again.
-        const pulls = at < PULL;
-        const back = pulls ? at / PULL : 1 - smooth(PULL, 0.96, at);
-        const lift = pulls ? 0 : Math.sin(((at - PULL) / (1 - PULL)) * Math.PI) ** 0.6;
+        const { back, lift } = strokeAt(strokeOf(boat, t));
         const [s, c] = [Math.sin(boat.yaw), Math.cos(boat.yaw)];
         const [bow, side] = [-Math.tan(boat.tilt?.[0] ?? 0), Math.tan(boat.tilt?.[1] ?? 0)];
         const put = (o: THREE.Vector3, along: number, across: number, up: number) => o.set(boat.position.x + (s * along + c * across) * unit, boat.position.y + (up + bow * along + side * across) * unit, boat.position.z + (c * along - s * across) * unit);
