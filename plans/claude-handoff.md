@@ -2,12 +2,10 @@
 
 **Checkpoint 2026-12-30, morning · Start here**
 
-Everything described below as local and uncommitted is now committed on
-local `main`, with a night of further work on top: over 160 commits past
-`origin/main` (`7452f25c`), **not pushed and not deployed**. Only `bun.lock`
-is untracked, and unrelated. All checks passed at `1c081c3c` (the breach of 607 brings down whole pieces of wall) and after
-a power cut that morning. The work was done by agents in worktrees and
-merged one branch at a time; every branch of that night is merged.
+Everything described below as local and uncommitted is now committed and
+pushed to GitHub (`origin/main`), with a night of further work on top. It is
+**not deployed**: pushing starts no build (no check runs on the last commits).
+Only `bun.lock` is untracked, and unrelated.
 
 - What was done, by topic: the entries of December 30 in
   [stories](estudio/stories.md), [towns](estudio/towns-and-buildings.md),
@@ -16,10 +14,11 @@ merged one branch at a time; every branch of that night is merged.
   [performance](estudio/performance.md).
 - What is left: [open map work](estudio/open-map-work.md).
 - Pictures for the owner: `bench/results/*-1230/` (ignored by git).
-- Waiting for the owner: push and deploy; recording 23 narration lines
-  (about 4,368 credits by the dry run); whether shadow maps go on by
-  default (performance.md, "The night's build against the evening's");
-  the review of the new stories' dates and staging choices.
+- The owner's answers of December 30: shadow maps on by default; the young
+  men's clothes are fine; ElevenLabs free to use for this project (dry run
+  first). All 278 narration lines are recorded.
+- Waiting for the owner: the deploy (`npm run deploy:cf`); the review of the
+  new stories' dates and staging choices; an ear for the three new sounds.
 
 The rest of this file is the handoff of December 29, kept as it was.
 

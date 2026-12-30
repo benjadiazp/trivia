@@ -2550,3 +2550,26 @@ breach fix 1c081c3c), one pass each, twice:
 
 So the towns of 30 come some 0.3 s later, with a longer worst frame (its
 script was not looked for); the hitch of 0.2 s on going to -1000 is gone.
+
+## Shadow maps on by default, December 30
+
+The owner chose them (phones keep them off). Two things were put right first:
+
+- The occlusion that comes with them left a weave of dots on smooth ground
+  and jars: three's noise repeats every 5 x 5 texels and the blur covered
+  about 4 x 4. It is now the exact mean of 5 x 5 (nine bilinear taps).
+- In close shots the nearest map covered 50 m (8 cm a texel): it covers 24 m
+  (4 cm), the next 100 m instead of 200, so shadows are sharper and start
+  nearer the feet. The third still ends at 500 m.
+
+`--ablate sombras=0`, 2560x1440@1.5, uncapped, sharpness automatic, two runs
+each at fd4757ed (half of them marked noisy):
+
+| View | Without | With | Sharpness without / with |
+|---|---|---|---|
+| `historia` | 6.7, 6.7 ms (p95 8.1) | 11.0, 11.0 (p95 15.7) | 100 / 100 % |
+| `jerusalen-1km` | 11.0, 10.7 | 12.3, 10.8 | 79, 86 / 56, 69 % |
+| `raba-calle` | 10.3, 10.0 | 10.2, 9.0 | 93, 100 / 75, 72 % |
+
+Checked with them on, from the first approach, on fresh tabs: Jerusalén and
+Rabá at 30, Babilonia at -539. Nothing off the ground, no wrong or stale copy.

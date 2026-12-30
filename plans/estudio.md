@@ -31,7 +31,7 @@ short: details go in the topic files.
 | 2 | Each city its own look | mostly done (stone, palettes, temple mount); left: the mount gates' ground heights `G` | [full row](estudio/roadmap-full.md), [towns](estudio/towns-and-buildings.md) |
 | 3 | People behave by city | done | |
 | 4 | First-person walk | done (walk.ts) | |
-| 5 | Affordable shadows | built (cascades, GTAO, contact shadows); off by default, over the 3 ms budget. With them off, houses, walls and the temple lay their own shade since 2026-12-30 (houseShade.ts, sunShade.ts); left: houses shade no houses, trees and stalls cast none | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
+| 5 | Affordable shadows | built (cascades, GTAO, contact shadows); on by default since 2026-12-30 (owner), off on phones. With them off, houses, walls and the temple lay their own shade since 2026-12-30 (houseShade.ts, sunShade.ts); left: houses shade no houses, trees and stalls cast none | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 6 | Occlusion culling | partly (hills, Hi-Z done); to do: hill test for whole towns, fields, plant groups | [performance](estudio/performance.md) |
 | 7 | Forests from afar | done; next: a bigger far budget | [plants](estudio/countryside-and-plants.md) |
 | 8 | Houses vary | done; Meshy houses of other styles waited on credits | [towns](estudio/towns-and-buildings.md) |
@@ -69,7 +69,7 @@ short: details go in the topic files.
 | 40 | PBR textures | done | [light](estudio/rendering-light.md) |
 | 41 | Towns without a plan | done; walled towns of the land filled with rooms wall to wall (townInsulae.ts, 2026-12-30); next: people and things in the lanes, Nínive and Babilonia as dense | [towns](estudio/towns-and-buildings.md) |
 | 42 | Trees and crops | done; next: oak, terebinth, juniper, poplar, reed models (Meshy); quiet-machine measure | [plants](estudio/countryside-and-plants.md) |
-| 43 | Bakes, shadows and AO | bakes and AO done; shadows off by default (as row 5) | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
+| 43 | Bakes, shadows and AO | bakes and AO done; shadows on by default since 2026-12-30 (as row 5) | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 44 | Fall of Babilonia | first version (narration recorded 2026-12-23); left: sounds, people models, cards | [stories](estudio/stories.md) |
 | 45 | Cleanup and performance | [Module boundaries](#map-code-organization), shared cleanup and [regression checks](estudio/performance.md#map-refactor-december-29) are in. Low-end startup, layout work and inscriptions remain. | [performance](estudio/performance.md), `plans/performance-assessment.md` |
 | 46 | Post-processing | first version; next: storm clouds, motion vectors for walkers and waves, quiet-machine bench | [post](estudio/post-processing.md) |
