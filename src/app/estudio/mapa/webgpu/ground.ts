@@ -114,6 +114,8 @@ export const groundView = uniform(0).setGroup(renderGroup);
 export const soilTune = uniform(new THREE.Vector4(1, 1, 1, 1)).setGroup(renderGroup);
 /** The least brightness of the far land seen from low (linear light): dark woods under a clear sky. */
 const FAR_LAND = 0.075;
+/** How low the camera is for that lift (1 near the ground, 0 from 3 km up): one number a picture, not one a pixel. */
+const farFromLow: N = uniform(0).setGroup(renderGroup).onRenderUpdate(((frame: { camera?: THREE.Camera }) => 1 - THREE.MathUtils.smoothstep(frame.camera?.matrixWorld.elements[13] ?? 1, 0.05, 0.3)) as never);
 // All tiles see the same town list and soil values. Share their buffers
 // across draws, as the lookup grids below already do.
 export const TOWN_ZONES = 32;
@@ -536,15 +538,23 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // plains and Moab, which need no lift, came out greyer. The shore's samples
     // that the photo calls sea are land too where they stand over it (near
     // ones as well: the close-up ground is not painted on them).
-    const fromLow = float(1).sub(smoothstep(0.05, 0.3, cameraPosition.y)).mul(max(smoothstep(0.0008, 0.005, px), sea)).mul(select(groundView.equal(6), float(0), float(1)));
-    If(fromLow.greaterThan(0.001), () => {
-      const hue: N = sqrt(max(photo, vec3(0.0004)));
-      const lum = dot(photo, vec3(0.3, 0.59, 0.11));
-      const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
-      const dark = smoothstep(0.05, 0.15, lum).oneMinus();
-      const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
-      color.assign(mix(color, lifted, fromLow.mul(land).mul(dark)));
-    });
+    // `level`: what the photo is multiplied by to be as level ground would be
+    // in it, without the relief shading painted into it. Judged by the photo
+    // as it is, a slope painted in shade was lifted as if it were dark woods,
+    // and once its shade was taken out (below) it came out pale: the hills'
+    // south-east sides glowed.
+    const liftFar = (level: N) => {
+      If(farFromLow.greaterThan(0.001), () => {
+        const fromLow = farFromLow.mul(max(smoothstep(0.0008, 0.005, px), sea)).mul(select(groundView.equal(6), float(0), float(1)));
+        const flat: N = max(photo.mul(level), vec3(0.0004)).toVar();
+        const hue: N = sqrt(flat).toVar();
+        const lum: N = dot(flat, vec3(0.3, 0.59, 0.11)).toVar();
+        const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
+        const dark = smoothstep(0.05, 0.15, lum).oneMinus();
+        const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
+        color.assign(mix(color, lifted.div(level), fromLow.mul(land).mul(dark)));
+      });
+    };
 
     // Lit by the hour: the relief shading painted into the photo (from a
     // fixed light in the north-west) is taken out again, and the hills are
@@ -573,12 +583,17 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // is hidden. Assign before the branch so TSL emits it here.
       giK.assign(land.factor);
       If(covered.not(), () => {
+        const levelShade = opts.photo === false ? 1.06 : 1.12;
+        liftFar(mix(float(levelShade).div(baked), float(1), max(water, sea)).toVar());
         const skyLight: N = skyAt(land.skyNormal, float(6));
         const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
         const light = mix(vec3(1), hue, 0.3).mul(0.5).mul(giK).mul(u.skyK).add(max(dot(demN, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun).mul(sun));
         color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));
       });
-    } else giK.assign(giGroundFactor(nrm, ground));
+    } else {
+      giK.assign(giGroundFactor(nrm, ground));
+      liftFar(float(1));
+    }
 
     If(covered.not(), () => {
       // Far off, the photo's modern city: its grey takes the soil's colour of
