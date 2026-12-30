@@ -19,8 +19,10 @@ const HURRY = 3.6 * METER;
 const BODY = 0.3 * METER;
 /** A step down one can't climb back (over what townQueries.ts lets a walker step up), and how far on there must be room from its foot. */
 const DROP = 0.5 * METER;
-const WAY_OUT = 0.5 * METER;
+const WAY_OUT = 3 * METER;
 const FEEL = 0.1 * METER;
+/** More ground than this (paces of FEEL he can stand at) is no slot, however it is closed. */
+const ROOMY = 500;
 /** A step of one frame, about. */
 const LEAST_STEP = 0.02 * METER;
 /** How far a walker shut in by a new building is moved at most before he is taken to a street, and by what paces the free place is looked for. */
@@ -118,42 +120,60 @@ export function createWalk(ctx: WalkContext) {
   ctx.dom.addEventListener("pointercancel", up);
 
   /**
-   * Whether a step there drops from `feet` into a slot with no way on (between
-   * a terrace, its neighbour and a house). The way out is felt for as a walker
-   * goes, in paces of 10 cm: half a metre looked at in one leap had him over a
-   * wall he could not pass.
+   * Whether one who stands at a point, on ground of that height, can walk on
+   * from there: `WAY_OUT` away, or over more ground than a slot has. The way is
+   * felt for as a walker goes, in paces of 10 cm: half a metre looked at in one
+   * leap had him over a wall he could not pass.
    */
-  const pit = (x: number, z: number, feet: number) => {
-    const floor = ctx.groundAt(x, z);
-    if (feet - floor < DROP) return false;
+  const leadsOn = (x: number, z: number, floor: number) => {
     const seen = new Set([0]);
     const way = [{ i: 0, j: 0, floor }];
     for (let next = way.pop(); next; next = way.pop()) {
       const { i, j } = next;
-      if (Math.hypot(i, j) * FEEL >= WAY_OUT) return false;
+      if (Math.hypot(i, j) * FEEL >= WAY_OUT || seen.size > ROOMY) return true;
       const from = { x: x + i * FEEL, z: z + j * FEEL };
       const on: { i: number; j: number }[] = [];
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!seen.has((i + a) * 100 + j + b)) on.push({ i: i + a, j: j + b });
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (!seen.has((i + a) * 1000 + j + b)) on.push({ i: i + a, j: j + b });
       // (Outward first: the last one put is the next one tried.)
       on.sort((p, q) => Math.hypot(p.i, p.j) - Math.hypot(q.i, q.j));
       for (const p of on) {
         const [px, pz] = [x + p.i * FEEL, z + p.j * FEEL];
         if (ctx.blocked(px, pz, BODY, next.floor, from)) continue;
-        seen.add(p.i * 100 + p.j);
+        seen.add(p.i * 1000 + p.j);
         way.push({ ...p, floor: ctx.groundAt(px, pz) });
       }
     }
-    return true;
+    return false;
+  };
+  /** The slots found lately; forgotten when the towns are shown anew. */
+  const pits = new Map<number, boolean>();
+  /** Whether a step there drops from `feet` into a slot with no way on (between a terrace, its neighbour and a house). */
+  const pit = (x: number, z: number, feet: number) => {
+    const floor = ctx.groundAt(x, z);
+    if (feet - floor < DROP) return false;
+    // (Asked over and over at an edge, up to 58 ways a frame: remembered by the hand's breadth.)
+    const key = Math.round(x / FEEL) * 4194304 + Math.round(z / FEEL);
+    let closed = pits.get(key);
+    if (closed === undefined) {
+      if (pits.size > 300) pits.clear();
+      pits.set(key, (closed = !leadsOn(x, z, floor)));
+    }
+    return closed;
   };
 
-  /** The nearest place within NUDGE where a walker stands free, or null. */
+  /** The nearest place within NUDGE where a walker stands free and can walk on, or null. */
   const beside = (x: number, z: number): [number, number] | null => {
     for (let i = 1; i * NUDGE_PACE <= NUDGE + 1e-9; i++)
       for (let k = 0; k < 32; k++) {
         const a = (k * Math.PI) / 16;
         const px = x + Math.cos(a) * i * NUDGE_PACE;
         const pz = z + Math.sin(a) * i * NUDGE_PACE;
-        if (!ctx.blocked(px, pz, BODY, ctx.groundAt(px, pz))) return [px, pz];
+        const floor = ctx.groundAt(px, pz);
+        if (ctx.blocked(px, pz, BODY, floor)) continue;
+        if (leadsOn(px, pz, floor)) return [px, pz];
+        // (A closed pocket: what lies next to it is the same one. On a hand's breadth further out.)
+        i += 3;
+        break;
       }
     return null;
   };
@@ -179,6 +199,7 @@ export function createWalk(ctx: WalkContext) {
      * `near` gives. True if he was moved.
      */
     setDown(near: (x: number, z: number) => [number, number] | null) {
+      pits.clear();
       if (!on) return false;
       const feet = ctx.groundAt(at.x, at.y);
       if (!ctx.blocked(at.x, at.y, BODY, feet)) return false;
