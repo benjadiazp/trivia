@@ -294,7 +294,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // A walled town of the land: built up wall to wall between its houses
   // (townInsulae.ts), some of whose plots go to that too. (From afar neither.)
   const landHouses = localHousesFor(era, ctx.centerOf(townId));
-  const dense = walled && !era.razed && (look.style === "levant" || !!landHouses?.length) && !skipYards && houseVariety();
+  // (Of the Greek and Roman ones only as far north as Damasco: in Antioquía or
+  // Tarso such houses are a few among others, and nothing read says they stood so.)
+  const inLand = (ctx.centerOf(townId)?.[0] ?? 90) < 33.7;
+  const dense = walled && !era.razed && (look.style === "levant" || (!!landHouses?.length && inLand)) && !skipYards && houseVariety();
   const gateModel = gateModelFor(spec);
   const planGatePoints = era.gates.map((g) => ctx.project(g.lat, g.lon));
   // Where each gate of the ring stands and its way out, square to the wall.
