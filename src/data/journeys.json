@@ -367,7 +367,7 @@
         ] } },
       { "place": "jerusalen", "year": -607, "source": "Perspicacia «Desolación, setenta años de» y «Guedalías»; Toda Escritura, Estudio 3", "title": "Una tierra sin habitantes", "text": "Matan al gobernador Guedalías, y los pocos que quedaban huyen a Egipto. Judá queda desolada. Jehová había dicho que eso duraría 70 años, y así fue.", "people": ["guedalias-4", "jeremias-6"], "refs": ["2 Reyes 25:25, 26", "Jeremías 25:11", "2 Crónicas 36:21"], "scene": { "travel": "none", "scale": 1, "seconds": 16, "music": [{ "cue": "stillness", "at": 0 }], "effects": [{ "type": "act", "scene": "desolate" }], "shots": [
           { "kind": "dolly", "at": 0, "subject": "@temple", "distance": [95, 62], "height": [18, 11], "angle": [128, 118], "aim": 2, "fov": 44, "ease": "out" },
-          { "kind": "dolly", "at": 5.6, "subject": "@stage", "distance": [20, 6], "height": [5, 4], "angle": [12, 4], "aim": 1.5, "fov": 48, "blend": 0 },
+          { "kind": "dolly", "at": 5.6, "subject": "@stage", "distance": [78, 60], "height": [17, 13], "angle": [24, 12], "aim": 1.5, "fov": 48, "blend": 0 },
           { "kind": "crane", "at": 10.4, "subject": "@temple", "distance": [260, 520], "height": [80, 190], "angle": [345, 330], "aim": 3, "fov": 44, "blend": 0 }
         ] } }
     ]
