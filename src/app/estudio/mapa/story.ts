@@ -1031,7 +1031,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (written) {
       altar.show(written);
       // What it says, once there has been time to look at it.
-      ctx.note?.(t > 7 && t < T ? written.note : null);
+      const [from, until] = written.when ?? [7, T];
+      ctx.note?.(t > from && t < until ? written.note : null);
     }
     publish(battle ? battle.list : b.walls?.shown ? b.walls.marchers : null);
     if (directed()) ctx.cinema!.at(t);

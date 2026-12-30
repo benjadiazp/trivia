@@ -413,6 +413,12 @@ function ramHorns() {
   };
   return mergeGeometries([horn(1), horn(-1)]);
 }
+/** The bare limestone of the Areópago: a low shelf for who speaks, its top 0.55 m up, and the broken crest of the hill behind it. */
+const areopago = () =>
+  mergeGeometries([
+    outcrop([[0, -0.35, 3, 5.6, 1.9, 3.9], [-3.6, -0.5, 5.2, 4.4, 2.6, 3.6], [3.8, -0.4, 5.4, 4.8, 2.7, 3.8], [-1.2, 0, 1.2, 1.5, 0.4, 0.8], [1.5, 0, 1.1, 1.7, 0.36, 0.7]], (n) => (n < 3 ? 26 : 9), ["#cdc4b2", "#7d7263"], 0.55),
+    outcrop([[-7, -0.1, 6.6, 4.6, 2.9, 3.6], [-3.4, 0, 8, 4.8, 2.4, 3.4], [0.8, -0.2, 8.4, 5, 2.1, 3.2], [4.8, 0.1, 7.8, 4.6, 2.9, 3.4], [8.2, -0.1, 6.6, 4.4, 2.5, 3.6]], () => 22, ["#c6bda9", "#776c5d"]),
+  ]);
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, seed = 0) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, seed);
 /** How many puffs the bright cloud is made of (a draw each). */
 const PUFFS = 28;
@@ -478,6 +484,7 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+firewood": firewood,
   "+altarWood": altarWood,
   "+ramHorns": ramHorns,
+  "+areopago": areopago,
 };
 
 export function createTableaux(ctx: Context) {
