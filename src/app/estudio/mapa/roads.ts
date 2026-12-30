@@ -339,7 +339,12 @@ export function createRoads(
     if (texel < 12 * METER)
       for (const t of towns) {
         if (Math.max(Math.abs((t.box[0] + t.box[2]) / 2 - cx) - (t.box[2] - t.box[0]) / 2, Math.abs((t.box[1] + t.box[3]) / 2 - cz) - (t.box[3] - t.box[1]) / 2) > radius * 1.5) continue;
-        for (const [x, z] of t.houses) lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, HOUSE_GROUND / texel), (Math.abs(x * 7 + z) * 97700) % 6.28);
+        const bare = (x: number, z: number, r: number) => lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, r / texel), (Math.abs(x * 7 + z) * 97700) % 6.28);
+        for (const [x, z] of t.houses) bare(x, z, HOUSE_GROUND);
+        // And out past the edge of its squares and, in a village on the grass,
+        // of its lanes: the grass began at a ruled line beside the market.
+        for (const [x, z, r] of t.plazas) bare(x, z, r + 9 * METER);
+        if (!t.walled) for (const st of t.streets) for (let i = 1; i < st.points.length; i += 2) bare(...st.points[i], st.width / 2 + 5 * METER);
         yield "house ground";
       }
     // The towns' streets (kind 3, or 4 paved: the blue channel) and the
