@@ -29,6 +29,14 @@ import { skyAt, type N } from "./common";
 /** The layer the mirror draws: objects whose material has `userData.reflect` join it. */
 export const REFLECT_LAYER = 5;
 
+/**
+ * How far from the camera walls and great buildings are still mirrored
+ * (world units: 5 km). From a shore, the towns across the lake were drawn
+ * again for a picture where a wall is a pixel high, broken by the waves.
+ * Their hills stay.
+ */
+const BUILT_REACH = 0.5;
+
 const shared = <T>(v: T): N => uniform(v as N).setGroup(renderGroup);
 export const reflectUniforms = {
   /** The mirror drawn this frame (0/1). */
@@ -111,13 +119,20 @@ export function createReflections(ctx: ReflectionContext) {
   const last = new THREE.Matrix4();
   const size = new THREE.Vector2();
   const clear = new THREE.Color();
-  const stats = { drawn: 0, skipped: 0, ms: 0, plane: NaN, objects: 0 };
+  const stats = { drawn: 0, skipped: 0, ms: 0, plane: NaN, objects: 0, /** Far walls left out of it. */ left: 0 };
 
   // The lights whose shadow maps the mirror's render must not redraw (below).
   const shadowed: THREE.Light[] = [];
   // Objects come and go (tiles, towns): the tagged ones join the mirror's layer now and then.
+  const middle = new THREE.Vector3();
+  const tooFar = (o: THREE.Object3D) => {
+    const sphere = (o as THREE.Mesh).geometry?.boundingSphere;
+    if (!sphere) return false;
+    return middle.copy(sphere.center).applyMatrix4(o.matrixWorld).distanceTo(ctx.camera.position) - sphere.radius * o.matrixWorld.getMaxScaleOnAxis() > BUILT_REACH;
+  };
   const tag = () => {
     let k = 0;
+    stats.left = 0;
     shadowed.length = 0;
     ctx.scene.traverse((o) => {
       // The lights too: a camera sees only the lights on its layers (else the masonry would draw unlit).
@@ -130,7 +145,10 @@ export function createReflections(ctx: ReflectionContext) {
       // An object's own say first (the models' draws: houses and boats yes,
       // people no, though they share materials), then its material's.
       const own = o.userData?.reflect as boolean | undefined;
-      if (own ?? m.userData?.reflect) {
+      if (own === undefined && m.userData?.built && tooFar(o)) {
+        o.layers.disable(REFLECT_LAYER);
+        stats.left++;
+      } else if (own ?? m.userData?.reflect) {
         o.layers.enable(REFLECT_LAYER);
         k++;
       } else if (own === false) o.layers.disable(REFLECT_LAYER);
