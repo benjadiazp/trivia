@@ -1815,3 +1815,66 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
   worst edge of the fisherman's legs grew 54 cm as made; now 17, sitting.
 - The far cards were baked before this. A new person rigged with
   `autorig.py` can have the fault again: the test says so.
+
+## Staging faults, December 30
+
+Each step was looked at first as it was. Gone already, or not seen in the
+paused pictures taken at the seconds noted: the pale ring under Jesús and
+Pedro, the people cut at the waterline, the label on a teacher in `jesus` 3,
+the straight edge of the hills' reflection in `jesus` 10, the white faces in
+`gabaon` 3, the grass that appeared at once in `elias` 2 (it was there all
+the time), and the fish without eye or mouth (greatFish.ts has both).
+
+- **`abrahan` 10, Monte Moria** (tableau `moria`; Génesis 22:3-14). Abrahán
+  and Isaac come up, Isaac with the wood; the altar of unhewn stones with the
+  wood set out on it; then Abrahán points to the ram, its horns in a thicket.
+  Isaac is never bound nor on the altar, and there is no knife. `+firewood`,
+  `+altarWood` and `+ramHorns` (put on the sheep) are new. A field's
+  rows were painted on the ground there: with `wild` (of a tableau) no field
+  is laid out within so many metres.
+- **`pablo-2` 11, Atenas** (tableau `areopago`; Hechos 17:22-34). First the
+  altar, with Pablo looking at it, then Pablo speaking from a shelf of bare
+  limestone to some twenty listeners, a few of them seated. The caption with
+  what the altar says is up while the altar is on screen (`when` of the
+  effect `inscription`). Scholars differ on whether he spoke on the hill or
+  near it; the seats and who stands where are illustration.
+- **`jesus` 13, the walk on the water**. Four men sit to the oars, their backs
+  to the bow (Marcos 6:48). `row` (rowing.ts) is made when the clips load, as
+  `hold-walk` is: the legs of `sit`, the back swinging, the arms bent so that
+  the hands follow the handle. It adds 30 rows. The oars were moved so that
+  each lies behind a thwart, and rest when the wind stops. The hands are up
+  to some 30 cm from the handle at the far end of the stroke
+  (`scripts/test-map/rowing.test.mjs`).
+- **The baptism's dove** has a breast, head, beak, eyes, a tail spread like a
+  fan and wings with feathers. It comes down aslant, so it is seen from the
+  side, and rears back on its wings as it arrives.
+- **Mira**: the small boat keeps its sail until it is nearly alongside
+  (7-9.2 s), so its wake has a cause.
+- **Cauda**: each rope is paid out over the side, under the keel and up the
+  other in 1.5 s, sags from the rail to the hands, and ends in a bight on the
+  deck.
+- **Malta**: Pablo holds the bundle he gathered (Hechos 28:3).
+- **Jope** has a stone quay with the ship across its end and a gangway, and
+  trodden sand instead of a lawn. Perspicacia («Jope») tells of a reef and of
+  probable works; what the quay was like is illustration. **Nínive**: houses
+  closer behind the hearers and beside them.
+- **Roma**: the court of a Roman house (`+romanCourt`) round Pablo and those
+  who listen, a porch on posts round three sides. The text says only that he
+  rented it (Hechos 28:30).
+- **Sidón and Bellos Puertos**: the "pale sand" was the sea. Both scenes
+  stood 40-60 m out from the shore as the finest tiles have it. They are on
+  the beach now, and `npm run check:casas` fails if anybody of a tableau
+  stands where the sea is.
+- **`elias` 2**: nothing grows round the altar on the Carmelo, in the third
+  year of the drought (`taleGround`, tales.ts). It is bare in every other
+  year too, 52 m round, as the other stages are.
+- **`jesus` 10**: a name tag comes down with whoever bends over (`bodyOf`,
+  gaze.ts). **`jonas` 1**: the camera stands where the stay does not cross him.
+- The stacks of jars of the town kit looked like brick towers in the shots by
+  the shore and at the inns: all the tableaux have `+amphorae` now.
+- New in the tableaux: `decks` (floors made in code that people stand on) and
+  things laid on the ground as it lies (`DRAPED`, tableau.ts).
+- Each new thing is one mesh and one draw (two for a rope, three for the
+  dove). Not benchmarked.
+- Left: a lioness for the Flood (the mane is part of the lion's mesh and its
+  picture, so it needs a model).
