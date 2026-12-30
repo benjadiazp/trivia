@@ -8,8 +8,7 @@ import { Vector3 } from "three";
 import { map } from "../map-imports.mjs";
 
 const root = new URL("../../", import.meta.url);
-const { withHoldWalk } = await map("holdWalk.ts");
-const { ROW, ROWER, strokeAt, withRow } = await map("rowing.ts");
+const { ROW, ROWER, strokeAt, withMadeClips } = await map("rowing.ts");
 const { retargeter } = await map("mixamo.ts");
 const { MODELS } = await map("models.ts");
 
@@ -18,13 +17,30 @@ const doc = await io.readBinary(readFileSync(new URL(`public${MODELS.isaac.anim.
 const file = { ...doc.getRoot().listScenes()[0].getExtras().mixamo, tracks: {} };
 for (const a of doc.getRoot().listAnimations())
   file.tracks[a.getName()] = a.listChannels().map((ch) => ({ bone: ch.getTargetNode().getName(), path: ch.getTargetPath(), times: ch.getSampler().getInput().getArray(), values: ch.getSampler().getOutput().getArray() }));
-const set = withRow(withHoldWalk(file));
+const set = withMadeClips(file);
 
 test("the rowing is at the same rows in the models' list and in the clips", () => {
   const own = set.layout[ROW];
   const people = Object.entries(MODELS).filter(([, m]) => m.anim?.family === "mixamo" && m.anim.clips.sit);
   assert.ok(people.length > 40);
   for (const [id, { anim }] of people) assert.deepEqual([id, anim.clips[ROW]?.start, anim.clips[ROW]?.frames], [id, own.start, own.frames]);
+});
+
+test("every clip is at the same rows in the models' list and in the clips, and none over another", () => {
+  // (Those made in code are put in by three modules: in two orders, people played one another's.)
+  for (const [id, { anim }] of Object.entries(MODELS)) {
+    if (anim?.family !== "mixamo" || anim.file !== MODELS.isaac.anim.file) continue;
+    // (A few have another's walk under the name.)
+    for (const [name, { start, frames }] of Object.entries(anim.clips)) {
+      const own = file.layout[name] ? Object.values(file.layout).find((c) => c.start === start) : set.layout[name];
+      assert.deepEqual([id, name, start, frames], [id, name, own?.start, own?.frames]);
+    }
+  }
+  let end = 0;
+  for (const { start, frames } of Object.values(set.layout).sort((a, b) => a.start - b.start)) {
+    assert.ok(start >= end);
+    end = start + frames;
+  }
 });
 
 test("a rower sits, and both hands go with the oar's handle", () => {

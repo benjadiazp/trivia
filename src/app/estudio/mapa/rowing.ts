@@ -8,8 +8,9 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import MODELS from "@/data/models.json";
 import type { AnimData } from "./animation";
-// (Its rows come first: this clip is put after them.)
-import { HOLD_WALK } from "./holdWalk";
+// (Their rows come first: this clip is put after them.)
+import { withCodeClips } from "./codeClips";
+import { HOLD_WALK, withHoldWalk } from "./holdWalk";
 import { boneKey, prepare, retargeter, type ClipSet, type Track } from "./mixamo";
 
 export const ROW = "row";
@@ -108,3 +109,9 @@ export function withRow(set: ClipSet): ClipSet {
   }
   return { ...set, layout: { ...set.layout, [ROW]: { start: rowsOf(set.layout), frames: FRAMES, seconds: 1, from: 0 } }, tracks: { ...set.tracks, [ROW]: tracks } };
 }
+/**
+ * The clips of a file with all those made in code after them. In the order
+ * the three modules put them into models.json's lists as they load (each
+ * imports the one before): in another, a clip plays the rows of its neighbour.
+ */
+export const withMadeClips = (set: ClipSet) => withRow(withCodeClips(withHoldWalk(set)));
