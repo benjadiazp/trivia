@@ -162,6 +162,11 @@ Use the steps below (a tab of your own) to look at things, not to time them.
 
 ## Looking
 
+Quickest: `node scripts/bench-map/look.mjs my-look.mjs` takes pictures of
+story steps, people from near and places from a short script, in the benches'
+own Chrome and lock, and closes everything after (its top says how);
+`scripts/bench-map/sheet.mjs` puts them on one sheet. By hand:
+
 1. `npx tsc --noEmit && npx eslint src/app/estudio/mapa && npm run check:mapa`
 2. `npm run build`, then `npm run serve -- --port 3001` in the background: wrangler dev
    on the static export (out/) at port 3001, with Cloudflare's headers and

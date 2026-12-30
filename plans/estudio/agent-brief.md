@@ -3,6 +3,30 @@
 The main session points each area's agent here; the area and its items come in
 the agent's own prompt.
 
+## Round of December 30, 2026 (read this first; it wins over what follows)
+
+- Start with `git fetch . main && git merge --ff-only main` in your worktree:
+  it may have been made from an older commit. Then `npm ci`.
+- About two hours, one fix round. Finish the items a viewer would notice
+  first. Don't chase what nobody would see; say so and leave it.
+- Look with `node scripts/bench-map/look.mjs my-look.mjs` (its top says how).
+  It waits its turn for the lock, so put several pictures in one script of a
+  few minutes and read them as one sheet (`scripts/bench-map/sheet.mjs`).
+  Don't keep a browser open between looks, and don't use the owner's Chrome.
+- Read your pictures yourself, honestly, before you say something is good.
+  A test that passes on numbers is not a picture that looks right.
+- Checks: tsc, lint, `npm run check:mapa`, `npm run check:casas` (if places,
+  towns or tableaux changed) and a build, run side by side. Never chain a
+  commit after a check without its result: commit only when all passed.
+- No benchmark runs unless your task says so: the main session measures the
+  merged build. Give the counts (draws, triangles) if you add things.
+- Texts already recorded (`src/data/voice-clips.json`) can't change. New
+  texts are fine and stay unrecorded: report their dry run.
+- Put your dated notes in your topic file under a heading of its own at the
+  end, and delete finished rows from `open-map-work.md`: that keeps merges easy.
+
+## The older rounds
+
 HOW TO WORK (the same for every agent of this round)
 
 THE MACHINE THAT COUNTS (owner, 2026-12-24): this PC, and the map must be extra fast on it. Its screen is 4K at 150 % scaling: a 2560x1440 page at pixel ratio 1.5, about seven times the pixels of the bench's default 1470x745 window. Anything drawn is measured there before and after, main against your build in turns (`npm run bench:mapa -- --url <yours> --against <main's> --display 2560x1440@1.5 --uncapped`), and reported as mean and p95 frame, GPU ms and the render scale the map settled on. A change that costs more than about 3 % of a frame there is made cheaper or left out. The Mac, Safari and the iPad need no testing for now; one `?memoria=baja` look keeps phones from getting worse.
