@@ -348,7 +348,10 @@ export function createSigns(ctx: Context) {
         const left = 1 - smooth(hit, 0.35 + j * 0.05, 0.95 + j * 0.06);
         if (left <= 0) continue;
         const p = spot(a, b);
-        flame(p[0], p[1] - 0.05, p[2], (0.7 + 0.8 * hash(n, 60 + j)) * (0.5 + 0.5 * left), left, t, n + j);
+        // None right before the lens: from so near they are seen to be pictures.
+        const e = ctx.camera.matrixWorld.elements;
+        const off = Math.hypot(e[12] - origin.x - p[0] * METER, e[13] - origin.y - p[1] * METER, e[14] - origin.z - p[2] * METER) / METER;
+        flame(p[0], p[1] - 0.05, p[2], (0.6 + 0.7 * hash(n, 60 + j)) * (0.5 + 0.5 * left), left * smooth(off, 13, 19), t, n + j);
       }
     }
   };
