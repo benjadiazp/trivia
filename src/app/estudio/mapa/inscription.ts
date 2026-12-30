@@ -11,6 +11,10 @@ export function createWriting(width: number, height: number, pixels: number, mak
   const canvas = document.createElement("canvas");
   canvas.width = pixels;
   canvas.height = Math.round((pixels * height) / width);
+  // Taken now, not at the first `paint`: the scenes are warmed long before
+  // that, and Chrome refuses to copy a canvas that has no context yet (two
+  // warnings at every opening, for the altar at Atenas and the stake's sign).
+  const c = canvas.getContext("2d")!;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -23,7 +27,6 @@ export function createWriting(width: number, height: number, pixels: number, mak
     paint(key: string, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
       if (key === painted) return;
       painted = key;
-      const c = canvas.getContext("2d")!;
       c.clearRect(0, 0, canvas.width, canvas.height);
       draw(c, canvas.width, canvas.height);
       texture.needsUpdate = true;
