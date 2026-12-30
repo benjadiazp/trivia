@@ -135,7 +135,7 @@ export function* insulaSteps(o: {
   for (const { boxes, by } of o.kept) for (const b of boxes) stamp(b, by * M, KEPT);
   for (const [x, z, r] of o.circles) stamp({ x, z, yaw: 0, hw: r, hd: r }, 0, KEPT);
   yield "insulae ground";
-  for (const st of o.streets) way(st.points, st.width / 2 + 0.3 * M);
+  for (const st of o.streets) way(st.points, st.width / 2 + 0.4 * M);
   for (const st of o.paths) way(st.points, 0.8 * M);
   yield "insulae ground";
   for (const b of o.terraces) stamp(b, 0.05 * M, TERRACE);
@@ -170,7 +170,7 @@ export function* insulaSteps(o: {
       for (let k = 0; k <= n; k++) {
         const t = 0.15 * M + k * step;
         met = at(px + tx * t + ox * d, pz + tz * t + oz * d);
-        if (met !== FREE) return d - 0.5 * cell;
+        if (met !== FREE) return d - (met === KEPT ? 1 : 0.5) * cell;
       }
     met = FREE;
     return most;
@@ -195,14 +195,14 @@ export function* insulaSteps(o: {
       if (deep > want && deep - want < LEAST * M && deep > 6.2 * M) deep = deep - (LEAST + 0.2) * M;
       else if (deep - want >= LEAST * M) deep = want;
       else if (end === WALL) deep += court ? 0 : SHARED * M;
-      else deep -= (end === TERRACE ? 0 : 0.1 + own(p, salt + 2) * 0.55) * M;
+      else deep -= (end === TERRACE ? 0 : own(p, salt + 2) * 0.55) * M;
       if (deep < LEAST * M) continue;
       // The slot left at either end is taken too.
       let from = 0;
       const next = freeFrom(px + tx * (len - 0.45 * M), pz + tz * (len - 0.45 * M), ox, oz, deep - 0.4 * M, tx, tz, (SLOT + 0.45) * M) - 0.45 * M;
-      if (met !== FREE && next > 0.05 * M) len += next + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.12 * M);
+      if (met !== FREE && next > 0.05 * M) len += next + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.05 * M);
       const before = freeFrom(px + tx * 0.45 * M, pz + tz * 0.45 * M, ox, oz, deep - 0.4 * M, -tx, -tz, (SLOT + 0.45) * M) - 0.45 * M;
-      if (met !== FREE && before > 0.05 * M) from = before + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.12 * M);
+      if (met !== FREE && before > 0.05 * M) from = before + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.05 * M);
       const into = p.is === "court" ? 0 : 0.15 * M;
       const [a, d] = [(len - from) / 2, (deep - into) / 2];
       const b: Placed = { x: px + tx * a + ox * d, z: pz + tz * a + oz * d, yaw, hw: (len + from) / 2, hd: (deep + into) / 2, is: court ? "court" : "room" };
@@ -240,7 +240,7 @@ export function* insulaSteps(o: {
       const [ax, az] = st.points[k - 1];
       const [x, z] = st.points[k];
       for (const side of [0, Math.PI]) {
-        const lane: Placed = { x, z, yaw: Math.atan2(-(z - az), x - ax) + side, hw: 2 * M, hd: st.width / 2 + 0.6 * M, is: "court" };
+        const lane: Placed = { x, z, yaw: Math.atan2(-(z - az), x - ax) + side, hw: 2 * M, hd: st.width / 2 + 0.7 * M, is: "court" };
         const b = against(lane, 0, 1, false, side ? 460 : 464);
         if (b) placed.push(b);
       }
