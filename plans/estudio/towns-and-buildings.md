@@ -1200,8 +1200,10 @@ roof, narrow winding lanes.
   keeps its way. Nothing is taken from the town's seeded draws: crowds stay the same.
 - **No new draws**: rooms are the yards' one shape. What a room's door does goes in
   the fraction of its `kind` (+0.1 a door, +0.2 in the lower of two storeys, +0.4 none).
-- **Which towns** (`dense` in `townBuild.ts`): walled ones of the land, and Greek or
-  Roman ones there with houses of the land (Rabá 30). Not villages, ruins, or towns drawn from afar.
+- **Which towns** (`dense` in `townBuild.ts`): every walled one in the land's style, Fenicia's and
+  Siria's too (11 at -1800, 41 to 51 from -1200 to 30; the largest Hazor at -1200, 14,720 rooms, and Jerusalén, some 25,000), and the Greek or
+  Roman ones as far north as Damasco (at 30: Bet-san, Rabá, Damasco, Tiberíades, Cesarea, Cesarea de
+  Filipo, Samaria). Not Antioquía, Seleucia or Tarso, not villages, ruins, or towns drawn from afar.
 - **Fewer models** (`givenUp`): 38 to 85 % of the houses by kind give their plot to rooms,
   most of all the arched one, the tiled villas and those modelled open to the sky.
 - **Lanes**: decided that a walled town of the land whose plan names no streets is laid with winding
@@ -1236,8 +1238,12 @@ Before and after (houses: the models drawn; build: best of 3 or 4 in Node, busy 
 From another year to the town standing whole, median of three openings each, the two builds
 by turns: Jerusalén 30 8.25 → 8.34 s, Jerusalén -1000 6.03 → 6.19, Belén 8.25 → 8.58.
 
-Doors that need steps and have none: Jerusalén 30 149 → 78, -1000 91 → 65, Rabá -1000 29 → 5.
-Walks that end shut in: 1 of 2,400 over six layouts. About half of the ground inside the walls is
+In Node, then, a town's layout takes about a third longer at Jerusalén 30 and half as long again at -1000.
+
+Doors of the models that need steps and have none: Jerusalén 30 149 of 1,344 → 78 of 592, -1000 91 of 335 → 65 of
+221 (fewer because there are fewer models: the share went up from 11 to 13 % and from 27 to 29 %), Rabá -1000 29 of 811 → 5 of 385.
+Some 38 % of Jerusalén's rooms show no door: their sides are all shared, or the ground is too low before them.
+Walks that end shut in: 1 of 2,400 over six layouts, and 2 of 1,500 over ten more (Tiberíades, Cesarea de Filipo). About half of the ground inside the walls is
 now under a roof at Rabá, Belén and Jerusalén 30 (45-48 %; 13-34 % is bare, the temple mount included).
 
 A blind viewer, on the pictures before the last changes: Jerusalén 30 from 300 m and 1 km and Rabá
