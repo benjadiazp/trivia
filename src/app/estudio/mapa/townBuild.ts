@@ -1014,7 +1014,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (!("steps" in f)) feet.push(f);
     else if (f.foot) feet.push(f.foot);
   }
-  const doorstairs = flights.flatMap((f) => (f && f !== "none" ? [f.steps] : []));
+  const doorstairs = flights.flatMap((f) => (f && f !== "none" ? [f.steps, ...(f.lower ?? [])] : []));
   banks.push(...doorstairs);
   blocks.push(...banks);
   // The paths from those doors to the street.
