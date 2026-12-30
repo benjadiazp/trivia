@@ -92,7 +92,9 @@ export function createTownWalls(deps: TownWallsDeps) {
     const focus = deps.focus();
     if (!focus) return;
     for (const [b, m] of wallMeshes) {
-      const near = Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach;
+      const dx = b.center[0] - focus.x;
+      const dz = b.center[1] - focus.z;
+      const near = Math.sqrt(dx * dx + dz * dz) < m.userData.reach;
       (m.userData.cast as ((near: boolean) => void) | undefined)?.(near);
       if (near === m.userData.detail) continue;
       m.userData.detail = near;
