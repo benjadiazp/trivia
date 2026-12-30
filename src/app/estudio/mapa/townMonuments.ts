@@ -41,7 +41,7 @@ function transform(own: ArrayLike<number>, normals: ArrayLike<number>, pos: Floa
   }
 }
 
-export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.Material, shadows?: boolean) {
+export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.Material, shadows?: boolean, sunShade = false) {
   const monumentCache = new Map<string, THREE.BufferGeometry>();
   let monumentMesh: THREE.Mesh | null = null;
   /** The great buildings merged into one geometry, in steps (`pause` before each), not yet shown. */
@@ -265,7 +265,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     const mesh = (coming = new THREE.Mesh(made ?? nothing(), monumentMaterial));
     mesh.position.set(origin.x, 0, origin.z);
     mesh.userData.warmed = !!monumentMesh; // sceneWarm.ts
-    mesh.receiveShadow = !!shadows;
+    mesh.receiveShadow = !!shadows || sunShade;
     if (shadows && made) castInPieces(mesh, true);
     mesh.count = 0;
     for (const twin of mesh.children) twin.visible = false;

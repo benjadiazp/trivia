@@ -81,6 +81,22 @@ export const territoryUniforms = {
   territoryAbove: { value: 1 },
 };
 
+/**
+ * Where a traced shape cuts across a coast by a straight line, a strip of
+ * land between them left without the empire's colour: the Black Sea's south
+ * coast, from Sinope to Trebisonda, in Roma's shape and in Persia's. The
+ * sources draw no border there, and the map doesn't know one: the colour and
+ * its line fade out toward it instead of ending at a ruled edge.
+ */
+const SEAM: [number, number][] = [[42.0, 33.9], [41.1, 36.7], [40.95, 40.1]];
+const SEAM_OF = ["roma", "medopersia"];
+export const territorySeam = {
+  first: { value: new THREE.Vector4() },
+  second: { value: new THREE.Vector4() },
+  /** The two shapes' numbers in the id textures (0-1). */
+  of: { value: new THREE.Vector2(...SEAM_OF.map((id) => (INDEX.get(id) ?? 999) / 255)) },
+};
+
 type Region = { lon: [number, number]; lat: [number, number] };
 
 /**
@@ -137,6 +153,9 @@ export function createTerritories(project: (lat: number, lon: number) => [number
     const [x1, z1] = project(r.lat[0], r.lon[1]);
     return new THREE.Vector4(x0, z0, x1, z1);
   };
+  const seam = SEAM.map(([lat, lon]) => project(lat, lon));
+  territorySeam.first.value.set(...seam[0], ...seam[1]);
+  territorySeam.second.value.set(...seam[1], ...seam[2]);
   territoryUniforms.territoryWideBox.value.copy(box(wide));
   territoryUniforms.territoryDetailBox.value.copy(box(detail));
 

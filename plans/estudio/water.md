@@ -345,3 +345,17 @@ At Capernaúm in three views over the lake, the slot checks and camera
 passes succeeded in both builds. The number of non-reflected draws still
 awake was the same on these runs. No frame-time saving attributed to it.
 See `mirror20base.json` and `mirror21.json`.
+
+### The wake from afar and the mirror, December 30, 2026
+
+- `webgpu/wakes.ts`: the arms are never thinner than a texel of their picture
+  (1-3 m from afar, where they fell between texels and broke into dashes), their
+  foam thins as they widen, the fine grain gives way to its average there, there
+  is more foam between the arms behind the stern, and the churned water follows
+  the hull's speed. Little of it shows at a fishing boat's 2 m/s: near, the arms
+  hold together a bit longer; from above there are still three streaks; from
+  400 m no V is seen in either build.
+- `webgpu/reflections.ts`: walls and great buildings over 5 km away are left out
+  of the mirror (`BUILT_REACH`; `debug().left` counts them). The hills stay, and
+  so does the terrain's detail. At Capernaúm's shore 100 of the 455 objects on the
+  mirror's layer are left out; what that saves was not timed.

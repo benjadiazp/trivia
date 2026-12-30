@@ -253,6 +253,8 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   })();
   // [reflections hook, row 48] Drawn in the water's mirror (webgpu/reflections.ts).
   m.userData.reflect = true;
+  // (Only near walls and buildings: a far one is a pixel high there.)
+  m.userData.built = true;
   // [gi hook, row 48] The light of the land, with the masonry's own occlusion.
   return withGi(m, m.aoNode);
 }

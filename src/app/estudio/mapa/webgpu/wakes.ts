@@ -73,13 +73,16 @@ export function wakeMaterial() {
     const armAt: N = beam.mul(0.5).mul(smoothstep(-0.1, 0.42, X.div(hull))).add(X.mul(0.3)).add(0.1);
     // (Thick where the stem throws it up.)
     const stem: N = exp(X.div(-1.8));
-    const wide: N = X.mul(0.032).add(0.24).add(stem.mul(0.2));
+    const thinLine: N = X.mul(0.032).add(0.24).add(stem.mul(0.2)).toVar();
+    // Never thinner than the picture's texels: seen from afar (texels of 1-3 m)
+    // the arms fell between them and broke into even dashes.
+    const wide: N = max(thinLine, texel.mul(0.8)).toVar();
     const d: N = side.sub(armAt).div(wide);
     const bell = (c: number, w: number) => exp(d.sub(c).div(w).pow(2).negate());
     // (Both only once the stern is past: beside the hull they made the hollow it seemed to sit in.)
     const passed: N = smoothstep(0.9, 1.7, X.div(hull));
     const arm: N = bell(0, 1).sub(bell(-1.7, 1).mul(0.6).mul(passed)).add(bell(-3.5, 1.1).mul(0.35).mul(passed));
-    const armHigh: N = min(size.mul(0.9), wide.mul(mix(0.3, 0.36, passed))).div(sqrt(X.mul(0.035).add(1))).mul(cos(slant.phase).mul(0.16).add(0.84));
+    const armHigh: N = min(size.mul(0.9), wide.mul(mix(0.3, 0.36, passed))).div(sqrt(X.mul(0.035).add(1))).mul(cos(slant.phase).mul(seen(slant.k).mul(0.16)).add(0.84));
     // (Not beside the hull: the hollow between the first two crests across the way
     // is as long as the boat, which then sat in a bowl.)
     const waves: N = fan.add(cross).mul(inside).mul(thin).mul(size).mul(smoothstep(0.8, 1.5, X.div(hull)));
@@ -87,20 +90,22 @@ export function wakeMaterial() {
 
     // Foam, in streaks along the way.
     const grain: N = noise(vec2(along.mul(0.3), across.mul(1.7))).mul(0.55).add(noise(vec2(along.mul(0.9).add(31), across.mul(3.3))).mul(0.45));
-    const streaks: N = smoothstep(0.2, 0.75, grain);
+    const streaks: N = mix(smoothstep(0.2, 0.75, grain), 0.5, smoothstep(0.3, 1.2, texel)).toVar();
     // The bow wave breaks along its crest, near the hull; then the crest is only a pale line.
     // (Sharp on its outer side, ragged inside, where the crest leaves its foam behind.)
     const curl: N = exp(d.add(0.1).div(select(d.greaterThan(-0.1), float(0.6), grain.mul(2.6).add(0.5))).pow(2).negate()).mul(smoothstep(1, 2.4, v)).mul(smoothstep(-0.3, 0.4, at.x));
-    const bow: N = curl.mul(exp(X.div(hull).negate()).mul(0.95).add(exp(X.div(v.mul(10)).negate()).mul(0.5))).mul(streaks.mul(0.5).add(0.5));
+    const bow: N = curl.mul(exp(X.div(hull).negate()).mul(0.95).add(exp(X.div(v.mul(10)).negate()).mul(0.5))).mul(streaks.mul(0.5).add(0.5)).mul(sqrt(thinLine.div(wide)));
     // The churned water astern: thick at the stern, opening into streaks.
     const astern: N = X.sub(hull.mul(0.94));
     // (Narrow at the pointed stern, a hull wide some metres on.)
     const half: N = beam.mul(exp(max(astern, 0).div(-2.5)).mul(-0.26).add(0.4)).add(max(astern, 0).mul(0.035));
     const strip: N = smoothstep(half.mul(1.25), half.mul(0.55), side.add(grain.sub(0.5).mul(half))).mul(smoothstep(-0.5, 1.2, astern));
     const fresh: N = exp(max(astern, 0).div(v.mul(1.8)).negate());
-    const churned: N = strip.mul(fresh.mul(0.65).add(left.mul(0.5))).mul(mix(streaks, 1, fresh.mul(0.45)).mul(0.8).add(0.2));
+    // A hull that hardly moves churns nothing white: as strong as its speed.
+    const churn: N = smoothstep(0.5, 1.9, v).mul(0.75).add(0.25);
+    const churned: N = strip.mul(churn).mul(fresh.mul(0.65).add(left.mul(0.5))).mul(mix(streaks, 1, fresh.mul(0.45)).mul(0.8).add(0.2));
     // Between the arms, what the bow wave left: thin streaks, soon gone.
-    const between: N = smoothstep(armAt, armAt.sub(wide.mul(2)), side).mul(smoothstep(0, 2, astern)).mul(exp(max(astern, 0).div(v.mul(2.2)).negate())).mul(streaks).mul(0.24).mul(smoothstep(1, 2.4, v));
+    const between: N = smoothstep(armAt, armAt.sub(wide.mul(2)), side).mul(smoothstep(0, 2, astern)).mul(exp(max(astern, 0).div(v.mul(2.8)).negate())).mul(streaks.mul(0.65).add(0.35)).mul(0.58).mul(smoothstep(1, 2.4, v));
     // The ripples are gone from all of it a good while longer.
     const smooth_: N = smoothstep(half.mul(1.7), half.mul(0.9), side).mul(smoothstep(-0.2, 1.5, astern)).mul(0.14);
     const foam: N = max(max(max(churned, bow), between), smooth_).mul(left).toVar();

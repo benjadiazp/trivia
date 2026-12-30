@@ -29,6 +29,7 @@ import { buildEraSteps, geometryFrom, inside, monumentKey, unpackBuiltSteps, typ
 import { patchAt } from "./crowdGround";
 import { createTownWalls } from "./townWalls";
 import { blockedIn, countrysideOf, indexTowns, paintableOf, streetNear, terraceAt, TOWN_REACH } from "./townQueries";
+import { sunGroup } from "./sunCasters";
 import { createTownMonuments } from "./townMonuments";
 import { createTownCrowds } from "./townCrowds";
 import { stepWalkers } from "./townWalkers";
@@ -97,7 +98,7 @@ export function createTowns(ctx: TownContext) {
   const { dispose: disposeWalls, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen, breaches });
   // The great buildings, each made by monuments.ts, merged into one mesh (townMonuments.ts).
   const monumentMaterial = ctx.gpu.monument();
-  const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows);
+  const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows, !!ctx.sunShade);
   const { monumentCache, monumentSteps, bringMonuments } = monuments;
   // Where streets cross: a grid of cells listing the street points in each.
   let crossings: Map<string, [number, number][]>[] = [];
@@ -154,11 +155,13 @@ export function createTowns(ctx: TownContext) {
     const great = yield* monumentSteps([...heights.keys()], origin, ground, pause);
     const show = yield* blockLayer.prepareSteps(all.filter((k) => !k.monument), origin);
     const showGreat = bringMonuments(great, origin);
+    const casters = ctx.sunShade ? [...heights.keys()].flatMap((k) => sunGroup(k) ?? []).sort((a, b) => Math.hypot(a.x - origin.x, a.z - origin.z) - Math.hypot(b.x - origin.x, b.z - origin.z)) : [];
     return () => {
       blocksOf = new Set(of);
       greatAt = heights;
       show();
       showGreat();
+      ctx.sunShade?.set(casters);
     };
   }
   /** The blocks of the towns shown, for where the camera has come to. */
@@ -701,6 +704,7 @@ export function createTowns(ctx: TownContext) {
       note(`shown${early ? " early" : ""}: ${next.length}`);
       stood = relief;
       group.scale.y = reliefNow() / stood;
+      ctx.sunShade?.stretch(group.scale.y);
       for (const b of dropped) {
         sites.drop(b);
         dropWall(b);
@@ -757,6 +761,8 @@ export function createTowns(ctx: TownContext) {
     version: () => builtVersion,
     /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
     paintable: () => paintableOf(built),
+    /** What lays shade on the ground (houseShade.ts). */
+    casting: () => ({ built, down: fallen }),
     /** Brings a town's walls down: seconds since they gave way, or null standing. True when copies were hidden or shown. */
     fall(id: string, since: number | null, breach?: { x: number; z: number; r: number }) {
       flushWalls(id);
@@ -860,6 +866,7 @@ export function createTowns(ctx: TownContext) {
     /** The ground is drawn at another height: the towns follow it at once, stretched, until they are set on it (reground). */
     setRelief(k: number) {
       group.scale.y = k / stood;
+      ctx.sunShade?.stretch(group.scale.y);
     },
     /** `fn` gets the towns' copies as they change, the relief they stand on, and what it calls in the step that puts them on screen. */
     onModels: models.onModels,
