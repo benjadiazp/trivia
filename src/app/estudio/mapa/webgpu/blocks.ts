@@ -228,11 +228,16 @@ export function blockNodeMaterial(stone = false) {
       const own2 = fract(s.z.mul(57721));
       // The door on its front, to one side; none in a room whose floor is over the hill's foot.
       const dx1 = p.x.sub(own1.sub(0.5).mul(max(s.x.sub(METER * 1.9), 0)));
-      const front = n.z.greaterThan(0.5).and(s.y.lessThan(METER * 4.1));
-      const doorway = front.and(abs(dx1).lessThan(METER * 0.46)).and(up.lessThan(METER * 1.95));
+      // (The rooms of a block built wall to wall say where their door is by their kind's
+      // fraction, townInsulae.ts: below the upper of two storeys, or nowhere.)
+      const says = k.sub(floor(k.add(0.05)));
+      const lower = says.greaterThan(0.15).and(says.lessThan(0.3));
+      const front = n.z.greaterThan(0.5).and(says.lessThan(0.3)).and(says.greaterThan(0.05).or(s.y.lessThan(METER * 4.1)));
+      const at1 = select(lower, up.add(METER * 2.75), up);
+      const doorway = front.and(abs(dx1).lessThan(METER * 0.46)).and(at1.lessThan(METER * 1.95));
       const plank = fract(dx1.div(METER * 0.24));
-      const wood: N = vec3(0.17, 0.1, 0.055).mul(mix(float(1), smoothstep(0.0, 0.12, min(plank, plank.oneMinus())).mul(0.55).add(0.45), nearBy)).mul(smoothstep(METER * 0.02, METER * 0.07, abs(up.sub(METER * 1.1))).mul(0.3).add(0.7)).div(own).toVar();
-      const lintel = front.and(abs(dx1).lessThan(METER * 0.72)).and(up.greaterThan(METER * 1.95)).and(up.lessThan(METER * 2.14));
+      const wood: N = vec3(0.17, 0.1, 0.055).mul(mix(float(1), smoothstep(0.0, 0.12, min(plank, plank.oneMinus())).mul(0.55).add(0.45), nearBy)).mul(smoothstep(METER * 0.02, METER * 0.07, abs(at1.sub(METER * 1.1))).mul(0.3).add(0.7)).div(own).toVar();
+      const lintel = front.and(abs(dx1).lessThan(METER * 0.72)).and(at1.greaterThan(METER * 1.95)).and(at1.lessThan(METER * 2.14));
       // A window on the other faces, and on the front beside the door where there is room.
       const wide = select(an.x.greaterThan(an.z), s.z, s.x);
       const wx = across.sub(select(n.z.greaterThan(0.5), select(own1.lessThan(0.5), wide.mul(0.28), wide.mul(-0.28)), own2.sub(0.5).mul(wide.mul(0.4))));
@@ -252,7 +257,8 @@ export function blockNodeMaterial(stone = false) {
       const stain = smoothstep(run.mul(METER * -1.5).sub(METER * 0.2), 0, p.y.sub(roof)).mul(smoothstep(0, METER * 0.08, p.y.sub(roof)).oneMinus()).mul(0.26);
       const coping = smoothstep(METER * 0.05, METER * 0.07, abs(p.y.sub(s.y).add(METER * 0.08))).oneMinus();
       c.mulAssign(select(flat, float(1), stain.oneMinus().mul(coping.mul(0.2).add(1))));
-      c.mulAssign(select(top, color(EARTH).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
+      // (Each roof its own: rolled lately, or dry and pale.)
+      c.mulAssign(select(top, color(EARTH).mul(own2.mul(0.32).add(0.84)).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
       c.assign(mix(mix(c, wood.mul(1.6), beams), wood, select(doorway, float(1), float(0))));
       c.mulAssign(select(pane.and(doorway.not()), float(0.14), float(1)));
     });

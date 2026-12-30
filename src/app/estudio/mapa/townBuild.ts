@@ -21,7 +21,8 @@ import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, hous
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
 import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
-import { agedColor, upperRoom, wingSteps } from "./townRooms";
+import { agedColor, roomLook, upperRoom, wingSteps } from "./townRooms";
+import { givenUp, insulaSteps } from "./townInsulae";
 import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
 import { housesInReach } from "./townWalkers";
@@ -289,6 +290,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const radius0 = poly ? Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz))) / METER : 0;
   const spec = wallSpec({ town: townId, era: era.id, style: look.style, basalt: profile.houses === "basalt", judean: profile.houses === "judean", radius: radius0 });
   const half = spec.thick / 2;
+  // A walled town of the land: built up wall to wall between its houses
+  // (townInsulae.ts), some of whose plots go to that too. (From afar neither.)
+  const dense = walled && !era.razed && look.style === "levant" && !skipYards && houseVariety();
   const gateModel = gateModelFor(spec);
   const planGatePoints = era.gates.map((g) => ctx.project(g.lat, g.lon));
   // Where each gate of the ring stands and its way out, square to the wall.
@@ -806,6 +810,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       for (const [n, h] of fitted.entries()) {
         if (n % 32 === 31) yield "stand";
         houses.push([h.x, h.z]);
+        if (dense && givenUp(h.kind, h.x, h.z)) continue;
         model(h.kind, h.x, h.z, h.yaw, h.scale, h.stretch, h.dig);
       }
     };
@@ -986,7 +991,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const joined = !!poly && !era.razed && era.open !== "camp" && (look.style === "levant" || !!landHouses);
   const yardWalls: Instance[] = [];
   const yardBoxes: Box[] = [];
-  if (joined && !skipYards) {
+  if (joined && !skipYards && !dense) {
     const joins = (h: { inst: ModelInstance }) => look.style === "levant" || landHouses!.includes(h.inst.model);
     const yards = yield* yardSteps({
       homes,
@@ -1055,7 +1060,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     return { x, z, yaw, hw: (m[0] * scale * (stretch?.[0] ?? 1) * METER) / 2, hd: (m[2] * scale * (stretch?.[2] ?? 1) * METER) / 2 };
   };
   const stallBoxes = stalls.map((q) => thingBox(q.id, q.x, q.z, q.yaw));
-  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => agedColor(yardColor(h.inst.model, land), h.inst.position.x, h.inst.position.z), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
+  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, close: dense, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => agedColor(yardColor(h.inst.model, land), h.inst.position.x, h.inst.position.z), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
   // The steps of the doors without a terrace, now that all they could run into stands.
   const wanting = ways.filter((w) => "inst" in w);
   const flights = yield* doorSteps({
@@ -1098,6 +1103,35 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         free: (x, z) => !inTaken(x, z, METER) && !ctx.waterAt(x, z) && !keepOut?.hits(x, z, 0, 0.7 * METER, 0.7 * METER),
       })
     : [];
+  // The rooms and small yards between, last of all: every door keeps its steps and its way to the street.
+  let filled: ((x: number, z: number) => boolean) | null = null;
+  if (dense && poly) {
+    const round = (x: number, z: number, r: number): [number, number, number] => [x, z, r * METER];
+    const own = homes[0]?.inst.model ?? "house-jud-m0";
+    const insulae = yield* insulaSteps({
+      poly,
+      streets,
+      paths,
+      homes: homes.map(homeBox),
+      kept: [
+        { boxes: keepOut?.boxes ?? [], by: 1.8 },
+        { boxes: [...taken, ...stairs, ...forecourts, ...stallBoxes], by: 1 },
+        { boxes: [...banks.map(boxOf), ...courtWays], by: 0.5 },
+      ],
+      circles: [...clearings, round(mx, mz, Math.max(plazaR / METER, 11)), ...gateWays.map((g) => round(g.x - g.out[0] * 6 * METER, g.z - g.out[1] * 6 * METER, 7))],
+      courts: courts.map((k) => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.half, hd: k.half })),
+      ground,
+      wet: ctx.waterAt,
+      look: (x, z) => roomLook(own, yardColor(own, land), x, z),
+      stone: (x, z) => agedColor(yardColor(own, land), x, z),
+    });
+    blocks.push(...insulae.blocks);
+    for (const t of insulae.things) {
+      const inst = model(t.id, t.x, t.z, t.yaw, t.scale);
+      if (t.y != null) inst.position.y = t.y;
+    }
+    filled = insulae.built;
+  }
   // A few with a vine, a fig or the household's jars on the earth behind the wall.
   for (const k of banks) {
     const pick = hashOf(k.x, k.z, 230);
@@ -1213,7 +1247,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       if (keepOut?.hits(x, z, turn, 1 * METER, 1 * METER) || onYardWall(x, z) || inClearing(x, z, METER)) continue;
       // (Told after the draws, so what is drawn after them stays: not in a street nor on a door's steps.)
       const b = thingBox(thing, x, z, turn);
-      if (!inStreet(b) && !onStairsOf(b)) model(thing, x, z, turn);
+      if (!inStreet(b) && !onStairsOf(b) && !filled?.(x, z)) model(thing, x, z, turn);
     }
   }
 
