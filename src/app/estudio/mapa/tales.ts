@@ -58,7 +58,7 @@ import type { Subject } from "./cinema";
 import type { WeatherMode } from "./weather";
 import { TALE_LENGTH } from "./storyTimes";
 import { MOUTH, createGreatFish, fishAt } from "./greatFish";
-import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, ROPES, ladderGeometry, onShore, VOYAGE_SCENES, WAIST, deckAt, isDrawn, isVoyage, man, ropeGeometry, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
+import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, ROPES, ladderGeometry, onShore, ropeOut, VOYAGE_SCENES, WAIST, deckAt, isDrawn, isVoyage, man, ropeGeometry, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
 import { ROW, ROWER, strokeAt } from "./rowing";
 import { OARS, rowing, underWay } from "./wakes";
 
@@ -355,10 +355,8 @@ export function createTales(g: TaleContext) {
   // The ropes round Pablo's ship (Hechos 27:17).
   const ropeMaterial = new THREE.MeshLambertMaterial({ color: "#b8a070" });
   const ropes = ROPES.map((_, i) => {
-    const parts = ropeGeometry(i);
-    const rope = new THREE.Mesh(mergeGeometries(parts)!, ropeMaterial);
-    for (const p of parts) p.dispose();
-    return rope;
+    const cables = ropeGeometry(i).map((g) => new THREE.Mesh(g, ropeMaterial));
+    return new THREE.Group().add(...cables);
   });
   group.add(...ropes);
   // The rope ladder down her side to the small boat at Mira, and the strip of
@@ -1232,7 +1230,9 @@ export function createTales(g: TaleContext) {
       ropes.forEach((r, i) => {
         r.visible = t > ROPES[i].from;
         // Under her with some slack, then hauled tight against the planks.
-        const slack = 1 - smooth(ROPES[i].from, ROPES[i].tight, t);
+        const slack = 1 - smooth(ROPES[i].from + 1.3, ROPES[i].tight, t);
+        // Paid out over her side, under the keel and up to the hands across.
+        for (const m of r.children as THREE.Mesh[]) m.geometry.setDrawRange(0, ropeOut(m.geometry.index!.count, Math.min(1, (t - ROPES[i].from) / 1.5)));
         r.position.copy(ship.position);
         r.position.y -= 0.7 * slack * unit;
         r.rotation.set(ship.tilt?.[0] ?? 0, ship.yaw, ship.tilt?.[1] ?? 0, "YXZ");
@@ -1686,7 +1686,7 @@ export function createTales(g: TaleContext) {
       g.scene.remove(group);
       oars.dispose();
       greatFish.dispose();
-      for (const m of [oars.geometry, ...ropes.map((r) => r.geometry), stern.geometry, bilge.geometry, stoneGeometry, boxGeometry, ladder.geometry, pennant.geometry, altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
+      for (const m of [oars.geometry, ...ropes.flatMap((r) => r.children.map((c) => (c as THREE.Mesh).geometry)), stern.geometry, bilge.geometry, stoneGeometry, boxGeometry, ladder.geometry, pennant.geometry, altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
       puffMaterial.map?.dispose();
       for (const m of [plankMaterial, bilgeMaterial, oarMaterial, ropeMaterial, pennantMaterial, stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
     },
