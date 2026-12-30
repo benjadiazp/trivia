@@ -146,7 +146,7 @@ export function createRoads(
     Object.assign(q, more, { n: q.n });
   };
   /** One stretch of road as a quad grown by the soft edge on every side (round ends), in some mask's texels. */
-  const pushQuad = (q: Quads, ax: number, ay: number, bx: number, by: number, half: number, kind: number, rect: THREE.Vector4, seed = 0) => {
+  const pushQuad = (q: Quads, ax: number, ay: number, bx: number, by: number, half: number, kind: number, rect: THREE.Vector4, seed = 0, faint = 0) => {
     const reach = half + 1;
     const len = Math.hypot(bx - ax, by - ay) || 1;
     const ux = ((bx - ax) / len) * reach;
@@ -168,6 +168,7 @@ export function createRoads(
       info[o] = half;
       info[o + 1] = kind;
       info[o + 2] = seed;
+      info[o + 3] = faint;
       clip[o] = rect.x;
       clip[o + 1] = rect.y;
       clip[o + 2] = rect.x + rect.z;
@@ -300,8 +301,10 @@ export function createRoads(
       }
       return n;
     };
+    /** How wide a path from a house to the street is (townStreets.ts). */
+    const PATH = 1.3 * METER;
     /** A street, narrowing to where a loose end stops: cut off at its full width it read as a painted strip. */
-    const layStreet = (st: Line, paved: boolean, least = 0.5) => {
+    const layStreet = (st: Line, paved: boolean, least = 0.5, faint = 0) => {
       const { points, loose = 0 } = st;
       // (`least`, in texels: a path narrower than two came out in pieces.)
       const half = Math.max(least, st.width / 2 / texel);
@@ -313,7 +316,7 @@ export function createRoads(
         const [bx, bz] = points[k + 1];
         if (Math.min(ax, bx) > cx + r || Math.max(ax, bx) < cx - r || Math.min(az, bz) > cz + r || Math.max(az, bz) < cz - r) continue;
         const left = Math.min(loose & 1 ? k : 9, loose & 2 ? last - k : 9);
-        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), left > 2 ? half : Math.max(0.4, half * (0.35 + left * 0.22)), paved && left > 2 ? 4 : 3, rect);
+        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), left > 2 ? half : Math.max(0.4, half * (0.35 + left * 0.22)), paved && left > 2 ? 4 : 3, rect, 0, faint);
         n++;
       }
       return n;
@@ -345,9 +348,12 @@ export function createRoads(
     if (texel < 12 * METER)
       for (const t of towns) {
         for (const st of t.streets) count.streets += layStreet(st, t.paved);
-        // (Trodden earth in a paved town too. Laid two texels wide at least: with
-        // coarser ones than these they came out wider than the streets.)
-        if (texel < 2 * METER) for (const p of t.paths) layStreet(p, false, 1);
+        // (Trodden earth in a paved town too. Laid two texels wide at least, or
+        // they came out in pieces; where that is wider than they are, as much
+        // fainter, down to nothing on the coarsest ring that has them.)
+        const share = Math.min(1, PATH / (1.6 * texel)) * Math.min(1, Math.max(0, (6 * METER - texel) / (3 * METER)));
+        // (The ground shows a street from 0.12 of a texel on, whole at 0.4: webgpu/ground.ts `sCov`.)
+        if (share > 0) for (const p of t.paths) layStreet(p, false, 1, share > 0.97 ? 0 : 0.88 - 0.28 * share);
         // Its squares, trodden as its streets are (a stretch as short as a step, with round ends).
         for (const [x, z, r] of t.plazas) lay([[x - METER, z], [x + METER, z]], t.paved ? 4 : 3, (r * 0.85) / texel);
         for (const e of t.exits) lay(exitWay(e.points, t), 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));
