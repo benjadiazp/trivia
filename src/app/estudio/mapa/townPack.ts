@@ -45,6 +45,8 @@ export type BuiltData = {
   stretch: Float64Array;
   tilt: Float64Array;
   flags: Uint8Array;
+  /** The looping clip of those who stay in one place (townFolk.ts): which copy, its name into strings, its start. */
+  clips: [number, number, number][];
   modelOff: Built["modelOff"];
   /** Blocks: x z y w h d yaw kind (NaN: none) height slope; part, colour and monument id into strings (-1: none). */
   blk: Float64Array;
@@ -100,6 +102,7 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
   const tilt = new Float64Array(n * 2).fill(NaN);
   const flags = new Uint8Array(n);
   const index = new Map<ModelInstance, number>();
+  const clips: BuiltData["clips"] = [];
   b.models.forEach((m, i) => {
     index.set(m, i);
     model[i] = str(m.model);
@@ -110,6 +113,7 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
     scale[i] = m.scale;
     if (m.stretch) stretch.set(m.stretch, i * 3);
     if (m.tilt) tilt.set(m.tilt, i * 2);
+    if (m.clip) clips.push([i, str(m.clip.name), m.clip.start]);
     flags[i] = (m.dynamic ? 1 : 0) | (m.varied ? 2 : 0);
   });
   const k = b.blocks.length;
@@ -165,6 +169,7 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
       stretch,
       tilt,
       flags,
+      clips,
       modelOff,
       blk,
       blkStr,
@@ -200,13 +205,14 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     const m: ModelInstance =
       d.flags[i] & 1
         ? { model: S[d.model[i]], slotA: -1, slotB: -1, position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, visible: undefined, dynamic: undefined, driven: undefined, ride: undefined, tilt: undefined, clip: undefined, tint: undefined, sail: undefined }
-        : { model: S[d.model[i]], slotA: -1, slotB: -1, position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, tilt: undefined, tint: undefined };
+        : { model: S[d.model[i]], slotA: -1, slotB: -1, position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, tilt: undefined, clip: undefined, tint: undefined };
     if (!Number.isNaN(d.stretch[i * 3])) m.stretch = [d.stretch[i * 3], d.stretch[i * 3 + 1], d.stretch[i * 3 + 2]];
     if (!Number.isNaN(d.tilt[i * 2])) m.tilt = [d.tilt[i * 2], d.tilt[i * 2 + 1]];
     if (d.flags[i] & 1) m.dynamic = true;
     if (d.flags[i] & 2) m.varied = true;
     models[i] = m;
   }
+  for (const [i, name, start] of d.clips) models[i].clip = { name: S[name], start };
   const k = d.blkStr.length / 3;
   const blocks: Instance[] = new Array(k);
   for (let i = 0; i < k; i++) {

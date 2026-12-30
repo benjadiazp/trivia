@@ -22,6 +22,7 @@ import { fitToSlopeSteps, type Plot } from "./townSlopes";
 import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
 import { agedColor, roomLook, upperRoom, wingSteps } from "./townRooms";
+import { boxesNear, folkSteps } from "./townFolk";
 import { givenUp, insulaSteps } from "./townInsulae";
 import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
@@ -1408,6 +1409,30 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const count = Math.min(ctx.crowdCap, Math.max(14, Math.round(houses.length * profile.crowd)));
     const folk = { id: townId, year, style: look.style, israel: look.israel, port: profile.port };
     crowd = yield* createCrowdSteps({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(castOf(k, folk, x, z), x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
+    // And those who stay in one place along the lanes (townFolk.ts), once all that stands is known.
+    if (!era.fate && !skipYards && houseVariety()) {
+      const dress = dressOf(look.style, year, profile.port);
+      const solid = boxesNear([...homes.map(homeBox), ...blocks.filter((k) => !k.monument).map(boxOf), ...stallBoxes, ...stairs]);
+      // (The land's plainest people only walk and stand.)
+      const able = (ids: string[], other: string) => ids.map((id) => (MODELS[id]?.anim?.clips.sit ? id : other));
+      const { folk: staying, seats } = yield* folkSteps({
+        streets,
+        dress,
+        men: able([...dress.men, dress.merchant], "townsman"),
+        women: able(dress.women, "townswoman"),
+        most: ctx.crowdCap * 6,
+        taken: (b) => solid(b) || inTaken(b.x, b.z, 1.5 * METER) || inClearing(b.x, b.z, 3 * METER) || !!ctx.waterAt(b.x, b.z) || !!keepOut?.hits(b.x, b.z, b.yaw, b.hw, b.hd) || !inside(b.x, b.z, poly),
+        ground,
+        stone: (x, z) => agedColor(yardColor(homes[0]?.inst.model ?? "house-jud-m0", land), x, z),
+      });
+      blocks.push(...seats);
+      for (const f of staying) {
+        const cast = castOf(f.id, folk, f.x, f.z);
+        const inst = model(f.clip && !MODELS[cast]?.anim?.clips[f.clip] ? f.id : cast, f.x, f.z, f.yaw, f.scale);
+        // Each at its own moment of it: side by side they moved as one.
+        if (f.clip) inst.clip = { name: f.clip, start: -hashOf(f.x, f.z, 620) * 9 };
+      }
+    }
   }
   yield "16";
   // How high each thing stands over the ground, so a new relief only moves
