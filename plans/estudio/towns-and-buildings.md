@@ -1129,17 +1129,49 @@ quarter), never from the seeded draws, and nothing adds a draw call.
 
 | | houses | blocks | base 50/90/99 % (m) | paths |
 |---|---|---|---|---|
-| Jerusalén 30 | 3,565 → 3,686 | 13,093 → 15,937 | 0.81/1.58/1.95 → 0.89/1.58/2.00 | 889 → 1,024 |
-| Jerusalén -1000 | 504 → 519 | 1,954 → 2,247 | 0.95/1.58/2.10 → 1.09/1.71/2.33 | 138 → 170 |
-| Rabá 30 | 2,413 → 2,463 | 7,012 → 8,286 | 0.81/1.71/2.25 → 1.05/1.83/2.26 | 1,036 → 1,118 |
-| Rabá -1000 | 1,187 → 1,191 | 4,060 → 4,703 | 0.89/1.70/2.06 → 1.03/1.83/2.14 | 190 → 221 |
-| Belén 30 | 189 → 192 | 525 → 704 | 0.95/1.59/1.96 → 0.96/1.72/1.98 | 21 → 26 |
-| Capernaúm 30 | 373 → 373 | 511 → 747 | 0.49/0.70/1.32 → same | 0 → 0 |
-| Mahanaim 30 | 196 → 220 | 824 → 1,037 | 0.81/1.63/1.87 → 0.96/1.75/2.03 | 66 → 71 |
+| Jerusalén 30 | 3,565 → 3,686 | 13,093 → 15,512 | 0.81/1.58/1.95 → 0.89/1.58/2.00 | 889 → 1,037 |
+| Jerusalén -1000 | 504 → 519 | 1,954 → 2,174 | 0.95/1.58/2.10 → 1.09/1.71/2.33 | 138 → 170 |
+| Rabá 30 | 2,413 → 2,463 | 7,012 → 7,874 | 0.81/1.71/2.25 → 1.05/1.83/2.26 | 1,036 → 1,138 |
+| Rabá -1000 | 1,187 → 1,191 | 4,060 → 4,662 | 0.89/1.70/2.06 → 1.03/1.83/2.14 | 190 → 220 |
+| Belén 30 | 189 → 192 | 525 → 693 | 0.95/1.59/1.96 → 0.96/1.72/1.98 | 21 → 27 |
+| Capernaúm 30 | 373 → 373 | 511 → 736 | 0.49/0.70/1.32 → same | 0 → 0 |
+| Mahanaim 30 | 196 → 220 | 824 → 1,024 | 0.81/1.63/1.87 → 0.96/1.75/2.03 | 66 → 71 |
 
 So the bases are 1-24 cm taller at the median than before, not lower: the turning costs that.
-Building a town in the worker (best of 8, two runs each, in Node): Jerusalén 30
-382-391 → 460-461 ms, Rabá 30 213-217 → 249 ms, Jerusalén -1000 88-90 → 95-100 ms.
+Building a town in the worker, on a busy PC (best of 8, in Node, several runs):
+Jerusalén 30 382-487 before, 444-494 ms now; Rabá 30 213-351, 245-268;
+Jerusalén -1000 88-103, 95-125. In the browser, from another place to the town
+standing (one opening each, busy PC): Jerusalén -1000 7.4 s before, 7.3 now;
+Babilonia -539 5.7 before, 6.5 now, though it has fewer houses. To time again on a quiet PC.
+
+Draws and triangles, the same cameras (the whole frame):
+
+| | draws | triangles |
+|---|---|---|
+| Jerusalén 30, 1 km | 81 → 81 | 1.89 → 2.07 M |
+| Jerusalén 30, 300 m | 87 → 87 | 1.92 → 2.09 M |
+| Jerusalén 30, south slope | 94 → 94 | 1.50 → 1.67 M |
+| Rabá 30, 300 m | 52 → 54 | 1.11 → 1.14 M |
+| Rabá -1000, 1 km | 56 → 56 | 1.16 → 1.19 M |
+| Belén, 300 m | 84 → 84 | 2.149 → 2.154 M |
+| Mahanaim, 300 m | 60 → 60 | 1.29 → 1.28 M |
+
+(The parapet costs 16 triangles a yard block: 26, not 10.)
+
+A fresh viewer of the pictures, told nothing: Rabá -1000 and Capernaúm read as
+inhabited, Belén nearly, Jerusalén and Mahanaim partly (Jerusalén from afar
+yes, near no), Rabá 30 and Babilonia no. Its faults in order: houses apart on
+bare earth; the same few houses recognised (the arched two-storey one above
+all); the rooms as blank boxes; combed rows of lanes; loose walls and a plinth
+with the same stair to each house. After that the rooms got framed windows, a
+coping, rain stains and a warmer plaster, more gaps between houses are built
+up, and fewer hillside walls stand in line. The first two need a denser plan and more models.
+
+Seen on the way, on the build before this round too: a town in the view's reach
+may stay on another ground than the one drawn (`offGround()`: 1,572 houses of
+Hesbón 41.6 m off with `busy` false, for 30 s; Hebrón and Emaús at Belén), and
+once at Rabá 30 a whole quarter was missing under the hill in the pictures. Not
+from the layout; `townSites.ts` is where to look.
 
 Doors that need steps and have none, or only a landing: Jerusalén 30 141 + 41 →
 149 + 28 (some 110 of the bare ones stand by the temple mount, where the count
