@@ -15,6 +15,7 @@
 // played here by that same code, a moment every half second, so that nobody
 // is checked where he stood before the code moved him.
 //
+// Of the tableaux, that nobody stands where the sea is.
 // Of the scenes on the water, that who is aboard stands in the boat, on its deck.
 //
 // Not covered, their places being known only on the open map: Jericó's march
@@ -332,6 +333,7 @@ for (const j of json("journeys").journeys ?? json("journeys"))
 let inside = 0;
 let towns = 0;
 const wet = new Map();
+const atSea = [];
 let carried = 0;
 /** Who a scene told in code shows, and where (its boats' people counted on the way). */
 const playedOn = (g, s) => {
@@ -343,6 +345,15 @@ const playedOn = (g, s) => {
 for (const year of new Set(scenes.map((s) => s.year))) {
   const { g, eraOf, build } = yearOf(year);
   const here = scenes.filter((s) => s.year === year).map((s) => ({ ...s, spots: s.play ? playedOn(g, s) : s.spots.map(([who, x, z]) => [who, ...g.project(...degreesOf(s.t, [x, z])), 0.3]) }));
+  // People set out on the shore, on the ground of the finest tiles: at Sidón
+  // and Bellos Puertos they stood on the sea.
+  for (const { name, t } of here.filter((s) => s.t.cast)) {
+    const feet = t.cast.filter((c) => MODELS[c.model]?.anim).flatMap((c) => [[c.model, c.x, c.z], ...(c.to ? [[c.model, ...c.to]] : [])]).filter(([, x, z]) => !t.decks?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1));
+    const at = feet.map(([who, x, z]) => [who, ...g.project(...degreesOf(t, [x, z]))]);
+    standOn(g, at.map(([, x, z]) => ({ minX: x, maxX: x, minZ: z, maxZ: z })));
+    const swims = at.find(([, x, z]) => Math.abs(g.groundAt(x, z)) < 0.02 * METER);
+    if (swims) atSea.push(`${name}: ${swims[0]} stands on the sea`);
+  }
   for (const p of places) {
     const [px, pz] = g.project(p.lat, p.lon);
     // By anyone in it, not its first: a scene can go from town to town (Elías runs 26 km to Jezreel).
@@ -388,6 +399,7 @@ for (const year of new Set(scenes.map((s) => s.year))) {
   }
 }
 console.log(`\n${scenes.length} scenes, against ${towns} towns near them: ${inside ? `${inside} of their people or things are in a house, a wall or a building` : "nobody in a house, a wall or a building"}`);
+for (const what of atSea) console.error(what);
 for (const [what, t] of wet) console.error(`${what} (at ${t} s)`);
 console.log(`Aboard the boats (${carried} looks): ${wet.size ? `${wet.size} not on their planks` : "everybody inside a hull, on its planks"}`);
-if (failed || inside || wet.size) process.exit(1);
+if (failed || inside || wet.size || atSea.length) process.exit(1);

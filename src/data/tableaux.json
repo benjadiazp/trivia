@@ -1356,7 +1356,7 @@
       ]
     },
     "sidon": {
-      "at": [33.55669, 35.36348], "facing": 270, "bare": 10, "looks": [[0, 0, 3], [1, 2, 3], [3, 7, 0]],
+      "at": [33.55669, 35.36419], "facing": 270, "bare": 24, "looks": [[0, 0, 3], [1, 2, 3], [3, 7, 0]],
       "cast": [
         {"model": "pablo", "x": 0.8, "z": 9, "face": 180, "clip": "idle", "to": [0.1, 0.7], "t": [0, 5]},
         {"model": "lucas", "x": 2, "z": 10, "face": 180, "clip": "idle", "to": [1.5, 1.4], "t": [0, 5.2]},
@@ -1371,11 +1371,12 @@
         {"model": "fishing-boat", "x": -7, "z": 13, "face": 30},
         {"model": "jars", "x": 6.6, "z": -1, "face": 20},
         {"model": "jars", "x": 7.2, "z": 0.4, "face": 90},
-        {"model": "merchant-ship", "x": -14, "z": 130, "face": 60, "afloat": true}
+        {"model": "merchant-ship", "x": -14, "z": 88, "face": 60, "afloat": true},
+        {"model": "+strand", "x": 0, "z": 0, "face": 0}
       ]
     },
     "bellos-puertos": {
-      "at": [34.93673, 24.81709], "facing": 160, "bare": 9, "looks": [[1, 5, 0], [6, 7, 0]],
+      "at": [34.93702, 24.81696], "facing": 160, "bare": 24, "looks": [[1, 5, 0], [6, 7, 0]],
       "cast": [
         {"model": "pablo", "x": -0.9, "z": 0, "face": 75, "clip": "point", "begin": 5},
         {"model": "centurion", "x": 0.95, "z": 0.5, "face": 260, "clip": "idle"},
@@ -1387,7 +1388,8 @@
         {"model": "sailor", "x": 0.2, "z": 2.6, "face": 190, "clip": "idle"},
         {"model": "jars", "x": -5, "z": 3, "face": 20},
         {"model": "fishing-boat", "x": 6, "z": 9, "face": 40},
-        {"model": "merchant-ship", "x": -10, "z": 135, "face": 60, "afloat": true}
+        {"model": "merchant-ship", "x": -10, "z": 82, "face": 60, "afloat": true},
+        {"model": "+strand", "x": 0, "z": 0, "face": 0}
       ]
     },
     "malta": {
