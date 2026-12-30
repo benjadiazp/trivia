@@ -1,5 +1,8 @@
 # Open map work: triage (2026-12-22)
 
+> **Published 2026-12-30** as `2cee71fe` (main at 82bd4c04): the night of
+> December 29 to 30, shadows on by default, the new narration.
+>
 > **Published 2026-12-29.** Main through `56ab977b` was deployed as
 > `f583ac73`, then `7452f25c` as `e515700f`. Verified the served files.
 > The subsequent [architecture cleanup](../estudio.md#map-code-organization)

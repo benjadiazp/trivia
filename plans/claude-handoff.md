@@ -2,9 +2,9 @@
 
 **Checkpoint 2026-12-30, morning · Start here**
 
-Everything described below as local and uncommitted is now committed and
-pushed to GitHub (`origin/main`), with a night of further work on top. It is
-**not deployed**: pushing starts no build (no check runs on the last commits).
+Everything described below as local and uncommitted is now committed, pushed
+to GitHub and **live**: deployed on 2026-12-30 as `2cee71fe` (the version
+before it, to go back to: `e515700f`). Pushing starts no build.
 Only `bun.lock` is untracked, and unrelated.
 
 - What was done, by topic: the entries of December 30 in
@@ -17,8 +17,7 @@ Only `bun.lock` is untracked, and unrelated.
 - The owner's answers of December 30: shadow maps on by default; the young
   men's clothes are fine; ElevenLabs free to use for this project (dry run
   first). All 278 narration lines are recorded.
-- Waiting for the owner: the deploy (`npm run deploy:cf`); the review of the
-  new stories' dates and staging choices; an ear for the three new sounds.
+- Waiting for the owner: the review of the new stories' dates and staging choices; an ear for the three new sounds.
 
 The rest of this file is the handoff of December 29, kept as it was.
 
