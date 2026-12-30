@@ -28,6 +28,7 @@ import { dedup, meshopt, prune, textureCompress } from "@gltf-transform/function
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 import { ktxTool, ktxVersion, texturesToKtx2 } from "./models/ktx2.mjs";
+import { mendPerson } from "./models/mend-weights.mjs";
 import { rigOf } from "./models/mixamo-rig.mjs";
 
 const argv = process.argv.slice(2);
@@ -62,11 +63,13 @@ for (const m of entries) {
   const animPath = `${source}/${m.id}/anim.json`;
   const anim = existsSync(animPath) ? JSON.parse(readFileSync(animPath, "utf8")) : null;
   const sets = { webp: [], ktx2: [] };
+  // A Mixamo person's lighter levels take their weights from the full one.
+  const full = { webp: null, ktx2: null };
   for (const level of [0, 1, 2]) {
     const input = `${source}/${m.id}/lod${level}.glb`;
     before += readFileSync(input).length;
     for (const format of ktx ? ["webp", "ktx2"] : ["webp"]) {
-      const bytes = await importLevel(m, level, input, anim, format === "ktx2" ? ktx : null);
+      const bytes = await mended(m.id, level, await importLevel(m, level, input, anim, format === "ktx2" ? ktx : null), anim, full, format);
       after += bytes.length;
       const hash = createHash("sha1").update(bytes).digest("hex").slice(0, 12);
       const name = `${m.id}-lod${level}-${hash}.glb`;
@@ -117,6 +120,16 @@ if (existsSync(cardsFile)) {
   if (stale.length) console.log(`Cards to bake again (node scripts/bake-cards.mjs --url …): ${stale.join(" ")}`);
 }
 console.log(`\n${(before / 1e6).toFixed(1)} MB → ${(after / 1e6).toFixed(1)} MB`);
+
+/** A level with the seams of its weights closed (mend-weights.mjs), if it is of the Mixamo family. */
+async function mended(id, level, bytes, anim, full, format) {
+  if (anim?.family !== "mixamo") return bytes;
+  const doc = await io.readBinary(new Uint8Array(bytes));
+  if (!level) full[format] = bytes;
+  // (The full one is mended again each time, from the same weights: a second.)
+  mendPerson(id, level ? [await io.readBinary(new Uint8Array(full[format])), doc] : [doc]);
+  return io.writeBinary(doc);
+}
 
 /**
  * One level of a model, as a GLB: its pictures as WebP, or as KTX2 when
