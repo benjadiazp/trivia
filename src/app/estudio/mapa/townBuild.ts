@@ -621,12 +621,21 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const extent = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz)));
     const LANE = 24 * METER;
     const CROSS = 60 * METER;
-    // A lane bends gently, as streets did in towns that grew over time.
-    const bend = (u: number, v: number) => Math.sin(u / (70 * METER) + v * 37.0) * 3 * METER + Math.sin(u / (23 * METER) + v * 11.0) * 1 * METER;
+    // A lane bends gently, as streets did in towns that grew over time. In a
+    // city of the land they wind over the hill together, and their cross
+    // streets with them, cut short here and there: from above Jerusalén was a
+    // ruled grid of lanes 24 m apart, all at one angle.
+    const winding = look.style === "levant" && !era.fate;
+    const bend = (u: number, v: number) => winding ? (Math.sin(u / (105 * METER) + v / (260 * METER) + 1) * 13 + Math.sin(u / (43 * METER) - v / (120 * METER) + 2) * 5) * METER : Math.sin(u / (70 * METER) + v * 37.0) * 3 * METER + Math.sin(u / (23 * METER) + v * 11.0) * 1 * METER;
     // A town that grew (the generated ones, Salem, Jebús): lanes branching
     // off the main streets, alleys into the corners (townPlan.ts).
     if (organic) {
       const spread = river ? 2 : polyArea > 4e5 * METER ** 2 ? 1.5 : 1;
+      // The market right inside the gate: every alley, led on to the market,
+      // ran straight to it, a fan of them (Mahanaim). There they join the
+      // nearest lane instead, the way in branching as it goes on.
+      const mainLong = [...main].reduce((n, i) => n + streets[i].points.length * 4 * METER, 0);
+      const byGate = mainLong < extent * 0.35;
       yield* growLanesSteps({
         streets,
         main,
@@ -636,7 +645,19 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         max: Math.max(700, Math.round((polyArea / METER ** 2 / 1e4) * STREETS_PER_HA) / spread ** 2),
         spread,
         box: { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) },
-        alley: (from, onStreet) => {
+        alley: (from, onStreet, nearest) => {
+          const to = byGate ? nearest(80 * METER) : null;
+          if (to) {
+            const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (3 * METER));
+            // (Not dead straight, nor from one side of a way to the next as if ruled.)
+            const sway = (hashOf(from[0], from[1], 371) - 0.5) * 0.3;
+            const way = Array.from({ length: n + 1 }, (_, i): [number, number] => {
+              const t = i / n;
+              const off = Math.sin(t * Math.PI) * sway;
+              return [from[0] + (to[0] - from[0]) * t - (to[1] - from[1]) * off, from[1] + (to[1] - from[1]) * t + (to[0] - from[0]) * off];
+            });
+            if (n > 1 && way.slice(0, -1).every((p) => openOrganic(...p))) return resample(way);
+          }
           const route = field.route(field.nearestFree(from[0], from[1], 3), (c) => onStreet(...field.centre(c)));
           if (route.length < 2 || !onStreet(...route[route.length - 1])) return null;
           const path = resample([from, ...route]);
@@ -663,7 +684,26 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       flush();
       yield "6";
     }
-    if (!organic) for (let u = -extent; u <= extent; u += CROSS) lay(cx + ux * u + uz * extent, cz + uz * u - ux * extent, cx + ux * u - uz * extent, cz + uz * u + ux * extent, 3.5);
+    if (!organic && winding) {
+      const step = 4 * METER;
+      let n = 0;
+      for (let u = -extent; u <= extent; u += CROSS * (0.75 + 0.5 * hashOf(n, extent, 381)), n++) {
+        let run: [number, number][] = [];
+        const flush = () => {
+          if (run.length > 2) streets.push({ points: run, width: 3.5 * METER });
+          run = [];
+        };
+        for (let v = -extent; v <= extent; v += step) {
+          const uu = u + (Math.sin(v / (75 * METER) + n * 0.6) * 9 + Math.sin(v / (31 * METER) + n * 1.7) * 2) * METER;
+          const [x, z] = [cx + ux * uu - uz * v, cz + uz * uu + ux * v];
+          // From one lane to the next at least, or not at all.
+          const block = Math.floor((v - bend(uu, v) + extent) / LANE);
+          if (open(x, z) && hashOf(n, block, 382) > 0.28) run.push([x, z]);
+          else flush();
+        }
+        flush();
+      }
+    } else if (!organic) for (let u = -extent; u <= extent; u += CROSS) lay(cx + ux * u + uz * extent, cz + uz * u - ux * extent, cx + ux * u - uz * extent, cz + uz * u + ux * extent, 3.5);
     // One network: junctions where streets meet, cut-off stretches joined by
     // an alley along the way to the market (at most 60 m) or left out.
     const joined = joinNetwork(streets, main, (from, onMain) => {
@@ -891,6 +931,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         lane: LANE,
         width: 3.5 * METER,
         bend,
+        together: winding,
         streets,
         near: streetGrid,
         random,
