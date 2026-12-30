@@ -1998,8 +1998,8 @@ The journey's "Una planta le da sombra" and "La lección de la planta"
   leaves grow. It slid some 5 cm across the stem as the camera moved: 32-bit
   places at Nínive go in steps of 8 cm. The plant's material now takes its
   matrices worked out on the CPU (`highpModelViewMatrix`).
-- **`templo-doce`**: the teacher in white sits, on a bench; close up his knees
-  and hem hold.
+- **`templo-doce`**: the teacher in white sits, on a bench; close up his lap
+  holds, and his hem flares out stiffly in front of his shins.
 - **`muchacho`, `jose-joven`**: made from `timoteo`, who has no beard, and no
   longer from Juan. Both now wear Timoteo's clothes, his satchel too.
 - **Malta** (`maltaShore.ts`): shelves of rock at the bay's ends, loose blocks,
