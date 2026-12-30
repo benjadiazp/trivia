@@ -1234,6 +1234,16 @@ Before and after (houses: the models drawn; build: best of 3 or 4 in Node, busy 
 | Jerusalén -1000, 300 m | 79 → 79 | 1.61 → 1.68 M |
 | Rabá -1000, 300 m | 49 → 49 | 1.03 → 1.07 M |
 | Belén, 300 m | 84 → 84 | 2.05 → 2.19 M |
+| Rabá 30, 300 m | 53 → 53 | 1.13 → 1.42 M (+25 %) |
+| Bet-san 30, 300 m | 58 → 58 | 1.37 → 1.72 M (+26 %) |
+| Hazor -1200, 300 m | 46 → 46 | 1.05 → 1.36 M (+30 %) |
+| Damasco 30, 300 m | 25 → 27 | 0.12 → 0.49 M |
+| Capernaúm 30 (a village: the look of its rooms only) | 51 → 51 | 1.10 → 1.10 M |
+
+Again on the merged build, Jerusalén 30: 87 draws and 2.60 M at 300 m, 74 and 2.56 M at 1 km, nothing in the
+console. A lane there with things by its doors took 6 draws more. Looked at too: Jericó's walls falling round
+its rooms, and Zaqueo. Not looked at: the moment a town built from afar, without rooms, is
+built again near by with them, and about half of its houses give way.
 
 From another year to the town standing whole, median of three openings each, the two builds
 by turns: Jerusalén 30 8.25 → 8.34 s, Jerusalén -1000 6.03 → 6.19, Belén 8.25 → 8.58.
