@@ -88,7 +88,7 @@ export function* prepareGround() {
 }
 import { roadUniforms } from "../roads";
 import { LIGHT_BALANCE } from "../sky";
-import { territoryTextures, territoryUniforms } from "../territories";
+import { territorySeam, territoryTextures, territoryUniforms } from "../territories";
 import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
 import { storyUniforms } from "../life";
@@ -368,6 +368,9 @@ const terr = {
   wideBox: shared(territoryUniforms.territoryWideBox, new THREE.Vector4()),
   detailBox: shared(territoryUniforms.territoryDetailBox, new THREE.Vector4()),
   size: shared(territoryUniforms.territorySize, new THREE.Vector4()),
+  seamA: shared(territorySeam.first, new THREE.Vector4()),
+  seamB: shared(territorySeam.second, new THREE.Vector4()),
+  seamOf: shared(territorySeam.of, new THREE.Vector2()),
 };
 // The id textures and the palette live as long as the page (territories.ts):
 // read texel by texel, one binding each however many reads.
@@ -1268,10 +1271,18 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // With the camera near the ground only the chosen one (territories.ts setEyeHeight).
       const has: N = step(0.002, id).mul(max(terr.above, emph)).mul(select(groundView.equal(5), float(0), float(1)));
       const land = float(1).sub(max(water, sea));
-      const wash: N = mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), terr.mode).add(emph.mul(0.25)).mul(smoothstep(0.001, 0.008, px)).mul(has);
+      // Toward the edge that cuts a coast off (territories.ts SEAM) it all fades, over some 100 km.
+      const toSeam = (s: N): N => {
+        const way = s.zw.sub(s.xy);
+        const p = ground.sub(s.xy);
+        return length(p.sub(way.mul(clamp(dot(p, way).div(max(dot(way, way), 1e-6)), 0, 1))));
+      };
+      const cutOff = max(step(id.sub(terr.seamOf.x).abs(), 0.002), step(id.sub(terr.seamOf.y).abs(), 0.002));
+      const whole: N = mix(float(1), smoothstep(1, 13, min(toSeam(terr.seamA), toSeam(terr.seamB))), cutOff).toVar();
+      const wash: N = mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), terr.mode).add(emph.mul(0.25)).mul(smoothstep(0.001, 0.008, px)).mul(has).mul(whole);
       color.assign(mix(color, color.mul(0.6).add(pal.rgb.mul(0.55)), wash));
       const half = terr.mode.mul(0.35).add(0.5).add(emph);
-      const edge: N = smoothstep(half, half.add(1), dPx).oneMinus().mul(smoothstep(0.0003, 0.002, px)).mul(has);
+      const edge: N = smoothstep(half, half.add(1), dPx).oneMinus().mul(smoothstep(0.0003, 0.002, px)).mul(has).mul(whole);
       color.assign(mix(color, mix(pal.rgb.mul(0.55), vec3(1), emph.mul(0.5).add(0.15)), edge.mul(0.85)));
     });
 
