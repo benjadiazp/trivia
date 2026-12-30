@@ -162,6 +162,21 @@ function mixamoClips(file: string) {
   return p;
 }
 
+/** Steps a second at most: a story's people cross the map faster than anyone walks. */
+const BRISK = 1.6;
+
+/**
+ * A walking clip as far into its steps as `metres` covered in `time` seconds
+ * take it, so the feet don't slide. `now` is the story's clock (`clipClock`).
+ */
+export function steppedClip(anim: AnimData, name: string, metres: number, time: number, now: number) {
+  const c = anim.clips[name];
+  const steps = Math.min(metres / c.stride, time * BRISK);
+  // Played once, from as far back as this step has got: a loop runs on the
+  // free clock, and would walk on the spot while the story is paused.
+  return { name, start: now - (steps % 1) * c.seconds, once: true };
+}
+
 /** A copy's gait: where it was, how far into its walk, how much it walks. */
 type Gait = { x: number; z: number; t: number; phase: number; idle: number; walking: number };
 const gaits = new WeakMap<object, Gait>();
@@ -190,7 +205,7 @@ export function gaitOf(key: object, x: number, z: number, metresPerUnit: number,
   // A story's people cross the map faster than anyone walks (and a seek
   // jumps them): the legs then keep a brisk natural cadence instead of
   // whirling.
-  g.phase = (g.phase + Math.min(metres / stride, dt * 1.6)) % 1;
+  g.phase = (g.phase + Math.min(metres / stride, dt * BRISK)) % 1;
   // Walking above a slow shuffle; eased so starting and stopping blend.
   const target = metres / dt > 0.2 ? 1 : 0;
   g.walking += (target - g.walking) * Math.min(1, dt * 5);

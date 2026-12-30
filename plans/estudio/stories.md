@@ -1764,3 +1764,23 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
 - `sicar` needed nothing: Jesús sits on the ledge of the well's model.
 - `scripts/test-map/seats.test.mjs` fails if anybody sits on nothing again.
 - Seen at 8 s of each step and close up. Not benchmarked.
+
+### People who only stood have their poses, December 30
+
+- The five crowd models (`israelite-*`), the child and the water carrier have
+  only `walk` and `idle`. In 14 scenes they were given something to do
+  (talk, carry, water, pray, work) and just stood. Most of those people are now
+  `townsman`, `townswoman` or `israelite-fisherman`, which have the clips.
+- Three have no stand-in and are set to `idle`: the Samaritan woman
+  (`water-carrier`, her jar is part of the model), a child in `guilgal` and
+  the companion in `emaus`, who walks all through the step.
+- `look` stays on the old models: standing is much the same, and the crowds
+  keep their variety.
+- Whoever moved lost their clip, so nobody carried anything while walking.
+  Someone with `carry` who moves now plays `carry-walk`, stepped by the
+  distance covered (`steppedClip`, animation.ts) and on the story's clock, so a
+  pause stops it. It also reaches `precipicio`, `jope` and `dotan`.
+- In `carry-walk` the fisherman's bag stretches down his leg: keep him out of
+  near shots of it.
+- `scripts/test-map/poses.test.mjs` checks both. Seen at two or three moments
+  of 12 of the scenes, not benchmarked.

@@ -31,6 +31,7 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
+import { steppedClip } from "./animation";
 import type { Subject } from "./cinema";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
@@ -745,6 +746,11 @@ export function createTableaux(ctx: Context) {
         o.ride = c.up || c.level || t.floor ? true : undefined;
         // `sit` is a chair's height: on the ground they are let down, legs and all.
         o.sunk = c.clip === "sit" && c.up && c.up < 0 ? -c.up * METER : undefined;
+        const anim = MODELS[o.model]?.anim;
+        if (p.moving && c.clip === "carry" && anim?.clips["carry-walk"]) {
+          o.clip = steppedClip(anim, "carry-walk", Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);
+          continue;
+        }
         const plays = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] && s >= (c.begin ?? 0);
         o.clip = !plays ? undefined : c.hold !== undefined ? { name: c.clip!, start: s - c.hold, once: true } : c.begin !== undefined ? { name: c.clip!, start: c.begin, once: true } : { name: c.clip!, start: -n * 1.7 };
       }
