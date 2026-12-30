@@ -19,7 +19,7 @@
 // `step` and `open` take `against: true` for the other build.
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CAMERA } from "./camera.mjs";
 import { launchChrome, openPage, waitForMap } from "./chrome.mjs";
@@ -40,8 +40,15 @@ const serve = (dir) =>
   new Promise((done) => {
     const server = createServer((q, r) => {
       r.setHeader("cache-control", "no-store");
-      const path = decodeURIComponent(new URL(q.url, "http://x").pathname);
-      let file = join(dir, path);
+      let path;
+      try {
+        path = decodeURIComponent(new URL(q.url, "http://x").pathname);
+      } catch {
+        return r.writeHead(400).end();
+      }
+      // Only the export, and only for this page: its parent folder holds the keys (an encoded "../", another site's name for this address).
+      let file = resolve(dir, `.${path}`);
+      if ((file !== dir && !file.startsWith(dir + sep)) || q.headers.host !== `localhost:${server.address().port}`) return r.writeHead(403).end();
       if (!existsSync(file) || statSync(file).isDirectory()) file = existsSync(`${file}.html`) ? `${file}.html` : join(file, "index.html");
       // No service worker: a saved copy would hide the build.
       if (path === "/sw.js" || !existsSync(file)) return r.writeHead(404).end();
