@@ -39,6 +39,8 @@ const YARD = [3.6, 6];
 const YARDS = [0.16, 0.34];
 /** How far a room runs into the wall it is built against (m): the two share it. */
 const SHARED = 0.32;
+/** And into a terrace before a door (m): beside it a slot narrower than a man was left, and who dropped into it stayed there. */
+const INTO = 0.35;
 /** The most a room's floor is dug into the hill (m), and the most its door may stand over the ground before it. */
 const DUG = 1.7;
 const SILL = 0.55;
@@ -205,14 +207,15 @@ export function* insulaSteps(o: {
       if (deep > want && deep - want < LEAST * M && deep > 6.2 * M) deep = deep - (LEAST + 0.2) * M;
       else if (deep - want >= LEAST * M) deep = want;
       else if (end === WALL) deep += court ? 0 : SHARED * M;
-      else deep -= (end === TERRACE ? 0 : own(p, salt + 2) * 0.55) * M;
+      else if (end === TERRACE) deep += court ? 0 : INTO * M;
+      else deep -= own(p, salt + 2) * 0.55 * M;
       if (deep < LEAST * M) continue;
       // The slot left at either end is taken too.
       let from = 0;
       const next = freeFrom(px + tx * (len - 0.45 * M), pz + tz * (len - 0.45 * M), ox, oz, deep - 0.4 * M, tx, tz, (SLOT + 0.45) * M) - 0.45 * M;
-      if (met !== FREE && next > 0.05 * M) len += next + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.05 * M);
+      if (met !== FREE && next > 0.05 * M) len += next + (met === WALL && !court ? SHARED * M : met === TERRACE && !court ? INTO * M : -0.05 * M);
       const before = freeFrom(px + tx * 0.45 * M, pz + tz * 0.45 * M, ox, oz, deep - 0.4 * M, -tx, -tz, (SLOT + 0.45) * M) - 0.45 * M;
-      if (met !== FREE && before > 0.05 * M) from = before + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.05 * M);
+      if (met !== FREE && before > 0.05 * M) from = before + (met === WALL && !court ? SHARED * M : met === TERRACE && !court ? INTO * M : -0.05 * M);
       const into = p.is === "court" ? 0 : 0.15 * M;
       const [a, d] = [(len - from) / 2, (deep - into) / 2];
       const b: Placed = { x: px + tx * a + ox * d, z: pz + tz * a + oz * d, yaw, hw: (len + from) / 2, hd: (deep + into) / 2, is: court ? "court" : "room" };
