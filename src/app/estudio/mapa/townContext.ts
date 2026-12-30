@@ -44,6 +44,8 @@ export type TownContext = TownSiteContext & {
     wall: () => { material: THREE.Material; since: { value: number } };
     monument: () => THREE.Material;
   };
+  /** With the shadow maps off: hears what of the great buildings hides the sun (webgpu/sunShade.ts), and how the towns are stretched. */
+  sunShade?: { set: (groups: import("./sunCasters").SunGroup[]) => void; stretch: (k: number) => void };
   /** Shadow maps are drawn: the towns cast and receive. */
   shadows?: boolean;
   /** The frame budget the towns are built on (frameWork.ts); without it, at once. */

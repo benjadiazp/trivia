@@ -25,6 +25,7 @@ export { vfxNodeMaterial } from "./vfx";
 export { labelNodeMaterial } from "./labels";
 export { blockNodeMaterial } from "./blocks";
 export { createShadows, shadowQuality, type Shadows } from "./shadows";
+export { castSunShade, setSunCasters, stretchSunCasters } from "./sunShade";
 export { createPost, MIN_RENDER_SCALE, type Post } from "./post";
 export { createGi, GI_BUILT, PROBES_BUILT, type Gi } from "./gi"; // row 48
 export { createReflections, mirrorWaterMaterial, REFLECT_BUILT, type Reflections } from "./reflections"; // row 48

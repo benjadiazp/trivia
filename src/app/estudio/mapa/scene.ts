@@ -171,6 +171,8 @@ function assembleScene(
   // Cascaded shadows from the sun (or the moon), ?sombras=0|1|2
   // (webgpu/shadows.ts); off, baked occlusion and contact shadows.
   const shadows = gpu.createShadows({ renderer, camera, light: sky.keyLight as unknown as Parameters<typeof gpu.createShadows>[0]["light"], quality: graphics.shadows });
+  // Off, the great buildings' own shade, worked out from their shapes (webgpu/sunShade.ts).
+  if (!shadows) own({ dispose: gpu.castSunShade(renderer, sky.keyLight as unknown as Parameters<typeof gpu.castSunShade>[1]) });
   // Post-processing (webgpu/post.ts): glow, anti-aliasing, the grade, the
   // Cine effects, light shafts, heat shimmer, and the screen-space AO near the
   // ground that comes with the shadows. The place names are drawn over it.
@@ -519,6 +521,7 @@ function assembleScene(
       monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
     },
     shadows: !!shadows,
+    ...(shadows ? {} : { sunShade: { set: gpu.setSunCasters, stretch: gpu.stretchSunCasters } }),
     crowds: gpuCrowds, // [crowds hook, #13]
     project: terrain.project,
     groundAt,

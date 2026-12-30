@@ -247,7 +247,10 @@ export function createModelDraws({ scene, renderer, group, buffers, materials, a
       mesh.frustumCulled = false;
       // Its shadow is cast by the draws of the cascades' own lists (below).
       mesh.castShadow = false;
-      mesh.receiveShadow = true;
+      // Without the shadow maps, only what stands in the temple's courts and
+      // porticoes asks for their shade (sunShade.ts). Not the houses: the
+      // ground they stand on doesn't get it either.
+      mesh.receiveShadow = casts || !!anim || model.startsWith("temple-");
       // The instance count comes from the arguments; this marks it
       // instanced, as in the test it was proven with.
       mesh.count = capU.value;
@@ -319,7 +322,7 @@ export function createModelDraws({ scene, renderer, group, buffers, materials, a
     indirect(geometry, count, m, slot);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
-    mesh.receiveShadow = slot === STAND;
+    mesh.receiveShadow = casts && slot === STAND;
     mesh.count = capU.value;
     mesh.userData = { ...data, sharedShader: true, listBase: slot * capU.value + offsets.array[m], level: slot, model: m, draw: d, reflect: reflects(model) /* [reflections hook, row 48] */ };
     writeDraw(d, mesh);

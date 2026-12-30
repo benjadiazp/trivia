@@ -259,6 +259,7 @@ function templeCourt(b: Builder, W: number, D: number, h: number, women: boolean
     const x = s * (X - 6.4);
     for (let z = -z1 + 1.5; z <= z1 - 1; z += 4) b.round(x, z, 0.4, 0, 5, "#efe9dc", 8);
     b.box(Math.min(x - s * 0.7, s * (X - 1.4)), 5, -z1, Math.max(x - s * 0.7, s * (X - 1.4)), 5.6, z1, ROOF, 0.02);
+    ceiling(b, Math.min(x - s * 0.7, s * (X - 1.4)), -z1, Math.max(x - s * 0.7, s * (X - 1.4)), z1, 5);
     for (let i = 0; i < (s < 0 ? 7 : 6); i++) b.round(s * (X - 8), -z1 + 3 + i * 4.5, 0.35, 0, 1.1, GOLD, 8);
   }
 }
@@ -857,6 +858,15 @@ function wilsonBridge(b: Builder, wall: number, deck: number) {
   for (let i = 0; i < 8; i++) b.box(X0 + 1.3, y - BURIED, last - (i + 1) * 0.6, X1 - 1.3, y - (i + 1) * 0.35, last - i * 0.6, TREAD, 0.03);
 }
 
+/**
+ * What one sees looking up under a portico's roof. The boxes have no
+ * underside, and from among the columns the roof was not there: the sky was.
+ * Drawn as wood, which is a guess: no source was looked up for it.
+ */
+function ceiling(b: Builder, x0: number, z0: number, x1: number, z1: number, y: number) {
+  b.face([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], "#66594c");
+}
+
 function stoa(b: Builder, W: number, D: number, H: number, rows: number) {
   // Rows of columns under a roof, a back wall behind them.
   b.box(-W / 2, 0, -D / 2, W / 2, H, -D / 2 + 1.2, ASHLAR);
@@ -867,7 +877,13 @@ function stoa(b: Builder, W: number, D: number, H: number, rows: number) {
     b.gable(-W / 2, -D / 4, W / 2, D / 4, H * 1.25, 4, "#c9b48a");
     b.box(-W / 2, H, -D / 4, W / 2, H * 1.25, -D / 4 + 0.6, ASHLAR);
     b.box(-W / 2, H, D / 4 - 0.6, W / 2, H * 1.25, D / 4, ASHLAR);
-  } else b.box(-W / 2 - 0.2, H, -D / 2, W / 2 + 0.2, H + 0.8, D / 2 + 0.3, ROOF);
+    ceiling(b, -W / 2, -D / 2 + 1.2, W / 2, -D / 4, H);
+    ceiling(b, -W / 2, -D / 4, W / 2, D / 4, H * 1.25);
+    ceiling(b, -W / 2, D / 4, W / 2, D / 2, H);
+  } else {
+    b.box(-W / 2 - 0.2, H, -D / 2, W / 2 + 0.2, H + 0.8, D / 2 + 0.3, ROOF);
+    ceiling(b, -W / 2 - 0.2, -D / 2 + 1.2, W / 2 + 0.2, D / 2 + 0.3, H);
+  }
 }
 
 function soreg(b: Builder, W: number, D: number) {

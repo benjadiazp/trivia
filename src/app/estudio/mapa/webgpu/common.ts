@@ -67,6 +67,17 @@ const reliefBit = (b: number): N => float(1).sub(reliefOff.div(b).floor().mod(2)
 /** 1 when this part of the relief is on, 0 when ?depurar turned it off. */
 export const reliefOn = { masonry: reliefBit(1), ruts: reliefBit(2) };
 
+/**
+ * Pixels drawn for each of the canvas's, along a side (post.ts: the picture's
+ * scale, 0.5-1). A shader that chooses its detail by a pixel's size counts the
+ * canvas's, `fwidth(...)` times this: by the drawn ones, detail came and went
+ * over the whole picture in the frame the scale changed.
+ */
+export const drawnScale = uniform(1).setGroup(renderGroup);
+
+/** How dark the shade worked out without shadow maps is (sunShade.ts sets it from the key light: nearly all by day, faint by the moon, none under cloud). */
+export const shadeStrength = uniform(0.93).setGroup(renderGroup);
+
 export const u = {
   time: shared(lifeTime, 0),
   sunDirection: shared(skyUniforms.sunDirection, new THREE.Vector3()),
