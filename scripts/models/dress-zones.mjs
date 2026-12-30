@@ -30,7 +30,7 @@ const PEOPLE = [
 // of the people above come out as before.
 const BASES = [
   "maria", "rebeca", "sara", "isaac", "elias", "noe", "lot", "juan-apostol", "lucas", "nehemias", "jose", "jose-carpintero",
-  "levite-priest",
+  "levite-priest", "timoteo",
 ];
 const K = 10;
 
