@@ -35,6 +35,7 @@ import type { Subject } from "./cinema";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { clearingsOf } from "./stageSpots.mjs";
+import type { Seat } from "./contactShadows";
 import { METER } from "./units";
 import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
@@ -56,6 +57,8 @@ type Context = {
   courtDrawn?: (x: number, z: number) => boolean;
   rock?: () => THREE.Material;
   brook?: () => { water: THREE.Material; bed: THREE.Material };
+  /** Soft shadows under the seats set out (contactShadows.ts). */
+  seats?: (list: Seat[]) => void;
   emit?: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
 };
 
@@ -339,6 +342,20 @@ function flourAndOil() {
 }
 /** A small child wrapped up, held in the lap: along x, his head at one end. */
 const child = () => mergeGeometries([ball([0.13, 0.13, 0.29], [0, 0, 0.02], "#e9dfc8"), ball([0.09, 0.095, 0.09], [0, 0.06, 0.3], "#a9764f"), ball([0.1, 0.09, 0.08], [0, 0.085, 0.33], "#2a1a10")]);
+/**
+ * A low bench for one: a worn plank on two boards. The clip `sit` is of someone
+ * on a chair: with nothing under him he hung in the air. Lucas 2:46 does not
+ * say what the teachers of the temple sat on, so it is plain. Set where he
+ * stands: it is made 5 cm forward, under his hips.
+ */
+function bench() {
+  const wood = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, n: number) => tinted(new THREE.BoxGeometry(w, h, d, 6, 1, 3).translate(x, y, z), hex, n);
+  return mergeGeometries([
+    wood(0.62, 0.05, 0.36, 0, 0.415, 0.05, "#a07c54", 0),
+    ...[-1, 1].map((s) => wood(0.05, 0.39, 0.3, s * 0.23, 0.195, 0.05, "#87643f", s)),
+    wood(0.42, 0.07, 0.035, 0, 0.3, 0.05, "#8f6b45", 3),
+  ]);
+}
 /** How many puffs the bright cloud is made of (a draw each). */
 const PUFFS = 28;
 /** A torn puff of cloud, lit from above, clear at its edges. */
@@ -371,6 +388,8 @@ function cloudPuff() {
 }
 /** Of weathered limestone (webgpu/materials.ts), not flat colour. */
 const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef"]);
+/** What people sit on, and its width and depth (metres), for the soft shadow under it. */
+const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55] };
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
   "+bier": () => bier(true),
@@ -388,6 +407,7 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+crag": crag,
   "+spout": spout,
   "+ledge": ledge,
+  "+bench": bench,
   "+seat": () => rocks([[0, 0.16, 0, 0.7, 0.66, 0.55]], 4),
   "+cairn": cairn,
   "+pillar": pillarStone,
@@ -659,6 +679,7 @@ export function createTableaux(ctx: Context) {
       let lit = 0;
       let n = 0;
       const used = new Map<string, number>();
+      const seats: Seat[] = [];
       for (const c of t.cast) {
         const p = spotOf(c, s);
         const [x, z] = f.xz(p.x, p.z);
@@ -689,11 +710,17 @@ export function createTableaux(ctx: Context) {
         if (PROPS[c.model]) {
           const nth = used.get(c.model) ?? 0;
           used.set(c.model, nth + 1);
-          if (!here) continue;
+          // (With the people: they wait for the court they stand on.)
+          if (!here || !built) continue;
           const prop = propOf(c.model, nth);
           prop.position.set(x, under(c, x, z), z);
           prop.rotation.y = f.yaw(p.heading);
+          prop.scale.setScalar((c.scale ?? 1) * METER);
           prop.visible = true;
+          if (SEATS[c.model]) {
+            const [w, d] = SEATS[c.model];
+            seats.push({ position: prop.position, yaw: prop.rotation.y, width: w * prop.scale.x, depth: d * prop.scale.x });
+          }
           if (c.model === "+fire") {
             // Many small flames, no smoke: this near, its puffs show as squares.
             if (Math.random() < dt * 40) ctx.emit?.("fire", out.copy(prop.position).setY(prop.position.y + 0.15 * METER), 1, 0.35, 0.38);
@@ -719,6 +746,7 @@ export function createTableaux(ctx: Context) {
         const plays = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] && s >= (c.begin ?? 0);
         o.clip = !plays ? undefined : c.hold !== undefined ? { name: c.clip!, start: s - c.hold, once: true } : c.begin !== undefined ? { name: c.clip!, start: c.begin, once: true } : { name: c.clip!, start: -n * 1.7 };
       }
+      ctx.seats?.(seats);
       turnHeads(id, list);
       return { list: shown(id, list), night: (t.night ?? 0) * (1 - 0.35 * lit) };
     },
@@ -741,6 +769,7 @@ export function createTableaux(ctx: Context) {
     },
     clear() {
       group.visible = false;
+      ctx.seats?.([]);
       if (looking) releaseLooks();
       looking = "";
     },

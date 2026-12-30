@@ -27,6 +27,7 @@ import { createFlood, type Flood } from "./flood";
 import type { FloodScene } from "./floodTimes";
 import { ARK as NOAHS_ARK } from "./floodSpots";
 import type { FloodParts } from "./webgpu/flood";
+import type { Seat } from "./contactShadows";
 import { createTableaux } from "./tableau";
 import { personOfModel } from "./landmarks";
 import { JERICHO, sceneSeconds } from "./storyTimes";
@@ -123,6 +124,8 @@ export type StoryContext = {
   /** Music (score.ts): a cue at second `at` of the step (now if left out); safe to call every frame. */
   cue: (name: string, options?: { at?: number; fade?: number }) => void;
   /** Particles (vfx.ts): a burst at a point, `spread` metres across, sized by `scale`. */
+  /** Soft shadows under the seats a scene sets out (contactShadows.ts). */
+  seats?: (list: Seat[]) => void;
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
   /** What drifts in the air now, gone (vfx.ts). */
   sweep?: () => void;

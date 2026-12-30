@@ -6,8 +6,18 @@ The owner's main concern is that the map looks less convincing than its
 rendering cost suggests. The strongest evidence is a focus error in a
 close-up on a raised platform. The first proposed milestone is one
 convincing temple conversation and its adjoining court, using the current
-assets. The owner asked to preserve the findings. The visual fixes below
-are proposals and browser experiments. **No optical focus fix is in the app yet.**
+assets. The owner asked to preserve the findings.
+
+**Update, later on 2026-12-29 (local, uncommitted).** The first experiment is
+in the app: the lens follows the subject. Behind it was a second defect: the
+esplanade was drawn 20 cm over the height people stand at, which cut off
+their feet and hid their contact shadows. The seated teachers have benches.
+Read [the lens](estudio/post-processing.md#the-lens-follows-the-subject-december-29),
+[the floor](estudio/towns-and-buildings.md#the-esplanade-stood-20-cm-over-everybodys-feet-december-29),
+[contact](estudio/rendering-light.md#contact-in-the-temple-december-29) and
+[the seats](estudio/stories.md#the-teachers-have-seats-december-29). Matched
+images: `bench/results/visual-fix-2026-12-29-*`. The text below describes
+the build before that.
 
 ## Recover the right baseline
 

@@ -75,8 +75,9 @@ export class Builder {
    * An upright prism on a convex outline (x, z pairs, either way round) from
    * y0 to y1: the temple mount drawn on its four real corners, not a box.
    * For the occlusion, the box inside it (`inner`: its x0, z0, x1, z1).
+   * `open`: no top, for one that is paved (`paved`).
    */
-  prism(outline: number[], y0: number, y1: number, hex: string, inner: [number, number, number, number], jitter = 0.03, cut = Infinity) {
+  prism(outline: number[], y0: number, y1: number, hex: string, inner: [number, number, number, number], jitter = 0.03, cut = Infinity, open = false) {
     const base = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * jitter * 2);
     this.solids.push({ x0: inner[0], y0, z0: inner[1], x1: inner[2], y1, z1: inner[3] });
     const n = outline.length / 2;
@@ -89,7 +90,7 @@ export class Builder {
     const at = (i: number) => (area > 0 ? i : n - 1 - i) % n;
     const p = (i: number, y: number) => [outline[at(i) * 2], y, outline[at(i) * 2 + 1]];
     const top = base.clone().multiplyScalar(1.08);
-    for (let i = 1; i < n - 1; i++) this.tri(p(0, y1), p(i + 1, y1), p(i, y1), top);
+    if (!open) for (let i = 1; i < n - 1; i++) this.tri(p(0, y1), p(i + 1, y1), p(i, y1), top);
     for (let i = 0; i < n; i++) {
       const [ax, , az] = p(i, 0);
       const [bx, , bz] = p((i + 1) % n, 0);
@@ -98,6 +99,37 @@ export class Builder {
       const q = (k: number, y: number) => [ax + ((bx - ax) * k) / parts, y, az + ((bz - az) * k) / parts];
       for (let k = 0; k < parts; k++) this.quad(q(k, y0), q(k, y1), q(k + 1, y1), q(k + 1, y0), base);
     }
+  }
+  /** Square slabs `cell` wide at the height y, cut to a convex outline (x, z pairs, either way round); `tone` gives each its colour. */
+  paved(outline: number[], y: number, cell: number, tone: (i: number, k: number) => string) {
+    const xs = outline.filter((_, i) => i % 2 === 0);
+    const zs = outline.filter((_, i) => i % 2 === 1);
+    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const [mx, mz] = [xs, zs].map((v) => v.reduce((a, b) => a + b, 0) / v.length);
+    // A piece of paving less what lies outside each side of the outline.
+    const trim = (piece: number[][]) => {
+      for (let i = 0; i < xs.length && piece.length; i++) {
+        const j = (i + 1) % xs.length;
+        const off = (x: number, z: number) => (xs[j] - xs[i]) * (z - zs[i]) - (zs[j] - zs[i]) * (x - xs[i]);
+        const inward = Math.sign(off(mx, mz));
+        const kept: number[][] = [];
+        piece.forEach((a, n) => {
+          const b = piece[(n + 1) % piece.length];
+          const [da, db] = [off(a[0], a[2]) * inward, off(b[0], b[2]) * inward];
+          if (da >= 0) kept.push(a);
+          if (da * db < 0) kept.push([a[0] + ((b[0] - a[0]) * da) / (da - db), y, a[2] + ((b[2] - a[2]) * da) / (da - db)]);
+        });
+        piece = kept;
+      }
+      return piece;
+    };
+    for (let x = x0, i = 0; x < x1 - 0.01; x += cell, i++)
+      for (let z = z0, k = 0; z < z1 - 0.01; z += cell, k++) {
+        const [ex, ez] = [Math.min(x1, x + cell), Math.min(z1, z + cell)];
+        const piece = trim([[x, y, z], [x, y, ez], [ex, y, ez], [ex, y, z]]);
+        const c = this.c.set(tone(i, k)).clone();
+        for (let n = 1; n < piece.length - 1; n++) this.tri(piece[0], piece[n], piece[n + 1], c);
+      }
   }
   /** One flat quad (a band of courses along a slanting wall), wound as given. */
   face(a: number[], b: number[], c: number[], d: number[], hex: string) {

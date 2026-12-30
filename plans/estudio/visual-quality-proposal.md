@@ -2,6 +2,11 @@
 
 **Review on 2026-12-29 · Local refactored build based on 7452f25c · Proposed work**
 
+**Done since (December 29, local):** row 1 (the [lens follows the subject](post-processing.md#the-lens-follows-the-subject-december-29)),
+row 2 for the temple ([seats](stories.md#the-teachers-have-seats-december-29)) and the
+contact part of row 3 ([the floor hid the cards](rendering-light.md#contact-in-the-temple-december-29)).
+The rest is still proposed. The text below is as reviewed.
+
 See the [Claude handoff and visual ratings](../claude-handoff.md),
 [project-wide proposals](../project-improvements-proposal.md),
 [map architecture](../estudio.md#map-code-organization),

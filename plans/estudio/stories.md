@@ -1721,3 +1721,30 @@ a court that is never ready and check skip, close and camera release.
 The first two cancelled, the last started, no lingering notice or
 pending promise. The first test did not wait for the page's opening
 picture and was discarded.
+
+## The teachers have seats, December 29
+
+The clip `sit` is of somebody on a chair, and nobody in `templo-doce` had
+one. Five low benches (`+bench`, tableau.ts) now stand under the seated.
+They come after the last person in `cast`, because `looks` counts from the
+start of it. A bench waits, like the people, for the court to be built, and
+follows its `scale` (Jesús is at 0.84).
+
+No source read says what the teachers sat on. The study note on Lucas 2:46 says that
+leaders taught in the temple's spacious porches after the festivals and that people
+could sit at their feet, and the one on Mateo 5:1 that teachers sat to teach.
+Neither names a seat, nor does *Jesús: el camino*, chapter 10; its picture
+(jy/2015/118) stops at chest height, and shows a boy without a beard among
+bearded men in turbans, by pale fluted columns. The two articles of
+Perspicacia that could settle it («Templo», «Maestro») were not read. So the
+bench is plain.
+
+The robe of `levite-priest` tears into sheets in `sit`, also on the right
+floor: its skin weights. It stands now, and a townsman and a Pharisee sit in
+the two priests' places. Eighteen models were compared sitting; those that hold best
+are `isaac` (townsman), `pharisee`, `bernabe`, `nehemias` and `lucas`.
+
+Still seen: Jesús at 12 has a beard, because `jesus-nino` is Juan's model
+recoloured; small tears in the Pharisee's lap and the townsman's mantle.
+Other scenes where `sit` has nothing under it: `sicar`, `cinco-mil` (on
+grass), `cana`, `kerit`, `roma` and `galeed`.

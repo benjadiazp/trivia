@@ -1500,7 +1500,7 @@ function assembleScene(
     pickGlow.render();
     wakes.draw(renderer); // [wakes hook, row 32]
     drawAsync(() => {
-      if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine, changed: changed && !lifeOn })) renderer.render(scene, camera);
+      if (!post?.render({ distance, lens: cinema.lens(), filming: cinema.directing || cine, changed: changed && !lifeOn })) renderer.render(scene, camera);
     });
     changed = false;
     // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
@@ -1801,6 +1801,7 @@ function assembleScene(
     },
     sound: (name, volume) => void ambience.play(name, volume),
     cue: (name, options) => score.cue(name, options),
+    seats: (list) => contact?.setSeats(list),
     emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
     sweep: () => vfx.sweep(),
     // The ground as drawn (a chunk can stand above its samples, so armies set

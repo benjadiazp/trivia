@@ -53,6 +53,7 @@ import { skyMood, skyUniforms, storyGrade, type StoryGrade } from "../sky";
 import { currentWeather, weatherUniforms } from "../weather";
 import { lifeTime } from "../life";
 import type { Graphics } from "../graphics";
+import type { Lens } from "../cinema";
 import type { N } from "./common";
 import { whenAsked } from "./asyncPipelines";
 
@@ -63,8 +64,8 @@ export type PostSettings = Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | 
 export type PostFrame = {
   /** World units from the camera to the point it looks at (1 = 10 km). */
   distance: number;
-  /** The point looked at: the shot's subject while shots direct the camera (cinema.ts sets the target to it). */
-  focus: THREE.Vector3;
+  /** What the film look's lens is focused on (cinema.ts). */
+  lens: Lens;
   /** Shots direct the camera (a story) or Cine is on: the film look. */
   filming: boolean;
   /** Something changed under a still camera, on a map that draws only when asked: gathered again as after a move. */
@@ -391,6 +392,9 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   let bloomOn = false;
   // Cine: depth of field, grain, vignette; motion blur on fast moves.
   const film: N = uniform(0);
+  // How much of the depth of field shows: none in a landscape.
+  const soft: N = uniform(0);
+  let lensAmount = 0;
   const blur: N = uniform(0);
   const focus: N = uniform(0.01);
   const focusRange: N = uniform(0.01);
@@ -503,7 +507,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     let dof: N = null;
     if (s.cineFx) {
       dof = new DepthOfFieldNode(base, scenePass.getViewZNode(), focus, focusRange, uniform(2.2));
-      gate(dof, () => film.value > 0.01);
+      gate(dof, () => soft.value > 0.01);
       nodes.push(dof);
       const src = base;
       const sharp = c;
@@ -522,8 +526,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
             sum.addAssign(texture(src, uv().add(v.mul(float(i).div(7).sub(0.5))), 0));
           });
           out.assign(sum.div(8));
-        }).ElseIf(film.greaterThan(0.01), () => {
-          out.assign(mix(out, dofNode, film));
+        }).ElseIf(soft.greaterThan(0.01), () => {
+          out.assign(mix(out, dofNode, soft));
         });
         return out;
       })();
@@ -690,10 +694,13 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     // A hard cut has no intermediate views to blur together.
     const cut = angle > 0.25 || step > 0.35;
     blur.value = cut ? 0 : filming * Math.max(THREE.MathUtils.smoothstep(turn, 0.7, 2), THREE.MathUtils.smoothstep(travel, 1.5, 4));
-    const d = camera.position.distanceTo(f.focus);
-    focus.value = d;
-    // In focus over about half the distance to the subject, never under 15 m.
-    focusRange.value = Math.max(15 * METER, d * 0.6);
+    // While the film look fades out the lens stays as it was: the camera is on its way elsewhere.
+    if (filming) {
+      focus.value = f.lens.depth;
+      focusRange.value = f.lens.range;
+      lensAmount = f.lens.amount;
+    }
+    soft.value = film.value * lensAmount;
 
     // Where the sun is on screen (0 off it, 1 on it).
     const sun = skyUniforms.sun.value;
@@ -979,7 +986,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       built.pipeline.needsUpdate = true;
     },
     /** For ?depurar and the benchmarks. */
-    debug: () => ({ settings, aoOn, film: film.value, blur: blur.value, rays: rayStrength.value, shimmer: shimmer.value, weights: lastWeights, settle, passScale, upscale: !!built?.upscale, bloomOn }),
+    debug: () => ({ settings, aoOn, film: film.value, lens: [focus.value / METER, focusRange.value / METER, soft.value], blur: blur.value, rays: rayStrength.value, shimmer: shimmer.value, weights: lastWeights, settle, passScale, upscale: !!built?.upscale, bloomOn }),
     dispose() {
       closed = true;
       dropBuilt();

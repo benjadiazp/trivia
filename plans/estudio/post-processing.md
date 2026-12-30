@@ -70,8 +70,10 @@ straight to the screen as before (`post.render()` returns false).
   a story effect for a mood of its own is not added.
 - **Cine effects** («Efectos de cine», only while shots direct the camera or
   Cine is on): three's DepthOfFieldNode on the scene's view z, focused on
-  the distance to the controls' target (cinema.ts puts it on the shot's
-  subject), in focus over 60 % of that distance (at least 15 m), bokeh 2.2;
+  what the shot looks at (`cinema.lens()`: its depth along the camera's
+  axis, not the way to the orbit's point), in focus over 60 % of that depth
+  (at least 15 m), bokeh 2.2, fading out from 40 to 160 m of the shot's own
+  scale;
   a soft vignette and a fine grain (darker parts grainier); motion blur
   along the depth-derived vectors, 8 taps, only on fast camera moves
   (turning over ~40°/s or travelling over 1.5 view distances a second),
@@ -332,7 +334,45 @@ the camera axis was 5.952 m. Changing only the post focus input in the
 test browser restored the scroll, face and garment detail. Repeated
 with shadows on. The film pass was active with zero motion blur or
 shimmer, at full scale. This is separate from the earlier UV fix.
-The app still uses the old focus value. See the [reproduction and
+Fixed the same day (next section). See the [reproduction and
 proposal](visual-quality-proposal.md) and [evidence index](../claude-handoff.md).
 Keep the terrain anchor for controls. Test an independent cinematic
 subject depth before changing assets, AA or the global film settings.
+
+## The lens follows the subject, December 29
+
+Each cinematic pose carries `optic`, the point its lens is focused on: what
+the shot looks at, taken before the view is moved aside for the card, tilted
+or shaken. It blends when shots blend and jumps at a cut. The orbit's point
+stays on the land for streaming, towns and the controls. `lensFor`
+(cinema.ts) turns it into a depth along the camera's final axis; the post
+frame takes `lens` instead of `focus`. A subject behind the eye and a look
+up at the sky give no blur, not a wrong one.
+
+- Temple, step index 3, 6 s: the lens sits at 5.93 m; it was 61.6 m. Portrait
+  5.90 m. The parents' approach 7.42 and 8.35 m (10.4 and 13 s).
+- **Landscapes.** The blur fades out between 40 and 160 m (metres of the
+  shot's own scale), where a real lens has everything sharp. At 0 the passes
+  don't run. The ark afloat at 137-153 m gets its edges, rain and waves back.
+- The boat of «Calma una tormenta» is sharp. «Huyen a Egipto», whose orbit
+  point was already right, looks the same as before.
+- A cut that turns the blur on: worst frame 23 ms, twice each way, on a page
+  warmed as usual (`forceGates`). Taking the camera: the lens holds its depth
+  while the film fades out over 0.6 s.
+- «Cine» in free orbit focuses on the orbit's point as before. At 860 m it no
+  longer blurs the edges of the city; at 100 m it blurs half as much. The
+  40-160 m fade (`LANDSCAPE` in cinema.ts) is the look the owner chose
+  (2026-12-29): wide shots stay sharp.
+- **Cost**, paired with the build before (the lens, the floor and the seats
+  together), GTX 1080 Ti, 2560x1440@1.5, GPU ms, median of three pairs:
+  Jerusalén 1 km 12.48, -0.42; storm 12.83, -0.14; a filmed step of Babilonia
+  5.47, -0.09. No change to speak of: six of the nine pairs had other programs
+  busy, and the clean ones agree. The temple's close-up standing at 6 s, at
+  3840x2160: 11.00 and 10.76 before, 8.79 and 8.54 after. Which of the three
+  changes saves it was not isolated.
+  `bench/results/2026-12-29T2347-7452f25c+dirty.md`.
+- Hitches (`--hitch story,cine`, builds alternated, three quiet rounds): no
+  frame over 100 ms in either; over 50 ms, story 4, 2, 1 against 2, 1, 1 before,
+  cine 3, 3, 2 against 6, 2, 2. No pipeline made in a frame.
+- Played through: `bench/results/visual-fix-2026-12-29-clip/jesus-3.mp4`.
+- Tests: `scripts/test-map/cinema.test.mjs`.

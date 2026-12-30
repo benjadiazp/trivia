@@ -100,7 +100,13 @@ export type ShotEnv = {
 const NEEDS = 0.6;
 const WIDEST = 1.45;
 
-export type Pose = { position: THREE.Vector3; look: THREE.Vector3; focus: THREE.Vector3; fov: number; roll: number };
+/**
+ * `focus` is the orbit point: on the land, for the controls and the streaming.
+ * `optic` is what the lens is focused on: what the shot is about, before the
+ * picture is moved to clear the story card. In the temple's court, 59 m over
+ * the land, a lens focused on the orbit point blurred everybody 6 m away.
+ */
+export type Pose = { position: THREE.Vector3; look: THREE.Vector3; focus: THREE.Vector3; optic: THREE.Vector3; fov: number; roll: number };
 
 const DEFAULT_FOV = 45;
 // Each kind is a preset of the same rig: what a shot doesn't say comes from here.
@@ -197,6 +203,7 @@ function shotPose(s: Prepared, t: number, env: ShotEnv, out: Pose) {
     const curve = (field: "pos" | "look", axis: number) => catmull(q(i - 1)[field][axis], q(i)[field][axis], q(i + 1)[field][axis], q(i + 2)[field][axis], f);
     out.position.set(curve("pos", 0), curve("pos", 1), curve("pos", 2)).multiplyScalar(unit).add(anchor);
     out.look.set(curve("look", 0), curve("look", 1), curve("look", 2)).multiplyScalar(unit).add(anchor);
+    out.optic.copy(out.look);
     out.fov = (q(i).fov ?? DEFAULT_FOV) + ((q(i + 1).fov ?? DEFAULT_FOV) - (q(i).fov ?? DEFAULT_FOV)) * f;
     out.roll = (q(i).roll ?? 0) + ((q(i + 1).roll ?? 0) - (q(i).roll ?? 0)) * f;
   } else {
@@ -225,6 +232,9 @@ function shotPose(s: Prepared, t: number, env: ShotEnv, out: Pose) {
     }
     // Never aim at the camera itself.
     if (out.look.distanceToSquared(out.position) < 1e-16) out.look.set(out.position.x - dx * unit, out.position.y, out.position.z - dz * unit);
+    out.optic.copy(out.look);
+    // The sky: nothing near is what the shot is about.
+    if (s.look == null && s.kind === "lookUp") out.optic.sub(out.position).setLength(SKY * unit).add(out.position);
     if (s.side) {
       _fwd.subVectors(out.look, out.position).setY(0).normalize();
       out.position.addScaledVector(_right.set(-_fwd.z, 0, _fwd.x), s.side * unit);
@@ -289,11 +299,12 @@ const mixPose = (a: Pose, b: Pose, k: number) => {
   a.position.lerp(b.position, k);
   a.look.lerp(b.look, k);
   a.focus.lerp(b.focus, k);
+  a.optic.lerp(b.optic, k);
   a.fov += (b.fov - a.fov) * k;
   a.roll += (b.roll - a.roll) * k;
 };
 
-export const makePose = (): Pose => ({ position: new THREE.Vector3(), look: new THREE.Vector3(), focus: new THREE.Vector3(), fov: DEFAULT_FOV, roll: 0 });
+export const makePose = (): Pose => ({ position: new THREE.Vector3(), look: new THREE.Vector3(), focus: new THREE.Vector3(), optic: new THREE.Vector3(), fov: DEFAULT_FOV, roll: 0 });
 const blendPose = makePose();
 
 /**
@@ -315,11 +326,13 @@ export function evaluateShots(shots: Prepared[], t: number, env: ShotEnv, out: P
     blendPose.position.lerp(out.position, k);
     blendPose.look.lerp(out.look, k);
     blendPose.focus.lerp(out.focus, k);
+    blendPose.optic.lerp(out.optic, k);
     blendPose.fov += (out.fov - blendPose.fov) * k;
     blendPose.roll += (out.roll - blendPose.roll) * k;
     out.position.copy(blendPose.position);
     out.look.copy(blendPose.look);
     out.focus.copy(blendPose.focus);
+    out.optic.copy(blendPose.optic);
     out.fov = blendPose.fov;
     out.roll = blendPose.roll;
   }
@@ -345,6 +358,25 @@ function clearance(p: Pose, env: ShotEnv) {
   if (env.blocked?.(x, z, 1.5 * METER)) floor = Math.max(floor, ground + 14 * METER);
   if (p.position.y < floor) p.position.y = floor;
   p.focus.y = g(p.focus.x, p.focus.z);
+}
+
+// Metres (of the shots' own): in focus this much nearer and farther than the
+// subject at least; a subject this far is filmed without blur (a lens for
+// people holds a whole landscape: blurred, a city looks like a miniature);
+// how far off the sky counts as.
+const IN_FOCUS = 15;
+const LANDSCAPE = [40, 160];
+const SKY = 1000;
+
+export type Lens = { /** Along the camera's axis, as the depth it is compared with (world units). */ depth: number; /** How far from it everything is out of focus (world units). */ range: number; /** 0: no blur; 1: all of it. */ amount: number };
+const _lens = new THREE.Vector3();
+/** The lens focused on a point, for the camera as it stands now. `unit`: world units per metre of the shot. */
+export function lensFor(camera: THREE.Camera, optic: THREE.Vector3, unit: number): Lens {
+  const forward = camera.getWorldDirection(_lens);
+  const e = camera.matrixWorld.elements;
+  const depth = (optic.x - e[12]) * forward.x + (optic.y - e[13]) * forward.y + (optic.z - e[14]) * forward.z;
+  if (!(depth > 0)) return { depth: 0, range: IN_FOCUS * unit, amount: 0 };
+  return { depth, range: Math.max(IN_FOCUS * unit, depth * 0.6), amount: 1 - THREE.MathUtils.smoothstep(depth / unit, LANDSCAPE[0], LANDSCAPE[1]) };
 }
 
 /** Puts the camera at a pose: position, aim, roll, field of view. */
@@ -392,6 +424,7 @@ export function createCinema(o: CinemaOptions) {
   let back: { from: Pose; to: Pose; start: number; fovOnly: boolean } | null = null;
   let moved = false;
   const pose = makePose();
+  let unit = METER;
   /** Milliseconds spent working out shots (for ?depurar). */
   let cost = 0;
 
@@ -399,6 +432,7 @@ export function createCinema(o: CinemaOptions) {
     const p = makePose();
     p.position.copy(o.camera.position);
     p.focus.copy(o.target);
+    p.optic.copy(pose.optic);
     p.look.copy(o.camera.getWorldDirection(new THREE.Vector3())).multiplyScalar(o.camera.position.distanceTo(o.target) || 1).add(o.camera.position);
     p.fov = o.camera.fov;
     // The roll the camera has now, about its own aim.
@@ -417,6 +451,7 @@ export function createCinema(o: CinemaOptions) {
     sph.radius = Math.min(maxDistance, Math.max(minDistance, sph.radius));
     p.position.setFromSpherical(sph).add(p.focus);
     p.look.copy(p.focus);
+    p.optic.copy(p.focus);
     p.roll = 0;
     return p;
   };
@@ -465,6 +500,10 @@ export function createCinema(o: CinemaOptions) {
     get cut() {
       return cut;
     },
+    /** The lens on what is being filmed, or on the orbit point when the user steers (Cine). */
+    lens(): Lens {
+      return shots || (back && !back.fovOnly) ? lensFor(o.camera, pose.optic, unit) : lensFor(o.camera, o.target, METER);
+    },
     get cost() {
       return cost;
     },
@@ -475,6 +514,7 @@ export function createCinema(o: CinemaOptions) {
       shots = prepareShots(list, with_.end);
       nextShot = 1;
       env = with_;
+      unit = with_.unit;
       back = null;
       if (!was) o.onChange?.(true);
     },
@@ -521,6 +561,7 @@ export function createCinema(o: CinemaOptions) {
         pose.position.copy(back.from.position);
         pose.look.copy(back.from.look);
         pose.focus.copy(back.from.focus);
+        pose.optic.copy(back.from.optic);
         pose.fov = back.from.fov;
         pose.roll = back.from.roll;
         mixPose(pose, back.to, e);

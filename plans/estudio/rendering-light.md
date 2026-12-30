@@ -724,3 +724,23 @@ The options also change contact and ambient occlusion behavior. Do not
 extrapolate the difference to moving cameras at 4K. Keep the current
 defaults while isolating these costs. See the [visual proposal](visual-quality-proposal.md#lighting-experiment)
 and [handoff](../claude-handoff.md).
+
+## Contact in the temple, December 29
+
+The contact cards were never missing: each of the 13 people had one, and 17 of
+the 4,000 slots were used. They lay under the esplanade's slabs (see
+[the esplanade](towns-and-buildings.md#the-esplanade-stood-20-cm-over-everybodys-feet-december-29)).
+With the floor at its height they show. A story's seats now get a card too, in
+the same instanced mesh (`setSeats`, no new draw), which also covers the rocks
+at Puteoli and Hebrón.
+
+Tried or read, and not done:
+
+- Real sun shadows here (`sombras=1`): long faint silhouettes on the
+  portico's wall and weaker contact at the feet. 3.7 against 2.6 ms GPU at
+  1600 × 900, one reading each: an indication, not a measurement. The default
+  stays.
+- The lens's depth for the AO's reach: below 125 m of distance the reach is
+  already at its least (2.5 m), so nothing would change.
+- Still open: a shadow bounded tightly to the cast, and shade under the
+  porticoes.

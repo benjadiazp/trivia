@@ -1064,3 +1064,18 @@ until the model swap. `check-houses.mjs` now imports `townReach` and the
 same near relief as the scene instead of parsing the scene's source.
 See [model and town checks](performance.md#map-refactor-december-29)
 and `scripts/test-map/towns.test.mjs` for the regression cases.
+
+## The esplanade stood 20 cm over everybody's feet, December 29
+
+The temple mount drew three level sheets: the ashlar's top at H, paving at
+H + 5 cm, and slabs at H + 20 cm. People, courts, stairs and gates all stand
+at H (`townBuild.ts`), so the slabs cut off feet, hems and seated legs and hid
+every contact shadow on the esplanade. This settles the open question of the
+seated legs in `jesus` 3: they were cut by the floor.
+
+Now it is one sheet at H, the slabs themselves (`Builder.paved`), trimmed to
+the mount's slanted outline, so the strip along the walls is paved too.
+`Builder.prism` takes `open` for a block with no top. With one sheet nothing
+can flicker: from ~860 m, six small camera moves, 0.04 pixels in 1,000 jumped
+and came back (0.09 before). `check:casas` passes. Test:
+`scripts/test-map/esplanade.test.mjs`.

@@ -132,7 +132,7 @@ the same as mattering: several are small, and some were known. The rows are in
 | `jesus:4` Bautismo | bushes at 0.4 s, trees and both men at ~2.5 s, all at once; Jesús inside a bush from 18.9 s with his label left; the dove behind Juan's label at 14.7 s; Juan's label over Jesús' head at 3.9 and 17 s | |
 | `pablo-roma:2` Mira | ships at ~2 s, all at once; oars moving by themselves; the boat's ropes end in the air; the black coast | |
 | `pablo-roma:6` Cauda | the ship at ~1.9 s, once with two loops of rope before it; rain rings floating over deck and heads; clothes drawn into spikes on bent people; a pale flat strip with a jagged edge at the shore 12-20 s; the dark seam at the horizon; the added ropes appear whole | |
-| `jesus:3:cold` temple | bare hill until 8.8 s; bushes popping up on it; everybody at once; two teachers gone at 10.4 s and back at 10.6; a broken white robe close to; the label over Jesús' head | seated people's legs cut by the floor |
+| `jesus:3:cold` temple | bare hill until 8.8 s; bushes popping up on it; everybody at once; two teachers gone at 10.4 s and back at 10.6; a broken white robe close to; the label over Jesús' head | seated people's legs cut by the floor (they were: fixed December 29) |
 | `jonas:1` | the fish without a mouth; the label over the far ship | Jonás through the rail at 11.6 s |
 
 ## Good at, bad at

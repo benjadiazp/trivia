@@ -464,7 +464,7 @@ function templeMount(b: Builder, W: number, D: number, H: number, shape?: number
   const outline = [nw, ne, se, sw].flat();
   const inner: [number, number, number, number] = [Math.max(sw[0], se[0]), Math.max(nw[1], sw[1]), Math.min(nw[0], ne[0]), Math.min(ne[1], se[1])];
   // In stretches of 12 m, so that each knows the ground at its own foot (townMonuments.ts `aFoot`).
-  b.prism(outline, -base - 12, H, ASHLAR, inner, 0.03, 12);
+  b.prism(outline, -base - 12, H, ASHLAR, inner, 0.03, 12, true);
   // Pilasters along the upper part of each wall, every 5 m.
   for (let x = sw[0] + 3; x < nw[0] - 2; x += 5) {
     const z = wall.Wst(x + 0.7);
@@ -520,19 +520,12 @@ function templeMount(b: Builder, W: number, D: number, H: number, shape?: number
     }
   }
   // The esplanade, paved (Perspicacia; Josefo: with stones of many colours):
-  // large slabs of a few near tones, instead of one bare sheet. The
-  // slabs are the surface itself, at the old paving's height, so nothing
-  // lies over anything and flickers from afar.
-  b.prism(outline, H, H + 0.05, PAVING, inner, 0.02);
-  const CELL = 5;
+  // large slabs of a few near tones, instead of one bare sheet. The slabs
+  // are the surface itself, out to the walls, so nothing lies over anything
+  // and flickers from afar. At H, where townBuild.ts stands the courts and the
+  // people: 20 cm higher, they cut off everybody's feet and the soft shadows.
   const tones = [PAVING, "#cdc2aa", "#c4b9a2", "#c7bca4"];
-  const slab = (x0: number, z0: number, x1: number, z1: number, hex: string) => b.face([x0, H + 0.2, z0], [x0, H + 0.2, z1], [x1, H + 0.2, z1], [x1, H + 0.2, z0], hex);
-  for (let x = inner[0], i = 0; x < inner[2] - 0.01; x += CELL, i++)
-    for (let z = inner[1], k = 0; z < inner[3] - 0.01; z += CELL, k++) {
-      const x1 = Math.min(inner[2], x + CELL);
-      const z1 = Math.min(inner[3], z + CELL);
-      slab(x, z, x1, z1, tones[(i * i * 3 + k * 7 + ((i * k) % 5)) % tones.length]);
-    }
+  b.paved(outline, H, 5, (i, k) => tones[(i * i * 3 + k * 7 + ((i * k) % 5)) % tones.length]);
   templeGates(b, H, wall);
 }
 

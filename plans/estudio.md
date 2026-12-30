@@ -12,7 +12,8 @@ baseline, evidence package, visual findings and first proposed experiment.
 The [project handoff](project-improvements-proposal.md) covers the games,
 offline updates and shared engineering work. The [visual quality review](estudio/visual-quality-proposal.md)
 includes a reproducible temple focus defect and a ranked rendering backlog.
-These are proposals. The focus experiment has only run in a test browser.
+The focus defect, the temple's floor and its seats are fixed (December 29);
+the rest are proposals.
 
 ## Map roadmap (owner asked to finish it autonomously, 2026-12-09)
 
@@ -60,7 +61,7 @@ short: details go in the topic files.
 | 32 | Realistic water | done (waves run with the wind, wakes with raised waves and foam, 2026-12-23); next: spray in storms, the wake's V seen from afar | [water](estudio/water.md) |
 | 33 | Gabaón story | done; left: an unarmed model for the kings (Meshy) | [stories](estudio/stories.md) |
 | 34 | Walls on terrain | done | |
-| 35 | Cinematic cameras | done (nine more moments staged on 2026-12-23, nine more and ten restaged on 2026-12-24, then Pablo's ship steps and Jonás over the rail in wave 11); next: the lake storm's sleeping Jesús, a wreck and a viper for Malta (need models), Amalec's raised hands (needs a clip), people still late on a loaded PC (María and José at ~10 s) | [stories](estudio/stories.md) |
+| 35 | Cinematic cameras | done (December 29: [the lens follows the subject](estudio/post-processing.md#the-lens-follows-the-subject-december-29); nine more moments staged on 2026-12-23, nine more and ten restaged on 2026-12-24, then Pablo's ship steps and Jonás over the rail in wave 11); next: the lake storm's sleeping Jesús, a wreck and a viper for Malta (need models), Amalec's raised hands (needs a clip), people still late on a loaded PC (María and José at ~10 s) | [stories](estudio/stories.md) |
 | 36 | What is what (tags, cards) | done; next: rim glow, tags for workplaces; owner reviews the cards | [UI](estudio/ui.md) |
 | 37 | Music | first version; the owner listens | [stories](estudio/stories.md) |
 | 38 | Creation | Narrated, with flowing lava. Settled views now rest with animation off. Dinosaur rigs still need assets. | [stories](estudio/stories.md) |
@@ -377,7 +378,8 @@ baseline, evidence package, visual findings and first proposed experiment.
 The [project handoff](project-improvements-proposal.md) covers the games,
 offline updates and shared engineering work. The [visual quality review](estudio/visual-quality-proposal.md)
 includes a reproducible temple focus defect and a ranked rendering backlog.
-These are proposals. The focus experiment has only run in a test browser.
+The focus defect, the temple's floor and its seats are fixed (December 29);
+the rest are proposals.
 
 ## Map roadmap (owner asked to finish it autonomously, 2026-12-09) | [estudio/roadmap-full.md](estudio/roadmap-full.md) |
 | ## Map: plan | [estudio/early-rounds.md](estudio/early-rounds.md) |
