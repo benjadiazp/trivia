@@ -766,8 +766,6 @@ export function createTableaux(ctx: Context) {
           held.scale.setScalar(METER);
           held.visible = true;
         }
-        // `sit` is a chair's height: on the ground they are let down, legs and all.
-        o.sunk = c.clip === "sit" && c.up && c.up < 0 ? -c.up * METER : undefined;
         const anim = MODELS[o.model]?.anim;
         if (p.moving && c.clip === "carry" && anim?.clips[HOLD_WALK]) {
           o.clip = steppedClip(anim, HOLD_WALK, Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);

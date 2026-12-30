@@ -6,7 +6,7 @@ const { tableaux } = JSON.parse(readFileSync(new URL("../../src/data/tableaux.js
 // Here the seat is part of the model: the stone ledge beside Jacob's well.
 const LEDGE = new Set(["sicar"]);
 
-test("whoever sits in a story's scene has a seat, or is let down to the ground", () => {
+test("whoever sits in a story's scene has a seat (on the ground: `sit-ground`)", () => {
   const bad = [];
   for (const [id, { cast }] of Object.entries(tableaux)) {
     if (LEDGE.has(id)) continue;

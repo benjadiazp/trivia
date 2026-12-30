@@ -4,12 +4,13 @@ import test from "node:test";
 import { map } from "../map-imports.mjs";
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../src/data/${name}.json`, import.meta.url), "utf8"));
-const models = json("models");
+await map("animation.ts"); // (It adds the clips made in code.)
+const { MODELS: models } = await map("models.ts");
 const { aliases } = json("aliases");
 const clipsOf = (m) => (models[m] ?? models[aliases[m]?.base])?.anim?.clips;
 
 // (`look` and `idle` are left out: whoever lacks them stands, which is much the same.)
-const ACTIONS = new Set(["talk", "pray", "sit", "point", "carry", "bow", "work", "water", "kneel"]);
+const ACTIONS = new Set(["talk", "pray", "sit", "sit-ground", "point", "carry", "bow", "work", "water", "kneel"]);
 
 test("whoever a story's scene gives something to do has a model that can do it", () => {
   const bad = [];

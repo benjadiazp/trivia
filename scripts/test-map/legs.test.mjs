@@ -11,6 +11,7 @@ const root = new URL("../../", import.meta.url);
 const { BARE, boneLegs, grounded } = await map("legs.ts");
 const { boneKey, retargeter } = await map("mixamo.ts");
 const { HOLD_WALK: HOLD, withHoldWalk } = await map("holdWalk.ts");
+const { withCodeClips } = await map("codeClips.ts");
 const { ALIASES } = await map("aliases.ts");
 const { MODELS } = await map("models.ts");
 
@@ -21,7 +22,7 @@ const doc = await read(MODELS.isaac.anim.file);
 const clips = { ...doc.getRoot().listScenes()[0].getExtras().mixamo, tracks: {} };
 for (const a of doc.getRoot().listAnimations())
   clips.tracks[a.getName()] = a.listChannels().map((ch) => ({ bone: ch.getTargetNode().getName(), path: ch.getTargetPath(), times: ch.getSampler().getInput().getArray(), values: ch.getSampler().getOutput().getArray() }));
-const set = withHoldWalk(clips);
+const set = withCodeClips(withHoldWalk(clips));
 
 async function level(file) {
   const glb = await read(file);
@@ -84,13 +85,13 @@ for (const model of Object.keys(BARE))
       }
       // Only the legs: under two fifths of the body.
       assert.ok(changed > 0 && legs.size < pos.count * 0.4, `${changed}, ${legs.size} of ${pos.count}`);
-      const most = Object.fromEntries(["look", "walk", "carry", HOLD, "sit", "kneel"].map((c) => [c, +torn(it, c).toFixed(3)]));
+      const most = Object.fromEntries(["look", "walk", "carry", HOLD, "sit", "kneel", "sit-ground"].map((c) => [c, +torn(it, c).toFixed(3)]));
       // The skin under the clothes is gone, and nothing else is.
       const seen = [...it.g.index.array];
       assert.ok(seen.length < faces && seen.length > faces * 0.85, `${seen.length} of ${faces}`);
       for (let t = 0; t < seen.length; t += 3) assert.ok(!legs.has(seen[t]) || seen.slice(t, t + 3).some((i) => points[i].y <= BARE[model]));
       // (As made, up to half a metre. Sitting bends the hips, under the clothes.)
-      for (const [clip, d] of Object.entries(most)) assert.ok(d < (clip === "sit" ? 0.2 : 0.16), `${clip}: an edge grows ${d} m`);
+      for (const [clip, d] of Object.entries(most)) assert.ok(d < (clip === "sit-ground" ? 0.26 : clip === "sit" ? 0.2 : 0.16), `${clip}: an edge grows ${d} m`);
     }),
   );
 
