@@ -115,3 +115,20 @@ test("nobody else has both legs on one shin", async () => {
   }
   assert.deepEqual(bad, []);
 });
+
+test("points at one place move together: no seam of the texture opens", async () => {
+  for (const [id, m] of Object.entries(MODELS)) {
+    if (m.anim?.family !== "mixamo") continue;
+    const { g } = await level(m.files[0]);
+    const [pos, index, weight] = ["position", "skinIndex", "skinWeight"].map((n) => g.getAttribute(n));
+    const at = new Map();
+    let open = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const key = [0, 1, 2].map((d) => pos.getComponent(i, d)).join();
+      const own = [0, 1, 2, 3].filter((c) => weight.getComponent(i, c)).map((c) => `${index.getComponent(i, c)}:${weight.getComponent(i, c).toFixed(3)}`).sort().join();
+      if ((at.get(key) ?? own) !== own) open++;
+      at.set(key, own);
+    }
+    assert.equal(open, 0, `${id}: ${open} points of a seam go with other bones than their twins (scripts/models/mend-weights.mjs)`);
+  }
+});
