@@ -55,7 +55,7 @@ import { lifeTime } from "../life";
 import type { Graphics } from "../graphics";
 import type { Lens } from "../cinema";
 import type { N } from "./common";
-import { whenAsked } from "./asyncPipelines";
+import { asyncDraws, whenAsked } from "./asyncPipelines";
 import { LUT, MOODS, bakeLut, type Mood } from "./colourGrade";
 
 /** The settings this file reads (graphics.ts). */
@@ -240,10 +240,28 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
 
   // --- Effects that draw passes of their own skip them when idle.
   function gate(node: N, on: () => boolean) {
-    const run = node.updateBefore.bind(node);
+    quietly(node, on);
+    const run = node.updateBefore;
     node.updateBefore = (frame: N) => (on() || forceGates > 0 ? run(frame) : undefined);
     gated.push({ node, on });
   }
+  /**
+   * An effect run only to have its pipelines made (warmPasses) has them made
+   * asynchronously: its passes come out empty meanwhile, and nothing reads
+   * them. Made in the frame, the fourteen of them stopped the map 216 ms,
+   * five seconds after its first picture.
+   */
+  function quietly(node: N, on: () => boolean) {
+    const run = node.updateBefore.bind(node);
+    node.updateBefore = (frame: N) => {
+      if (on()) return run(frame);
+      let result: unknown;
+      whenReady(() => (result = run(frame)));
+      return result;
+    };
+  }
+  const whenReady = asyncDraws(renderer, () => true, () => {});
+  quietly(velocity, () => settings.aa === "traa" || blur.value > 0.01);
   const gated: { node: N; on: () => boolean }[] = [];
   /**
    * After a warm (warmPasses) the targets of the effects that are not on
@@ -479,6 +497,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         // One channel (the gathered light); its size is set each frame (cssScale).
         { type: THREE.HalfFloatType, format: THREE.RedFormat, resolutionScale: 0.5, depthBuffer: false }
       );
+      quietly(raysNode, () => rayStrength.value > 0.005);
       nodes.push(raysNode);
       c = c.add(vec4(raySun.mul(raysNode.sample(uv()).r).mul(rayStrength), 0));
     }
