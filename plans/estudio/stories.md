@@ -1815,3 +1815,30 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
   worst edge of the fisherman's legs grew 54 cm as made; now 17, sitting.
 - The far cards were baked before this. A new person rigged with
   `autorig.py` can have the fault again: the test says so.
+
+### What came from the sky: Egipto, Guilgal, Sodoma, December 30
+
+Three accounts of `plans/research/stories/`, eleven new steps, none recorded.
+
+- **The seventh plague** (Éxodo 9:13-35), three steps of `exodo` between the
+  burning bush and leaving Egipto: the hail and the fire, Gosén with none, and
+  Moisés's hands held out as it stops. Nothing refers to that journey's steps
+  by number except the pictures' scripts: `exodo` 2 on are now 5 on.
+- **Samuel's thunder** (1 Samuel 11:14 to 12:25), a journey of its own.
+- **Sodoma** (Génesis 18 and 19), a journey of its own: the visitors, the
+  plea, led out by the hand, the fire, the smoke. Lot at the gate and the
+  crowd at his door are left out.
+- **How it is made.** `signs.ts`, the effect `{ type: "sign", scene }`, goes
+  over a step's tableau and measures in its metres. Fire, smoke, lightning
+  and the storm seen from Gosén are pictures that face the camera, three
+  draws in all, laid out again each frame from the step's second alone, so
+  a step that is paused shows them too. The barley, the flax and the wheat
+  are three instanced draws. `scripts/test-map/signs.test.mjs` checks it.
+- **Poses** (codeClips.ts): `raise-staff`, `spread-hands`, and hand in hand
+  `lead-walk`, `led-left`, `led-right`; 153 rows more in a person's texture.
+- `sodoma` now lasts until 1918 in `places.json`: it has to stand in the 1919
+  step in which Lot leaves it. Its ruins are drawn from 1918.
+- **Chosen, not told by the Bible:** the height near Mamré (31.5286, 35.1222:
+  of the ones around, it sees the lowest over the south basin, by the relief), where in the
+  plain the other fires burn, the size of the hail, the hours of the day where
+  the text gives none, and Saúl's look (a townsman, taller: he has no model).

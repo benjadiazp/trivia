@@ -92,3 +92,18 @@ test("José's and Jacob's hands reach behind each other", async () => {
     }
   }
 });
+
+test("Lot, his wife and his daughters are held by the hand as they are led out", async () => {
+  const walkers = tableaux["sodoma-salida"].cast.filter((c) => /^(lead-walk|led-)/.test(c.clip));
+  const leaders = walkers.filter((c) => c.clip === "lead-walk");
+  assert.equal(walkers.length, 6);
+  for (const one of walkers.filter((c) => c.clip !== "lead-walk")) {
+    const leader = leaders.find((c) => c.to[1] === one.to[1]);
+    const [his, theirs] = one.clip === "led-left" ? ["LeftHand", "RightHand"] : ["RightHand", "LeftHand"];
+    for (const t of [0, 0.3, 0.6]) {
+      const apart = (await boneAt(leader, his, t)).distanceTo(await boneAt(one, theirs, t));
+      // (From wrist to wrist: two hands lie between.)
+      assert.ok(apart < 0.24, `${one.model} at ${one.x}: ${apart.toFixed(2)} m from hand to hand`);
+    }
+  }
+});
