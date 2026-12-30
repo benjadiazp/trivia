@@ -4,8 +4,7 @@
 // drawn on it, then the shade is carried away from the sun texel by texel
 // (`castAway`). Made here in a few milliseconds when the camera has moved on, a
 // town has changed or the sun has moved, so that the ground's shader
-// (webgpu/ground.ts) reads it once: looking toward the sun from every pixel
-// took a fifth of a street's frame.
+// (webgpu/ground.ts) reads it once, however tall what casts it.
 import * as THREE from "three";
 import { KIND } from "./cities";
 import { METER } from "./units";

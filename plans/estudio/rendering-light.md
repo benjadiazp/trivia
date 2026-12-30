@@ -759,10 +759,12 @@ for directly, with no map and no extra pass:
   (`light.shadow.shadowNode`), so it darkens the sunlight alone, on the masonry
   and on the models that receive shadows (not the far cards, which have no room
   for another varying). A place with no such building pays one comparison.
-  Two things keep it cheap: nothing under the temple's floors asks (the mount's
-  outer walls fill the view from the streets below, and cost 0.9 ms of GPU at 4K
-  while they did), nor a wall that looks away from the sun. Nor do the houses.
-  At most 8 buildings, 40 boxes, 10 rows.
+  What it costs, at 4K (2560x1440 at 1.5) on the GTX 1080 Ti: 0.9 ms of 7.1
+  where the temple's paving fills the screen, which is where the benchmark's
+  `jerusalen-calle` stands (not in a street); nothing measurable elsewhere. The
+  tests are 0.6 of it, and having them in the shader 0.3. A wall that looks
+  away from the sun, what lies under the temple's floors and the houses do
+  not ask.
 - **Houses and town walls on the ground** (`houseShade.ts`, `housesShade` in
   `webgpu/ground.ts`): a picture from above of 512 x 512 texels (0.75 m each, up
   to 3 m farther out) of how high over each spot the shade reaches, made on the

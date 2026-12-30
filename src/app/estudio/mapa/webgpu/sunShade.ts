@@ -9,12 +9,15 @@
 // and keeps the sky's. Used only where the real shadow maps are off
 // (webgpu/shadows.ts).
 //
-// What it costs: where the way to the sun meets none of them, one box's test; else a
-// test a building (its bounds), and only where the ray meets those, its parts.
-// The towns' houses don't ask at all (webgpu/modelDraws.ts).
+// What it costs: 0.9 ms of a 4K picture that the temple's paving fills
+// (plans/estudio/rendering-light.md). Where the way to the sun meets none of
+// them, one box's test; else a test a building (its bounds), and only where
+// the ray meets those, its parts. The towns' houses don't ask at all
+// (webgpu/modelDraws.ts).
 import * as THREE from "three/webgpu";
 import * as TSL from "three/tsl";
 import { METER } from "../units";
+import { skyUniforms } from "../sky";
 import type { SunGroup } from "../sunCasters";
 import { shadeStrength, u, type N } from "./common";
 
@@ -30,6 +33,8 @@ const groupAt = vec4s(GROUPS);
 const groupLo = vec4s(GROUPS);
 const groupHi = vec4s(GROUPS);
 const groupParts = vec4s(GROUPS);
+/** One over the way to the sun in its frame: worked out once a picture (`turnSun`), not in each pixel. */
+const groupSun = vec4s(GROUPS);
 const boxLo = vec4s(BOXES);
 const boxHi = vec4s(BOXES);
 // A row of columns: its first one (x, z), the step, how many; radius, height.
@@ -93,6 +98,17 @@ export function setSunCasters(groups: SunGroup[]) {
   }
   groupsNow.value = n;
   o.w = n ? far : 0;
+  turnSun();
+}
+
+function turnSun() {
+  const s = skyUniforms.sunDirection.value;
+  // (Never nought: it is divided by.)
+  const over = (v: number) => 1 / (Math.abs(v) < 1e-4 ? 1e-4 : v);
+  for (let n = 0; n < (groupsNow.value as number); n++) {
+    const { z: c, w: q } = (groupAt.array as THREE.Vector4[])[n];
+    (groupSun.array as THREE.Vector4[])[n].set(over(c * s.x - q * s.z), over(s.y), over(q * s.x + c * s.z), 0);
+  }
 }
 
 /** The towns drawn `k` times as high. */
@@ -110,8 +126,7 @@ export const sunReaches = Fn((builder: N) => {
   const slab = (v: N, k: N): N => v.sub(p).div(select(abs(k).lessThan(1e-4), vec3(1e-4), k));
   const [a0, b0] = [slab(allLo.xyz, s).toVar(), slab(allHi.xyz, s).toVar()];
   const [near, away] = [min(a0, b0).toVar(), max(a0, b0).toVar()];
-  // Under their floors nothing asks: that is the mount's outer walls, which fill
-  // the view from the streets below and took 0.9 ms of it.
+  // (Nor is it asked under their floors: the mount's outer walls.)
   let meets: N = p.y.greaterThan(allLo.w).and(min(away.x, min(away.y, away.z)).greaterThan(max(max(near.x, max(near.y, near.z)), 0)));
   // A wall that looks away from the sun is dark already. (Not asked of the models: a cloth has two sides.)
   if (builder.material?.userData?.built) meets = meets.and(dot(normalWorldGeometry, s).greaterThan(-0.05));
@@ -119,12 +134,9 @@ export const sunReaches = Fn((builder: N) => {
     const shade: N = float(0).toVar();
     Loop({ start: int(0), end: int(groupsNow), type: "int", condition: "<", name: "g" }, ({ g }: N) => {
       const at: N = groupAt.element(g).toVar();
-      const turned = (v: N): N => vec3(at.z.mul(v.x).sub(at.w.mul(v.z)), v.y, at.w.mul(v.x).add(at.z.mul(v.z)));
-      const o: N = turned(p.sub(vec3(at.x, 0, at.y))).toVar();
-      const d0: N = turned(s);
-      // (Never nought: it is divided by.)
-      const d: N = select(abs(d0).lessThan(1e-4), vec3(1e-4), d0).toVar();
-      const inv: N = vec3(1).div(d).toVar();
+      const q: N = p.xz.sub(at.xy).toVar();
+      const o: N = vec3(at.z.mul(q.x).sub(at.w.mul(q.y)), p.y, at.w.mul(q.x).add(at.z.mul(q.y))).toVar();
+      const inv: N = groupSun.element(g).xyz.toVar();
       /** Where the way to the sun goes into a box and out of it (metres). */
       const through = (lo: N, hi: N): N => {
         const a: N = lo.sub(o).mul(inv).toVar();
@@ -144,6 +156,7 @@ export const sunReaches = Fn((builder: N) => {
           shade.assign(max(shade, smoothstep(0, soft, t.y.sub(t.x)).mul(step(0.01, t.x))));
         });
         If(shade.lessThan(0.98), () => {
+          const d: N = vec3(1).div(inv).toVar();
           Loop({ start: int(parts.z), end: int(parts.w), type: "int", condition: "<", name: "c" }, ({ c }: N) => {
             const row: N = rowAt.element(c).toVar();
             const of: N = rowOf.element(c).toVar();
@@ -175,7 +188,10 @@ export function castSunShade(renderer: THREE.WebGPURenderer, light: THREE.Direct
   renderer.shadowMap.enabled = true;
   light.castShadow = true;
   light.shadow.shadowNode = sunReaches();
-  (shadeStrength as N).onRenderUpdate(() => Math.min(1, light.shadow.intensity * 1.1));
+  (shadeStrength as N).onRenderUpdate(() => {
+    turnSun();
+    return Math.min(1, light.shadow.intensity * 1.1);
+  });
   return () => {
     light.castShadow = false;
     setSunCasters([]);
