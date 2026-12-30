@@ -31,3 +31,17 @@ test("a carrying walk steps with the distance covered, no faster than a brisk pa
   assert.ok(Math.abs(phase(stride * 2.5, 10) - 0.5) < 1e-9);
   assert.ok(Math.abs(phase(1000, 2) - 0.2) < 1e-9);
 });
+
+test("whoever holds something carries it, and the thing exists", () => {
+  const code = readFileSync(new URL("../../src/app/estudio/mapa/tableau.ts", import.meta.url), "utf8");
+  const bad = [];
+  let held = 0;
+  for (const [id, { cast }] of Object.entries(json("tableaux").tableaux))
+    for (const c of cast) {
+      if (!c.holds) continue;
+      held++;
+      if (c.clip !== "carry" || !code.includes(`"${c.holds}": `)) bad.push(`${id}: ${c.model} holds ${c.holds}`);
+    }
+  assert.deepEqual(bad, []);
+  assert.ok(held > 0);
+});

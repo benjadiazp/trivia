@@ -33,6 +33,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import data from "@/data/tableaux.json";
 import { steppedClip } from "./animation";
 import type { Subject } from "./cinema";
+import { HOLD_WALK } from "./holdWalk";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { clearingsOf } from "./stageSpots.mjs";
@@ -41,7 +42,8 @@ import { METER } from "./units";
 import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
 
-type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
+/** `holds`: a prop in the hands of someone whose clip is `carry`. */
+type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
 type Tableau = { at: [number, number]; facing: number; bare: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
@@ -327,6 +329,12 @@ const loaf = (x: number, y: number, z: number, r = 0.13) => ball([r, r * 0.28, r
 const fish = (x: number, z: number) => [ball([0.13, 0.03, 0.045], [x, 0.13, z], "#8f9ba0"), tinted(new THREE.ConeGeometry(0.05, 0.08, 4).rotateZ(Math.PI / 2).scale(1, 1, 0.4).translate(x + 0.15, 0.13, z), "#77848a")];
 /** Five loaves and two fish in a wide basket (Juan 6:9). */
 const fiveLoaves = () => mergeGeometries([tinted(new THREE.CylinderGeometry(0.42, 0.34, 0.1, 20).translate(0, 0.05, 0), "#9a7340"), ...[0, 1, 2, 3, 4].map((i) => loaf(-0.12 + Math.cos(i * 1.257) * 0.17, 0.13 + (i % 2) * 0.03, Math.sin(i * 1.257) * 0.2)), ...fish(0.2, -0.07), ...fish(0.2, 0.09)]);
+/** A basket of bread, its middle where the hands hold it. */
+const breadBasket = () => mergeGeometries([
+  tinted(new THREE.CylinderGeometry(0.2, 0.14, 0.18, 14, 4), "#a07a45"),
+  tinted(new THREE.TorusGeometry(0.2, 0.014, 5, 18).rotateX(Math.PI / 2).translate(0, 0.09, 0), "#7d5a30"),
+  ...[0, 1, 2, 3, 4].map((i) => loaf(Math.cos(i * 1.257) * 0.1, 0.1 + (i % 2) * 0.03, Math.sin(i * 1.257) * 0.1, 0.09)),
+]);
 /** Bread and meat on a flat stone (1 Reyes 17:6). */
 const ravenFood = () => mergeGeometries([ball([0.42, 0.07, 0.3], [0, 0.02, 0], "#a3957e"), loaf(-0.17, 0.11, 0.03), loaf(-0.12, 0.16, -0.02), ball([0.13, 0.045, 0.07], [0.16, 0.11, 0.05], "#7a3326"), ball([0.1, 0.04, 0.06], [0.12, 0.11, -0.11], "#8a3d2c")]);
 /** The widow's big jar of flour, the small one of oil and her little loaf (1 Reyes 17:12, 13). */
@@ -389,6 +397,8 @@ function cloudPuff() {
 }
 /** Of weathered limestone (webgpu/materials.ts), not flat colour. */
 const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef"]);
+/** Where the hands hold something, ahead of the body and up (metres): standing (the clip `carry`), and lower as they walk (holdWalk.ts). */
+const HANDS = { stand: [0.36, 1.08], walk: [0.34, 0.94] };
 /** What people sit on, and its width and depth (metres), for the soft shadow under it. */
 const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55] };
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
@@ -402,6 +412,7 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+ravens": ravens,
   "+twelveStones": twelveStones,
   "+fiveLoaves": fiveLoaves,
+  "+breadBasket": breadBasket,
   "+ravenFood": ravenFood,
   "+flourAndOil": flourAndOil,
   "+child": child,
@@ -744,11 +755,22 @@ export function createTableaux(ctx: Context) {
         }
         o.position.set(x, under(c, x, z), z);
         o.ride = c.up || c.level || t.floor ? true : undefined;
+        if (c.holds && o.visible) {
+          const nth = used.get(c.holds) ?? 0;
+          used.set(c.holds, nth + 1);
+          const held = propOf(c.holds, nth);
+          const [ahead, up] = p.moving ? HANDS.walk : HANDS.stand;
+          const by = ahead * METER * o.scale;
+          held.position.set(x + Math.sin(o.yaw) * by, o.position.y + up * METER * o.scale, z + Math.cos(o.yaw) * by);
+          held.rotation.y = o.yaw;
+          held.scale.setScalar(METER);
+          held.visible = true;
+        }
         // `sit` is a chair's height: on the ground they are let down, legs and all.
         o.sunk = c.clip === "sit" && c.up && c.up < 0 ? -c.up * METER : undefined;
         const anim = MODELS[o.model]?.anim;
-        if (p.moving && c.clip === "carry" && anim?.clips["carry-walk"]) {
-          o.clip = steppedClip(anim, "carry-walk", Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);
+        if (p.moving && c.clip === "carry" && anim?.clips[HOLD_WALK]) {
+          o.clip = steppedClip(anim, HOLD_WALK, Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);
           continue;
         }
         const plays = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] && s >= (c.begin ?? 0);

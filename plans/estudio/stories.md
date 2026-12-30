@@ -1777,10 +1777,26 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
 - `look` stays on the old models: standing is much the same, and the crowds
   keep their variety.
 - Whoever moved lost their clip, so nobody carried anything while walking.
-  Someone with `carry` who moves now plays `carry-walk`, stepped by the
+  Someone with `carry` who moves now plays `hold-walk` (below), stepped by the
   distance covered (`steppedClip`, animation.ts) and on the story's clock, so a
   pause stops it. It also reaches `precipicio`, `jope` and `dotan`.
-- In `carry-walk` the fisherman's bag stretches down his leg: keep him out of
-  near shots of it.
+- The fisherman's bag and cloth stretch when he carries: keep him out of near
+  shots of it.
 - `scripts/test-map/poses.test.mjs` checks both. Seen at two or three moments
   of 12 of the scenes, not benchmarked.
+
+### The disciples have baskets, December 30
+
+- `holds` (a cast member's field, tableau.ts) puts a prop in the hands of
+  someone whose clip is `carry`, wherever they go. The six disciples of
+  `cinco-mil` hold a basket of bread (`+breadBasket`). The picture listed in
+  plans/research/stories.md for lfb 2020/817 has an apostle with one.
+- The shared clips have no walk with both hands in front: in `carry-walk` one
+  hand hangs at 0.72 m and the other is at the hip. `hold-walk`
+  (holdWalk.ts) is made when they load: the arms of `carry` on the body of
+  `carry-walk`. It adds 41 rows to a person's 3,305. The Flood still
+  uses `carry-walk`.
+- Its rows start after every clip of the shared file: David, Faraón and Adán
+  list fewer. `scripts/test-map/holdWalk.test.mjs` checks that for everybody
+  and where the hands are, on three real skeletons.
+- Not benchmarked: six small meshes more in this scene.
