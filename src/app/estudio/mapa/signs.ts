@@ -10,6 +10,7 @@
 // pictures in one mesh each, laid out again every frame. Only the weather's
 // own drops and the sounds need the step to play.
 import * as THREE from "three";
+import { texture, uv, vertexColor } from "three/tsl";
 import type { StorySound } from "./ambience";
 import { cloudPuff, tableauFrame } from "./tableau";
 import { setCelestialOverride } from "./sky";
@@ -99,7 +100,9 @@ class Pictures {
     g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(max * 8).map((_, i) => [0, 0, 1, 0, 1, 1, 0, 1][i % 8]), 2));
     g.setIndex(Array.from({ length: max * 6 }, (_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]));
     const m = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, blending: light ? THREE.AdditiveBlending : THREE.NormalBlending });
-    if (light) m.userData.glow = 0.5;
+    // Marked for the bloom only as far as the picture itself is seen: one value
+    // over its whole square made the sky behind it shine, a pale box over Sodoma.
+    if (light) m.userData.glowNode = texture(map, uv()).a.mul(vertexColor().a).clamp(0, 1).mul(0.5);
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
