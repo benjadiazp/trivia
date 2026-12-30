@@ -20,7 +20,7 @@ import { hash, noise, shared, skyAt, u, type N } from "./common";
 import { BUDGET } from "../memory";
 
 // Typed loosely, as in the other files here: TSL's types don't follow these chains.
-const { Fn, If, abs, fog, fwidth, renderGroup, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, fract, length, max, min, mix, normalize, positionWorld, pow, rangeFogFactor, reference, reflect, select, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } = TSL as N;
+const { Fn, If, abs, fog, fwidth, renderGroup, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, fract, length, max, mix, normalize, positionWorld, pow, rangeFogFactor, reference, reflect, select, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } = TSL as N;
 
 /** The weather's uniforms as nodes, made once. */
 const W = {

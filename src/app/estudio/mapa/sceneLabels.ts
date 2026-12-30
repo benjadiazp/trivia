@@ -5,11 +5,13 @@
 // Hover and taps on them are picked here before the map's own picking.
 import * as THREE from "three";
 import { LabelAnchor, createScreenGrid, type Sprite, type createLabelLayer } from "./labels";
-import { features, type Place } from "./atlas.mjs";
+import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { TERRITORIES, TERRITORY_LABELS } from "./territories";
+import { TERRITORIES, TERRITORY_LABELS, shownAt } from "./territories";
 import { createLabelLooks } from "./labelLooks";
+import type { MarkerState } from "./sceneApi";
+import type { MapFrame } from "./terrain";
 
 export type SceneLabelsDeps = {
   container: HTMLElement;
@@ -23,7 +25,7 @@ export type SceneLabelsDeps = {
   importance: Map<string, number>;
   project: (lat: number, lon: number) => THREE.Vector2;
   groundY: (lat: number, lon: number) => number;
-  frame: { x0: number; z0: number; perLat: number; perLon: number };
+  frame: MapFrame;
   isDisposed: () => boolean;
   requestRender: () => void;
   /** A place's name or dot was tapped. */
@@ -80,7 +82,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
   /** `x`, `y`: where it falls on the screen in this placing; `below`: its name stands under its dot; `covered`: under another's name; `rank`: its place in the order; `keeper`: one of the first in view. */
-  type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; rank: number; keeper: boolean; thin: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: string; region: boolean };
+  type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; rank: number; keeper: boolean; thin: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: MarkerState; region: boolean };
   // Something the names show changed (placeLabels then places them again).
   let labelsDirty = true;
   const markers = new Map<string, Marker>();
@@ -995,11 +997,59 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   canvas.addEventListener("pointerleave", onNameLeave);
   return {
     placePosition,
-    markers,
-    featureLabels,
-    modernLabels,
-    borderLabels,
     placeLabels,
+    setMarkers(states: ReadonlyMap<string, MarkerState>) {
+      for (const [id, m] of markers) {
+        const state = states.get(id) ?? "idle";
+        m.object.element.dataset.state = m.state = state;
+        m.object.visible = state !== "hidden";
+      }
+      labelsDirty = true;
+    },
+    setEra(year: number, today: boolean, creation: boolean) {
+      for (const b of borderLabels) b.object.visible = !today && shownAt(b, year);
+      for (const m of modernLabels) m.object.visible = today;
+      for (const f of featureLabels) f.object.visible = !today && !creation && existsAt(f.feature, year);
+      labelsDirty = true;
+    },
+    /** Sound of the closest town visible in this era. */
+    proximity(x: number, z: number, radius: number) {
+      let nearest = 0;
+      for (const [id, m] of markers) {
+        if (!m.object.visible) continue;
+        const p = placePosition.get(id)!;
+        nearest = Math.max(nearest, 1 - Math.hypot(p.x - x, p.z - z) / radius);
+      }
+      return nearest;
+    },
+    /** True when the journey arcs must also be raised or lowered. */
+    reground() {
+      let moved = false;
+      for (const place of places) {
+        const position = placePosition.get(place.id)!;
+        const y = groundY(place.lat, place.lon);
+        if (y === position.y) continue;
+        moved = true;
+        position.y = y;
+        markers.get(place.id)?.object.position.setY(y + labelLift);
+      }
+      for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + labelLift);
+      for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + labelLift);
+      labelsDirty = true;
+      return moved;
+    },
+    updateLift(distance: number) {
+      const lift = THREE.MathUtils.clamp(distance * 0.012, 0.0003, 0.05);
+      if (Math.abs(lift - labelLift) > labelLift * 0.1) {
+        const dy = lift - labelLift;
+        labelLift = lift;
+        labelsDirty = true;
+        for (const m of markers.values()) m.object.position.y += dy;
+        for (const f of featureLabels) f.object.position.y += dy;
+        for (const m of modernLabels) m.object.position.y += dy;
+        for (const b of borderLabels) b.object.position.y += dy;
+      }
+    },
     /** The top of the highest shown name that a box of the screen touches, or null (inspect.ts keeps its tags off them). */
     nameOver(x0: number, y0: number, x1: number, y1: number): number | null {
       if (!labels.mesh.visible) return null;
@@ -1028,19 +1078,14 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     set dirty(on: boolean) {
       labelsDirty = on;
     },
-    /** How high the names float over their places (follows the zoom). */
-    get lift() {
-      return labelLift;
-    },
-    set lift(v: number) {
-      labelLift = v;
-    },
     /** "Territorios": the territories' names open their cards. */
     get territoriesOn() {
       return territoriesOn;
     },
     set territoriesOn(on: boolean) {
       territoriesOn = on;
+      labelsDirty = true;
+      for (const b of borderLabels) if (b.id) b.object.element.dataset.active = on ? "1" : "0";
     },
     /** The journeys' lines to name (none: a story or a person is followed). */
     setRoutes(list: RouteName[]) {

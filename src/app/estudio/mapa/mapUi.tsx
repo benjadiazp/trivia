@@ -16,6 +16,44 @@ export const personChip = "inline-flex items-center min-h-9 px-3 rounded-full bg
 /** The popovers' and sheets' card. */
 export const panel = "card p-4 text-sm text-ink-soft flex flex-col gap-3";
 
+export type Choices<T> = readonly (readonly [value: T, text: string])[];
+
+type ChoiceProps<T> = {
+  label: string;
+  choices: Choices<T>;
+  value: T;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  radio?: boolean;
+  buttonClass?: string;
+};
+
+/** A single choice in Gráficos or Clima. */
+export function ChoiceButtons<T>({ label, choices, value, onChange, disabled = false, radio = false, buttonClass = "min-h-9 px-3 disabled:pointer-events-none" }: ChoiceProps<T>) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role={radio ? "radiogroup" : "group"} aria-label={label} aria-disabled={disabled}>
+      {choices.map(([option, text]) => {
+        const selected = value === option;
+        const color = selected ? "bg-violet-600 text-white" : "bg-violet-50 text-violet-700 hover:bg-violet-100";
+        return (
+          <button
+            key={text}
+            type="button"
+            role={radio ? "radio" : undefined}
+            aria-checked={radio ? selected : undefined}
+            aria-pressed={radio ? undefined : selected}
+            onClick={() => onChange(option)}
+            disabled={disabled}
+            className={`${buttonClass} rounded-full font-bold transition-colors disabled:opacity-40 ${color}`}
+          >
+            {text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A setting that is on or off, as a whole row (easy to hit), with its key when it has one. */
 export function ToggleRow({ label, hint, on, onChange, shortcut, icon }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void; shortcut?: string; icon?: ReactNode }) {
   return (

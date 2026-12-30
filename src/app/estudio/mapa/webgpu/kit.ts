@@ -10,20 +10,14 @@
 import * as THREE from "three/webgpu";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { uint } from "three/tsl";
+import type { N } from "./common";
+import type { Part } from "./modelLayout";
 
-// Typed loosely: TSL's node types don't follow chained calls well.
-type N = any;
-
-export type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
+export type { Part };
 
 /** The pieces, numbered as the vertices' `kit` attribute. */
-export const enum Piece {
-  Bag = 1,
-  Skin = 2,
-  Bundle = 3,
-  Purse = 4,
-  Staff = 5,
-}
+export const Piece = { Bag: 1, Skin: 2, Bundle: 3, Purse: 4, Staff: 5 } as const;
+export type Piece = (typeof Piece)[keyof typeof Piece];
 /** The first piece number that belongs to a look (aliases.ts), past those above. */
 export const LOOK_PIECE = 8;
 /**

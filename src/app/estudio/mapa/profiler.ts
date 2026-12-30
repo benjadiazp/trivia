@@ -123,6 +123,7 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
   };
   if (on) window.addEventListener("keydown", onKey);
   let panel: HTMLPreElement | null = null;
+  let performanceLabel: string | null = null;
   // The last half second's numbers, for the benchmarks (scripts/bench-map.mjs).
   let last: { fps: number; frameMs: number; gpuMs: number | null; computeMs: number | null; draws: number; tris: number; width: number; height: number; parts: Record<string, number> } | null = null;
 
@@ -169,8 +170,9 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
       height: renderer.domElement.height,
       parts: Object.fromEntries([...sections.entries()].map(([k, v]) => [k, v / frames])),
     };
+    performanceLabel = `${last.fps.toFixed(0).padStart(4)} fps  ${ms.toFixed(1).padStart(5)} ms/frame`;
     const lines = [
-      `${(1000 / ms).toFixed(0).padStart(4)} fps  ${ms.toFixed(1).padStart(5)} ms/frame`,
+      performanceLabel,
       `gpu   ${gpuCount ? (gpuSum / gpuCount).toFixed(1) + " ms" + ` (compute ${(computeSum / gpuCount).toFixed(2)})` : "…"}`,
       `size  ${renderer.domElement.width}×${renderer.domElement.height} @${renderer.getPixelRatio()}x`,
       `draws ${info.calls + more.draws}  tris ${((info.triangles + more.tris) / 1000).toFixed(0)}k  (webgpu)`,
@@ -269,6 +271,8 @@ export function createProfiler(renderer: WebGPURenderer, container: HTMLElement,
     },
     /** The last half second's numbers (null until measured, or without ?depurar). */
     snapshot: () => last,
+    /** The same reading for Gráficos, without querying the page for a <pre>. */
+    performanceLabel: () => performanceLabel?.trimStart() ?? null,
     /** Shows or hides the panel (the graphics settings); false if it was never made. */
     setVisible(v: boolean) {
       if (!panel) return false;

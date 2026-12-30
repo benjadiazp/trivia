@@ -2337,3 +2337,99 @@ local under `bench/results/`. Next hardware checks are a real low-end
 PC and Apple devices. The independent follow-up on this GPU is the
 storm's remaining 0.36 ms. Preserve the equal geometry and full 4K
 render scale in comparisons.
+
+## Scene lifetime and atlas layers, December 29
+
+Local follow-up to `7452f25c`. [Map code organization](../estudio.md#map-code-organization)
+describes the boundaries checked by lint. Eight temporary lint probes
+exercised six forbidden and two permitted imports. Those rules check
+direct static imports. They do not trace dependencies through other files.
+
+Startup failure, leaving while loading and closing a finished scene now
+use the same lifetime. An abort settles the caller even if the worker it
+waited for never replies. A renderer delivered after timeout is released
+immediately. Each cleanup runs independently, so one broken layer cannot
+skip device teardown. `visits.mjs --verify-exit` fails on reported cleanup
+errors and worker script URLs left at home, in addition to the existing
+checks. `npm run check:mapa` includes 14 regression tests across lifetime,
+worker scripts and atlas selection.
+
+Production Chrome for Testing with muted audio, storage writes disabled.
+Reproduce with `node scripts/bench-map/visits.mjs --serve --port 3086 --visits 2 --verify-exit --params "&sombras=1&terreno=lotes&memoria=baja"`.
+In `bench/results/cleanup-visits.json` both visits settled at Jerusalén,
+year 30. Each had seven workers on the map. Both exits showed zero
+workers, worker script URLs, devices, canvases, frame callbacks, timers,
+page errors and debug hooks at home. Local GPU usage 1988 → 76 MB and
+1917 → 69 MB. The Windows dedicated counter still rose. A default visit
+(`cleanup-default.json`) also returned to zero for the tracked resources,
+with Local GPU usage 1824 → 75 MB. These runs checked resource ownership
+on a shared PC. Use quiet runs to compare speed.
+
+A visit with `--hold-terrain --verify-exit` also passed
+(`cleanup-abort.json`). In `cleanup-failure.json` a null adapter and
+a throw while appending the story note near the end of setup both
+displayed the intended messages. No worker, script URL, device, canvas
+or frame callback remained on the error page.
+
+`atlasLayers.ts` indexes the fixed atlas once. Compared to the two
+original React effects in memory, markers and routes matched in 4,223
+cases including all stories, 169 boundary dates and people. In Node 26
+the median of seven runs of 1,000 combined marker and route calculations
+cycling the dates with both layers enabled fell from 275.15 to 6.27 ms.
+This measures only selection, excluding React and drawing. See also the
+[settings and story recording](ui.md#shared-settings-controls-december-29).
+
+## Map refactor, December 29
+
+The local refactor builds on `7452f25c`. See the [module responsibilities](../estudio.md#map-code-organization).
+The page, renderer, town coordinator and scene still provide their public
+entry points. The work moved into dedicated modules with tests.
+TypeScript now checks unused locals and parameters throughout the project.
+All the unused declarations found were in the map. ESLint protects
+the map's direct import boundaries, including the new model stages.
+Sixteen positive and negative import probes passed.
+
+- TypeScript, lint, production export and diff checks passed. The export
+  had 4,281 files, largest 2,785,548 bytes. `npm run check:mapa` passed
+  for 202 places, 15 journeys and 255 events, then 47 tests. Source
+  resolution for Node lives in `scripts/map-imports.mjs`.
+  `npm run check:casas` covered 117,791 grid houses in 30 E.C. with zero
+  reported overlaps, 96 scenes and 6,657 checks aboard boats.
+- All twelve copy buffers matched byte for byte in the placement comparison
+  including cancellation and growth. The town comparison covered 84,044
+  copies over 11 snapshots, with matching fingerprints. The worker comparison
+  also matched six settled states with rapid year changes and late replies.
+- The route layer keeps its geometry when all visible hops and styles
+  match. With the actual atlas from year −30 through 70, a Node comparison
+  of rebuilding every time against reuse gave identical named lines and
+  coordinates. 957 → 206 draws constructed across all 101 years, median
+  9.17 → 2.57 ms for the sequence across nine alternating runs. This
+  counts building line objects on the CPU, not draw calls per frame.
+- The two pages share renderer cleanup. The map passes its adapter to the
+  renderer for the texture limit instead of requesting it again. See the
+  [UI recording and viewer checks](ui.md#map-page-and-model-viewer-december-29).
+- The year hitch test (`--memoria baja --display 1360x768@1 --verify-slots --secs 5`,
+  `2026-12-29T2129-7452f25c+dirty-hitch-year.json`) placed 395,782 copies
+  with zero wrong or stale GPU slots after 5.63 s. Largest frame 50 ms,
+  picture gap 55 ms, longest scheduled step 10 ms. The earlier 5.24 s
+  result was faster. Neither run establishes a change in generation speed.
+- `refactor-final` compared with `wave40-final` using the repository's
+  comparison script passed its tolerance. Both used full 3840 × 2160
+  at 1898 MHz, uncapped, 12 s warm and 7 s measured. Clear Jerusalén
+  GPU 12.20 → 12.48 ms and frame p95 29.0 → 30.1 ms. Storm GPU
+  12.86 → 13.04 ms and frame p95 30.6 → 29.7 ms. One storm warm-up
+  exceeded three seconds with one pipeline pending and rendering continued.
+  These are single samples with different draw counts. The storm still
+  misses 12.5 ms. No quality setting changed.
+
+Final production exit checks with the shared renderer code passed.
+`refactor-visits.json` covers two low-memory visits with shadows and
+batched terrain. Both settled in 19 s, 60 fps and 18 ms p95. Local GPU
+usage fell from 1992 to 76 MB and 1985 to 75 MB. Workers, worker script
+URLs, devices, canvases, timers and animation callbacks were zero on
+both exits. The separate Windows dedicated counter at home still rose
+76 → 110 MB as committed memory went 106 → 108 MB. Keep tracking it
+separately. `refactor-abort.json` covers leaving with terrain metadata
+held. `refactor-failure.json` covers a missing adapter and an exception
+when attaching the story note. The same tracked resources were absent.
+All results and recordings are local in `bench/results/`.

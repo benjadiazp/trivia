@@ -1054,3 +1054,13 @@ Rabá in 30 E.C. (31.952065, 35.936191) and Jerusalén in 1000 a.E.C.
 (31.776544, 35.237455). Both had over a metre of overlap and now clear
 the street by the geometry check. The spacing between the houses and the
 repeating red roofs at Rabá still show.
+
+## Town refactor, December 29
+
+`towns.ts` connects the catalog, terrain, rebuild jobs, worker and model
+handoff. The worker retires a request before posting its cancellation.
+Keep the next plan's staged pads separate from the visible city's pads
+until the model swap. `check-houses.mjs` now imports `townReach` and the
+same near relief as the scene instead of parsing the scene's source.
+See [model and town checks](performance.md#map-refactor-december-29)
+and `scripts/test-map/towns.test.mjs` for the regression cases.

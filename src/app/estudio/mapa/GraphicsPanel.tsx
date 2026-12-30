@@ -7,50 +7,53 @@
 // ?clima, ?lluvia, ?depurar and the post-processing's switches (graphics.ts)
 // still win, for testing. It lives in the «Ajustes» popover.
 import { useEffect, useState } from "react";
+import useInterval from "../../useInterval";
 import { GRAPHICS_DEFAULTS, GRAPHICS_PARAMS, currentGraphics, saveGraphics, savedGraphics, urlGraphics, type Graphics } from "./graphics";
-import type { MapScene } from "./scene";
+import { ChoiceButtons, type Choices } from "./mapUi";
+import type { MapScene } from "./sceneApi";
 
 type Props = { getScene: () => MapScene | null };
 
+const YES_NO = [[true, "Sí"], [false, "No"]] as const;
+
+// Updating the reading should not redraw all the settings.
+function PerformanceReading({ getScene }: Props) {
+  const [label, setLabel] = useState<string | null>(null);
+  const { start } = useInterval(() => setLabel(getScene()?.performanceLabel() ?? null), 1000);
+  useEffect(() => {
+    start();
+  }, [start]);
+  return label && <span className="text-xs font-mono text-violet-700">{label}</span>;
+}
+
+function needsReload(next: Graphics, built: MapScene["graphicsBuilt"]) {
+  return (
+    (next.shadows > 0 && next.shadows !== built.shadows) ||
+    (next.stats && !built.stats) ||
+    // The light of the land, when the page was built without it (the phones' default).
+    ((next.skyLight || next.bounce) && built.gi === false) ||
+    // The probes are compiled in only when «Luz rebotada» was on as the page loaded.
+    (next.bounce && built.probes === false) ||
+    (next.reflections && built.reflections === false)
+  );
+}
+
 export default function GraphicsPanel({ getScene }: Props) {
   const [g, setG] = useState<Graphics>(() => currentGraphics());
-  const [built, setBuilt] = useState<MapScene["graphicsBuilt"] | null>(null);
-  useEffect(() => {
-    // Read once the panel is open: the scene is made by then.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the scene lives in a ref, outside React
-    setBuilt(getScene()?.graphicsBuilt ?? null);
-  }, [getScene]);
-  const [fps, setFps] = useState<string | null>(null);
-
-  // The cost, cheaply: the profiler's own reading when it is on.
-  useEffect(() => {
-    if (!g.stats) return;
-    const id = window.setInterval(() => {
-      const line = document.querySelector("pre")?.textContent?.split("\n")[0]?.trim() ?? null;
-      setFps(line && /fps/.test(line) ? line : null);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [g.stats]);
-
   const apply = (next: Graphics) => {
     setG(next);
     // The URL's overrides stay out of what is saved.
     const url = urlGraphics();
     const saved = savedGraphics();
     const keep: Graphics = { ...next };
-    for (const k of Object.keys(url) as (keyof Graphics)[]) if (next[k] === url[k]) (keep as Record<string, unknown>)[k] = saved[k];
+    const preserveSavedValue = <K extends keyof Graphics>(key: K) => {
+      if (next[key] === url[key]) keep[key] = saved[key];
+    };
+    (Object.keys(url) as (keyof Graphics)[]).forEach(preserveSavedValue);
     saveGraphics(keep);
     const scene = getScene();
-    if (!scene || !built) return;
-    const reload =
-      (next.shadows > 0 && next.shadows !== built.shadows) ||
-      (next.stats && !built.stats) ||
-      // The light of the land, when the page was built without it (the phones' default).
-      ((next.skyLight || next.bounce) && built.gi === false) ||
-      // The probes are compiled in only when «Luz rebotada» was on as the page loaded.
-      (next.bounce && built.probes === false) ||
-      (next.reflections && built.reflections === false);
-    if (reload) {
+    if (!scene) return;
+    if (needsReload(next, scene.graphicsBuilt)) {
       // The URL's own switches would undo the choice: they go.
       const u = new URL(window.location.href);
       for (const p of GRAPHICS_PARAMS) u.searchParams.delete(p);
@@ -59,19 +62,17 @@ export default function GraphicsPanel({ getScene }: Props) {
     }
     scene.setGraphics(next);
   };
-  const set = <K extends keyof Graphics>(k: K, v: Graphics[K]) => apply({ ...g, [k]: v });
 
-  const row = "flex flex-col gap-1.5";
-  const label = "font-semibold text-ink";
-  const choice = (on: boolean, disabled = false) =>
-    `min-h-9 px-3 rounded-full font-bold transition-colors ${on ? "bg-violet-600 text-white" : "bg-violet-50 text-violet-700 hover:bg-violet-100"} ${disabled ? "opacity-40 pointer-events-none" : ""}`;
-  const options = <K extends keyof Graphics>(k: K, list: [string, Graphics[K]][], disabled = false) => (
-    <div className="flex flex-wrap gap-1.5" aria-disabled={disabled}>
-      {list.map(([text, v]) => (
-        <button key={text} onClick={() => set(k, v)} className={choice(g[k] === v, disabled)} aria-pressed={g[k] === v} disabled={disabled}>
-          {text}
-        </button>
-      ))}
+  const setting = <K extends keyof Graphics>(
+    key: K,
+    label: string,
+    choices: Choices<Graphics[K]>,
+    { hint, disabled }: { hint?: string; disabled?: boolean } = {}
+  ) => (
+    <div className="flex flex-col gap-1.5">
+      <span className="font-semibold text-ink">{label}</span>
+      <ChoiceButtons label={label} choices={choices} value={g[key]} onChange={(value) => apply({ ...g, [key]: value })} disabled={disabled} />
+      {hint && <span className="text-xs">{hint}</span>}
     </div>
   );
 
@@ -79,112 +80,31 @@ export default function GraphicsPanel({ getScene }: Props) {
     <section className="flex flex-col gap-3" aria-label="Gráficos">
       <p className="font-display font-bold text-ink flex items-baseline justify-between">
         Gráficos
-        {fps && <span className="text-xs font-mono text-violet-700">{fps}</span>}
+        {g.stats && <PerformanceReading getScene={getScene} />}
       </p>
-      <div className={row}>
-        <span className={label}>Sombras</span>
-        {options("shadows", [
-          ["Apagadas", 0],
-          ["Normales", 1],
-          ["Altas", 2],
-        ])}
-      </div>
-      <div className={row}>
-        <span className={label}>Oclusión ambiental (con las sombras)</span>
-        {options(
-          "ao",
-          [
-            ["Sí", true],
-            ["No", false],
-          ],
-          g.shadows === 0
-        )}
-      </div>
-      <div className={row}>
-        <span className={label}>Nitidez</span>
-        {options("sharpness", [
-          ["Automática", 0],
-          ["1×", 1],
-          ["1,5×", 1.5],
-          ["2×", 2],
-        ])}
-      </div>
-      <div className={row}>
-        <span className={label}>Clima</span>
-        {options("weather", [
-          ["Sí", true],
-          ["No", false],
-        ])}
-      </div>
-      <div className={row}>
-        <span className={label}>Lluvia y nieve</span>
-        {options(
-          "precip",
-          [
-            ["No", 0],
-            ["Media", 1],
-            ["Toda", 2],
-          ],
-          !g.weather
-        )}
-      </div>
+      {setting("shadows", "Sombras", [[0, "Apagadas"], [1, "Normales"], [2, "Altas"]])}
+      {setting("ao", "Oclusión ambiental (con las sombras)", YES_NO, { disabled: g.shadows === 0 })}
+      {setting("sharpness", "Nitidez", [[0, "Automática"], [1, "1×"], [1.5, "1,5×"], [2, "2×"]])}
+      {setting("weather", "Clima", YES_NO)}
+      {setting("precip", "Lluvia y nieve", [[0, "No"], [1, "Media"], [2, "Toda"]], { disabled: !g.weather })}
+
       <p className="font-display font-bold text-ink mt-1">Postproceso</p>
-      <div className={row}>
-        <span className={label}>Brillo</span>
-        {options("bloom", [["Sí", true], ["No", false]])}
-        <span className="text-xs">Fuego, lámparas, relámpagos y el sol.</span>
-      </div>
-      <div className={row}>
-        <span className={label}>Suavizado</span>
-        {options("aa", [["Temporal", "traa"], ["SMAA", "smaa"], ["FXAA", "fxaa"], ["No", "off"]])}
-      </div>
-      <div className={row}>
-        <span className={label}>Reescalado</span>
-        {options("renderScale", [["No", 1], ["Automático", 0], ["75 %", 0.75]], g.aa !== "traa")}
-        <span className="text-xs">Dibuja la escena más pequeña y la reconstruye con el suavizado temporal.</span>
-      </div>
-      <div className={row}>
-        <span className={label}>Color</span>
-        {options("grade", [["Sí", true], ["No", false]])}
-        <span className="text-xs">Según la hora y el clima.</span>
-      </div>
-      <div className={row}>
-        <span className={label}>Efectos de cine</span>
-        {options("cineFx", [["Sí", true], ["No", false]])}
-        <span className="text-xs">Desenfoque, grano y viñeta en Cine y en las historias.</span>
-      </div>
-      <div className={row}>
-        <span className={label}>Rayos de luz</span>
-        {options("rays", [["Sí", true], ["No", false]])}
-      </div>
-      <div className={row}>
-        <span className={label}>Calima</span>
-        {options("shimmer", [["Sí", true], ["No", false]])}
-        <span className="text-xs">El aire caliente que tiembla sobre el desierto a mediodía.</span>
-      </div>
+      {setting("bloom", "Brillo", YES_NO, { hint: "Fuego, lámparas, relámpagos y el sol." })}
+      {setting("aa", "Suavizado", [["traa", "Temporal"], ["smaa", "SMAA"], ["fxaa", "FXAA"], ["off", "No"]])}
+      {setting("renderScale", "Reescalado", [[1, "No"], [0, "Automático"], [0.75, "75 %"]], {
+        disabled: g.aa !== "traa",
+        hint: "Dibuja la escena más pequeña y la reconstruye con el suavizado temporal.",
+      })}
+      {setting("grade", "Color", YES_NO, { hint: "Según la hora y el clima." })}
+      {setting("cineFx", "Efectos de cine", YES_NO, { hint: "Desenfoque, grano y viñeta en Cine y en las historias." })}
+      {setting("rays", "Rayos de luz", YES_NO)}
+      {setting("shimmer", "Calima", YES_NO, { hint: "El aire caliente que tiembla sobre el desierto a mediodía." })}
+
       <p className="font-display font-bold text-ink mt-1">Luz y reflejos</p>
-      <div className={row}>
-        <span className={label}>Luz del cielo</span>
-        {options("skyLight", [["Sí", true], ["No", false]])}
-        <span className="text-xs">Los valles y los barrancos ven menos cielo.</span>
-      </div>
-      <div className={row}>
-        <span className={label}>Luz rebotada</span>
-        {options("bounce", [["Sí", true], ["No", false]])}
-        <span className="text-xs">La luz del cielo y de las laderas al sol según la forma del terreno.</span>
-      </div>
-      <div className={row}>
-        <span className={label}>Reflejos</span>
-        {options("reflections", [["Sí", true], ["No", false]])}
-        <span className="text-xs">El agua refleja el terreno y los edificios.</span>
-      </div>
-      <div className={row}>
-        <span className={label}>Rendimiento en pantalla</span>
-        {options("stats", [
-          ["No", false],
-          ["Sí", true],
-        ])}
-      </div>
+      {setting("skyLight", "Luz del cielo", YES_NO, { hint: "Los valles y los barrancos ven menos cielo." })}
+      {setting("bounce", "Luz rebotada", YES_NO, { hint: "La luz del cielo y de las laderas al sol según la forma del terreno." })}
+      {setting("reflections", "Reflejos", YES_NO, { hint: "El agua refleja el terreno y los edificios." })}
+      {setting("stats", "Rendimiento en pantalla", [[false, "No"], [true, "Sí"]])}
       <button onClick={() => apply({ ...GRAPHICS_DEFAULTS })} className="self-start min-h-11 px-4 rounded-full border border-violet-200 font-bold text-violet-700 hover:bg-violet-50">
         Restablecer
       </button>

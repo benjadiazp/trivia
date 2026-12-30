@@ -8,6 +8,8 @@
 // chunks off screen. The texture carries the fine look (coasts, rivers,
 // shading), so a coarse mesh far away loses nothing visible.
 
+import { blobWorker } from "./bundledWorker";
+import { EXAGGERATION, UNIT_KM } from "./units";
 import { LAKES, inRift, lakeDepth } from "./lakes";
 
 /** A grid of samples: sample (col, row) sits at the centre of its cell. */
@@ -82,11 +84,6 @@ function terrainWorker(unpackRows: typeof undelta, fetchFile: typeof fetchHashed
   };
 }
 let fileWorker: Worker | null | undefined;
-let workerURL: string | undefined;
-const releaseURL = () => {
-  if (workerURL) URL.revokeObjectURL(workerURL);
-  workerURL = undefined;
-};
 let askId = 0;
 type WorkerAnswer = { width: number; height: number; rgba: Uint8ClampedArray; heights: Int16Array };
 const asked = new Map<number, { resolve: (r: WorkerAnswer) => void; reject: (e: Error) => void }>();
@@ -95,8 +92,7 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
     fileWorker = null;
     if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof DecompressionStream !== "undefined")
       try {
-        workerURL = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()}, ${fetchHashed.toString()});`], { type: "text/javascript" }));
-        const current = new Worker(workerURL);
+        const current = blobWorker(`(${terrainWorker.toString()})(${undelta.toString()}, ${fetchHashed.toString()});`);
         fileWorker = current;
         fileWorker.onmessage = (e) => {
           const w = asked.get(e.data.id);
@@ -109,14 +105,12 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
             e.preventDefault();
             return;
           }
-          releaseURL();
           for (const w of asked.values()) w.reject(new Error("terrain worker"));
           asked.clear();
           fileWorker?.terminate();
           fileWorker = null;
         };
       } catch {
-        releaseURL();
         fileWorker = null;
       }
   }
@@ -133,7 +127,6 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
 export const disposeFileWorker = () => {
   fileWorker?.terminate();
   fileWorker = undefined;
-  releaseURL();
   asked.clear();
 };
 
@@ -188,8 +181,7 @@ export async function unpack(response: Response, width: number) {
 
 // World units: 1 unit = 10 km. Heights are exaggerated so the hills show.
 export const KM_PER_DEGREE = 111.32;
-export const UNIT_KM = 10;
-const EXAGGERATION = 7;
+export { UNIT_KM };
 export const CENTER = { lon: 35.2, lat: 32 };
 // The sky, the fog and the map's faded edges share one color, so the map
 // has no hard edge against the sky.
@@ -237,6 +229,13 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     ((lon - CENTER.lon) * cos * KM_PER_DEGREE) / UNIT_KM,
     (-(lat - CENTER.lat) * KM_PER_DEGREE) / UNIT_KM,
   ];
+  // Use the same inverse on the map and in town workers. The coefficients
+  // are also available to loops that need a single axis without an array.
+  const [x0, z0] = project(0, 0);
+  const perLon = project(0, 1)[0] - x0;
+  const perLat = project(1, 0)[1] - z0;
+  const frame = { x0, z0, perLat, perLon };
+  const unproject = (x: number, z: number): [number, number] => [(z - z0) / perLat, (x - x0) / perLon];
   const yOf = (meters: number) => (Math.max(meters, -300) / 1000 / UNIT_KM) * EXAGGERATION;
   // In the rift, lakes and valley go below 0 for real (yOf caps the sea floor).
   const yRift = (meters: number) => (meters / 1000 / UNIT_KM) * EXAGGERATION;
@@ -365,9 +364,10 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     min: project(detail.lat[1] - margin, detail.lon[0] + margin),
     max: project(detail.lat[0] + margin, detail.lon[1] - margin),
   };
-  return { cos, project, yOf, yRift, bedDrop, heightAt, waterAt, groundY, meshY, edgeFade, hole, wideHeights, detailHeights, meta };
+  return { cos, project, frame, unproject, yOf, yRift, bedDrop, heightAt, waterAt, groundY, meshY, edgeFade, hole, wideHeights, detailHeights, meta };
 }
 type TerrainMath = ReturnType<typeof terrainMath>;
+export type MapFrame = TerrainMath["frame"];
 
 export type Rivers = { width: number; points: [number, number][] }[];
 

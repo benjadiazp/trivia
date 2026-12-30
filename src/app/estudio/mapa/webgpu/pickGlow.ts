@@ -10,7 +10,6 @@
 import * as THREE from "three/webgpu";
 import { abs, dot, float, max, normalView, positionViewDirection, screenUV, smoothstep, texture, uniform, vec2, vec4 } from "three/tsl";
 import type { ModelInstance } from "../models";
-import type { AnimData } from "../animation";
 import { asyncDraws } from "./asyncPipelines";
 
 // Typed loosely: TSL's node types don't follow chained calls well.

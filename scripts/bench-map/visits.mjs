@@ -100,8 +100,13 @@ const COUNT = `(() => {
   }
   // The page's own frames of who asked, to name what is left.
   const by = () => (new Error().stack ?? "").split("\\n").slice(3, 7).map((l) => l.trim().replace(/https?:\\/\\/[^/]+\\/_next\\/static\\/chunks\\//, "")).join(" < ");
+  // Worker scripts are Blob URLs. A terminated worker may leave its URL
+  // alive across client visits even when its thread is gone.
+  const scripts = L.scripts = new Set();
+  const revoke = URL.revokeObjectURL.bind(URL);
+  URL.revokeObjectURL = url => { scripts.delete(String(url)); revoke(url); };
   const W = window.Worker;
-  window.Worker = class extends W { constructor(...a) { super(...a); L.workers.add(this); this.__by = by(); } terminate() { L.workers.delete(this); return super.terminate(); } };
+  window.Worker = class extends W { constructor(...a) { super(...a); if (String(a[0]).startsWith("blob:")) scripts.add(String(a[0])); L.workers.add(this); this.__by = by(); } terminate() { L.workers.delete(this); return super.terminate(); } };
   if (window.GPUAdapter) {
     const rd = GPUAdapter.prototype.requestDevice;
     GPUAdapter.prototype.requestDevice = async function (...a) { const d = await rd.apply(this, a); const rec = { by: "device" }; L.devices.add(rec); d.lost.then(() => L.devices.delete(rec)); return d; };
@@ -136,6 +141,9 @@ c.browser.listeners.push((m) => {
   void c.stop().finally(() => process.exit(1));
 });
 page.listeners.push((m) => {
+  if (m.method === "Runtime.consoleAPICalled" && m.params.args[0]?.value === "Map cleanup failed") {
+    said.push(m.params.args[1]?.description ?? "Map cleanup failed");
+  }
   if (m.method === "Runtime.exceptionThrown") said.push(m.params.exceptionDetails.exception?.description?.split("\n").slice(0, 3).join(" ") ?? m.params.exceptionDetails.text);
 });
 
@@ -226,7 +234,7 @@ const collect = async () => {
   }
 };
 const inside = async () => {
-  const left = await page.eval(`(async () => { const L = window.__left; const r0 = L.raf; await new Promise((r) => setTimeout(r, 2000)); return { workers: [...L.workers].map((w) => w.__by), devices: L.devices.size, audio: [...L.audio].map((a) => a.state), timers: [...L.timers.values()], rafPerSec: Math.round((L.raf - r0) / 2), errors: L.errors.splice(0), canvases: document.querySelectorAll("canvas").length, soft: L.softMark }; })()`);
+  const left = await page.eval(`(async () => { const L = window.__left; const r0 = L.raf; await new Promise((r) => setTimeout(r, 2000)); return { workers: [...L.workers].map((w) => w.__by), workerURLs: L.scripts.size, devices: L.devices.size, audio: [...L.audio].map((a) => a.state), timers: [...L.timers.values()], rafPerSec: Math.round((L.raf - r0) / 2), errors: L.errors.splice(0), canvases: document.querySelectorAll("canvas").length, soft: L.softMark }; })()`);
   await collect();
   if (PRESSURE) left.wrappers = await page.eval("window.__left.live?.() ?? null");
   const { metrics } = await page.send("Performance.getMetrics");
@@ -305,7 +313,7 @@ try {
       if (read) {
         const home = { ...(await inside()), ...(await outside()), workerTargets: await workerTargets(), debugHook: await page.eval("!!window.mapa") };
         say(v, "home", home);
-        if ((HOLD || VERIFY_EXIT) && (home.workers.length || home.workerTargets || home.devices || home.canvases || home.debugHook)) throw new Error("The abandoned map still owns resources at home");
+        if ((HOLD || VERIFY_EXIT) && (home.workers.length || home.workerURLs || home.workerTargets || home.devices || home.canvases || home.debugHook)) throw new Error("The abandoned map still owns resources at home");
         if (VERIFY_EXIT && (home.errors.length || said.length)) throw new Error("Uncaught exception during the map visit or cleanup");
       }
     }

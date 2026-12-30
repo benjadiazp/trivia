@@ -25,9 +25,8 @@
 // `--max N`: exits 1 when a town on a grid has more than N houses that reach
 // over 10 cm into another; with `--all`, any town, and houses in a street count
 // too. Not part of check:mapa: it takes some seconds a year.
-import { existsSync, readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { map, SRC } from "./map-imports.mjs";
 import { gunzipSync } from "node:zlib";
 
 const args = process.argv.slice(2);
@@ -37,27 +36,13 @@ const ONLY = opt("towns", "")?.split(",").filter(Boolean);
 const ALL = args.includes("--all");
 const MAX = opt("max", null);
 
-// The map's TypeScript as Node reads it: "@/…", imports without an ending, JSON as modules.
-const SRC = new URL("../src/", import.meta.url);
-registerHooks({
-  resolve(spec, context, next) {
-    if (!spec.startsWith("@/") && !(spec.startsWith(".") && context.parentURL?.startsWith(SRC.href))) return next(spec, context);
-    const url = spec.startsWith("@/") ? new URL(spec.slice(2), SRC) : new URL(spec, context.parentURL);
-    const found = ["", ".ts", ".tsx", ".mjs"].map((e) => url.href + e).find((u) => /\.\w+$/.test(u) && existsSync(fileURLToPath(u)));
-    return found ? { url: found, shortCircuit: true } : next(spec, context);
-  },
-  load(url, context, next) {
-    if (url.startsWith(SRC.href) && url.endsWith(".json")) return { format: "module", source: `export default ${readFileSync(fileURLToPath(url), "utf8")}`, shortCircuit: true };
-    return next(url, context);
-  },
-});
-const map = (file) => import(pathToFileURL(fileURLToPath(new URL(`app/estudio/mapa/${file}`, SRC))).href);
 const { MODELS } = await map("models.ts");
-const { METER } = await map("units.ts");
+const { METER, NEAR_RELIEF } = await map("units.ts");
 const { KIND } = await map("cities.ts");
 const { buildEraSteps } = await map("townBuild.ts");
 const { RUINED, TOWNS, generatedEra } = await map("townData.ts");
 const { townGround } = await map("townGround.ts");
+const { townReach } = await map("townSites.ts");
 const { fineHeights, fineTile } = await map("terrain.ts");
 const { createRoads } = await map("roads.ts");
 const { townKind } = await map("townSpec.mjs");
@@ -76,9 +61,6 @@ const heights = (r) => {
 };
 const wide = heights(meta.regions.wide);
 const detail = heights(meta.regions.detail);
-/** The relief every town is built at (scene.ts, read there so that the two can't part). */
-const [, over, under] = readFileSync(new URL("app/estudio/mapa/scene.ts", SRC), "utf8").match(/const NEAR_RELIEF = ([\d.]+) \/ ([\d.]+);/);
-const NEAR_RELIEF = over / under;
 /** A streamed tile's heights before pads, as the page's worker has them (the same for every year). */
 const bases = new Map();
 const baseOf = (m, level, key) => {
@@ -282,11 +264,8 @@ const yearOf = (year) => {
     return planned ?? generatedEra({ id: p.id, lat: p.lat, lon: p.lon, from, until, size: 1, israel: kind.israel, open: kind.open }, year, ctx).era;
   };
   const build = (p, era) => {
-    // As far as towns.ts reachOf: what the page sends its worker.
-    const poly = era.walls.length ? era.walls.map(([lat, lon]) => g.project(lat, lon)) : [g.project(p.lat, p.lon)];
-    const [x, z] = [0, 1].map((i) => poly.reduce((a, q) => a + q[i], 0) / poly.length);
-    const reach = Math.max(...poly.map((q) => Math.hypot(q[0] - x, q[1] - z))) * 3.6 + 400 * METER;
-    return onTiles(g, [{ minX: x - reach, maxX: x + reach, minZ: z - reach, maxZ: z + reach }], () => {
+    const box = townReach({ id: p.id, era }, g.project, ctx.centerOf);
+    return onTiles(g, [box], () => {
       const steps = buildEraSteps(p.id, era, year, ctx, true);
       let r = steps.next();
       while (!r.done) r = steps.next();

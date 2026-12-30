@@ -27,6 +27,32 @@ type Entry = { name: string; task: WorkTask; priority: number; idle: boolean; dr
 export type FrameWork = ReturnType<typeof createFrameWork>;
 
 /**
+ * For work superseded by the next request (e.g. scrubbing the timeline).
+ * Use createRefill instead if the current result must finish first.
+ */
+export function latestWork(work: Pick<FrameWork, "add">, name: string, options: Parameters<FrameWork["add"]>[2] = {}) {
+  let current: WorkHandle | null = null;
+  const cancel = () => {
+    current?.cancel();
+    current = null;
+  };
+  return {
+    cancel,
+    get pending() { return current !== null; },
+    replace(task: WorkTask) {
+      cancel();
+      current = work.add(name, task, {
+        ...options,
+        onDone() {
+          current = null;
+          options.onDone?.();
+        },
+      });
+    },
+  };
+}
+
+/**
  * Small maps filled round a place (the grass's, the ground cover's), in
  * parts on the frame budget. `steps` fills them and shows them in its last
  * step. Asked for again while it runs, it finishes first and then goes on to

@@ -6,7 +6,8 @@
 // (/estudio/mapa/modelos), not by the map itself. Drawn with the map's own
 // WebGPU renderer and materials, so a model looks here as it does there.
 import * as THREE from "three/webgpu";
-import { modelLoader, releaseLoader } from "./gltf";
+import { modelLoader } from "./gltf";
+import { openScene, type SceneLifetime } from "./sceneLifetime";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -92,9 +93,15 @@ const nodeFor = (source: THREE.Material) => {
 };
 
 /** Null where the browser has no WebGPU. */
-export async function createViewer(container: HTMLElement, onChange: (state: ViewerState) => void) {
-  const renderer = await createRenderer(false);
-  if (!renderer) return null;
+export function createViewer(container: HTMLElement, onChange: (state: ViewerState) => void, left: AbortSignal) {
+  return openScene(left, async (lifetime) => {
+    const renderer = await createRenderer(lifetime, false);
+    lifetime.check();
+    return renderer ? assembleViewer(container, onChange, renderer, lifetime) : null;
+  });
+}
+
+function assembleViewer(container: HTMLElement, onChange: (state: ViewerState) => void, renderer: THREE.WebGPURenderer, lifetime: SceneLifetime) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -111,11 +118,14 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     cubeTarget: skyCubeTarget as unknown as SkyGpu["cubeTarget"],
   });
 
+  lifetime.onRelease(() => sky.dispose());
+
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 2000);
   camera.position.set(6, 4, 8);
   const orbit = new OrbitControls(camera, renderer.domElement);
   orbit.target.set(0, 1, 0);
   orbit.enableDamping = true;
+  lifetime.onStop(() => orbit.dispose());
 
   const sun = sky.keyLight;
   const sunDir = new THREE.Vector3(0, 1, 0);
@@ -149,6 +159,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   debrisRoot.scale.setScalar(1 / METER);
   scene.add(debrisRoot);
   const debris = createDebris(debrisRoot as unknown as THREE.Scene, masonryNodeMaterial);
+  lifetime.own(debris);
 
   const box = new THREE.Box3Helper(new THREE.Box3(), "#ff3d7f");
   box.visible = false;
@@ -156,6 +167,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   let showBox = false;
 
   const gizmo = new TransformControls(camera, renderer.domElement);
+  lifetime.onStop(() => gizmo.dispose());
   gizmo.setSize(0.8);
   const gizmoHelper = gizmo.getHelper();
   scene.add(gizmoHelper);
@@ -298,6 +310,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   let lastState = "";
   let fps = 0;
   const emit = () => {
+    if (lifetime.disposed) return;
     const sel = selectedObject();
     let size: [number, number, number] | null = null;
     if (sel) {
@@ -382,13 +395,18 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     if (clip) o.mixer.clipAction(clip).play();
   };
 
-  /** Puts a model in the scene; returns its uid. */
+  // Clear invalidates pending loads too. Parallel additions to one scene
+  // share a generation, while a new single-model selection replaces it.
+  let generation = 0;
+  /** Puts a model in the scene and returns its uid. */
   const add = async (model: string, opts: { level?: number; position?: THREE.Vector3; yaw?: number; scale?: number; clip?: string | null; select?: boolean } = {}) => {
+    const requested = generation;
     const level = opts.level ?? 0;
     loading++;
     emit();
     try {
       const loaded = await load(model, level);
+      if (lifetime.disposed || generation !== requested) return null;
       const made = loaded.baked ? bake(loaded.template, loaded.baked, model) : null;
       const object = made ? made.object : loaded.clips.length ? SkeletonUtils.clone(loaded.template) : loaded.template.clone();
       prepare(object);
@@ -405,7 +423,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
       if (opts.select !== false) select(o.uid);
       return o.uid;
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (generation === requested) error = e instanceof Error ? e.message : String(e);
       return null;
     } finally {
       loading--;
@@ -431,6 +449,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   };
 
   const clear = () => {
+    generation++;
     for (const o of [...objects]) remove(o.uid);
   };
 
@@ -492,6 +511,8 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   };
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
+  lifetime.onStop(() => renderer.domElement.removeEventListener("pointerdown", onDown));
+  lifetime.onStop(() => renderer.domElement.removeEventListener("pointerup", onUp));
 
   const resize = () => {
     const w = container.clientWidth;
@@ -501,6 +522,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     camera.updateProjectionMatrix();
   };
   const observer = new ResizeObserver(resize);
+  lifetime.onStop(() => observer.disconnect());
   observer.observe(container);
   resize();
 
@@ -512,6 +534,8 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   let frames = 0;
   let since = performance.now();
   let raf = 0;
+  lifetime.onStop(() => film?.done());
+  lifetime.onStop(() => cancelAnimationFrame(raf));
   const tick = () => {
     raf = requestAnimationFrame(tick);
     const dt = clock.getDelta();
@@ -554,7 +578,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     }
   };
   // Masonry's pictures are made in a worker: the materials take them when they come.
-  onMasonryMaps(() => emit());
+  lifetime.onStop(onMasonryMaps(emit));
   fitShadow();
   tick();
 
@@ -568,7 +592,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     async show(model: string, level: number) {
       clear();
       const id = await add(model, { level });
-      focus();
+      if (id !== null) focus();
       return id;
     },
     /** Same model, other level of detail, same place. */
@@ -661,8 +685,9 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     },
     async load(saved: SavedScene) {
       clear();
+      const requested = generation;
       await Promise.all(saved.objects.map((s) => add(s.model, { level: s.level ?? 0, position: new THREE.Vector3(...s.position), yaw: s.yaw, scale: s.scale, clip: s.clip, select: false })));
-      focus();
+      if (!lifetime.disposed && requested === generation) focus();
     },
     /** The camera now, as a keyframe of a path at time t (metres from the middle). */
     cameraKey(t: number): PathKey {
@@ -690,19 +715,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     },
     /** For scripts and tests: the three.js pieces. */
     debug: () => ({ scene, camera, orbit, renderer, objects }),
-    dispose() {
-      cancelAnimationFrame(raf);
-      observer.disconnect();
-      renderer.domElement.removeEventListener("pointerdown", onDown);
-      renderer.domElement.removeEventListener("pointerup", onUp);
-      gizmo.dispose();
-      orbit.dispose();
-      debris.dispose();
-      sky.dispose();
-      releaseLoader(renderer);
-      renderer.dispose();
-      renderer.domElement.remove();
-    },
+    dispose: lifetime.dispose,
   };
 }
 

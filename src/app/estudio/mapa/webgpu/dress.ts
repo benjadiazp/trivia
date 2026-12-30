@@ -190,7 +190,7 @@ function garmentsOf(groups: number[][]): { role: number; slot: number; light: nu
       }
     });
   });
-  return groups.map((g, i) => {
+  return groups.map((_, i) => {
     const same = groups.filter((_, k) => one[k] === one[i]);
     return { role: Math.min(...same.map((x) => x[3])), slot: Math.min(...same.map((x) => x[4])), light: same.reduce((t, x) => t + luminance(x), 0) / same.length };
   });

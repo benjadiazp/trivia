@@ -4,6 +4,7 @@
 // scene.ts; it is built at the same point of createMapScene as before, so the
 // scene's objects keep their order.
 import * as THREE from "three";
+import type { SceneLifetime } from "./sceneLifetime";
 import { createTerrainBatch, terrainBatchDefault, terrainBounds, updateTerrainSphere, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
 import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { pictureTexture, normalTexture } from "./life";
@@ -142,10 +143,9 @@ export type SceneTerrainDeps = {
   /** The stand-ins the wide and detailed maps' meshes are built with. */
   wideMaterial: THREE.Material;
   detailMaterial: THREE.Material;
-  disposables: { dispose: () => void }[];
+  own: SceneLifetime["own"];
   maxAnisotropy: () => number;
   grounds: GroundLookup;
-  frame: { x0: number; z0: number; perLat: number; perLon: number };
   groundY: (lat: number, lon: number) => number;
   /** The relief factor now (scene.ts setRelief). */
   relief: () => number;
@@ -160,8 +160,8 @@ export type SceneTerrainDeps = {
 };
 
 export function createSceneTerrain(deps: SceneTerrainDeps) {
-  const { scene, camera, controls, params, gpu, shadows, built, meta, terrain, disposables, maxAnisotropy, groundY, requestRender } = deps;
-  const { x0, z0, perLat, perLon } = deps.frame;
+  const { scene, camera, controls, params, gpu, shadows, built, meta, terrain, own, maxAnisotropy, groundY, requestRender } = deps;
+  const { x0, z0, perLat, perLon } = terrain.frame;
   const { wide: wideColors, detail: detailColors, fine: fineColors } = deps.colors;
   const { wide: wideTexture, detail: detailTexture, wideKind, detailKind, wideNormals, detailNormals } = deps.textures;
   const { wideMaterial, detailMaterial } = deps;
@@ -359,7 +359,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   scene.add(terrainGroup);
   if (!batched) for (const chunk of built.wideChunks) terrainGroup.add(makeLod(chunk, wideMaterial, terrainGeometries));
   if (!batched) for (const chunk of built.detailChunks) terrainGroup.add(makeLod(chunk, detailMaterial, terrainGeometries));
-  disposables.push(...terrainGeometries);
+  own(...terrainGeometries);
 
   // --- Fine terrain, streamed -------------------------------------------------------
   // Near the camera, the land is drawn from finer heights, loaded tile by
@@ -384,7 +384,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     mask.magFilter = THREE.NearestFilter;
     mask.minFilter = THREE.NearestFilter;
     mask.needsUpdate = true;
-    disposables.push(mask);
+    own(mask);
     const sampleAt = (col: number, row: number) =>
       terrain.project(
         region.lat[1] - ((row + 0.5) / region.height) * (region.lat[1] - region.lat[0]),
@@ -423,7 +423,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     }
   });
   for (const mesh of swapped) addGroundCaster(mesh);
-  disposables.push(...swap.values());
+  own(...swap.values());
   // (package 2) The wide and detailed maps' pieces, one batch each.
   if (batched)
     for (const [chunks, material] of [
@@ -450,7 +450,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       b.mesh.renderOrder = GROUND_ORDER.maps;
       terrainGroup.add(b.mesh);
       terrainBatches.push(b);
-      disposables.push(b);
+      own(b);
     }
 
   // When a fine tile comes or goes, what stands on the ground follows it
@@ -569,7 +569,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   // or the coarser map seen from below by a camera set on the finer heights.
   const blank = [pictureTexture(new Uint8Array([90, 80, 60, 255]), 1, 1, { srgb: true, anisotropy: maxAnisotropy() }), pictureTexture(new Uint8Array([0, 0, 128, 255]), 1, 1, { srgb: false }), normalTexture(new Uint8Array([128, 128]), 1, 1)] as const;
   const tileMaterial: THREE.Material = gpu.groundNodeMaterial({ map: blank[0], kind: blank[1], normals: blank[2], photo: !!fineColors, shadow: shadows?.node, perTile: true });
-  disposables.push(tileMaterial, ...blank);
+  own(tileMaterial, ...blank);
   // (`?pipelines=frame`: made in the frame itself, nothing to wait for.)
   const synchronous = params.get("pipelines") === "frame";
   let tilesDrawable = batchedTiles || synchronous;
@@ -587,7 +587,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     asks.frustumCulled = false;
     addGroundCaster(asks);
     terrainGroup.add(asks);
-    disposables.push(g);
+    own(g);
     tileMaterial.userData.drawnFirst = () => {
       if (deps.isDisposed()) return;
       terrainGroup.remove(asks);
@@ -649,7 +649,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       b.mesh.renderOrder = GROUND_ORDER.tiles;
       terrainGroup.add(b.mesh);
       terrainBatches.push(b);
-      disposables.push(b, material);
+      own(b, material);
       return (levelBatch = b);
     };
     const setMask = (key: string, on: boolean) => {

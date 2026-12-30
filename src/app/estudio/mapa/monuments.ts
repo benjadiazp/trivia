@@ -151,7 +151,7 @@ const PLINTH = 0.7;
  * frame (metres, over the esplanade): a few slabs, not every step (each is
  * tested for every person in the town).
  */
-export function courtStairs(W: number, D: number) {
+export function courtStairs(D: number) {
   const level = COURT_LEVEL["patio-mujeres"];
   const out: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [];
   const run = WOMEN_STEPS * EAST_TREAD;

@@ -3,6 +3,7 @@
 // river, the trees, and the grass, flowers, stones and shrubs round the
 // camera. Built at the same point of createMapScene as before.
 import * as THREE from "three";
+import type { SceneLifetime } from "./sceneLifetime";
 import { createBabylonRiver } from "./babylon";
 import { createVegetation } from "./vegetation";
 import { createEcology, riverShare } from "./ecology";
@@ -35,11 +36,10 @@ export type SceneLandDeps = {
   shadows: unknown;
   built: Built;
   terrain: Built["m"];
-  disposables: { dispose: () => void }[];
+  own: SceneLifetime["own"];
   /** The frame's building budget (frameWork.ts). */
   work: FrameWork;
   grounds: GroundLookup;
-  frame: { x0: number; z0: number; perLat: number; perLon: number };
   /** The ground at full relief, and as drawn now. */
   groundFull: (lat: number, lon: number) => number;
   groundY: (lat: number, lon: number) => number;
@@ -52,8 +52,8 @@ export type SceneLandDeps = {
 };
 
 export function createSceneLand(deps: SceneLandDeps) {
-  const { scene, camera, params, gpu, shadows, built, terrain, disposables, groundFull, groundY, towns, campContains } = deps;
-  const { x0, z0, perLat, perLon } = deps.frame;
+  const { scene, camera, params, gpu, shadows, built, terrain, own, groundFull, groundY, towns, campContains } = deps;
+  const { x0, z0, perLat, perLon } = terrain.frame;
   const { fineGrounds, ultraGrounds } = deps.grounds;
   // Trees and plants near the camera, where they grow (vegetation.ts).
   const kindPixels = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
@@ -142,7 +142,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     // [reflections hook, row 48] The city mirrored in the river.
     waterMaterial: (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<typeof gpu.mirrorWaterMaterial>[0]) as unknown as THREE.Material,
   });
-  disposables.push(babylonRiver);
+  own(babylonRiver);
   const farmland = createFarmland({
     ecology,
     fineAt,
@@ -154,7 +154,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     onStage: (x, z) => onStage(x, z),
     project: terrain.project,
   });
-  disposables.push(farmland);
+  own(farmland);
   // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
   const countryside = createCountryside({ work: deps.work, farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera, hamlets: { unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], coarseHeight: (x, z) => (terrain.groundY((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7, land: landSmooth, inWater: (x, z) => underWater(x, z) } });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
@@ -208,7 +208,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     wallsTask = deps.work.add("terrace walls", wallSteps(at), { drawless: true });
     return false;
   };
-  disposables.push({ dispose: () => (wallsTask?.cancel(), terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
+  own({ dispose: () => (wallsTask?.cancel(), terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
   // In the water as drawn. The rivers as they are painted; the sea, where the
   // ground goes under it (its coarse map stops at the surface).
   const inRiver = riverTest(terrain, built.rivers);
@@ -249,7 +249,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     far: params.has("bosques") ? params.get("bosques") !== "0" : true,
     frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
   });
-  disposables.push(vegetation); // [plants worker hook, #28]
+  own(vegetation); // [plants worker hook, #28]
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
@@ -297,7 +297,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     gpu: gpu.floraNodeMaterial,
   });
   scene.add(flora.mesh);
-  disposables.push(flora);
+  own(flora);
   // Grass blades on the land around the camera, and the crops' stalks, when it is down low (grass.ts).
   const grass = createGrass({
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
@@ -315,7 +315,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     work: deps.work,
   });
   scene.add(grass.mesh);
-  disposables.push(grass);
+  own(grass);
   // Stones and low shrubs on the bare land around the camera (groundCover.ts):
   // shrubs where the scrub is (moist but not wooded), none in tilled fields.
   const cover = createGroundCover({
@@ -343,6 +343,6 @@ export function createSceneLand(deps: SceneLandDeps) {
         o.castShadow = g === cover.group || !!o.userData.casts;
       });
   }
-  disposables.push(cover);
+  own(cover);
   return { inRiver, landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
 }

@@ -432,7 +432,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (level) {
       platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: high + level });
       if (b.id === "patio-mujeres")
-        for (const q of courtStairs(b.w, b.d)) {
+        for (const q of courtStairs(b.d)) {
           const mx = ((q.x0 + q.x1) / 2) * METER;
           const mz = ((q.z0 + q.z1) / 2) * METER;
           platforms.push({ x: x + mx * Math.cos(yaw) + mz * Math.sin(yaw), z: z - mx * Math.sin(yaw) + mz * Math.cos(yaw), yaw, w: (q.x1 - q.x0) * METER, d: (q.z1 - q.z0) * METER, top: high + q.y * METER });

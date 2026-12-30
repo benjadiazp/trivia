@@ -30,7 +30,8 @@
 // only; GTAO, when shadows are on, on top in screen space. Direct sunlight
 // is never touched (the shadow maps do that).
 import * as THREE from "three/webgpu";
-import { Fn, If, float, materialReference, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
+import { Fn, If, float, materialReference, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, varying, vec3, vec4 } from "three/tsl";
+import { blobWorker } from "../bundledWorker";
 import { giWorkerProgram, type GiAnswer, type GiAsk, type GiLight } from "./giWorker";
 import { currentGraphics } from "../graphics";
 import { skyColor, skyHemi, skyMood, skyUniforms } from "../sky";
@@ -333,8 +334,7 @@ export function createGi(ctx: GiContext) {
     };
   }
   // From its own source text in a Blob (giWorker.ts says why).
-  const program = URL.createObjectURL(new Blob([`(${giWorkerProgram.toString()})();`], { type: "text/javascript" }));
-  const worker = new Worker(program);
+  const worker = blobWorker(`(${giWorkerProgram.toString()})();`);
   const windows: (Window | null)[] = [null, null];
   const visData: (Uint8Array | null)[] = [null, null];
   const probeData: (Uint16Array | null)[] = [null, null];

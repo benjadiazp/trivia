@@ -3,7 +3,6 @@
 // page: the map needs them only for a person's card, a name in a story's
 // step and the stories' search, all of which come later. Whoever needs them
 // sooner (?persona=, a person picked) asks for them and waits.
-import { useSyncExternalStore } from "react";
 import { resolvePeople, type PersonData } from "../genealogia/genealogy.mjs";
 import { events } from "./atlas.mjs";
 
@@ -32,13 +31,10 @@ export const loadPeopleWhenIdle = () => {
   else setTimeout(go, 1500);
 };
 
-const subscribe = (fn: () => void) => {
+export const subscribePeople = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
-
-/** For components: the people, re-rendering when they arrive. */
-export const usePeople = () => useSyncExternalStore(subscribe, peopleNow, () => null);
 
 /** The names the map gives instead of the genealogy's: one of a joined pair, the one Hechos uses. */
 const MAP_NAME: Record<string, string> = { silas: "Silas" };

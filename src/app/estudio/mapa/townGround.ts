@@ -46,9 +46,7 @@ export function townGround(meta: TerrainMeta, wide: Int16Array, detail: Int16Arr
   let relief = 1;
   // The pads of the towns standing, by town, in the scene's order.
   let pads = new Map<string, Pad[]>();
-  const [x0, z0] = m.project(0, 0);
-  const perLon = m.project(0, 1)[0] - x0;
-  const perLat = m.project(1, 0)[1] - z0;
+  const { x0, z0, perLon, perLat } = m.frame;
 
   const makeTile = (t: TileData): Tile => {
     const region = t.level === "ultra" ? meta.regions.ultra! : meta.regions.fine;
@@ -140,7 +138,7 @@ export function townGround(meta: TerrainMeta, wide: Int16Array, detail: Int16Arr
   return {
     m,
     project: m.project,
-    unproject: (x: number, z: number): [number, number] => [(z - z0) / perLat, (x - x0) / perLon],
+    unproject: m.unproject,
     /**
      * The ground for the next town: the tiles near it (ids in groundOf's
      * order; their heights sent before or now), the pads standing and the relief.

@@ -1,7 +1,10 @@
 # Open map work: triage (2026-12-22)
 
-> **Published 2026-12-29.** Main through `56ab977b` was pushed to GitHub
-> and deployed on Cloudflare as `f583ac73`. Verified the served files.
+> **Published 2026-12-29.** Main through `56ab977b` was deployed as
+> `f583ac73`, then `7452f25c` as `e515700f`. Verified the served files.
+> The subsequent [architecture cleanup](../estudio.md#map-code-organization)
+> and [refactor checks](performance.md#map-refactor-december-29)
+> are local. See the [viewer and timeline checks](ui.md#map-page-and-model-viewer-december-29).
 > See the
 > [terrain and Flood checks](performance.md#terrain-and-the-flood-after-wave-16-2026-12-29),
 > [city changes and memory measurements](performance.md#city-changes-and-memory-on-slower-pcs-2026-12-29)
@@ -51,6 +54,15 @@ caustics, depth of field, plants on the painted roads, the camp laid out
 in budgeted steps, the WebGL path's leftovers).
 
 ## A: code only
+
+### Visual quality review, December 29
+
+- First, separate optical focus from the orbit target in raised settings.
+  At second 6 in Jesús step 4 the post pass focused 61.64 m away, while
+  the child was about 5.95 m deep in the camera view. A temporary test
+  restored face detail. See the [visual proposal](visual-quality-proposal.md)
+  for the comparison, seating and garment issues, lighting checks and
+  proposed order. No permanent renderer change yet.
 
 ### Camp
 

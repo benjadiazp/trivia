@@ -9,8 +9,10 @@
 import * as THREE from "three/webgpu";
 import { viewportSharedTexture } from "three/tsl";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
-import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
+import type { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { letGo } from "./letGo";
+import { releaseLoader } from "../gltf";
+import type { SceneLifetime } from "../sceneLifetime";
 export { createGpuModels } from "./models";
 export { createGpuCrowds } from "./crowd";
 export { masonryNodeMaterial, pointSprites, rockNodeMaterial, wallNodeMaterial } from "./materials";
@@ -53,7 +55,7 @@ class RouteLineMaterial extends THREE.Line2NodeMaterial {
 }
 
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
-export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) => {
+export const routeLine = (geometry: LineSegmentsGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) => {
   const material = new RouteLineMaterial(look);
   const line = new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], material);
   // three takes the pass's own height for the canvas's: drawn into a smaller
@@ -67,7 +69,7 @@ export const routeLine = (geometry: LineGeometry, look: { color: string; linewid
     const target = renderer.getRenderTarget();
     material.linewidth = look.linewidth * (target ? target.height / renderer.getDrawingBufferSize(size).y : 1);
   };
-  return line as unknown as import("three").Object3D;
+  return line as unknown as import("three").Mesh<LineSegmentsGeometry, import("three").Material>;
 };
 export { createGpuWater } from "./water";
 export { floodParts } from "./flood";
@@ -81,14 +83,15 @@ export { createPickGlow } from "./pickGlow";
  * WebGL 2 otherwise: then this refuses, and the map shows its message).
  * `timing`: GPU timestamps, for the picture's scale (pictureScale.ts) and the profiler.
  */
-export async function createRenderer(timing: boolean) {
+export async function createRenderer(lifetime: SceneLifetime, timing: boolean, requested?: GPUAdapter) {
   if (!("gpu" in navigator)) return null;
   // The ground samples 14 textures; the shadows' three cascades make 17,
   // past WebGPU's default of 16 a stage, and its pipeline would fail (it
   // then drew without its shadows). Most GPUs allow far more (Apple: 48):
   // ask for what the adapter has, up to 32.
-  const adapter = await navigator.gpu.requestAdapter().catch(() => null);
-  const textures = Math.min(32, adapter?.limits.maxSampledTexturesPerShaderStage ?? 16);
+  const adapter = requested ?? await navigator.gpu.requestAdapter().catch(() => null);
+  if (!adapter || lifetime.disposed) return null;
+  const textures = Math.min(32, adapter.limits.maxSampledTexturesPerShaderStage ?? 16);
   const renderer = new THREE.WebGPURenderer({ antialias: true, reversedDepthBuffer: true, trackTimestamp: timing, requiredLimits: { maxSampledTexturesPerShaderStage: textures } } as ConstructorParameters<typeof THREE.WebGPURenderer>[0]);
   try {
     await renderer.init();
@@ -101,6 +104,15 @@ export async function createRenderer(timing: boolean) {
     renderer.dispose();
     return null;
   }
+  // The map and model viewer share the same teardown, including a device
+  // delivered after navigation or the startup timeout.
+  lifetime.onStop(() => stopCompiles(renderer));
+  lifetime.onRelease(
+    () => releaseLoader(renderer),
+    () => endRenderer(renderer),
+    () => renderer.domElement.remove(),
+  );
+  if (lifetime.disposed) return null;
   releaseWithGeometry(renderer);
   keepPipelines(renderer);
   shareShaders(renderer);
@@ -131,7 +143,7 @@ function freshFramebufferCopy() {
  * disposed («Async render pipeline creation failed ... depthStencil»). Its
  * next step throws instead; post.warm takes that quietly.
  */
-export function stopCompiles(renderer: THREE.WebGPURenderer) {
+function stopCompiles(renderer: THREE.WebGPURenderer) {
   const r = renderer as unknown as { _objects?: { get: unknown }; _pipelines?: { getForRender: unknown } };
   const stop = () => {
     throw new Error("The map was closed while it compiled");
@@ -145,7 +157,7 @@ export function stopCompiles(renderer: THREE.WebGPURenderer) {
  * three destroys the device last, after waiting for its timestamps to come
  * back (?depurar), and a page put away for the Back button never gets there.
  */
-export function endRenderer(renderer: THREE.WebGPURenderer) {
+function endRenderer(renderer: THREE.WebGPURenderer) {
   const device = (renderer.backend as unknown as { device?: GPUDevice | null }).device;
   // A cached page can keep the canvas after the device goes. Release its
   // presentation textures too, but only if this device still owns it.

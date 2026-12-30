@@ -711,3 +711,16 @@ great buildings, one of the maps being only 80 m wide. Now:
   houses with open courts of 1000 a.E.C., `p-court-a/b/c.png`): the courts
   are barely darker and everything in them reads. Not too dark; nothing
   tuned.
+
+## Matched shadow views, December 29
+
+Local production build at 1600 × 900, clear at 15:00, year 30,
+fixed ratio 1. With the default and normal shadow options respectively,
+the median of seven static profiler windows was 3.83 and 4.43 ms GPU
+at the 860 m Jerusalem pose. At the 68 m court pose it was 2.55 and
+3.62 ms. The court columns gained convincing directional depth. A thin
+shadow line remains and several seated figures still lack clear support.
+The options also change contact and ambient occlusion behavior. Do not
+extrapolate the difference to moving cameras at 4K. Keep the current
+defaults while isolating these costs. See the [visual proposal](visual-quality-proposal.md#lighting-experiment)
+and [handoff](../claude-handoff.md).

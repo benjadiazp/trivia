@@ -4,6 +4,16 @@ The owner's requirements for study tools, next to the games. Keep this file
 up to date as decisions are made. Newest decisions go at the end of their
 section.
 
+## Proposals for the next session
+
+[Start with the Claude Code handoff](claude-handoff.md) for the local
+baseline, evidence package, visual findings and first proposed experiment.
+
+The [project handoff](project-improvements-proposal.md) covers the games,
+offline updates and shared engineering work. The [visual quality review](estudio/visual-quality-proposal.md)
+includes a reproducible temple focus defect and a ranked rendering backlog.
+These are proposals. The focus experiment has only run in a test browser.
+
 ## Map roadmap (owner asked to finish it autonomously, 2026-12-09)
 
 One line per request: its status and what is still open, in a few words.
@@ -60,7 +70,7 @@ short: details go in the topic files.
 | 42 | Trees and crops | done; next: oak, terebinth, juniper, poplar, reed models (Meshy); quiet-machine measure | [plants](estudio/countryside-and-plants.md) |
 | 43 | Bakes, shadows and AO | bakes and AO done; shadows off by default (as row 5) | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 44 | Fall of Babilonia | first version (narration recorded 2026-12-23); left: sounds, people models, cards | [stories](estudio/stories.md) |
-| 45 | Cleanup and performance | Faster ground, fields, placement and year changes. Further work on low-end startup, moving layout off the main thread and inscriptions. | [performance](estudio/performance.md), `plans/performance-assessment.md` |
+| 45 | Cleanup and performance | [Module boundaries](#map-code-organization), shared cleanup and [regression checks](estudio/performance.md#map-refactor-december-29) are in. Low-end startup, layout work and inscriptions remain. | [performance](estudio/performance.md), `plans/performance-assessment.md` |
 | 46 | Post-processing | first version; next: storm clouds, motion vectors for walkers and waves, quiet-machine bench | [post](estudio/post-processing.md) |
 | 47 | Territories by era | first version, with «¿Qué es esto?» and on in the stories told across borders (2026-12-22); left: near Belén the card says «Judea, Samaria e Idumea», one land in the source map; owner review | [terrain](estudio/terrain-and-ground.md) |
 | 48 | Light of the land, reflections | first version; quiet-machine ablation left | [light](estudio/rendering-light.md) |
@@ -79,13 +89,50 @@ and camp generation](estudio/performance.md#terrain-cities-and-camp-on-december-
 [portrait framing](estudio/stories.md#fitting-the-ark-on-a-phone-december-29),
 [integrated measurements](estudio/performance.md#integrated-measurements-and-continuation-december-29)
 and [search and navigation](estudio/ui.md#search-and-timeline-december-29).
-The next changes cover [placing models and fields](estudio/performance.md#after-publishing-december-29),
+The second deployment (`7452f25c`, Cloudflare `e515700f`) covered [placing models and fields](estudio/performance.md#after-publishing-december-29),
 [terrain pads, monuments and weather](estudio/performance.md#terrain-pads-monuments-and-weather-december-29),
 [film effects](estudio/post-processing.md#sampling-the-intended-pixels-december-29)
 and [waiting for the temple](estudio/stories.md#waiting-for-the-temple-court-december-29).
 The 1.5–2.3 s in-play pause has not recurred. Cold starts still take time.
 The [triage](estudio/open-map-work.md) tracks the remaining work.
 
+
+## Map code organization
+
+- Keep React bindings in components or `use*.ts` hooks. The page imports
+  the contract from `sceneApi.ts` and loads `scene.ts` dynamically.
+  `atlasLayers.ts` selects markers and routes from the shared atlas.
+  It can run in Node without a renderer.
+- `BibleMap.tsx` composes the page. `useMapScene.ts` owns the visit and
+  viewport. `useMapTimeline.ts` owns the selection in time, `useMapLayers.ts`
+  synchronizes independent layer changes and `useMapPlayback.ts` plays the
+  selected step. Keep decisions that need no React in `mapNavigation.ts`
+  and `mapPlayback.ts`. See the [UI checks](estudio/ui.md#map-page-and-model-viewer-december-29).
+- Put downloads and asynchronous preparation in `sceneStartup.ts`.
+  `scene.ts` assembles layers synchronously so callbacks cannot see a
+  half-built scene. Pass each layer the dependencies it uses.
+  `sceneNavigation.ts` handles the orbit camera, `scenePacing.ts` adjusts
+  resolution and `sceneRoutes.ts` owns route geometry. For queued work
+  that a newer request replaces, use `latestWork` in `frameWork.ts`.
+- `towns.ts` coordinates the active cities. Its contracts, plans, terrain,
+  worker, rebuild decisions and model handoff live in `townContext.ts`,
+  `townCatalog.ts`, `townSites.ts`, `townWorkerClient.ts`, `townJobs.ts`
+  and `townModels.ts`. Housing checks share terrain units and town bounds.
+- `webgpu/models.ts` coordinates model placement. Keep the GPU data
+  layout in `modelLayout.ts` and the matching allocation and writing code
+  in `modelBuffers.ts` and `modelCopies.ts`. The other `webgpu/model*.ts`
+  files own loading, materials, cards, draws, poses and culling.
+- Register cleanup beside acquisition. In `sceneLifetime.ts`, `onStop`
+  cancels work and listeners before `own` disposes layer resources.
+  `onRelease` lets go of the renderer and its host elements last.
+  For worker scripts built from strings, use `blobWorker` in
+  `bundledWorker.ts` so early exits release the script URL too.
+- `npm run lint` checks direct static imports at these boundaries.
+  `npm run check:mapa` checks the atlas and runs `scripts/test-map/`.
+  For changes to startup or disposal, also check the production build
+  with [client visits and cancellation](estudio/performance.md#scene-lifetime-and-atlas-layers-december-29).
+  For the viewer, layers and timeline run `node scripts/bench-map/ui.mjs`
+  after `npm run build`. This requires Chrome for Testing and WebGPU.
 
 ## Goals (from the owner, 2026-12-08)
 
@@ -322,7 +369,17 @@ work from all of them: [`estudio/open-map-work.md`](estudio/open-map-work.md).
 
 | Old heading (exact) | Now in |
 |---|---|
-| ## Map roadmap (owner asked to finish it autonomously, 2026-12-09) | [estudio/roadmap-full.md](estudio/roadmap-full.md) |
+| ## Proposals for the next session
+
+[Start with the Claude Code handoff](claude-handoff.md) for the local
+baseline, evidence package, visual findings and first proposed experiment.
+
+The [project handoff](project-improvements-proposal.md) covers the games,
+offline updates and shared engineering work. The [visual quality review](estudio/visual-quality-proposal.md)
+includes a reproducible temple focus defect and a ranked rendering backlog.
+These are proposals. The focus experiment has only run in a test browser.
+
+## Map roadmap (owner asked to finish it autonomously, 2026-12-09) | [estudio/roadmap-full.md](estudio/roadmap-full.md) |
 | ## Map: plan | [estudio/early-rounds.md](estudio/early-rounds.md) |
 | ## Way of working (owner, 2026-12-08), all but its first rule: map performance, detail streaming, offline, map rounds 3-5 | [estudio/early-rounds.md](estudio/early-rounds.md) |
 | ### Round 6 (2026-12-09): detailed cities and real models | [estudio/early-rounds.md](estudio/early-rounds.md) |

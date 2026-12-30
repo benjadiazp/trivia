@@ -322,3 +322,17 @@ The final `wave41-effects.mp4` run reported both effects active, with
 no errors or warm timeouts. In its compiled `0.wgsl`, line 152 reads
 velocity, the loop starts at 157 and line 159 samples eight different
 colour coordinates during motion. Keep this check when upgrading three.
+
+## Optical focus audit, December 29
+
+The raised temple court exposed a mismatch between camera aim and
+optical depth. At Jesús step 4, second 6, the orbit target on the land
+was 61.643 m from the camera. The seated child's sampled depth along
+the camera axis was 5.952 m. Changing only the post focus input in the
+test browser restored the scroll, face and garment detail. Repeated
+with shadows on. The film pass was active with zero motion blur or
+shimmer, at full scale. This is separate from the earlier UV fix.
+The app still uses the old focus value. See the [reproduction and
+proposal](visual-quality-proposal.md) and [evidence index](../claude-handoff.md).
+Keep the terrain anchor for controls. Test an independent cinematic
+subject depth before changing assets, AA or the global film settings.

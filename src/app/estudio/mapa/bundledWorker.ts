@@ -1,4 +1,34 @@
 /**
+ * A worker owns the URL for its script until it starts, fails or is
+ * terminated before it answers. Navigating home keeps the document alive,
+ * so the browser would otherwise keep every visit's scripts.
+ */
+export function blobWorker(program: string): Worker {
+  let url = URL.createObjectURL(new Blob([program], { type: "text/javascript" }));
+  const release = () => {
+    if (url) URL.revokeObjectURL(url);
+    url = "";
+  };
+  // Resolve Worker here. Server rendering and the map's Node checks have
+  // no Worker global when they load this module.
+  try {
+    class ScriptWorker extends Worker {
+      override terminate() {
+        release();
+        super.terminate();
+      }
+    }
+    const worker = new ScriptWorker(url);
+    worker.addEventListener("message", release, { once: true });
+    worker.addEventListener("error", release, { once: true });
+    return worker;
+  } catch (err) {
+    release();
+    throw err;
+  }
+}
+
+/**
  * A bundled worker started from a Blob (towns.ts found why, package 3). The
  * bundler's own way (a shared entry script, `turbopack-worker-….js#params=…`,
  * that reads which chunks to load from its URL's fragment) ran the wrong
@@ -50,5 +80,5 @@ export function bundledWorker(make: () => void): Worker {
     if (a) urls.push(new URL(a, origin).toString());
     importScripts(...urls);
   })();`;
-  return new Real(URL.createObjectURL(new Blob([program], { type: "text/javascript" })));
+  return blobWorker(program);
 }

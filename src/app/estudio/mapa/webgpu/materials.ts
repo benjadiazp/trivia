@@ -7,18 +7,15 @@ import {
   If,
   abs,
   attribute,
-  cameraPosition,
   cross,
   dFdx,
   dFdy,
   dot,
   float,
   fract,
-  fwidth,
   instanceColor,
   instancedBufferAttribute,
   length,
-  mat2,
   materialColor,
   materialRoughness,
   max,
@@ -46,10 +43,8 @@ import {
   vertexColor,
 } from "three/tsl";
 import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
-import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
 import { METER } from "../units";
-import { detailPbr } from "./ground";
-import { noise, reliefOn, shared, type N } from "./common";
+import { noise, reliefOn, type N } from "./common";
 import { dewed, weatherNodes, weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
 

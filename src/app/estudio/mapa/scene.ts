@@ -6,17 +6,21 @@
 // (colors, relief shading, coasts, lakes and rivers), draped over a lighter
 // mesh: sharp coastlines and hills without more triangles for tablets.
 import * as THREE from "three";
-import type { WebGPURenderer } from "three/webgpu";
+import type { MapScene } from "./sceneApi";
+import { openScene, type SceneLifetime } from "./sceneLifetime";
+import { prepareScene, type PreparedScene } from "./sceneStartup";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { createLabelLayer } from "./labels";
-import type { LineGeometry } from "three/addons/lines/LineGeometry.js";
-import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { existsAt, type Place } from "./atlas.mjs";
+import { createSceneNavigation, pointOnGround } from "./sceneNavigation";
+import { createSceneRoutes } from "./sceneRoutes";
+import { EXAGGERATION, METER, NEAR_RELIEF } from "./units";
+import { createStoryPrefetch } from "./storyPrefetch";
+import type { Place } from "./atlas.mjs";
 import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
-import { cloudClimate, createSky, puffTexture } from "./sky";
+import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { createWadis } from "./wadis";
-import { currentWeather, sailSet, setWeatherYear, subscribeWeather } from "./weather";
+import { currentWeather, setWeatherYear, subscribeWeather } from "./weather";
 import { createDebris } from "./debris";
 import { groundDetailUniforms } from "./groundDetail";
 import { createVfx } from "./vfx";
@@ -27,32 +31,31 @@ import { charactersOf, createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, setGpuBlocks } from "./cities";
 import { townKind } from "./townSpec.mjs";
 import { createContactShadows } from "./contactShadows";
-import { currentGraphics, type Graphics } from "./graphics";
-import { METER, MODELS } from "./models";
+import type { Graphics } from "./graphics";
+import { MODELS, type ModelInstance } from "./models";
+import { createSceneBoats } from "./sceneBoats";
 import { CLEARINGS } from "./tableau";
+import { createTownSoil } from "./townSoil";
 import { countrysideOf, paintableOf } from "./townQueries";
 import { createTowns } from "./towns";
-import { createInspect, type Inspect } from "./inspect";
+import { createInspect } from "./inspect";
 import { createCamp } from "./camp";
 import { fieldUniforms } from "./farmland";
-import { LAKES, LAKE_RAISE, depthTexture, drawnSea, floatShip, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { LAKES, LAKE_RAISE, drawnSea } from "./water";
 import { createRoads, type PaintTown } from "./roads";
-import { createTerritories, shownAt } from "./territories";
+import { createTerritories } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
-import { RIFT, inRift as inRiftAt } from "./terrain";
 import { isLiving } from "./countryside"; // [people hook]
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
-import { SKY, disposeFileWorker, loadColors, fetchHeights as fetchHeightsOff, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, inRift as inRiftAt } from "./terrain";
 import { createCinema } from "./cinema";
-import { releaseLoader } from "./gltf";
 import { masonryStatus, onMasonryMaps } from "./masonry";
-import { buildTerrainOff, disposeTerrainPaint, paintStatus, startTerrainPaint } from "./terrainPaint";
-import { createPictureScale } from "./pictureScale";
+import { paintStatus } from "./terrainPaint";
+import { createScenePacing } from "./scenePacing";
 import { BUDGET } from "./memory";
-import { createFrameWork, type WorkHandle } from "./frameWork";
+import { createFrameWork, latestWork, type WorkHandle } from "./frameWork";
 import { groundPatchSteps } from "./crowdGround";
-import { TERRAIN_JSON, preloaded } from "./preload";
 import type { Creation } from "./creation";
 import { flood } from "./floodState";
 import { creationStage } from "../years.mjs";
@@ -67,273 +70,33 @@ const CREATION_UNTIL = -2370;
 // The year of the journey «babilonia-539», whose hall is made then.
 const BABYLON_FALLS = -539;
 
-export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
-
 const toRad = (d: number) => (d * Math.PI) / 180;
 
-export type MapScene = {
-  setMarkers: (states: Map<string, MarkerState>) => void;
-  /** Shows the names of seas, rivers and lands that existed in this year. */
-  setYear: (year: number) => void;
-  /** Today's countries, cities and landmarks instead of the Bible's. */
-  setToday: (on: boolean) => void;
-  /** The hour of the day (0–24), and whether it moves on by itself. */
-  setTime: (hour: number, flowing: boolean) => void;
-  /** Hears the hour as it moves on. */
-  onHour: (fn: (hour: number) => void) => void;
-  /** Lowers the sounds of the land while the narrator speaks. */
-  duck: (on: boolean) => void;
-  setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean; name?: string; recent?: number }[]) => void;
-  /** Hears a tap on a journey's name, on its line. */
-  onRoute: (fn: (id: string) => void) => void;
-  /** [people hook] The people and animals of the towns, roads, camps and fields: off hides them (a story's own stay). */
-  setPeople: (on: boolean) => void;
-  /** shiftX, shiftY: move the places right (up) on screen by this share of its width (height),
-   *  to clear a card on the left. */
-  flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number; shiftY?: number; search?: boolean }) => void;
-  zoomBy: (factor: number) => void;
-  /** Plays a step of a story on the map; resolves when its scene ends. */
-  playStory: (step: StoryStep, options?: { shiftX?: number; shiftY?: number }) => Promise<void>;
-  preparingStory: () => Promise<boolean> | null;
-  /** Shows a story step at time t (seconds), still. */
-  seekStory: (step: StoryStep, t: number) => void;
-  stopStory: () => void;
-  /** While a step plays: the next step's ground tiles and characters' models fetched ahead, into the HTTP cache (#27). */
-  prefetchStory: (step: StoryStep) => void;
-  /** The creative days: the world changes from one stage to another (creation.ts); resolves when done. */
-  playCreation: (from: number, to: number) => Promise<void>;
-  /**
-   * Moves the view (or where it is flying to) if a card would lie over what it
-   * tells of: a place, or null for what was picked on the map. `card`: its box
-   * in the map's pixels.
-   */
-  keepClear: (placeId: string | null, card: { left: number; top: number; right: number; bottom: number }) => void;
-  /** Frames a point (a creative day's view); `distance` in world units, `shiftX` as in flyTo. */
-  frameAt: (lat: number, lon: number, distance: number, shiftX?: number, pitch?: number) => void;
-  /** Turns the moving water, clouds, grass and birds on or off. */
-  setLife: (on: boolean) => void;
-  /** Walks through the town at eye height, or back to the map view; `at`: start there instead of under the view's middle. */
-  walk: (on: boolean, at?: { lat: number; lon: number }) => void;
-  /** The ground under a point of the screen (the context menu's «Caminar aquí»); null over the sky. */
-  groundPoint: (clientX: number, clientY: number) => { lat: number; lon: number } | null;
-  /** Called when walking starts or stops (Escape stops it too). */
-  onWalk: (fn: (on: boolean) => void) => void;
-  onUpdatingTowns: (fn: (waiting: boolean) => void) => void;
-  reset: () => void;
-  onPick: (fn: (placeId: string) => void) => void;
-  dispose: () => void;
-  /** For ?depurar: the camera, controls and layers. */
-  debug: () => Record<string, unknown>;
-  /** Resolves once the map is first drawn (its pipelines are made before that: «Preparando»). */
-  pictured: Promise<void>;
-  /** "Cine": while shots direct the camera, the place names and journey lines step aside. */
-  setCine: (on: boolean) => void;
-  /** Hears when a story's shots start and stop directing the camera. */
-  onCinema: (fn: (directing: boolean) => void) => void;
-  /** Gives the camera back from the shots, to the view the user had. */
-  releaseCamera: () => void;
-  /**
-   * The graphics settings (graphics.ts) as this scene was built: the
-   * renderer it runs on, the shadow quality its materials were made with,
-   * whether the AO pass and the profiler exist. A setting past these needs
-   * a reload; the rest is applied live by `setGraphics`.
-   */
-  graphicsBuilt: { shadows: number; ao: boolean; stats: boolean; /** [gi hook, row 48] The light of the land and the water's mirror compiled in. */ gi?: boolean; probes?: boolean; reflections?: boolean };
-  setGraphics: (g: Graphics) => void;
-  /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
-  inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select" | "peekAt" | "tapAt">;
-  /** "Territorios": the year's territories stronger, lit under the pointer, a tap opens their card (territories.ts). */
-  setTerritories: (on: boolean) => void;
-};
-
-/** `importance`: how many events happen at each place; busier places keep their names first. */
-
-/** The map can't be drawn here (BibleMap.tsx says so): no WebGPU or no adapter, or the GPU never answered. */
-export class MapUnsupported extends Error {
-  constructor(readonly reason: "webgpu" | "timeout") {
-    super(`the map needs WebGPU (${reason})`);
-    this.name = "MapUnsupported";
-  }
+/** More events at a place give its label priority when space is tight. */
+export function createMapScene(container: HTMLDivElement, places: Place[], importance: Map<string, number>, left: AbortSignal): Promise<MapScene> {
+  return openScene(left, async (lifetime) => {
+    const prepared = await prepareScene(container, lifetime, left);
+    lifetime.check();
+    return assembleScene(container, places, importance, lifetime, prepared);
+  });
 }
 
-/** The map was left while it loaded: nobody waits for it any more (BibleMap.tsx). */
-class MapLeft extends Error {}
-
-/** Lets the page breathe between two parts of the map's making. */
-const pause = (_: unknown = 0) => (void _, new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-export async function createMapScene(
+// Keep this phase synchronous. A callback fired halfway through assembly
+// could read a layer that has yet to be created.
+function assembleScene(
   container: HTMLDivElement,
   places: Place[],
   importance: Map<string, number>,
-  left?: AbortSignal
-): Promise<MapScene> {
-  // The renderer: WebGPU, with compute passes choosing the models to draw
-  // and TSL materials (webgpu/). The only one since 2026-12-11 (owner): where
-  // the browser has no WebGPU (or no adapter) the map is not drawn and
-  // BibleMap.tsx says why (NoWebGPU). Asked for while the terrain loads.
-  // Left already (before this file's code arrived): nothing is started. The
-  // abort below would never be heard, and a renderer would be made for nobody.
-  if (left?.aborted) throw new MapLeft("the map was left before its making began");
-  // What the making waits for, for whoever finds a page that never opens
-  // (seen three times in the benchmarks, 2026-12-24, with no canvas and no
-  // message): read as `data-making` on the map's element.
-  const stage = (part: string) => (container.dataset.making = part);
-  stage("files");
-  const params = new URLSearchParams(window.location.search);
-  const graphics = currentGraphics();
-  const gpuReady = (async () => {
-    if (!("gpu" in navigator)) return null;
-    // The chunk downloads while the adapter is asked for, not after.
-    const chunk = import("./webgpu");
-    chunk.catch(() => {});
-    const adapter = await navigator.gpu.requestAdapter().catch(() => null);
-    if (!adapter) return null;
-    const gpuModule = await chunk;
-    if (left?.aborted) return null;
-    const r = await gpuModule.createRenderer(graphics.stats || (BUDGET.tier !== "low" && !graphics.sharpness));
-    return r ? { module: gpuModule, renderer: r } : null;
-  })().catch(() => null);
-  // The ground's painting worker loads while the files download.
-  void startTerrainPaint();
-  // Left before there is a scene to dispose: what it started goes at once,
-  // not when the rest has been made for nothing (seconds, beside the next
-  // map's own making), and whatever still runs stops at the next `here()`.
-  let disposed = false;
-  let lateTimer = 0;
-  const disposables: { dispose: () => void }[] = [{ dispose: disposeTerrainPaint }, { dispose: disposeFileWorker }];
-  // The last part of startup is synchronous, but can still throw (e.g.
-  // no canvas memory). Keep its cleanup armed until the API is complete.
-  const interrupted: (() => void)[] = [];
-  const leaveEarly = () => {
-    disposed = true;
-    clearTimeout(lateTimer);
-    void gpuReady.then((g) => {
-      if (!g) return;
-      releaseLoader(g.renderer);
-      g.module.endRenderer(g.renderer);
-      g.renderer.domElement.remove();
-    });
-    for (const d of disposables) d.dispose();
-    for (const stop of interrupted) stop();
-  };
-  left?.addEventListener("abort", leaveEarly, { once: true });
-  const here = () => {
-    if (left?.aborted) throw new MapLeft("the map was left while it loaded");
-  };
-  // Pictures drawn in code that need nothing of the map, one a task while it
-  // downloads: in the scene's own making they were a third of one long task
-  // (2026-12-23). If one fails here it is made there, as before.
-  const pictures = (async () => {
-    puffTexture();
-    await pause();
-    const gpu = await gpuReady;
-    if (!gpu) return;
-    for (const step of gpu.module.prepareGround()) {
-      here();
-      await pause(step);
-    }
-  })().catch(() => {});
-  const meta: TerrainMeta = await (await fetch(TERRAIN_JSON, { signal: left })).json();
-  here();
-  // In terrain.ts's worker where there is one (the coarse maps are millions
-  // of samples), once the page's preload of the file is in the HTTP cache
-  // (preload.ts).
-  // Leaving stops the file worker. A preload that finishes later must not
-  // start it again in the home page or send old work to the next map.
-  const load = async (file: string, width: number) => {
-    await preloaded(file);
-    here();
-    return fetchHeightsOff(file, width);
-  };
-  // A missing photo only costs the natural colors: the map paints by height then.
-  const photo = async (r: Parameters<typeof loadColors>[0]) => {
-    if (!r.color) return;
-    await preloaded(r.color.file);
-    here();
-    return loadColors(r).catch(() => undefined);
-  };
-  const [wideData, detailData, wideColors, detailColors, fineColors] = await Promise.all([
-    load(meta.regions.wide.file, meta.regions.wide.width),
-    load(meta.regions.detail.file, meta.regions.detail.width),
-    photo(meta.regions.wide),
-    photo(meta.regions.detail),
-    photo(meta.regions.fine),
-  ]);
-  // A GPU that never answers gets 20 s, then the map gives up with a message
-  // (BibleMap.tsx) rather than wait at «Cargando» for ever; a renderer that
-  // comes later is let go. (Seen in the benchmarks: in one headless Chrome
-  // with frames uncapped, the third WebGPU page in a row stayed on «Cargando»
-  // with no canvas; the adapter or device request is the likely wait, not
-  // confirmed.)
-  here();
-  stage("gpu");
-  const gpuChoice = await Promise.race([gpuReady, new Promise<"late">((resolve) => (lateTimer = window.setTimeout(() => resolve("late"), 20000)))]);
-  clearTimeout(lateTimer);
-  here();
-  if (gpuChoice === "late") {
-    left?.removeEventListener("abort", leaveEarly);
-    leaveEarly();
-    throw new MapUnsupported("timeout");
-  }
-  if (!gpuChoice) throw new MapUnsupported("webgpu");
-  // The coarse maps painted in terrainPaint.ts's worker where it runs (1.5-4 s
-  // of the main thread before the first picture on a phone), with the normal
-  // maps the ground is lit by.
-  stage("ground");
-  const built = await buildTerrainOff(meta, wideData, detailData, { wide: wideColors, detail: detailColors, fine: fineColors });
-  const terrain = built.m;
-  stage("pictures");
-  await pictures;
-  stage("water");
-  // --- The water's depth (webgpu/water.ts), a map a task -------------------
-  // Pauses are safe only up to here: from the scene on, the closures refer to
-  // what is made further down, and what they start could answer in a pause.
-  const waterContext: WaterContext = {
-    project: terrain.project,
-    wide: terrain.meta.regions.wide,
-    detail: terrain.meta.regions.detail,
-    depthAt: (lat, lon) => {
-      const h = terrain.heightAt(lat, lon);
-      // A lake's edge cells are part hillside in these coarse heights and
-      // read up to tens of metres over its surface: taken for land, they were
-      // holes in the lake (off Genesaret and Capernaúm, the ground's flat
-      // blue paint in them). Its surface can go there: where the ground as
-      // drawn is over it, the ground hides it.
-      if (inRiftAt(lat, lon) && LAKES.some((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1] && h <= l.level + 40)) return 150;
-      if (!terrain.waterAt(h, lat, lon)) return 0;
-      // The lakes' depth isn't in the data (it records their surface).
-      return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
-    },
-    floorAt: (lat, lon) => (inRiftAt(lat, lon) ? 0 : Math.max(0, terrain.meshY(lat, lon) / terrain.yOf(-1))),
-    lakeY: (meters) => terrain.yRift(meters),
-    rift: RIFT,
-  };
-  await pause();
-  here();
-  const depthWide = depthTexture(waterContext.wide, waterContext.depthAt, 1, terrain.wideHeights, waterContext.detail);
-  await pause();
-  here();
-  const waterDepths = { wide: depthWide, detail: depthTexture(waterContext.detail, waterContext.depthAt, 1, terrain.detailHeights) };
-  await pause();
-  // The last pause before the scene is built.
-  here();
-  stage("scene");
+  lifetime: SceneLifetime,
+  prepared: PreparedScene,
+): MapScene {
+  const { gpu, renderer, graphics, params, meta, built, terrain, colors, waterContext, waterDepths } = prepared;
+  const { onStop, own, onRelease } = lifetime;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
     return new THREE.Vector2(x, z);
   };
-  // The map's projection is linear: back from world x/z to longitude/latitude.
-  const [x0, z0] = terrain.project(0, 0);
-  const perLon = terrain.project(0, 1)[0] - x0;
-  const perLat = terrain.project(1, 0)[1] - z0;
-  // The relief is drawn 7 times higher than real so the hills read from afar
-  // (terrain.ts). Close to the ground that turns a town on a slope into a
-  // cliff, so the height eases down to the real one as the camera comes
-  // down: everything placed on the ground uses this factor.
-  // About 1.5 times the real height from some 15 km up (a little more than real,
-  // so the hills still read), the full 7 from about 300 km.
-  const NEAR_RELIEF = 1.5 / 7;
+  const { x0, z0, perLat, perLon } = terrain.frame;
   let relief = 1;
   // Bumped whenever the drawn ground changes (relief, tiles, pads): the feet on hills' ground is made again.
   let groundEpoch = 0;
@@ -342,119 +105,22 @@ export async function createMapScene(
   const { fineGrounds, ultraGrounds, groundOf } = grounds;
   const groundFull = (lat: number, lon: number) => groundOf(lat, lon, false);
   const groundY = (lat: number, lon: number) => groundFull(lat, lon) * relief;
+  const groundAt = (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon);
+  const baseGroundAt = (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief;
+  const isWaterAt = (lat: number, lon: number) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
+  const isWater = (x: number, z: number) => isWaterAt((z - z0) / perLat, (x - x0) / perLon);
   const SKY_COLOR = new THREE.Color(SKY);
 
   // --- Renderer, camera, controls -------------------------------------------
   // Depth from a street to the whole map: a reversed depth buffer keeps it
   // precise and still lets the GPU skip hidden pixels before shading them
   // (webgpu/index.ts createRenderer).
-  const renderer: WebGPURenderer = gpuChoice.renderer;
-  // The node materials, passes and compute work (webgpu/).
-  const gpu = gpuChoice.module;
   const maxAnisotropy = () => renderer.getMaxAnisotropy();
-  // Full sharpness at rest. On a device too slow to keep up while the map
-  // moves (frames over ~22 ms), it moves at normal resolution and sharpens
-  // again when it stops.
   const FULL_RATIO = Math.min(window.devicePixelRatio, 2);
-  const MOVING_RATIO = Math.min(FULL_RATIO, 1);
-  let slowDevice = false;
   renderer.setPixelRatio(FULL_RATIO);
   const prof = createProfiler(renderer, container, graphics.stats, () => requestRender());
-  interrupted.push(() => prof.dispose());
-  // Dynamic resolution: the sharpness the map can hold at a smooth frame
-  // rate. The painted ground at full Retina size is what the GPU feels most,
-  // so while frames come slower than ~50 a second it draws a little coarser
-  // (down to 1 pixel per point), and sharper again when there is room.
-  // A fixed sharpness (graphics.ts, ?nitidez=1.5) holds it still, for
-  // measuring (and keeps every frame, even on a device found slow).
-  let pinnedRatio = graphics.sharpness;
-  let bestRatio = pinnedRatio || FULL_RATIO;
-  if (pinnedRatio) renderer.setPixelRatio(pinnedRatio);
-  let frameSum = 0;
-  let frameCount = 0;
-  let lastLife = 0;
-  let lastProbe = 0;
-  // With the upscaling the canvas stays whole and the scene's share of it
-  // follows the card (pictureScale.ts); without it (phones, other smoothings)
-  // the canvas itself changes size, by the rule below.
-  const picture = createPictureScale(gpu.MIN_RENDER_SCALE, prof.timing);
-  const passScaled = () => !!post?.upscaling && !pinnedRatio;
-  let compilingSince = 0;
-  let compiledAt = 0;
-  // The last story step whose shots directed the camera.
-  let shotStep: unknown = null;
-  let lastCut = 0;
-  const pace = (now: number, resting: boolean) => {
-    const times = prof.takeGpuTimes();
-    const cut = cinema.cut !== lastCut;
-    lastCut = cinema.cut;
-    if (cinema.directing) shotStep = lastPlayed;
-    if (prof.busy() || pinnedRatio) return;
-    quicken(now, times);
-    if (passScaled()) {
-      // Set while the map was opening, before there was an upscaling.
-      slowDevice = false;
-      // Opening, or shaders being compiled: the frames and the GPU are busy
-      // with that. (Compiled while frames go on, 4 s at most, one batch after
-      // another counted together: on a full card it can take long, just when
-      // a coarser picture helps.)
-      if (post?.compiling) {
-        compilingSince ||= now;
-        compiledAt = now;
-      } else if (now - compiledAt > 2000) compilingSince = 0;
-      if (!pictured || post?.warming || (post?.compiling && now - compilingSince < 4000)) return picture.pause();
-      for (const ms of times) picture.gpuTime(ms, now);
-      picture.view(camera.position.distanceTo(controls.target), !!flight, now);
-      // A step counts as filmed while its camera is the story's: not once the
-      // user has taken it (shots let go, a drag, a walk).
-      const filming = storyRunning && !userMoved && !walking && (cinema.directing || shotStep !== lastPlayed) ? lastPlayed : null;
-      if (!picture.frame(now, resting, filming, cut)) return;
-      bestRatio = FULL_RATIO * picture.scale;
-      setRatio(bestRatio);
-      prof.newSize();
-      return;
-    }
-    // Reads the frame rate: not while frames are let go on purpose.
-    if (resting) {
-      lastLife = 0;
-      return;
-    }
-    if (lastLife && now - lastLife < 100) {
-      frameSum += now - lastLife;
-      frameCount++;
-    }
-    lastLife = now;
-    if (frameCount < 30) return;
-    const mean = frameSum / frameCount;
-    frameSum = frameCount = 0;
-    // Frames held to the display (~16.7 ms) say nothing about room to spare:
-    // try a little sharper now and then, and step back if it doesn't hold.
-    const room = mean < 12 || (mean < 18 && now - lastProbe > 6000);
-    if (room && mean >= 12) lastProbe = now;
-    // Down to one pixel per point. Twice the step when frames are far too
-    // slow (under ~30 a second).
-    const next = mean > 20 ? Math.max(1, bestRatio - (mean > 33 ? 0.5 : 0.25)) : room ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
-    if (next !== bestRatio) {
-      bestRatio = next;
-      setRatio(bestRatio);
-      lastLife = 0;
-    }
-  };
-  // A device found slow is given another chance, except the phones: the page
-  // may have opened while the machine was busy. After 10 s, twice as long
-  // each time it proves slow again, and not while the GPU still needs more
-  // than half a frame.
-  let slowSince = 0;
-  let slowWait = 10000;
-  const quicken = (now: number, times: number[]) => {
-    if (!slowDevice || BUDGET.tier === "low") return;
-    slowSince ||= now;
-    if (times.some((ms) => ms > 9)) slowSince = Math.max(slowSince, now - slowWait + 2000);
-    if (now - slowSince < slowWait) return;
-    slowDevice = false;
-    slowFrames = slowSince = 0;
-    slowWait *= 2;
-  };
+  onStop(() => prof.dispose());
+  if (graphics.sharpness) renderer.setPixelRatio(graphics.sharpness);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
   delete container.dataset.making;
@@ -469,7 +135,7 @@ export async function createMapScene(
   labelList.className = "sr-only";
   labelList.setAttribute("aria-label", "Lugares del mapa");
   container.appendChild(labelList);
-  interrupted.push(() => labels.dispose(), () => labelList.remove());
+  onRelease(() => labels.dispose(), () => labelList.remove());
 
   const scene = new THREE.Scene();
   scene.add(labels.mesh);
@@ -493,7 +159,7 @@ export async function createMapScene(
       draws: gpu.asyncDraws(renderer, () => true, () => requestRender(), params.get("pipelines") === "frame"),
     }
   );
-  interrupted.push(() => sky.dispose());
+  onRelease(() => sky.dispose());
   let timeFlowing = false;
   let lastSkyTime = performance.now() / 1000;
   let hourListener: (hour: number) => void = () => {};
@@ -512,7 +178,7 @@ export async function createMapScene(
   const post = gpu.createPost({ renderer, scene: scene as unknown as THREE.Scene & Parameters<typeof gpu.createPost>[0]["scene"], camera, settings: postSettings(graphics), overlay: [labels.mesh as unknown as Parameters<typeof gpu.createPost>[0]["overlay"][number]] });
 
   const controls = new MapControls(camera, renderer.domElement);
-  interrupted.push(() => controls.dispose());
+  onStop(() => controls.dispose());
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.screenSpacePanning = false;
@@ -542,20 +208,20 @@ export async function createMapScene(
   // detailed patch is, the detailed one not where finer tiles are loaded).
   const detailMaterial = new THREE.MeshBasicMaterial({ map: detailTexture, side: THREE.DoubleSide });
   const wideMaterial = new THREE.MeshBasicMaterial({ map: wideTexture, side: THREE.DoubleSide });
-  disposables.push(detailMaterial, wideMaterial, wideTexture, detailTexture, wideKind, detailKind);
-  if (post) disposables.push(post);
+  own(detailMaterial, wideMaterial, wideTexture, detailTexture, wideKind, detailKind);
+  if (post) own(post);
   // The building work's frame budget (frameWork.ts): towns, regrounding,
   // card bakes, roads, a few milliseconds after each frame. Less while the
   // camera moves (movedAt, set in render).
   let movedAt = 0;
   const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming || !!post?.compiling });
-  disposables.push(work);
+  own(work);
   // Pipelines made before they are drawn (sceneWarm.ts).
   const warmer = createSceneWarm({
     post,
     scene,
     work,
-    isDisposed: () => disposed,
+    isDisposed: () => lifetime.disposed,
     requestRender: () => requestRender(),
     reflections: () => reflections,
     terrainGroup: () => terrainGroup,
@@ -586,17 +252,16 @@ export async function createMapScene(
     built,
     meta,
     terrain,
-    colors: { wide: wideColors, detail: detailColors, fine: fineColors },
+    colors,
     textures: { wide: wideTexture, detail: detailTexture, wideKind, detailKind, wideNormals, detailNormals },
     wideMaterial,
     detailMaterial,
-    disposables,
+    own,
     maxAnisotropy,
     grounds,
-    frame: { x0, z0, perLat, perLon },
     groundY,
     relief: () => relief,
-    isDisposed: () => disposed,
+    isDisposed: () => lifetime.disposed,
     requestRender: () => requestRender(),
     bumpEpoch: () => {
       groundEpoch++;
@@ -618,7 +283,7 @@ export async function createMapScene(
       roads.reground();
     },
   });
-  interrupted.push(() => ground.dispose());
+  onStop(() => ground.dispose());
   const { terrainGroup, terrainBatches, occluded, tileLods, updateTileLod, drawnOf, drawnGround, padsByTown, updatePads, fineStream, ultraStream, requestStream, hideBehindHills, hiddenReport } = ground;
 
   // --- Places and the names on the map (sceneLabels.ts) ----------------------------
@@ -635,39 +300,27 @@ export async function createMapScene(
     importance,
     project,
     groundY,
-    frame: { x0, z0, perLat, perLon },
-    isDisposed: () => disposed,
+    frame: terrain.frame,
+    isDisposed: () => lifetime.disposed,
     // (Drawn over the picture, after the smoothing.)
     requestRender: () => requestRender(true),
     pick: (id) => pick(id),
     selectTerritory: (id) => inspect.select({ type: "territory", id }),
     territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
-    isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
+    isWater,
     selectRoute: (id) => pickRoute(id),
     standsAt: (x, y) => inspect.standsAt(x, y),
     cameraTaken: () => cinema.owns,
   });
-  interrupted.push(() => names.removeElements(), () => names.removeListeners());
-  const { placePosition, markers, featureLabels, modernLabels, borderLabels, placeLabels } = names;
+  onRelease(() => names.removeElements(), () => names.removeListeners());
+  const { placePosition } = names;
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
   // the Bible's.
   let today = false;
 
   // The places, their names and the journeys' lines on the ground as it is now.
   const standNames = () => {
-    let moved = false;
-    for (const place of places) {
-      const position = placePosition.get(place.id)!;
-      const y = groundY(place.lat, place.lon);
-      if (y === position.y) continue;
-      moved = true;
-      position.y = y;
-      markers.get(place.id)?.object.position.setY(y + names.lift);
-    }
-    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + names.lift);
-    for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + names.lift);
-    names.dirty = true;
-    if (moved) standRoutes();
+    if (names.reground()) routes.reground();
   };
   const setRelief = (k: number) => {
     // The view keeps looking at the same spot on the ground, and the camera
@@ -679,17 +332,12 @@ export async function createMapScene(
     t.y += dy;
     camera.position.y += dy;
     // A flight on its way lands on the ground as it now is.
-    if (flight) {
-      flight.to.y += dy;
-      flight.toTarget.y += dy;
-      flight.from.y += dy;
-      flight.fromTarget.y += dy;
-    }
+    navigation.raiseFlight(dy);
     relief = k;
     groundEpoch++;
     terrainGroup.scale.y = k;
     // The fields' terraces are drawn at heights in metres (farmland.ts).
-    fieldUniforms.fieldMeters.value = 10000 / 7 / k;
+    fieldUniforms.fieldMeters.value = 1 / METER / EXAGGERATION / k;
     standNames();
     cities.setRelief(k);
     towns.setRelief(k);
@@ -698,9 +346,10 @@ export async function createMapScene(
     regroundTowns();
   };
 
-  // --- Routes ---------------------------------------------------------------------
-  const routeGroup = new THREE.Group();
+  const routes = createSceneRoutes(placePosition, gpu.routeLine, names.setRoutes);
+  const routeGroup = routes.group;
   scene.add(routeGroup);
+  onStop(routes.dispose);
 
   // --- Cities: small 3D towns, as they were in the year shown ---------------------
   setGpuBlocks(gpu.blockNodeMaterial as unknown as (stone?: boolean) => THREE.Material);
@@ -718,56 +367,21 @@ export async function createMapScene(
     },
     places
   );
-  disposables.push(cities);
+  own(cities);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Round a walled town, and inside one its own streets (towns, below).
   let townsToPaint: () => PaintTown[] = () => [];
   const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material }, () => townsToPaint());
   roads.setVisible(true);
-  disposables.push(roads);
+  own(roads);
   // The territories of each era, painted the same way (territories.ts);
   // their names are labels, above.
-  // The next story step's files, fetched ahead while this one plays (#27):
-  // its ground tiles around the place (fine and ultra, 3×3 each; the centre
-  // alone of each on phones) and its characters' models. Only into the
-  // HTTP cache (the names carry a hash), nothing built: no memory held.
-  let prefetch: WorkHandle | null = null;
-  const prefetched = new Set<string>();
-  const tilesAround = (region: FineRegion | undefined, lat: number, lon: number) => {
-    if (!region) return [];
-    const x = (((lon - region.lon[0]) / (region.lon[1] - region.lon[0])) * region.width) / region.tile;
-    const y = (((region.lat[1] - lat) / (region.lat[1] - region.lat[0])) * region.height) / region.tile;
-    const reach = BUDGET.tier === "low" ? 0 : 1;
-    const out: string[] = [];
-    for (let dy = -reach; dy <= reach; dy++)
-      for (let dx = -reach; dx <= reach; dx++) {
-        const file = region.tiles[`${Math.floor(x) + dx}-${Math.floor(y) + dy}`];
-        if (file) out.push(file);
-      }
-    return out;
-  };
-  function* prefetchSteps(step: StoryStep) {
-    const [lat, lon] = step.to;
-    const files = [...tilesAround(meta.regions.fine, lat, lon), ...tilesAround(meta.regions.ultra, lat, lon), ...charactersOf(step.people, step.year).flatMap((id) => MODELS[id]?.files.slice(0, 2) ?? [])];
-    for (const file of files) {
-      if (prefetched.has(file)) continue;
-      prefetched.add(file);
-      // Read to the end (as a blob, off the JS heap), so the whole file is in the cache.
-      void fetch(file, { priority: "low" } as RequestInit)
-        .then((r) => r.blob())
-        .catch(() => prefetched.delete(file));
-      yield "prefetch";
-    }
-    // And its people made ready to draw, after all that this step still waits for.
-    const { models: cast, named } = story.cast(step);
-    gpuModels.ahead(cast.slice(0, named));
-  }
-  let bordersYear: WorkHandle | null = null;
-  let citiesYear: WorkHandle | null = null;
+  const bordersYear = latestWork(work, "borders", { priority: -1 });
+  const citiesYear = latestWork(work, "cities", { priority: -1 });
   const borders = createTerritories(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
   borders.setVisible(true);
-  disposables.push(borders);
+  own(borders);
 
   // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
   // Meshes that follow the camera, with FFT waves (webgpu/water.ts).
@@ -780,11 +394,11 @@ export async function createMapScene(
   };
   const water = gpu.createGpuWater({ ...waterContext, depths: waterDepths, renderer, camera, groundAt: bedAt, environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
   scene.add(water.group);
-  disposables.push(water);
+  own(water);
   water.setRelief(relief);
   // Kept by its module: a map left close down and opened again from afar
   // would count its heights with the last one's relief (snow on every land).
-  fieldUniforms.fieldMeters.value = 10000 / 7 / relief;
+  fieldUniforms.fieldMeters.value = 1 / METER / EXAGGERATION / relief;
 
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and
   // irradiance probes from the heights round the camera, in a worker.
@@ -796,8 +410,8 @@ export async function createMapScene(
     const lake = LAKES.find((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]);
     return lake ? terrain.yRift(lake.level) * relief + LAKE_RAISE : null;
   };
-  const gi = gpu.createGi({ groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), surfaceAt, work, requestRender: () => requestRender(), keyLight: sky.keyLight as unknown as Parameters<typeof gpu.createGi>[0]["keyLight"] });
-  disposables.push(gi);
+  const gi = gpu.createGi({ groundAt, surfaceAt, work, requestRender: () => requestRender(), keyLight: sky.keyLight as unknown as Parameters<typeof gpu.createGi>[0]["keyLight"] });
+  own(gi);
   // [reflections hook, row 48] The water's mirror of the land and buildings (webgpu/reflections.ts).
   // The water under the view: the sea or a lake, else Babilonia's river (babylon.ts) when it is drawn near.
   let riverSurface: ((x: number, z: number) => number | null) | null = null; // set with babylonRiver, below
@@ -810,20 +424,21 @@ export async function createMapScene(
     // Read at draw time (made below).
     models: { cullFor: (c) => gpuModels.cullFor(c as unknown as THREE.Camera) },
   });
-  disposables.push(reflections);
+  own(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu.createGpuModels(scene, camera, renderer, (quiet) => requestRender(quiet), work, (object, into, turn) => {
     // In the chain of warms, a few at once; frames go on meanwhile. A
     // level's fade draws (the view's), or a card bake (`into` its target).
     const run = (built: () => void) => {
-      if (disposed || !post) return undefined;
+      if (lifetime.disposed || !post) return undefined;
       (object.userData.begun as (() => void) | undefined)?.();
       return post.warm(object as never, undefined, false, (into ?? null) as never, built);
     };
     return warmer.enqueue(run, turn, !into);
   }, !!shadows);
   const models = gpuModels;
+  own(models);
   // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.
   // --- Feet on hills: the ground round the camera (webgpu/models.ts) --------------
   // People near the camera set their feet on the ground as drawn: a grid of
@@ -834,9 +449,7 @@ export async function createMapScene(
   let footMaking: WorkHandle | null = null;
   const footGround = () => {
     const cam = camera.position;
-    const lat = (cam.z - z0) / perLat;
-    const lon = (cam.x - x0) / perLon;
-    if (cam.y - groundY(lat, lon) > 400 * METER) {
+    if (cam.y - groundAt(cam.x, cam.z) > 400 * METER) {
       footMaking?.cancel();
       footMaking = null;
       if (footAt) gpuModels.setFootGround(null);
@@ -853,7 +466,7 @@ export async function createMapScene(
         const g = yield* groundPatchSteps({
           meta: terrain.meta,
           project: terrain.project,
-          groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+          groundAt,
           relief: k,
           center: [at.x, at.z],
           box: { minX: at.x - half, minZ: at.z - half, maxX: at.x + half, maxZ: at.z + half },
@@ -870,7 +483,7 @@ export async function createMapScene(
     );
   };
   const gpuCrowds = params.get("gente") === "cpu" ? undefined : gpu.createGpuCrowds(gpuModels.driven, { requestRender: () => requestRender(), contact: () => contact?.driven ?? null });
-  if (gpuCrowds) disposables.push(gpuCrowds);
+  if (gpuCrowds) own(gpuCrowds);
   // New draws have their pipelines made before they are first drawn (sceneWarm.ts).
   const { drawWarm, warmNewDraws } = createDrawWarm({
     controls,
@@ -882,7 +495,7 @@ export async function createMapScene(
     firstWarmDone: () => firstWarm === "done",
     walking: () => walking,
     storyRunning: () => storyRunning,
-    flying: () => !!flight,
+    flying: () => navigation.flying,
     directing: () => cinema.directing,
   });
   prof.setExtra(gpuModels.stats);
@@ -908,7 +521,7 @@ export async function createMapScene(
     shadows: !!shadows,
     crowds: gpuCrowds, // [crowds hook, #13]
     project: terrain.project,
-    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    groundAt,
     groundWith: (pads) => {
       const at = grounds.groundWith(pads);
       return (x, z) => at((z - z0) / perLat, (x - x0) / perLon);
@@ -928,7 +541,7 @@ export async function createMapScene(
       farmland.showAhead(shown);
       fieldsTask = null;
     },
-    baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
+    baseGroundAt,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
     setPads: (id, pads) => {
@@ -951,12 +564,8 @@ export async function createMapScene(
       const p = places.find((q) => q.id === id);
       return p ? [p.lat, p.lon] : undefined;
     },
-    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
-    waterAt: (x, z) => {
-      const lat = (z - z0) / perLat;
-      const lon = (x - x0) / perLon;
-      return terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
-    },
+    unproject: terrain.unproject,
+    waterAt: isWater,
     // Mountains, seas and regions get no town; the camps of the wilderness
     // get tents; the villages are open, without walls.
     places: places
@@ -974,6 +583,7 @@ export async function createMapScene(
         fate: p.fate,
       })),
   });
+  own(towns);
   // The land round the towns (sceneLand.ts): its ecology, the fields, Babilonia's
   // river, the trees, and the grass, flowers, stones and shrubs round the camera.
   const land = createSceneLand({
@@ -984,10 +594,9 @@ export async function createMapScene(
     shadows,
     built,
     terrain,
-    disposables,
+    own,
     work,
     grounds,
-    frame: { x0, z0, perLat, perLon },
     groundFull,
     groundY,
     relief: () => relief,
@@ -1001,16 +610,16 @@ export async function createMapScene(
   const vfx = createVfx(scene, gpu.vfxNodeMaterial);
   // Things breaking apart in the stories (debris.ts).
   const debris = createDebris(scene, gpu.masonryNodeMaterial);
-  disposables.push(debris);
-  disposables.push(vfx);
+  own(debris);
+  own(vfx);
   // Israel's camp in the wilderness (camp.ts), where and when the people were there.
   let campChanged = (ground: boolean) => void ground;
   const camp = createCamp({
     scene,
     camera,
     project: terrain.project,
-    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
-    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    unproject: terrain.unproject,
+    groundAt,
     drawnGround,
     placeAt: (id) => {
       const p = places.find((q) => q.id === id);
@@ -1022,7 +631,7 @@ export async function createMapScene(
     work,
   });
   campContains = (x, z) => camp.contains(x, z);
-  disposables.push(camp);
+  own(camp);
   let lastCamp = performance.now() / 1000;
   let hearthKey = "";
   let hearthSeen: ReturnType<typeof towns.hearths> | null = null;
@@ -1040,31 +649,31 @@ export async function createMapScene(
     hearthKey = key;
     for (const stop of hearthStops) stop();
     hearthStops = list.flatMap((h) => {
-      const at = new THREE.Vector3(h.x, groundY((h.z - z0) / perLat, (h.x - x0) / perLon) + (h.camp ? 0.3 : 3.5) * 0.0001, h.z);
+      const at = new THREE.Vector3(h.x, groundAt(h.x, h.z) + (h.camp ? 0.3 : 3.5) * METER, h.z);
       return h.camp ? [vfx.source("fire", at, 14, 0.6, 1), vfx.source("smoke", at, 2, 0.5, 1.5)] : [vfx.source("smoke", at, 0.6, 0.3, 1)];
     });
     // [countryside hook, row 29] The lime kilns and the potters'.
     for (const k of kilns) hearthStops.push(vfx.source("smoke", new THREE.Vector3(k.x, k.y, k.z), k.rate, k.spread, k.scale));
   };
   let lastVfx = performance.now() / 1000;
-  let townModels: import("./models").ModelInstance[] = [];
+  let townModels: ModelInstance[] = [];
   // The relief they stand on, and what the towns do once these copies are on screen (towns.ts onModels).
   let townRelief = 1;
   let townsShown: () => void = () => {};
 
   // --- Sounds of the land (ambience.ts) ------------------------------------------
   const ambience = createAmbience();
-  disposables.push(ambience);
+  own(ambience);
   // The stories' music (score.ts), with the land's sounds stepping back under it.
   const score = createScore((level) => ambience.under(level));
-  disposables.push(score);
+  own(score);
   // The weather (weather.ts, weatherView.ts): the month, rain, storms, mist, dust, snow.
   const weatherFx = createWeatherScene({
     scene,
     camera,
     fog,
-    latLon: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
-    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    latLon: terrain.unproject,
+    groundAt,
     surfaceAt,
     gpu: gpu as unknown as Parameters<typeof createWeatherScene>[0]["gpu"],
     grass: grass.heights,
@@ -1076,9 +685,9 @@ export async function createMapScene(
     requestRender: () => requestRender(),
     play: (name, volume) => void ambience.play(name, volume),
   });
-  disposables.push(weatherFx);
+  own(weatherFx);
   const wadis = createWadis({ work, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), requestRender: () => requestRender() });
-  disposables.push(wadis);
+  own(wadis);
   let lastListen = 0;
   let heard: import("./ambience").Levels = {};
   let lastPart = 0;
@@ -1118,13 +727,7 @@ export async function createMapScene(
         }
       }
     // A town near: the closest place shown on the map.
-    let town = 0;
-    for (const [id, m] of markers) {
-      if (m.object.element.dataset.state === "hidden" || !m.object.visible) continue;
-      const p = placePosition.get(id)!;
-      const d = Math.hypot(p.x - t.x, p.z - t.z);
-      town = Math.max(town, 1 - Math.min(1, d / Math.max(0.03, step * 1.2)));
-    }
+    const town = names.proximity(t.x, t.z, Math.max(0.03, step * 1.2));
     let palms = 0;
     for (const v of vegetation.instances()) {
       if (v.model !== "date-palm") continue;
@@ -1138,76 +741,15 @@ export async function createMapScene(
     ambience.set(heard);
   };
   // A story's own models (the march around Jericó) join the town's.
-  let storyModels: import("./models").ModelInstance[] = [];
-  // Boats: fishing boats drifting on the Mar de Galilea (Lucas 5:2), and
-  // merchant ships at anchor off the ports of the coast.
-  type Boat = { inst: import("./models").ModelInstance; home: [number, number]; r: number; phase: number; speed: number; lake: boolean };
-  const boats: Boat[] = [];
-  const isWaterAt = (lat: number, lon: number) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
-  {
-    let seed = 99;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // Off Capernaúm, Betsaida, Magdala and Tiberíades.
-    const lakeSpots: [number, number][] = [
-      [32.875, 35.578],
-      [32.868, 35.62],
-      [32.835, 35.525],
-      [32.8, 35.545],
-      [32.84, 35.59],
-      [32.81, 35.6],
-    ];
-    for (const [la, lo] of lakeSpots)
-      for (let k = 0; k < 2; k++) {
-        const lat = la + (rnd() - 0.5) * 0.01;
-        const lon = lo + (rnd() - 0.5) * 0.01;
-        if (!isWaterAt(lat, lon)) continue;
-        const [x, z] = terrain.project(lat, lon);
-        boats.push({ inst: { model: "fishing-boat", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1, dynamic: true }, home: [x, z], r: (60 + rnd() * 120) * 0.0001, phase: rnd() * 6.28, speed: 0.01 + rnd() * 0.015, lake: true });
-      }
-    // Ships at anchor off the ports (a little out to sea).
-    for (const id of ["tiro", "sidon", "cesarea"]) {
-      const p = places.find((q) => q.id === id);
-      if (!p) continue;
-      for (let k = 0; k < 3; k++) {
-        const lat = p.lat + (rnd() - 0.5) * 0.012;
-        const lon = p.lon - 0.012 - rnd() * 0.015;
-        if (!isWaterAt(lat, lon)) continue;
-        const [x, z] = terrain.project(lat, lon);
-        boats.push({ inst: { model: "merchant-ship", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1, dynamic: true }, home: [x, z], r: 0.0004, phase: rnd() * 6.28, speed: 0.004, lake: false });
-      }
-    }
-  }
-  let sailedAt = 0;
-  const moveBoats = (seconds: number) => {
-    // The lake's surface, at its own level below the sea.
-    const lakeY = terrain.yRift(-212) * relief;
-    for (const b of boats) {
-      const a = b.phase + seconds * b.speed;
-      const x = b.home[0] + Math.cos(a) * b.r;
-      const z = b.home[1] + Math.sin(a) * b.r * 0.6;
-      // Heading along the way it drifts.
-      b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
-      // The sail hoisted or taken in over some three seconds, as the way it goes meets the wind.
-      if (b.lake) {
-        const want = sailSet(b.inst.yaw, (Math.hypot(Math.sin(a), Math.cos(a) * 0.6) * b.r * b.speed) / METER);
-        const now = b.inst.sail ?? want;
-        const step = Math.min(0.1, Math.max(0, seconds - sailedAt)) / 3;
-        b.inst.sail = now + Math.max(-step, Math.min(step, want - now));
-      }
-      // [boats ride hook, row 32] The fishing boats over the drawn waves, the ships down in them (water.ts).
-      if (b.lake) b.inst.position.set(x, lakeY + LAKE_RAISE + rideHeight(seconds, b.phase) * METER, z);
-      else floatShip(b.inst, x, z);
-    }
-    sailedAt = seconds;
-  };
-  moveBoats(0);
+  let storyModels: ModelInstance[] = [];
+  const boats = createSceneBoats(places, terrain, isWaterAt, () => relief);
   // Travellers on the roads and ships between the ports (travel.ts).
   const PORTS = ["tiro", "sidon", "cesarea", "seleucia", "salamina", "pafos", "atalia", "troas", "neapolis", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "bellos-puertos", "malta", "cencreas", "ason", "mitilene", "cos", "rodas", "patara", "tolemaida", "cnido"];
   const travel = createTravel({
     project: terrain.project,
-    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    groundAt,
     ports: places.filter((p) => PORTS.includes(p.id)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined })),
-    isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
+    isWater,
   });
   // Where a ray from the eye meets the ground: from sea level, a few steps
   // to the ground's height there (enough for regions kilometres wide).
@@ -1232,9 +774,9 @@ export async function createMapScene(
     copies: gpuModels.picked as never,
     requestRender: () => requestRender(),
     // Off the frame, in the chain of warms, as the models' own.
-    warm: (object, into) => warmer.enqueue(() => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never))),
+    warm: (object, into) => warmer.enqueue(() => (lifetime.disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never))),
   });
-  disposables.push(pickGlow);
+  own(pickGlow);
   let helperOn = false;
   // Not in Hoy: the territories aren't drawn there.
   const groundPicks = () => (names.territoriesOn || helperOn) && !today;
@@ -1246,17 +788,17 @@ export async function createMapScene(
     nameOver: names.nameOver,
     underPanel: names.underPanel,
     makeRoom: names.makeRoom,
-    settling: () => towns.busy() || (!!afterTowns && !afterTowns.done),
+    settling: () => towns.busy() || afterTowns.pending,
     camera,
     requestRender: (quiet) => requestRender(quiet),
     project: terrain.project,
-    extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances(), countryside.hamlets()],
+    extra: () => [vegetation.instances(), boats.instances, travel.instances(), countryside.hamlets()],
     viewDistance: () => camera.position.distanceTo(controls.target),
     glow: pickGlow.set,
     shapeOf: towns.shapeOf,
     aboard: () => story.aboard(),
     cameraTaken: () => cinema.owns,
-    workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
+    workplaces: () => [...countryside.workplaces(), ...boats.instances],
     // With "Territorios" or «¿Qué es esto?» on, the territory under the pointer
     // where nothing stands: its id read at the ground point (territories.ts).
     onHelper: (on) => {
@@ -1281,9 +823,10 @@ export async function createMapScene(
       has: (id) => borders.at(currentYear).some((t) => t.id === id),
     },
   });
-  disposables.push(inspect);
+  own(inspect);
   // Before Adán (creation.ts): no orchards, boats or travellers; its own animals and trees.
   let creation: Creation | null = null;
+  onStop(() => creation?.dispose());
   let creationLoading = false;
   let pendingCreation: (() => void) | null = null;
   const primeval = () => !!creation?.look.active;
@@ -1291,22 +834,21 @@ export async function createMapScene(
   // (contactShadows.ts) wherever no shadow maps are drawn: with the shadows
   // off (the default; webgpu/shadows.ts).
   const contact = shadows ? null : createContactShadows(scene);
-  if (contact) disposables.push(contact);
+  if (contact) own(contact);
   // [people hook] «Capas» › Personas off: the moving people and animals go (not a story's).
   let peopleShown = true;
-  let storySet = new Set<import("./models").ModelInstance>();
-  const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
+  let storySet = new Set<ModelInstance>();
+  const peopleFilter = (m: ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
   const wakes = createWakes(gpu.wakeMaterial() as unknown as Parameters<typeof createWakes>[0]); // [wakes hook, row 32]
-  disposables.push(wakes);
+  own(wakes);
   // The contact shadows' and the wakes' share of a new list (their sorting
   // of ~175,000 copies: 40-55 ms a list on a slow device), on the frame
   // budget; the shadows and foam of the list before stay meanwhile.
-  let asideHandle: import("./frameWork").WorkHandle | null = null;
+  const asideWork = latestWork(work, "copies aside");
   const ASIDE_AT_ONCE = 20000;
-  const setAside = (list: import("./models").ModelInstance[]) => {
-    asideHandle?.cancel();
-    asideHandle = null;
+  const setAside = (list: ModelInstance[]) => {
     if (list.length < ASIDE_AT_ONCE) {
+      asideWork.cancel();
       contact?.set(list);
       wakes.setCopies(list);
       return;
@@ -1315,13 +857,7 @@ export async function createMapScene(
       if (contact) yield* contact.setSteps(list);
       yield* wakes.setCopiesSteps(list);
     };
-    const handle: import("./frameWork").WorkHandle = work.add("copies aside", steps(), {
-      onDone: () => {
-        if (asideHandle === handle) asideHandle = null;
-        requestRender();
-      },
-    });
-    asideHandle = handle;
+    asideWork.replace(steps());
   };
   // The plants, travellers, field workers and hamlets come and go as the camera
   // moves, several times a second: a change of theirs alone replaces only them
@@ -1338,13 +874,13 @@ export async function createMapScene(
   const pushModels = () => {
     // The usual view keeps everybody. Avoid filtering hundreds of
     // thousands of copies into a second temporary array on each swap.
-    const own = primeval() || flood.alone ? [] : peopleShown ? townModels : townModels.filter(peopleFilter);
+    const townCopies = primeval() || flood.alone ? [] : peopleShown ? townModels : townModels.filter(peopleFilter);
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
       : flood.alone
       ? []
-      : own.concat([...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter));
-    models.set(list, pushLoose(), { count: own.length, relief: townRelief }, townsShown);
+      : townCopies.concat([...boats.instances, ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter));
+    models.set(list, pushLoose(), { count: townCopies.length, relief: townRelief }, townsShown);
     setAside(list); // [wakes hook, row 32]
   };
   // Changes found in one frame (the trees, travellers, field workers and
@@ -1382,10 +918,9 @@ export async function createMapScene(
     // What follows the towns, a part a frame just after them: all in the
     // swap's own frame it was most of a 340 ms one on a slow phone. A newer
     // swap starts it again from the top.
-    afterTowns?.cancel();
-    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1, drawless: true });
+    afterTowns.replace(afterTownsSteps(list));
   });
-  let afterTowns: WorkHandle | null = null;
+  const afterTowns = latestWork(work, "after towns", { priority: -1, drawless: true });
   function* fieldsAheadSteps(next: Parameters<typeof countrysideOf>[0]): Generator<unknown, void, undefined> {
     const towns = paintableOf(next);
     yield "ways";
@@ -1423,68 +958,24 @@ export async function createMapScene(
     newWays = false;
     requestRender();
   }
-  disposables.push(models, towns);
-  // How moist the country round each town is, for its soil (townZones, in
-  // render). Read in steps: each look past a town's edge falls on land of its
-  // own, whose ecology tile (500 m) is worked out when first read, and the
-  // nearest towns' together, in the frame of a cut to a filmed step or of a
-  // new year's towns, took 100-270 ms of it (2026-12-23). Until a town's is
-  // known it has a middling soil.
-  type SoilZone = { cx: number; cz: number; r: number; key: string };
-  const moistRound = new Map<string, { value: number; ground: number; tiles: number }>();
-  let soilVersion = -1;
-  let soilZones: SoilZone[] = [];
-  // A flight changes the nearest towns every few kilometres, but their
-  // outlines only change when a new set of towns is shown.
-  const nearestSoils = (target: THREE.Vector3) => {
-    if (soilVersion !== towns.version()) {
-      soilVersion = towns.version();
-      soilZones = towns.paintable().map(({ box }) => {
-        const cx = (box[0] + box[2]) / 2;
-        const cz = (box[1] + box[3]) / 2;
-        const r = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
-        return { cx, cz, r, key: `${cx},${cz},${r}` };
-      });
-    }
-    return soilZones
-      .map((zone) => ({ zone, d: Math.hypot(zone.cx - target.x, zone.cz - target.z) }))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, gpu.TOWN_ZONES)
-      .map(({ zone }) => zone);
-  };
-  let moistTask: WorkHandle | null = null;
-  function* moistSteps(near: SoilZone[]): Generator<unknown, void, undefined> {
-    for (const [i, t] of near.entries()) {
-      // The slot was filled from the cache already. Re-sample only when
-      // terrain changed, including while these eight reads were in flight.
-      const cached = moistRound.get(t.key);
-      const ground = groundEpoch;
-      const tiles = ecology.epoch();
-      if (cached?.ground === ground && cached.tiles === tiles) continue;
-      // The middle of eight looks past its edge.
-      const moist: number[] = [];
-      for (let k = 0; k < 8; k++) {
-        const f = ecology.sample(t.cx + Math.cos((k * Math.PI) / 4) * (t.r + 1200 * METER), t.cz + Math.sin((k * Math.PI) / 4) * (t.r + 1200 * METER));
-        if (f.water < 0.5) moist.push(f.moist);
-        yield;
-      }
-      moist.sort((a, b) => a - b);
-      const m = moist[moist.length >> 1] ?? 0.3;
-      moistRound.set(t.key, { value: m, ground, tiles });
-      (gpu.townLand.array as THREE.Vector4[])[i].x = m;
-      requestRender();
-    }
-  }
+  const updateTownSoil = createTownSoil({
+    work, towns, ecology,
+    groundEpoch: () => groundEpoch,
+    slots: gpu.townZones.array as THREE.Vector4[],
+    land: gpu.townLand.array as THREE.Vector4[],
+    gridZones: gpu.gridZones,
+    requestRender: () => requestRender(),
+  });
   let currentYear = NaN;
   let waysOf = 0;
   let symbolsOf = 0;
   let hallTask: WorkHandle | null = null;
   let floodTask: WorkHandle | null = null;
-  let lastZones = "";
   let lastTick = performance.now() / 1000;
   let lastCreation = lastTick;
   // Building a town again on new ground, at most every so often while zooming.
   let townTimer = 0;
+  onStop(() => clearTimeout(townTimer));
   // The areas of ground changed since the last time, and whether the relief did: all of it.
   let townAreas: THREE.Box3[] = [];
   let reliefMoved = false;
@@ -1496,14 +987,13 @@ export async function createMapScene(
       // Once lumped into one task of up to 1.5 s: now a step each on the
       // frame budget (frameWork.ts), before the towns it sets building. A
       // newer change starts again from the top.
-      regrounding?.cancel();
-      regrounding = work.add("reground", regroundSteps(), { priority: -1, drawless: true });
+      regrounding.replace(regroundSteps());
       // The relief steps every ~170 ms while zooming: once it rests. (At 150
       // ms each step stood every town, and laid the plants round them, again
       // in the middle of the zoom.)
     }, reliefMoved ? 220 : 150);
   };
-  let regrounding: WorkHandle | null = null;
+  const regrounding = latestWork(work, "reground", { priority: -1, drawless: true });
   function* regroundSteps(): Generator<unknown, void, undefined> {
     // What changed is taken here, when the step runs, not when it is queued:
     // a newer change cancels a task still waiting, and its own few tiles
@@ -1535,9 +1025,9 @@ export async function createMapScene(
   scene.add(cirrus.mesh, scud.mesh);
   // The clouds show in the sky's cube map (what the water reflects).
   sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
-  disposables.push(cirrus, scud);
+  own(cirrus, scud);
   let lastLayerTime = performance.now() / 1000;
-  disposables.push(clouds);
+  own(clouds);
   scene.add(birds.mesh);
   // What the GPU breakdown (G with ?depurar) measures; "other" is the rest
   // (sky, roads, borders, particles, debris, story pieces).
@@ -1562,7 +1052,7 @@ export async function createMapScene(
       },
     ]);
   }
-  disposables.push(birds);
+  own(birds);
   // With animation off, an unchanged view should come to rest.
   let lifeOn = false;
   const tick = () => {
@@ -1573,6 +1063,7 @@ export async function createMapScene(
   // 120 a second on the Macs and iPads it is made for); a slow device gets
   // every other frame.
   let lifeFrame = 0;
+  onStop(() => cancelAnimationFrame(lifeFrame));
   let lifeSkip = false;
   // Idle frames (#19, for battery and heat on the iPads and iPhones): with
   // the camera still for a while, no touch, flight, walk, film, fade or TRAA
@@ -1600,7 +1091,7 @@ export async function createMapScene(
   const idleGap = (now: number) => {
     if (!idleFrames || !lifeOn || now - movedAt < 1500 || now - inputAt < 1500) return 0;
     // A story or a creative day plays: its people, effects and camera at full rate.
-    if (storyRunning || creationRunning || flight || walking || cinema.directing || cine || names.fading || post?.wantsFrame()) return 0;
+    if (storyRunning || creationRunning || navigation.flying || walking || cinema.directing || cine || names.fading || post?.wantsFrame()) return 0;
     const w = currentWeather();
     const near = camera.position.distanceTo(controls.target) < FINE_MOTION;
     // The birds keep their size on screen from any height (life.ts): they
@@ -1622,17 +1113,17 @@ export async function createMapScene(
   };
   const INPUTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
   for (const type of INPUTS) window.addEventListener(type, onInput, { capture: true, passive: true });
-  disposables.push({ dispose: () => INPUTS.forEach((type) => window.removeEventListener(type, onInput, { capture: true })) });
+  onStop(() => INPUTS.forEach((type) => window.removeEventListener(type, onInput, { capture: true })));
   const lifeLoop = (t: number) => {
     lifeFrame = requestAnimationFrame(lifeLoop);
-    if (lastRaf) picture.screenFrame(t - lastRaf);
+    if (lastRaf) pacing.screenFrame(t - lastRaf);
     if (lastRaf && t - lastRaf < 50) displayFrame = displayFrame * 0.95 + (t - lastRaf) * 0.05;
     lastRaf = t;
     lifeSkip = !lifeSkip;
-    if (slowDevice && lifeSkip && !pinnedRatio) return;
+    if (lifeSkip && pacing.skipAlternate) return;
     if (document.visibilityState === "visible") {
       const now = performance.now();
-      pace(now, idleGap(now) > 0);
+      pacing.pace(now, idleGap(now) > 0);
       tick();
     }
   };
@@ -1644,65 +1135,14 @@ export async function createMapScene(
     cancelAnimationFrame(lifeFrame);
     lifeFrame = on ? requestAnimationFrame(lifeLoop) : 0;
     birds.mesh.visible = on;
-    if (atRest) {
-      atRest = false;
-      setRatio(bestRatio);
-      // (The still picture's full-size times are not this scale's.)
-      prof.newSize();
-    }
+    pacing.resume();
     tick();
     // The picture left standing is the still one, at full sharpness.
     if (!on) settleSoon();
   };
-  // The journeys' lines shown and the places each hop goes between, to move
-  // them with the ground without making them again (standRoutes).
-  type RouteLine = { geometry: LineSegmentsGeometry; hops: [THREE.Vector3, THREE.Vector3][] };
-  let routeLines: RouteLine[] = [];
-  const HOP = 32;
-  /** Writes a route's hops as segment pairs, HOP segments each. */
-  const writeHops = (out: Float32Array, hops: RouteLine["hops"]) => {
-    let n = 0;
-    for (const [a, b] of hops) {
-      const { v0, v1, v2 } = arc(a, b);
-      for (let k = 0; k < HOP; k++)
-        for (const t of [k / HOP, (k + 1) / HOP]) {
-          const p = (1 - t) * (1 - t);
-          const q = 2 * (1 - t) * t;
-          const r = t * t;
-          out[n++] = p * v0.x + q * v1.x + r * v2.x;
-          out[n++] = p * v0.y + q * v1.y + r * v2.y;
-          out[n++] = p * v0.z + q * v1.z + r * v2.z;
-        }
-    }
-  };
-  /** The places moved up or down: the lines follow, in their own buffers. */
-  function standRoutes() {
-    for (const { geometry, hops } of routeLines) {
-      const data = (geometry.getAttribute("instanceStart") as THREE.InterleavedBufferAttribute).data;
-      writeHops(data.array as Float32Array, hops);
-      data.needsUpdate = true;
-      geometry.computeBoundingBox();
-      geometry.computeBoundingSphere();
-    }
-  }
-  const clearRoutes = () => {
-    routeLines = [];
-    for (const child of [...routeGroup.children]) {
-      const mesh = child as THREE.Mesh;
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-      routeGroup.remove(mesh);
-    }
-  };
-  // An arc between two places, higher for longer hops (sea voyages).
-  const arc = (a: THREE.Vector3, b: THREE.Vector3) => {
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    mid.y = Math.max(a.y, b.y) + Math.min(8, a.distanceTo(b) * 0.12) + 0.3;
-    return new THREE.QuadraticBezierCurve3(a.clone().setY(a.y + 0.15), mid, b.clone().setY(b.y + 0.15));
-  };
-
   // --- Rendering on demand -----------------------------------------------------------
   let frame = 0;
+  onStop(() => cancelAnimationFrame(frame));
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = container;
     renderer.setSize(w, h, false);
@@ -1715,29 +1155,25 @@ export async function createMapScene(
     requestRender();
   };
   let walking = false;
-  let flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null;
-  let lastFrame = 0;
-  let slowFrames = 0;
   let settle = 0;
+  onStop(() => clearTimeout(settle));
   // Whether this frame was asked for by the one before it (the map moving):
   // only those come as fast as the device can draw, so only those are timed.
   let chained = false;
-  // When the scale's rule last ran from a drawn frame («Animación» off).
-  let pacedAt = 0;
-  // «Animación» off and the map still: drawn at full sharpness, whatever the scale while it moves.
-  let atRest = false;
-  const setRatio = (ratio: number) => {
-    // Upsampling (webgpu/post.ts, «Reescalado» automático): the canvas stays
-    // at full sharpness and the scene pass takes the lower ratio, rebuilt by
-    // TAAU; the names and the effects after the pass keep every pixel.
-    if (post?.upscaling && !pinnedRatio) {
-      post.setRenderScale(ratio / FULL_RATIO);
-      ratio = FULL_RATIO;
-    } else post?.setRenderScale(1);
-    if (renderer.getPixelRatio() === ratio) return;
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(container.clientWidth, container.clientHeight, false);
-  };
+  const pacing = createScenePacing({
+    prof, post, renderer, container,
+    fullRatio: FULL_RATIO,
+    sharpness: graphics.sharpness,
+    minScale: gpu.MIN_RENDER_SCALE,
+    lowMemory: BUDGET.tier === "low",
+    get pictured() { return pictured; },
+    get distance() { return camera.position.distanceTo(controls.target); },
+    get flying() { return navigation.flying; },
+    get cut() { return cinema.cut; },
+    get directing() { return cinema.directing; },
+    get step() { return lastPlayed; },
+    get followingStory() { return storyRunning && !navigation.userMoved && !walking; },
+  });
   const shadowDir = new THREE.Vector3();
   // The scene's own draws (its objects and their shadows) make a pipeline
   // they lack asynchronously (webgpu/asyncPipelines.ts): an object is left
@@ -1768,43 +1204,11 @@ export async function createMapScene(
       return;
     }
     lastDrawn = now;
-    // Frame times while moving tell a slow device apart.
-    const timed = chained;
+    const dragged = movedAt === now && now - gripAt < 500;
+    const manual = pacing.beforeDraw(now, chained, lifeOn, dragged || storyRunning || creationRunning);
     chained = false;
-    if (timed && lastFrame && now - lastFrame < 200) {
-      slowFrames = now - lastFrame > 22 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-      // With the upscaling a slow card gets a coarser picture (pictureScale.ts), not half the frames.
-      if (slowFrames > 8 && !passScaled()) slowDevice = true;
-    }
-    // With «Animación» off no loop runs: the frames of a moving map pace it.
-    // A drag moves the camera from the pointer's own events, which the
-    // controls then have nothing to add to, so those frames count too. The
-    // time since the last paced frame is a frame's own only when that was the
-    // frame before this one. (Soon after an input only: the last of the
-    // controls' glide also moves the camera, in a map that has come to rest.)
-    const dragged = !lifeOn && movedAt === now && lastFrame > 0 && now - lastFrame < 200 && now - gripAt < 500 && passScaled();
-    // A story's or a creative day's people move under a still camera too.
-    const playing = !lifeOn && (storyRunning || creationRunning) && lastFrame > 0 && now - lastFrame < 200 && passScaled();
-    if (!lifeOn && (timed || dragged || playing) && passScaled()) {
-      if (lastFrame) picture.screenFrame(now - lastFrame);
-      if (atRest) {
-        atRest = false;
-        setRatio(bestRatio);
-        prof.newSize();
-      }
-      pace(now, pacedAt !== lastFrame);
-      pacedAt = now;
-    }
-    lastFrame = now;
-    // Shots direct the camera: no flight pulls it elsewhere.
-    if (flight && cinema.directing) flight = null;
-    if (flight) {
-      const t = Math.min(1, (performance.now() - flight.start) / 1100);
-      const ease = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-      camera.position.lerpVectors(flight.from, flight.to, ease);
-      controls.target.lerpVectors(flight.fromTarget, flight.toTarget, ease);
-      if (t >= 1) flight = null;
-    }
+    if (cinema.directing) navigation.cancelFlight();
+    else if (navigation.flying) navigation.advance(performance.now());
     const walkNow = performance.now();
     const walkMoving = walking && walker.update(Math.min(0.1, (walkNow - lastWalk) / 1000), camera, controls.target);
     lastWalk = walkNow;
@@ -1812,23 +1216,14 @@ export async function createMapScene(
     // and close shots, and their aim would undo its roll).
     const cineMoved = cinema.update(now);
     controls.enabled = !walking && !cinema.owns;
-    const moving = cinema.owns ? cineMoved : walking ? walkMoving : glide();
+    const moving = cinema.owns ? cineMoved : walking ? walkMoving : navigation.glide();
     // A held opening shot can use the stationary budget for its town.
-    if (flight || ((moving || cinema.directing) && !story.preparing())) movedAt = now;
-    keepToGround();
+    if (navigation.flying || ((moving || cinema.directing) && !story.preparing())) movedAt = now;
+    navigation.keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
     story.settle();
-    const lift = THREE.MathUtils.clamp(distance * 0.012, 0.0003, 0.05);
-    if (Math.abs(lift - names.lift) > names.lift * 0.1) {
-      const dy = lift - names.lift;
-      names.lift = lift;
-      names.dirty = true;
-      for (const m of markers.values()) m.object.position.y += dy;
-      for (const f of featureLabels) f.object.position.y += dy;
-      for (const m of modernLabels) m.object.position.y += dy;
-      for (const b of borderLabels) b.object.position.y += dy;
-    }
+    names.updateLift(distance);
     // Before Adán (creation.ts): what exists yet. No towns or people; plants
     // from the third day, birds from the fifth.
     const pv = primeval();
@@ -1851,7 +1246,7 @@ export async function createMapScene(
     cities.group.visible = distance < 140 && !today && !nobody;
     // The real-size towns, at every distance, in place of the old symbols.
     // There, or taken elsewhere by whoever steers.
-    if (boundTo && ((Math.hypot(controls.target.x - boundTo.x, controls.target.z - boundTo.z) < 0.02 && distance < 3) || (!flight && !cinema.directing) || performance.now() - boundTo.since > 8000)) setBound(null);
+    if (boundTo && ((Math.hypot(controls.target.x - boundTo.x, controls.target.z - boundTo.z) < 0.02 && distance < 3) || (!navigation.flying && !cinema.directing) || performance.now() - boundTo.since > 8000)) setBound(null);
     towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
     towns.setShown(!today && !nobody);
     towns.showBlocks(gpuModels.ready);
@@ -1897,7 +1292,7 @@ export async function createMapScene(
     if (plants && grass.update(controls.target, distance)) requestRender();
     if (plants && cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
-    if (lifeOn && distance < 3 && !nobody) moveBoats(performance.now() / 1000);
+    if (lifeOn && distance < 3 && !nobody) boats.update(performance.now() / 1000);
     if (lifeOn && !pv) story.afloat();
     // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
     if (wakes.update(camera.position, controls.target, lifeOn && !nobody && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
@@ -1955,26 +1350,7 @@ export async function createMapScene(
       waysOf = towns.version();
       requestRender();
     }
-    // The ancient towns nearest the view, for the ground's natural soil
-    // where the photo shows a modern city (webgpu/ground.ts townZones).
-    const zonesKey = `${towns.version()}|${Math.round(controls.target.x / 0.5)},${Math.round(controls.target.z / 0.5)}`;
-    if (zonesKey !== lastZones) {
-      lastZones = zonesKey;
-      const near = nearestSoils(controls.target);
-      const slots = gpu.townZones.array as THREE.Vector4[];
-      for (let i = 0; i < gpu.TOWN_ZONES; i++) {
-        const t = near[i];
-        if (t) {
-          slots[i].set(t.cx, t.cz, t.r + 150 * METER, 300 * METER);
-          (gpu.townLand.array as THREE.Vector4[])[i].set(moistRound.get(t.key)?.value ?? 0.3, 0, 0, 0);
-        }
-        else slots[i].set(0, 0, -1, 1);
-      }
-      gpu.gridZones();
-      moistTask?.cancel();
-      moistTask = work.add("town soil", moistSteps(near), { drawless: true });
-      requestRender();
-    }
+    updateTownSoil(controls.target);
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
@@ -2034,7 +1410,7 @@ export async function createMapScene(
     // over the whole map they would only show their texture, so they fade.
     const farSky = 1 - THREE.MathUtils.smoothstep(distance, 4, 9);
     const midSky = clearSky * farSky;
-    borders.setEyeHeight(camera.position.y - groundY((camera.position.z - z0) / perLat, (camera.position.x - x0) / perLon));
+    borders.setEyeHeight(camera.position.y - groundAt(camera.position.x, camera.position.z));
     // Under the cloud cover of the first days, no fair-weather clouds.
     const fair = pv ? 1 - world!.overcast : 1;
     // The heaped clouds fade from atlas heights too (their specks covered
@@ -2082,7 +1458,7 @@ export async function createMapScene(
     sky.update(camera, lifeOn && clouds.mesh.visible);
     gi?.update(controls.target, relief); // [gi hook, row 48]
     prof.end("sky");
-    water.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
+    water.update(controls.target, terrain.unproject);
     flood.frame?.(camera);
     prof.begin("render");
     contact?.update(camera.position);
@@ -2105,11 +1481,11 @@ export async function createMapScene(
         const until = performance.now() + WARM_WAIT;
         (async () => {
           for (const layer of [...scene.children]) {
-            if (disposed || performance.now() > until) break;
+            if (lifetime.disposed || performance.now() > until) break;
             if (layer.visible) await warm(layer);
           }
         })().finally(() => {
-          if (disposed) return;
+          if (lifetime.disposed) return;
           firstWarm = "done";
           warmLater();
           requestRender();
@@ -2140,18 +1516,18 @@ export async function createMapScene(
     prof.endDraw();
     prof.end("render");
     prof.begin("labels");
-    placeLabels();
+    names.placeLabels();
     prof.end("labels");
     prof.begin("inspect");
     inspect.update();
     prof.end("inspect");
     prof.frame();
     requestStream();
-    if (flight || moving || dragged || playing) {
-      if (slowDevice && !pinnedRatio && !passScaled()) setRatio(MOVING_RATIO);
+    if (navigation.flying || moving || manual) {
+      pacing.moving();
       settleSoon();
       // (A dragged frame has nothing more to draw until the pointer moves again, and a story asks for its own.)
-      if (flight || moving) {
+      if (navigation.flying || moving) {
         requestRender();
         chained = true;
       }
@@ -2163,13 +1539,13 @@ export async function createMapScene(
   /** One more frame. `quiet`: for something that doesn't change the scene (the names over it, the smoothing's own frames). */
   const requestRender = (quiet = false) => {
     // A texture or an unfinished compile can still answer after dispose.
-    if (disposed) return;
+    if (lifetime.disposed) return;
     if (!quiet) changed = true;
     if (!frame) frame = requestAnimationFrame(render);
   };
   // Once still, draw once more at full sharpness.
   const settled = () => {
-    const paced = !lifeOn && passScaled();
+    const paced = !lifeOn && pacing.passScaled();
     const now = performance.now();
     // Not between two moves of one drag, which a full card spreads out:
     // its frames are still being timed. Nor before a frame already asked
@@ -2179,36 +1555,24 @@ export async function createMapScene(
       settle = window.setTimeout(settled, 200);
       return;
     }
-    lastFrame = 0;
-    // Nothing moves until the next touch, so the card has all the time it needs.
-    if (paced && picture.scale < 1) {
-      atRest = true;
-      setRatio(FULL_RATIO);
-      prof.newSize();
-      requestRender();
-      return;
-    }
-    if (renderer.getPixelRatio() !== bestRatio) {
-      setRatio(bestRatio);
-      requestRender();
-    }
+    if (pacing.settle(lifeOn)) requestRender();
   };
   const settleSoon = () => {
     clearTimeout(settle);
     settle = window.setTimeout(settled, 180);
   };
   // Masonry's pictures are drawn in a worker: show them when they come.
-  onMasonryMaps(() => requestRender());
+  onStop(onMasonryMaps(() => requestRender()));
   // A weather or a month chosen in the panel is read in a frame: a map at
   // rest («Animación» off) drew none, and kept the old sky until touched.
-  disposables.push({ dispose: subscribeWeather(() => requestRender()) });
+  onStop(subscribeWeather(() => requestRender()));
   // The camera on the land: the point it turns about sits on the ground
   // under the middle of the view (not inside a mountain, where orbiting
   // would swing the camera through the hills), and the camera itself never
   // goes below the ground. A sudden step is eased over a few frames.
   // While the deep of the first days stands over the land, the view rides on its water.
   // (So with the Flood's.)
-  const groundXZ = (x: number, z: number) => Math.max(groundY((z - z0) / perLat, (x - x0) / perLon), creation?.floor() ?? -Infinity, flood.level ?? -Infinity, flood.ground?.(x, z) ?? -Infinity);
+  const groundXZ = (x: number, z: number) => Math.max(groundAt(x, z), creation?.floor() ?? -Infinity, flood.level ?? -Infinity, flood.ground?.(x, z) ?? -Infinity);
   let lastWalk = 0;
   // Walking stands on the highest of: the ground's samples, the ground as it
   // is drawn there (a chunk can stand above its samples), and a town's
@@ -2218,13 +1582,13 @@ export async function createMapScene(
     groundAt: (x, z) => Math.max(groundXZ(x, z), drawnGround(x, z).at(x, z), towns.surfaceAt(x, z), towns.terraceAt(x, z)),
     blocked: (x, z, r, feet, from) => towns.blocked(x, z, r, feet, from),
   });
-  interrupted.push(() => walker.dispose());
+  onStop(() => walker.dispose());
   let walkListener: ((on: boolean) => void) | null = null;
   let beforeWalk: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   const setWalk = (on: boolean, at?: { lat: number; lon: number }) => {
     if (on === walking) return;
     if (on) {
-      flight = null;
+      navigation.cancelFlight();
       cinema.release("none");
       const t = controls.target;
       // «Caminar aquí» starts at the point chosen, else under the view's middle.
@@ -2264,146 +1628,32 @@ export async function createMapScene(
     }
   };
   window.addEventListener("keydown", walkKeys, true);
-  interrupted.push(() => window.removeEventListener("keydown", walkKeys, true));
+  onStop(() => window.removeEventListener("keydown", walkKeys, true));
   // The orbit stands on a town's platforms and courts too (as the walk and
   // the people do): on the ground alone, the camera at street level by the
   // temple sat inside the mount, whose walls are seen only from outside,
   // and the city showed through them.
   const standXZ = (x: number, z: number) => Math.max(groundXZ(x, z), towns.surfaceAt(x, z));
-  /**
-   * The controls' step of a frame; true while the view moves. Their own answer
-   * is by distance (under 10 m they say it stands still, however near the eye) and their glide never quite ends: for 5-7 s it moved the camera by
-   * less than anyone sees, and every move drew the map anew. Here by the
-   * screen: once a frame's step is under GLIDE_END pixels, the rest of the
-   * glide (some seven such steps) is taken at once, and the camera is still.
-   */
-  const GLIDE_END = 0.03;
-  const beforeStep = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), turn: new THREE.Quaternion() };
-  const glide = () => {
-    const { eye, aim, turn } = beforeStep;
-    eye.copy(camera.position);
-    aim.copy(controls.target);
-    turn.copy(camera.quaternion);
-    const said = controls.update();
-    const panned = aim.distanceTo(controls.target);
-    // The eye about its target: turned or nearer.
-    const turned = Math.hypot(camera.position.x - controls.target.x - eye.x + aim.x, camera.position.y - controls.target.y - eye.y + aim.y, camera.position.z - controls.target.z - eye.z + aim.z);
-    const focal = (container.clientHeight * FULL_RATIO) / (2 * Math.tan(toRad(camera.fov / 2)));
-    // And the view's own turn: a flight has moved the eye and its target
-    // before this, so the controls then only aim the camera, and from straight
-    // above a turn of the map hardly moves the eye. (Without it the aim was
-    // put back each frame: a flight landed looking where it had looked before.)
-    const q = camera.quaternion;
-    const spun = 2 * Math.hypot(q.x - turn.x, q.y - turn.y, q.z - turn.z, q.w - turn.w) * focal;
-    const pixels = Math.max(((panned + turned) / camera.position.distanceTo(controls.target)) * focal, spun);
-    if (pixels >= GLIDE_END) return true;
-    if (pixels > 1e-5) {
-      controls.enableDamping = false;
-      controls.update();
-      controls.enableDamping = true;
-    } else {
-      // Only the rounding of the controls' angles: not a move.
-      camera.position.copy(eye);
-      controls.target.copy(aim);
-      camera.quaternion.copy(turn);
-    }
-    return said;
+  const setBound = (at: { x: number; z: number } | null, eye = camera.position) => {
+    if (!at && !boundTo) return;
+    boundTo = at && { x: at.x, z: at.z, eye: eye.clone(), since: performance.now() };
+    ground.setBound(at && { x: at.x, z: at.z });
+    towns.setBound(at && { x: at.x, z: at.z });
   };
-  const keepToGround = () => {
-    if (flight || walking || cinema.owns) return;
-    const t = controls.target;
-    const gy = standXZ(t.x, t.z);
-    const dy = gy - t.y;
-    if (Math.abs(dy) > 1e-7) {
-      const step = Math.abs(dy) < 2 * METER ? dy : dy * 0.35;
-      t.y += step;
-      camera.position.y += step;
-      requestRender();
-    }
-    const d = camera.position.distanceTo(t);
-    const floor = standXZ(camera.position.x, camera.position.z) + Math.max(4 * METER, d * 0.08);
-    if (camera.position.y < floor) {
-      camera.position.y = floor;
-      requestRender();
-    }
-  };
+  const navigation = createSceneNavigation({
+    camera, controls, container, pixelRatio: FULL_RATIO, standXZ, setBound, requestRender,
+    taken: () => walking || cinema.owns,
+  });
+  onStop(navigation.dispose);
   controls.addEventListener("change", () => requestRender());
   const observer = new ResizeObserver(resize);
-  interrupted.push(() => observer.disconnect(), () => cancelAnimationFrame(frame));
+  onStop(() => observer.disconnect());
   observer.observe(container);
   resize();
 
-  // The middle of what was last framed: zooming with the buttons keeps it in view.
-  let focus: THREE.Vector3 | null = null;
-  /** From what was last framed to where the camera aims: what keeps it clear of the card. */
-  const aside = new THREE.Vector3();
-  controls.addEventListener("start", () => (focus = null));
-  /** Frames these points on screen (see flyTo). */
-  // `pitch`: how steeply to look down (0 level, 1 straight down); kept as it is when not given.
-  const frameView = (points: THREE.Vector3[], options?: { distance?: number; shiftX?: number; shiftY?: number; pitch?: number }) => {
-    if (!points.length) return;
-    const box = new THREE.Box3().setFromPoints(points);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const distance = options?.distance ?? Math.min(380, Math.max(18, Math.max(size.x, size.z) * 1.35));
-    focus = center.clone();
-    // Look a little south of the middle, so the places sit above the
-    // timeline card at the bottom of the screen.
-    center.z += distance * 0.12;
-    const direction = camera.position.clone().sub(controls.target).normalize();
-    if (options?.pitch != null) {
-      const flat = new THREE.Vector2(direction.x, direction.z);
-      if (flat.lengthSq() < 1e-8) flat.set(0, 1);
-      flat.normalize().multiplyScalar(Math.cos(Math.asin(options.pitch)));
-      direction.set(flat.x, options.pitch, flat.y);
-    } else if (direction.y < 0.55) direction.set(direction.x, 0.8, direction.z).normalize();
-    if (options?.shiftX) {
-      // Aim left of the places, so they appear right of the card.
-      const right = new THREE.Vector3().crossVectors(direction.clone().negate(), new THREE.Vector3(0, 1, 0)).normalize();
-      const visibleWidth = 2 * distance * Math.tan(toRad(camera.fov / 2)) * camera.aspect;
-      center.addScaledVector(right, -options.shiftX * visibleWidth);
-    }
-    if (options?.shiftY) {
-      // Aim nearer than the places, so they appear over the card (a phone's).
-      const slope = 2 * options.shiftY * Math.tan(toRad(camera.fov / 2));
-      const flat = Math.hypot(direction.x, direction.z);
-      const near = (distance * slope) / Math.max(0.2, direction.y - slope * flat);
-      if (flat > 1e-6) center.add(new THREE.Vector3((direction.x / flat) * near, 0, (direction.z / flat) * near));
-    }
-    aside.copy(center).sub(focus).setY(0);
-    // Landing on a platform or court there (keepToGround would lift it after the flight).
-    center.y = Math.max(center.y, standXZ(center.x, center.z));
-    fly(center.clone().add(direction.multiplyScalar(distance)), center);
-  };
-  // Stories: scenes played on the map, step by step. The camera follows the
-  // travellers, until the user moves the map themselves.
   let storyShift = 0;
   let storyRise = 0;
   let lastPlayed: StoryStep | null = null;
-  let userMoved = false;
-  controls.addEventListener("start", () => (userMoved = true));
-  let followedAt = 0;
-  const follow = (to: THREE.Vector3) => {
-    // By the time gone, not by the frame: at a few frames a second the camera
-    // fell behind the travellers and the step ended with them under the card.
-    const now = performance.now();
-    const frames = Math.min(500, now - followedAt) / (1000 / 60);
-    followedAt = now;
-    if (userMoved || flight) return;
-    const delta = to.clone().add(aside).sub(controls.target).multiplyScalar(1 - (1 - 0.035) ** frames);
-    delta.y = 0;
-    controls.target.add(delta);
-    camera.position.add(delta);
-  };
-  // A slow opening can freeze through the whole way (shaders compiling), with
-  // no frame to follow in. A view that kept up is left as it is.
-  const arrived = (to: THREE.Vector3) => {
-    if (userMoved || walking || cinema.owns) return;
-    const aim = (flight?.toTarget ?? controls.target).clone();
-    const eye = (flight?.to ?? camera.position).clone();
-    const by = to.clone().add(aside).sub(aim).setY(0);
-    if (by.length() > aim.distanceTo(eye) * 0.2) fly(eye.add(by), aim.add(by));
-  };
   // Cinematic shots for the stories (cinema.ts). While they direct the
   // camera, in Cine or not, the place names and the journey lines leave the
   // frame: they belong to the map, and come back with the camera.
@@ -2436,7 +1686,7 @@ export async function createMapScene(
     target: controls.target,
     dom: renderer.domElement,
     limits: { minDistance: controls.minDistance, maxDistance: controls.maxDistance, maxPolar: controls.maxPolarAngle },
-    groundAt: (x, z) => groundXZ(x, z),
+    groundAt: groundXZ,
     requestRender: () => requestRender(),
     stay: () => flood.alone,
     onChange: (on) => {
@@ -2444,6 +1694,7 @@ export async function createMapScene(
       cinemaListener?.(on);
     },
   });
+  onStop(() => cinema.dispose());
   // A quiet line a story writes over its scene (the hours passing at Gabaón).
   const storyNote = document.createElement("div");
   Object.assign(storyNote.style, {
@@ -2465,7 +1716,7 @@ export async function createMapScene(
     transition: "opacity 0.6s",
   });
   container.appendChild(storyNote);
-  interrupted.push(() => cinema.dispose(), () => storyNote.remove());
+  onRelease(() => storyNote.remove());
   // What a phone's story card covers of the height, and the button over the
   // map (cinema.ts `covered`). Read again a few times a second: the card is as
   // tall as the step's text.
@@ -2491,7 +1742,7 @@ export async function createMapScene(
     // The sea lies at 0, with its waves as drawn (a low camera beside a ship was under them); the lakes of the rift lie at their own height (its ground).
     shotEnv: () => ({
       aspect: camera.aspect,
-      groundAt: (x, z) => groundXZ(x, z),
+      groundAt: groundXZ,
       waterLevel: (x, z) => {
         if (flood.level !== null) return flood.level + Math.max(0, drawnSea.heightAt?.(x, z) ?? 0) * METER;
         const lat = (z - z0) / perLat;
@@ -2511,12 +1762,12 @@ export async function createMapScene(
     target: () => controls.target,
     project: terrain.project,
     groundY,
-    isWater: (lat, lon) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon),
-    frame: (points, distance) => frameView(points, { distance, shiftX: storyShift, shiftY: storyRise }),
-    follow,
-    arrived,
+    isWater: isWaterAt,
+    frame: (points, distance) => navigation.frameView(points, { distance, shiftX: storyShift, shiftY: storyRise }),
+    follow: navigation.follow,
+    arrived: navigation.arrived,
     requestRender: () => requestRender(),
-    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    groundAt,
     townOutline: (id) => towns.outline(id),
     fallWalls: (id, since) => {
       // Asked every frame of the story: touch() reads every copy's flags, so
@@ -2579,33 +1830,26 @@ export async function createMapScene(
     },
   });
 
-  const setBound = (at: { x: number; z: number } | null, eye = camera.position) => {
-    if (!at && !boundTo) return;
-    boundTo = at && { x: at.x, z: at.z, eye: eye.clone(), since: performance.now() };
-    ground.setBound(at && { x: at.x, z: at.z });
-    towns.setBound(at && { x: at.x, z: at.z });
-  };
-  const fly =(to: THREE.Vector3, toTarget: THREE.Vector3) => {
-    flight = { from: camera.position.clone(), to, fromTarget: controls.target.clone(), toTarget, start: performance.now() };
-    // (Close enough for its towns to be seen near by.)
-    setBound(to.distanceTo(toTarget) < 3 ? toTarget : null, to);
-    requestRender();
-  };
+  onStop(() => story.dispose());
+  const prefetch = createStoryPrefetch(
+    work, meta.regions, BUDGET.tier === "low",
+    (step) => charactersOf(step.people, step.year).flatMap((id) => MODELS[id]?.files.slice(0, 2) ?? []),
+    (step) => {
+      const { models: cast, named } = story.cast(step);
+      gpuModels.ahead(cast.slice(0, named));
+    },
+  );
 
   const api: MapScene = {
     pictured: picturedPromise,
+    performanceLabel: prof.performanceLabel,
     graphicsBuilt: { shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu.GI_BUILT /* [gi hook, row 48] */, probes: !!gpu.PROBES_BUILT, reflections: !!gpu.REFLECT_BUILT },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).
       if (shadows) shadows.enabled = g.shadows > 0;
       post?.setSettings(postSettings(g));
       prof.setVisible(g.stats);
-      pinnedRatio = g.sharpness;
-      bestRatio = pinnedRatio || FULL_RATIO;
-      picture.reset();
-      prof.newSize();
-      if (passScaled()) slowDevice = false;
-      setRatio(bestRatio);
+      pacing.setSharpness(g.sharpness);
       weatherFx.setGraphics(g);
       gi?.setSettings(g); // [gi hook, row 48]
       reflections?.setEnabled(g.reflections); // [reflections hook, row 48]
@@ -2629,14 +1873,14 @@ export async function createMapScene(
       post,
       ecology, farmland, vegetation, fieldUniforms, project: terrain.project,
       // Copies shown as a story's (to try per-copy clips: a soldier's fall on clipClock).
-      showModels: (list: import("./models").ModelInstance[]) => {
+      showModels: (list: ModelInstance[]) => {
         storyModels = list;
         changeModels();
       },
       creation,
       storyModels,
       wakes, // [wakes hook, row 32]
-      boats: () => boats.map((b) => b.inst),
+      boats: () => boats.instances.slice(),
       // ?depurar: the terrain pieces over a point (cell in metres, attached, shown) and the ground as drawn there against its samples (metres).
       terrainAt: (x: number, z: number) => {
         const pieces: { cell: number | null; parent: boolean; visible: boolean }[] = [];
@@ -2645,7 +1889,7 @@ export async function createMapScene(
           const d = drawnOf(o);
           pieces.push({ cell: d ? Math.abs(d.p[3] - d.p[0]) / METER : null, parent: !!o.parent, visible: o.visible });
         }
-        return { drawn: drawnGround(x, z).at(x, z) / METER, sampled: groundY((z - z0) / perLat, (x - x0) / perLon) / METER, pieces };
+        return { drawn: drawnGround(x, z).at(x, z) / METER, sampled: groundAt(x, z) / METER, pieces };
       },
       roads: () => roads.report(),
       /** ?depurar: the 2026-12 relief off part by part (webgpu/common.ts reliefOff). */
@@ -2668,14 +1912,22 @@ export async function createMapScene(
         requestRender();
       },
       hidden: hiddenReport,
-      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, wadis, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), names: () => names.debug(), profile: () => prof.snapshot(), pace: () => ({ ...picture.debug(), slowDevice }), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp,
+      score: score.log(),
+      pads: ground.allPads(),
+      baseGroundAt,
+      streams: { fine: fineStream.report(), ultra: ultraStream?.report() },
+      terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities,
+      heard, cinema, wadis, inspect: inspect.debug(), pickGlow: pickGlow.debug,
+      territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) },
+      water, groundAt,
+      names: () => names.debug(),
+      profile: () => prof.snapshot(),
+      pace: pacing.debug,
+      showProfiler: (v: boolean) => prof.setVisible(v),
+    }),
     setMarkers(states) {
-      for (const [id, m] of markers) {
-        const state = states.get(id) ?? "idle";
-        m.object.element.dataset.state = m.state = state;
-        m.object.visible = state !== "hidden";
-        names.dirty = true;
-      }
+      names.setMarkers(states);
       requestRender();
     },
     duck(on) {
@@ -2696,10 +1948,7 @@ export async function createMapScene(
       roads.setVisible(!on);
       camp.setShown(!on);
       borders.setVisible(!on);
-      for (const b of borderLabels) b.object.visible = !on && shownAt(b, currentYear);
-      for (const m of modernLabels) m.object.visible = on;
-      names.dirty = true;
-      for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear) && creationStage(currentYear) === null;
+      names.setEra(currentYear, on, creationStage(currentYear) !== null);
       requestRender();
     },
     setYear(year) {
@@ -2727,20 +1976,15 @@ export async function createMapScene(
       // The borders and the far towns' symbols in budgeted steps (they took
       // up to half a second inside React's effect); a newer year drops the
       // older one's unfinished work, so scrubbing builds only the last.
-      bordersYear?.cancel();
-      bordersYear = work.add("borders", borders.setYearSteps(year), { priority: -1 });
-      for (const b of borderLabels) b.object.visible = !today && shownAt(b, year);
-      names.dirty = true;
-      // Before Adán nothing has a name yet.
+      bordersYear.replace(borders.setYearSteps(year));
       const stage = creationStage(year);
-      for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year) && stage === null;
-      citiesYear?.cancel();
-      citiesYear = work.add("cities", cities.setYearSteps(year), { priority: -1 });
+      names.setEra(year, today, stage !== null);
+      citiesYear.replace(cities.setYearSteps(year));
       if (creation) creation.setYear(year, stage);
       else if (year < CREATION_UNTIL && !creationLoading) {
         creationLoading = true;
         import("./creation").then(({ createCreation }) => {
-          if (disposed) return;
+          if (lifetime.disposed) return;
           creation = createCreation({
             scene,
             camera,
@@ -2748,7 +1992,7 @@ export async function createMapScene(
             project: terrain.project,
             heightAt: terrain.heightAt,
             isWater: isWaterAt,
-            groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+            groundAt,
             yOf: (m) => terrain.yOf(m) * relief,
             box: (() => {
               const r = terrain.meta.regions.wide;
@@ -2778,31 +2022,8 @@ export async function createMapScene(
     onRoute(fn) {
       pickRoute = fn;
     },
-    setRoutes(routes) {
-      clearRoutes();
-      const toName: Parameters<typeof names.setRoutes>[0] = [];
-      for (const route of routes) {
-        const points = route.points.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
-        // All of a route's hops in one line (segment pairs): one draw a
-        // route, not one a hop (WebGPU's renderer spends CPU on each).
-        const hops: RouteLine["hops"] = [];
-        for (let i = 0; i < points.length - 1 && i < route.visibleSegments; i++) {
-          if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
-          hops.push([points[i], points[i + 1]]);
-        }
-        if (!hops.length) continue;
-        const pairs = new Float32Array(hops.length * HOP * 6);
-        writeHops(pairs, hops);
-        // As wide on screen at any zoom: a band up close would hide the story.
-        const geometry = new LineSegmentsGeometry().setPositions(pairs) as LineGeometry;
-        routeLines.push({ geometry, hops });
-        const ends = () => (geometry.getAttribute("instanceStart") as THREE.InterleavedBufferAttribute).data.array;
-        if (route.name) toName.push({ id: route.id, name: route.name, color: route.color, recent: route.recent ?? 0, ends });
-        const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
-        // Wide lines that size themselves to the screen (webgpu/index.ts routeLine).
-        routeGroup.add(gpu.routeLine(geometry, look));
-      }
-      names.setRoutes(toName);
+    setRoutes(list) {
+      routes.setRoutes(list);
       requestRender();
     },
     flyTo(placeIds, options) {
@@ -2810,20 +2031,12 @@ export async function createMapScene(
       // One place: on its houses, where its name stands beside them.
       const middle = points.length === 1 && placeIds.length === 1 && !today && !primeval() ? towns.middleBeside(placeIds[0], points[0].x, points[0].z) : null;
       if (middle) points[0] = new THREE.Vector3(middle[0], groundXZ(...middle), middle[1]);
-      if (options?.search && points.length === 1) {
-        // Searching from a valley should not take the user back to the
-        // whole region. Zoom in a little when nearby. For a distant
-        // destination leave enough context to recognise the area.
-        const current = camera.position.distanceTo(controls.target);
-        const gap = Math.hypot(points[0].x - controls.target.x, points[0].z - controls.target.z);
-        const distance = Math.min(45, Math.max(Math.min(current, 0.2), current * 0.65, gap * 0.35));
-        frameView(points, { distance });
-      } else frameView(points, options);
+      navigation.frameView(points, options);
     },
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;
       storyRise = options?.shiftY ?? 0;
-      userMoved = false;
+      navigation.beginStory();
       camp.setStory(step.to, step.year);
       inspect.setStoryPeople(step.people ?? [], step.event);
       names.storyOpen = true;
@@ -2855,7 +2068,7 @@ export async function createMapScene(
       if (preparing) {
         score.stop();
         void preparing.then((started) => {
-          if (started && lastPlayed === step && !disposed) score.play(step, story.startedAt());
+          if (started && lastPlayed === step && !lifetime.disposed) score.play(step, story.startedAt());
         });
       } else score.play(step, story.startedAt());
       const playing = step;
@@ -2880,43 +2093,16 @@ export async function createMapScene(
       });
     },
     keepClear(placeId, card) {
-      if (walking || cinema.owns) return;
-      const point = placeId ? placePosition.get(placeId)?.clone() : inspect.chosenAt(new THREE.Vector3());
-      if (!point) return;
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      const eye = (flight?.to ?? camera.position).clone();
-      const aim = (flight?.toTarget ?? controls.target).clone();
-      const view = camera.clone();
-      view.position.copy(eye);
-      view.lookAt(aim);
-      view.updateMatrixWorld();
-      const at = point.clone().project(view);
-      if (at.z > 1) return;
-      const x = ((at.x + 1) / 2) * w;
-      const y = ((1 - at.y) / 2) * h;
-      // Room for its name over it, and for what stands round it.
-      const room = 40;
-      if (x < card.left - room || x > card.right + room || y < card.top - room || y > card.bottom + room) return;
-      // To the middle of the widest strip the card leaves free: beside it, or over it on a phone.
-      const [left, right] = [card.left, w - card.right];
-      const beside = Math.max(left, right) >= w * 0.4;
-      const toX = beside ? (left >= right ? left / 2 : card.right + right / 2) : x;
-      const toY = beside ? y : Math.max(90, card.top * 0.6);
-      const hit = new THREE.Vector3((toX / w) * 2 - 1, 1 - (toY / h) * 2, 0.5).unproject(view).sub(eye);
-      if (hit.y > -1e-5) return;
-      hit.multiplyScalar((point.y - eye.y) / hit.y).add(eye);
-      const by = point.sub(hit).setY(0);
-      fly(eye.add(by), aim.add(by));
+      const point = placeId ? placePosition.get(placeId) : inspect.chosenAt(new THREE.Vector3());
+      if (point) navigation.keepClear(point, card);
     },
     frameAt(lat, lon, distance, shiftX, pitch = 0.42) {
       const [x, z] = terrain.project(lat, lon);
       // Low over the land, so the sky of each day is seen too.
-      frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity, flood.level ?? -Infinity), z)], { distance, shiftX, pitch });
+      navigation.frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity, flood.level ?? -Infinity), z)], { distance, shiftX, pitch });
     },
     prefetchStory(step) {
-      prefetch?.cancel();
-      prefetch = work.add("prefetch", prefetchSteps(step), { idle: true, priority: 10 });
+      prefetch.next(step);
       // Its camp (the Éxodo's stops), laid out ahead too.
       if (step.year != null) camp.prepare(step.to, step.year);
     },
@@ -2924,8 +2110,8 @@ export async function createMapScene(
       // The Flood's ridge goes away with the story. From the landing
       // shot that leaves only a blank slope. Show the mountains around
       // it unless the visitor has already moved or chosen another view.
-      const leaveRidge = !!flood.ground && !flight && !walking && !userMoved;
-      prefetch?.cancel();
+      const leaveRidge = !!flood.ground && !navigation.flying && !walking && !navigation.userMoved;
+      prefetch.cancel();
       storyRunning = false;
       story.stop();
       gpuModels.prefer([], []);
@@ -2949,46 +2135,18 @@ export async function createMapScene(
     setLife,
     walk: setWalk,
     groundPoint(clientX, clientY) {
-      // March along the ray from the camera until it goes under the ground,
-      // then halve the last step: the relief is a height field, not a mesh.
       const rect = renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(ndc, camera);
-      const { origin, direction } = ray.ray;
-      const far = camera.position.distanceTo(controls.target) * 6 + 1;
-      const step = far / 400;
-      const at = new THREE.Vector3();
-      const under = (t: number) => {
-        at.copy(origin).addScaledVector(direction, t);
-        return at.y <= groundXZ(at.x, at.z);
-      };
-      let t = 0;
-      while (t < far && !under(t + step)) t += step;
-      if (t >= far) return null;
-      let lo = t;
-      let hi = t + step;
-      for (let i = 0; i < 20; i++) {
-        const mid = (lo + hi) / 2;
-        if (under(mid)) hi = mid;
-        else lo = mid;
-      }
-      at.copy(origin).addScaledVector(direction, hi);
-      return { lat: (at.z - z0) / perLat, lon: (at.x - x0) / perLon };
+      const at = pointOnGround(camera, controls.target, ndc, groundXZ);
+      return at ? { lat: (at.z - z0) / perLat, lon: (at.x - x0) / perLon } : null;
     },
     onUpdatingTowns: towns.onUpdating,
     onWalk: (fn) => {
       walkListener = fn;
     },
-    zoomBy(factor) {
-      const offset = camera.position.clone().sub(controls.target);
-      const distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() * factor));
-      // Toward what was framed, so a place being shown stays on screen.
-      const target = focus ? focus.clone().add(controls.target.clone().sub(focus).multiplyScalar(distance / offset.length())) : controls.target.clone();
-      fly(target.clone().add(offset.setLength(distance)), target);
-    },
+    zoomBy: navigation.zoomBy,
     reset() {
-      fly(HOME.position.clone(), HOME.target.clone());
+      navigation.fly(HOME.position.clone(), HOME.target.clone());
     },
     onPick(fn) {
       pick = fn;
@@ -2996,43 +2154,12 @@ export async function createMapScene(
     inspect,
     setTerritories(on) {
       names.territoriesOn = on;
-      names.dirty = true;
       borders.setActive(on);
       borders.setPicking(on || helperOn);
       if (!on && !helperOn) borders.hover(null);
-      for (const b of borderLabels) if (b.id) b.object.element.dataset.active = on ? "1" : "0";
       requestRender();
     },
-    dispose() {
-      disposed = true;
-      story.dispose();
-      cinema.dispose();
-      creation?.dispose();
-      cancelAnimationFrame(lifeFrame);
-      prof.dispose();
-      walker.dispose();
-      window.removeEventListener("keydown", walkKeys, true);
-      ground.dispose();
-      cancelAnimationFrame(frame);
-      clearTimeout(settle);
-      clearTimeout(townTimer);
-      observer.disconnect();
-      controls.dispose();
-      clearRoutes();
-      gpu.stopCompiles(renderer);
-      for (const d of disposables) d.dispose();
-      names.removeElements();
-      sky.dispose();
-      releaseLoader(renderer);
-      gpu.endRenderer(renderer);
-      renderer.domElement.remove();
-      labels.dispose();
-      labelList.remove();
-      names.removeListeners();
-      storyNote.remove();
-    },
+    dispose: lifetime.dispose,
   };
-  left?.removeEventListener("abort", leaveEarly);
-  interrupted.length = 0;
   return api;
 }

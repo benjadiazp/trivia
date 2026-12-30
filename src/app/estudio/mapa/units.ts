@@ -2,5 +2,10 @@
 // module can use them while it loads (models.ts and the ground's shaders
 // import each other).
 
-/** World units are 10 km: one metre is 0.0001. */
-export const METER = 0.0001;
+/** World units are 10 km. */
+export const UNIT_KM = 10;
+export const METER = 1 / (UNIT_KM * 1000);
+
+/** The wide map exaggerates heights sevenfold. At street level keep 1.5×. */
+export const EXAGGERATION = 7;
+export const NEAR_RELIEF = 1.5 / EXAGGERATION;

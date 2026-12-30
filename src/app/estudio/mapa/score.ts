@@ -298,7 +298,7 @@ export function createScore(ambienceUnder: (level: number) => void) {
   // the audio clock can fall behind the page's (a busy machine, seen at
   // 0.84×) and each tick maps the story's clock to it again.
   const LOOKAHEAD = 0.35;
-  const run = (c: AudioContext, entry: MusicCue, storyAt: number) => {
+  const run = (entry: MusicCue, storyAt: number) => {
     const at = audioTime(storyAt);
     const fade = entry.fade ?? 1.5;
     if (entry.cue === "silence") {
@@ -327,7 +327,7 @@ export function createScore(ambienceUnder: (level: number) => void) {
     const now = c.currentTime - anchor;
     for (const p of pending.filter((p) => (p.at ?? 0) <= now + LOOKAHEAD)) {
       fired.add(p.key);
-      run(c, p, p.at ?? 0);
+      run(p, p.at ?? 0);
     }
     pending = pending.filter((p) => !fired.has(p.key));
   };

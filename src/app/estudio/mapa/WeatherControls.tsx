@@ -3,6 +3,7 @@
 // panels can place it anywhere: `WeatherControls` takes its state as props;
 // `ConnectedWeatherControls` reads and writes it through weather.ts.
 import { useSyncExternalStore } from "react";
+import { ChoiceButtons } from "./mapUi";
 import { MONTHS, WEATHER_MODES, setWeatherMode, setWeatherMonth, subscribeWeather, weatherSnapshot, type WeatherMode } from "./weather";
 
 type Props = {
@@ -38,20 +39,7 @@ export default function WeatherControls({ month, mode, now, enabled, onMonth, on
       </label>
       <div className="flex flex-col gap-1.5">
         <span className="font-display font-bold text-ink">Clima</span>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Clima">
-          {WEATHER_MODES.map(([value, label]) => (
-            <button
-              key={value}
-              role="radio"
-              aria-checked={mode === value}
-              onClick={() => onMode(value)}
-              disabled={!enabled}
-              className={`px-2.5 py-1 rounded-full font-bold transition-colors ${mode === value ? "bg-violet-600 text-white" : "bg-violet-50 text-violet-700 hover:bg-violet-100"} ${enabled ? "" : "opacity-40"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ChoiceButtons radio label="Clima" choices={WEATHER_MODES} value={mode} onChange={onMode} disabled={!enabled} buttonClass="px-2.5 py-1" />
         <span className="text-xs" aria-live="polite">
           {enabled ? now : "El clima está apagado en Gráficos."}
         </span>

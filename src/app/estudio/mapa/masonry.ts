@@ -60,6 +60,7 @@ export function onMasonryMaps(then: () => void) {
   if (ready) then();
   else waiting.add(then);
   startMasonryMaps();
+  return () => waiting.delete(then);
 }
 
 function takeAtlas(r: { width: number; height: number; a: Uint8Array; b: Uint8Array }, via: "worker" | "main") {

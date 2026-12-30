@@ -384,3 +384,50 @@ current detail if already closer than 2 km. Longer flights leave space
 for the region. In `wave20-search.mp4`, Belén went from 20 to 13 km,
 Jerusalén to 8.45 km and Roma to 450 km. The last one shows the atlas
 edge beside Italy. These distances are a design choice for review.
+
+## Shared settings controls, December 29
+
+`ChoiceButtons` in `mapUi.tsx` now renders graphics and weather options.
+Each choice carries its typed value and display label. The graphics panel
+reads the live scene's capabilities on selection. Its small FPS component
+subscribes via `useInterval` and gets the formatted reading from the
+profiler through `sceneApi.ts`. This removes a dependency on the first
+`pre` element in the page. The people index is also usable independently
+of React, with the subscription hook in `usePeople.ts`.
+
+In the muted production recording `bench/results/cleanup-controls.mp4`,
+the profiler appeared in Ajustes. The browser counted 16 groups with 39
+buttons and one pressed in each. Turning Clima off disabled all three
+precipitation choices. Turned it back on, chose Tormenta under Hora y
+clima, then opened Abrahán and moved from Ur to Canaán. No page errors.
+The recording used a fresh profile with storage writes disabled.
+
+## Map page and model viewer, December 29
+
+The page delegates scene lifetime, viewport, layers, timeline, menus and
+playback to hooks. The place card and toolbar own their rendering.
+Advancing the hour now redraws the toolbar independently. Changing
+Narrador while playing starts the reading timer for the new mode so
+playback cannot wait on a cancelled utterance. All checks were muted.
+
+Compared with the original functions in memory, 6,448 event movements,
+1,796 summaries and 552 framing decisions matched (184 stops at widths
+395, 640 and 1366). In a production build six toggles of Lugares previously
+called setMarkers, setYear and setToday six times each. Now there are six
+marker updates, zero year changes and zero calls to setToday. Moving
+from 30 to 31 then calls setYear and setRoutes once.
+
+Local recordings in `bench/results/` include `refactor-controls.mp4`
+(Ajustes, 16 rows, 39 buttons, Clima, Tormenta and Abrahán) and
+`refactor-nav.mp4` (low memory, fullscreen, zoom, opening the menu in
+Jerusalén, walking, the three Ararat events in 2369 a.E.C., and Flood
+step 6). On leaving the landing shot the camera returned to 15 world
+units. No browser or frame task errors.
+
+The model viewer and map now use the same renderer lifetime. Two
+simultaneous requests for the same cached model in single-model mode
+produced two copies before and one after. Additions to a multi-model
+scene can still finish together. Navigating back via the map link
+released the device before and after, but previously left the old
+viewer in window.visor. Now the reference is gone. Recheck the two
+pages together after a build with `node scripts/bench-map/ui.mjs`.

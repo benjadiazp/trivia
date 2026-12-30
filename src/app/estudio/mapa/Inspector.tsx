@@ -13,10 +13,11 @@ import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
 import { events, eventsOf, placeById, whenText } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
-import type { MapScene } from "./scene";
+import type { MapScene } from "./sceneApi";
 import type { LegendGroup, Picked } from "./inspect";
 import { GATES, GROUPS, LANDMARKS, gateEras, kindOf, shortName, standing } from "./landmarks";
-import { loadPeople, peopleNow, personNameOf, usePeople } from "./people";
+import { loadPeople, peopleNow, personNameOf } from "./people";
+import { usePeople } from "./usePeople";
 import { cardSmall } from "./mapUi";
 import styles from "./map.module.css";
 

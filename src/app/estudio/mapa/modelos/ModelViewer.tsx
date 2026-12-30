@@ -59,7 +59,7 @@ export default function ModelViewer() {
   const [json, setJson] = useState("");
   const [saved, setSaved] = useState<Record<string, SavedScene>>({});
   const [name, setName] = useState("");
-  const [noGpu, setNoGpu] = useState(false);
+  const [failure, setFailure] = useState<"gpu" | "load" | null>(null);
   // Camera keyframes for a story's shot: a path through them (cinema.ts).
   const [keys, setKeys] = useState<PathKey[]>([]);
   const [filmOn, setFilmOn] = useState(false);
@@ -69,28 +69,33 @@ export default function ModelViewer() {
   const pathShots = (): Shot[] => [{ kind: "path", at: 0, keys }];
 
   useEffect(() => {
-    let disposed = false;
+    const left = new AbortController();
+    const debug = window as unknown as { visor?: Viewer };
     let made: Viewer | null = null;
     // three.js only in the browser.
     import("../viewer").then(async ({ createViewer, CATALOGUE, TEST_WALL }) => {
-      if (disposed || !holder.current) return;
-      const v = await createViewer(holder.current, setState);
-      if (disposed) return v?.dispose();
-      if (!v) return setNoGpu(true);
+      if (left.signal.aborted || !holder.current) return;
+      const v = await createViewer(holder.current, setState, left.signal);
+      if (left.signal.aborted) return;
+      if (!v) return setFailure("gpu");
       made = v;
       setViewer(v);
-      (window as unknown as { visor: Viewer }).visor = v;
+      debug.visor = v;
       setCatalogue([{ id: TEST_WALL, kind: "prueba", source: "code", meters: [20, 6, 2] }, ...CATALOGUE]);
       const first = new URLSearchParams(window.location.search).get("m") ?? "israelite-man";
       setCurrent(first);
-      v.show(first, 0);
+      void v.show(first, 0);
+    }).catch((error: unknown) => {
+      if (left.signal.aborted) return;
+      console.error("Model viewer startup failed", error);
+      setFailure("load");
     });
     // Saved scenes live in this browser only.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from localStorage after mounting
     setSaved(readSaved());
     return () => {
-      disposed = true;
-      made?.dispose();
+      left.abort();
+      if (debug.visor === made) delete debug.visor;
     };
   }, []);
 
@@ -201,7 +206,11 @@ export default function ModelViewer() {
 
       <main className="relative flex-1">
         <div ref={holder} className="absolute inset-0" />
-        {noGpu && <p className="absolute inset-0 grid place-items-center text-lg text-ink">Este navegador no tiene WebGPU: los modelos se ven solo con él, como el mapa.</p>}
+        {failure && (
+          <p className="absolute inset-0 grid place-items-center text-lg text-ink">
+            {failure === "gpu" ? "Este navegador no tiene WebGPU: los modelos se ven solo con él, como el mapa." : "No se pudo abrir el visor de modelos. Vuelve a cargar la página."}
+          </p>
+        )}
         <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-black/60 px-2 py-1 font-mono text-xs text-white">
           {state ? `${state.fps} fps · ${state.draws} draws · ${(state.triangles / 1000).toFixed(1)}k tris${state.loading ? " · cargando…" : ""}` : "cargando…"}
           {state?.error && <div className="text-red-300">{state.error}</div>}

@@ -880,7 +880,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const crossing = !!b.part;
     const hasPursuit = step.effects.some((e) => e.type === "pursuit");
     const night = step.effects.some((e) => e.type === "night");
-    const { lead, L, column, spacing, shoreA, shoreB, travelEnd } = motion(b, t, s);
+    const { lead, L, column, spacing, shoreA, travelEnd } = motion(b, t, s);
 
     actors.begin();
     const walking = L > 0 && t > 0.3 && t < travelEnd - 0.6;
