@@ -17,6 +17,7 @@ import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
 import { attribute, float, positionGeometry, select as either, uint, uniform, varying, vec3, vec4 } from "three/tsl";
 import { animTexture, type AnimData, type AnimTextures } from "./animation";
+import { boneLegs } from "./legs";
 import { boneStaff } from "./staff";
 import { ALIASES, baseOf } from "./aliases";
 import { bundleTint, dressAlbedo, dressCode, kitOf, lookOfCode, zoneOf } from "./webgpu/dress";
@@ -256,6 +257,7 @@ function assembleViewer(container: HTMLElement, onChange: (state: ViewerState) =
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
             boneStaff(baseOf(model), mesh.geometry, mesh.matrixWorld);
+            boneLegs(baseOf(model), mesh.geometry, mesh.matrixWorld, gltf.scene.userData.mixamoRig);
             const part = new THREE.Mesh(mesh.geometry, mesh.material);
             part.applyMatrix4(mesh.matrixWorld);
             group.add(part);

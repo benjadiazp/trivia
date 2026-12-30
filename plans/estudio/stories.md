@@ -1780,8 +1780,6 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
   Someone with `carry` who moves now plays `hold-walk` (below), stepped by the
   distance covered (`steppedClip`, animation.ts) and on the story's clock, so a
   pause stops it. It also reaches `precipicio`, `jope` and `dotan`.
-- The fisherman's bag and cloth stretch when he carries: keep him out of near
-  shots of it.
 - `scripts/test-map/poses.test.mjs` checks both. Seen at two or three moments
   of 12 of the scenes, not benchmarked.
 
@@ -1800,3 +1798,18 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
   list fewer. `scripts/test-map/holdWalk.test.mjs` checks that for everybody
   and where the hands are, on three real skeletons.
 - Not benchmarked: six small meshes more in this scene.
+
+### Four people's legs, December 30
+
+- What looked like the fisherman's bag stretching, or a lifted knee, was his
+  thighs. Blender's automatic weights had bound his bare legs (one piece,
+  hidden under the tunic up to the hips) 70 % to the left shin. Elías, the
+  centurion and Josué had the same fault, and so their aliases (the porter,
+  the potter, the beggar, the Canaanite, Eliseo).
+- `legs.ts` binds that piece again as a level loads, to the thigh, shin and
+  foot of its own side. No model file changed. The clothes are left alone.
+- `scripts/test-map/legs.test.mjs` measures how far the legs' edges stretch in
+  six clips at each level, and fails if anybody else has the fault. The
+  worst edge of the fisherman's legs grew 54 cm as made; now 17, sitting.
+- The far cards were baked before this. A new person rigged with
+  `autorig.py` can have the fault again: the test says so.

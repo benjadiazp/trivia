@@ -57,12 +57,10 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Visual quality review, December 29
 
-- First, separate optical focus from the orbit target in raised settings.
-  At second 6 in Jesús step 4 the post pass focused 61.64 m away, while
-  the child was about 5.95 m deep in the camera view. A temporary test
-  restored face detail. See the [visual proposal](visual-quality-proposal.md)
-  for the comparison, seating and garment issues, lighting checks and
-  proposed order. No permanent renderer change yet.
+- The focus, the temple's floor and seats, the seated scenes, the standing
+  poses, the baskets and four people's legs are done (December 29 and 30,
+  stories.md). The rest of the [visual proposal](visual-quality-proposal.md)
+  is open: the shade under the porticoes and the sun near the horizon.
 
 ### Camp
 
@@ -199,7 +197,6 @@ in budgeted steps, the WebGL path's leftovers).
   - `pablo-roma` 6 Cauda: the added ropes appear whole, not drawn round (6.1 and 8.3 s, 1 play looked at: `cauda-ropes.jpg`). S.
   - Small: as `jesus` 10 opens, the stretcher of the step before is gone from under the young man for a moment (0.1 s, `calma-stretcher.jpg`): the old step's things go a frame before the camera cuts. S. Not settled: whether Jonás passes through the rail at 11.6 s (`jonas-rail.jpg`). (The seated legs in `jesus` 3 did sink into the floor: fixed December 29, towns-and-buildings.md.)
   - A clip of sitting on the ground, for `cinco-mil` and `cana`: they use the chair's pose let down 40 cm, and close up bare knees show cut by the ground (stories.md, December 29). M.
-  - `israelite-fisherman`'s bag and cloth stretch in `carry` and `hold-walk` (skin weights); he still carries, far off, in `precipicio` and as `porter` in `jope`. S.
   - `jesus-nino` is Juan's bearded model recoloured: Jesús at 12 has a beard. Needs a model of a boy. M. `aliases.json`.
   - `levite-priest`'s robe tears into sheets in `sit` (skin weights); it only stands for now. M.
   - Flood follow-up, December 29. The summit, family roles, rain coordinates, residual lightning and timeline navigation have changed. Watch for an in-play stall in step 6 with `--hitch flood-cold,flood --display 1920x1080@1 --profile --secs 26`. [Phone proxy](stories.md#phone-proxy-early-and-late-jumps-to-ararat-december-29) first picture 2.24 s on startup, 16 ms on a settled page. [Closing the story now shows Ararat](stories.md#leaving-the-landing-scene-december-29). The lions still need a lioness. See [stories](stories.md#the-flood-guilgal-and-the-crossing-to-siracusa-december-29).

@@ -11,6 +11,7 @@ import { sewSteps } from "./garments";
 import { baseOf } from "../aliases";
 import { PROCEDURAL } from "../buildings";
 import { animTexture, type AnimData, type AnimTextures } from "../animation";
+import { boneLegs } from "../legs";
 import { OFF_MIDDLE, boneStaff } from "../staff";
 import { type Part, type Level, L } from "./modelLayout";
 
@@ -120,6 +121,7 @@ export function createModelAssets({ renderer, work, addLegs, addDraws }: AssetOp
             if (model === "date-palm") material.userData.fronds = true;
             if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
             boneStaff(model, mesh.geometry, mesh.matrixWorld);
+            boneLegs(model, mesh.geometry, mesh.matrixWorld, gltf.scene.userData.mixamoRig);
             if (anim && level > 0) wideUv(mesh.geometry);
             parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
           });
