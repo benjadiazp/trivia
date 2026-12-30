@@ -1822,8 +1822,8 @@ Three accounts of `plans/research/stories/`, eleven new steps, none recorded.
 
 - **The seventh plague** (Éxodo 9:13-35), three steps of `exodo` between the
   burning bush and leaving Egipto: the hail and the fire, Gosén with none, and
-  Moisés's hands held out as it stops. Nothing refers to that journey's steps
-  by number except the pictures' scripts: `exodo` 2 on are now 5 on.
+  Moisés's hands held out as it stops. `exodo` 2 on are now 5 on; nothing in
+  the code, the data or the tests names them by number (older logs here do).
 - **Samuel's thunder** (1 Samuel 11:14 to 12:25), a journey of its own.
 - **Sodoma** (Génesis 18 and 19), a journey of its own: the visitors, the
   plea, led out by the hand, the fire, the smoke. Lot at the gate and the
@@ -1838,7 +1838,8 @@ Three accounts of `plans/research/stories/`, eleven new steps, none recorded.
   `lead-walk`, `led-left`, `led-right`; 153 rows more in a person's texture.
 - `sodoma` now lasts until 1918 in `places.json`: it has to stand in the 1919
   step in which Lot leaves it. Its ruins are drawn from 1918.
-- **Chosen, not told by the Bible:** the height near Mamré (31.5286, 35.1222:
+- **Chosen, not told by the Bible:** the spot at Guilgal (31.8665, 35.4605, 3 km
+  south of the map's point, on greener ground), the height near Mamré (31.5286, 35.1222:
   of the ones around, it sees the lowest over the south basin, by the relief), where in the
   plain the other fires burn, the size of the hail, the hours of the day where
   the text gives none, and Saúl's look (a townsman, taller: he has no model).
