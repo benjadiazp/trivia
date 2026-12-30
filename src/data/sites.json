@@ -1,5 +1,5 @@
 {
-  "about": "Great buildings of the lands beyond Israel, by town (a place id of places.json), in the shape of towns.json's buildings: where they stood (lat, lon), their measures in metres (w across, d along, h tall), the bearing their front faces (degrees from north), the model drawn and the years they stood. The generated towns (towns.ts) add them to their buildings, so houses keep clear of them. Their cards are in landmarks.json (\"models\").",
+  "about": "Great buildings of the lands beyond Israel, by town (a place id of places.json), in the shape of towns.json's buildings: where they stood (lat, lon), their measures in metres (w across, d along, h tall), the bearing their front faces (degrees from north), the model drawn and the years they stood. The generated towns (towns.ts) add them to their buildings, so houses keep clear of them. Their cards are in landmarks.json (\"models\"). One without a model is made in code (monuments.ts) and its card goes by its id.",
   "sites": {
     "efeso": [
       { "id": "templo-artemisa", "name": "Templo de Ártemis", "lat": 37.9497, "lon": 27.3639, "w": 50, "d": 105, "h": 22, "yaw": 270, "model": "artemis-temple", "fit": true, "from": -550, "until": 260, "whenSource": "La Atalaya 15/12/2004 págs. 26-29 (hacia 550 a.E.C.; 50 × 105 m sobre una plataforma de 73 × 127 m); ¡Despertad! 8/9/1976 págs. 12-15 (quemado en 356 a.E.C. y rehecho; los godos lo destruyeron hacia 260 E.C.)" }
@@ -18,6 +18,13 @@
       { "id": "acueducto-cesarea-4", "name": "Acueducto de Cesarea", "lat": 32.50804, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
       { "id": "acueducto-cesarea-5", "name": "Acueducto de Cesarea", "lat": 32.50822, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
       { "id": "acueducto-cesarea-6", "name": "Acueducto de Cesarea", "lat": 32.5084, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 }
+    ],
+    "ninive": [
+      { "id": "palacio-rey-ninive", "name": "Palacio del rey de Nínive", "lat": 36.35882, "lon": 43.14826, "w": 100, "d": 78, "h": 9, "yaw": 90, "until": -732, "whenSource": "Jonás 3:6 (en tiempos de Jonás, el rey tenía su trono en Nínive); su lugar, su tamaño y su forma son una ilustración, y está hasta que se dibuja el de Senaquerib" },
+      { "id": "palacio-senaquerib", "name": "Palacio de Senaquerib", "lat": 36.35873, "lon": 43.14787, "w": 450, "d": 210, "h": 13, "yaw": 90, "from": -732, "until": -632, "whenSource": "Perspicacia «Senaquerib» (salones, patios y cuartos en una zona de unos 450 × 210 m; sin año: se dibuja desde el 732 a.E.C., el año catorce de Ezequías, en que él ya reinaba) y «Nínive» (destruida en 632 a.E.C.); el alto y la distribución son una ilustración" }
+    ],
+    "samaria": [
+      { "id": "palacio-samaria", "name": "Palacio de los reyes de Israel", "lat": 32.27443, "lon": 35.19075, "w": 180, "d": 90, "h": 10, "yaw": 180, "until": -740, "whenSource": "Perspicacia «Arqueología» (lo que parece ser el embasamiento del palacio mide unos 90 × 180 m; la obra se atribuye al tiempo de Omrí, Acab y Jehú) y «Samaria» (Omrí la edificó; los asirios la tomaron en 740 a.E.C.); su lugar en la cima, su alto y su forma son una ilustración" }
     ],
     "alejandria": [
       { "id": "faro-alejandria", "name": "Faro de Alejandría", "lat": 31.2139, "lon": 29.8857, "w": 41, "d": 41, "h": 122, "yaw": 135, "model": "lighthouse", "from": -270, "until": 1303, "whenSource": "Ayuda «Alejandría» (en la isla de Faros, unos 122 m); ¡Despertad! 8/9/1976 págs. 12-15 (hecho hacia 270 a.E.C. bajo Ptolomeo II; un terremoto lo derribó en 1303; da unos 134 m)" }

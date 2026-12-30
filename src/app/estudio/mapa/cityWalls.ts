@@ -124,6 +124,16 @@ export function wallSpec(o: { town: string; era: string; style: Style; basalt: b
     return { ...BASE, thick: 3.5, height: 10, stone: "#8f8574", upper: "#a8774c", baseH: 4.5, glacis: 2.5, course: 0.4, towerEvery: 30, towerW: 8 };
   // Generated towns: a small town's wall lower than a great city's.
   const size = Math.max(0, Math.min(1, (o.radius - 60) / 200));
+  // Samaria of the kings: massive double walls, in places a bulwark almost 10 m
+  // wide, of splendid masonry (Perspicacia «Arqueología»): drawn as one wall.
+  if (o.town === "samaria" && o.era.startsWith("auto-kingdom")) return { ...BASE, thick: 8, height: 12, stone: LIMESTONE, upper: LIMESTONE, towerEvery: 32, towerW: 9, course: 0.6 };
+  // Nínive's were a boast: probably 30 m high, in places up to 45 m thick (La
+  // Atalaya 15/8/1976 págs. 508-510), with hundreds of towers (15/11/2007 págs. 8-11).
+  // The town is drawn a seventh of its size, 3.5 km round and not 12, so its wall
+  // is thicker and has closer towers than its neighbours', at the height the
+  // gate's model goes with.
+  if (o.town === "ninive" && o.style === "mesopotamia")
+    return { ...BASE, thick: 11, height: 14, stone: RUBBLE, upper: "#a77b4e", baseH: 3, towerEvery: 19, towerW: 9, towerOut: 4, towerUp: 5, merlonW: 1, merlonEvery: 2 };
   if (o.style === "mesopotamia")
     // Babilonia's inner wall: mud brick, 6.5 m thick, with towers (it-1 «Babilonia»).
     return { ...BASE, thick: 6.5, height: 12, stone: RUBBLE, upper: "#a77b4e", baseH: 1.5, towerEvery: 22, towerW: 8, merlonW: 1, merlonEvery: 2 };

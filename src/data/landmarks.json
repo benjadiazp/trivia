@@ -899,6 +899,49 @@
       "stoodSource": "Perspicacia «Babilonia»",
       "priority": 5
     },
+    "palacio-rey-ninive": {
+      "tag": "Palacio del rey de Nínive",
+      "what": "Palacio",
+      "summary": "Cuando el rey de Nínive oyó el mensaje de Jonás, se levantó de su trono, se quitó sus vestiduras reales, se cubrió de tela de saco y se sentó en ceniza. No se sabe cómo era su palacio ni dónde estaba: este es una ilustración.",
+      "refs": [
+        "Jonás 3:6-9"
+      ],
+      "sources": [
+        "Perspicacia «Nínive»"
+      ],
+      "uncertain": true,
+      "priority": 6
+    },
+    "palacio-senaquerib": {
+      "tag": "Palacio de Senaquerib",
+      "what": "Palacio",
+      "summary": "Senaquerib volvió a hacer de Nínive la capital de Asiria y levantó un palacio enorme, de unos 450 metros de largo por 210 de ancho, con salones, patios y muchos cuartos. Unos toros alados de piedra guardaban la entrada. La distribución que se ve aquí es una ilustración.",
+      "refs": [
+        "2 Reyes 19:36, 37",
+        "Nahúm 2:6"
+      ],
+      "sources": [
+        "Perspicacia «Senaquerib»",
+        "Perspicacia «Nínive»",
+        "La Atalaya 15/11/1960 págs. 685-688"
+      ],
+      "priority": 8
+    },
+    "palacio-samaria": {
+      "tag": "Palacio de Samaria",
+      "what": "Palacio",
+      "summary": "El palacio de los reyes de Israel en lo alto de Samaria. Omrí construyó la ciudad, y su hijo Acab se hizo una casa de marfil. Se han hallado los cimientos de un palacio de unos 90 por 180 metros y cientos de fragmentos de marfil. La forma que se ve aquí es una ilustración.",
+      "refs": [
+        "1 Reyes 16:24",
+        "1 Reyes 22:39",
+        "Amós 3:15"
+      ],
+      "sources": [
+        "Perspicacia «Arqueología»",
+        "Perspicacia «Samaria»"
+      ],
+      "priority": 7
+    },
     "teatro-cesarea": {
       "tag": "Teatro de Cesarea",
       "what": "Teatro",
