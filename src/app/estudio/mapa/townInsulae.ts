@@ -186,6 +186,8 @@ export function* insulaSteps(o: {
     // (A yard's own edge is not a wall: what is built there stands on it.)
     const px = p.x + ox * out - tx * half;
     const pz = p.z + oz * out - tz * half;
+    // (Most sides are taken already: told by their first square.)
+    if (at(px + tx * 0.15 * M + ox * 0.45 * M, pz + tz * 0.15 * M + oz * 0.45 * M) !== FREE) return null;
     for (const small of [1, 0.72]) {
       let len = Math.max(LEAST * M, between(court ? YARD : SIDE, own(p, salt)) * small);
       let deep = freeFrom(px, pz, tx, tz, len, ox, oz, 9 * M);
