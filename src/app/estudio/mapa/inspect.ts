@@ -25,7 +25,7 @@ import { MODELS, type ModelInstance } from "./models";
 import type { Instance } from "./cities";
 import { textWidth } from "./labels";
 import { runAll } from "./frameWork";
-import { GATES, LANDMARKS, MODEL_LANDMARKS, GROUPS, gateKey, kindOf, personOfModel, shortName } from "./landmarks";
+import { GATES, LANDMARKS, MODEL_LANDMARKS, GROUPS, gateKey, kindOf, personOfModel, shortName, siteTowns } from "./landmarks";
 import type { GlowRole, GlowThing } from "./webgpu/pickGlow";
 import { drawnModels } from "./voyage";
 import styles from "./inspect.module.css";
@@ -111,7 +111,7 @@ type Target = {
 
 type Building = { id: string; name: string; lat: number; lon: number; model?: string; flat?: boolean; from?: number; until?: number; w: number; d: number };
 type Era = { id: string; from: number; until: number; buildings: Building[]; water: Building[]; gates: { name: string; lat: number; lon: number }[] };
-const TOWNS = (townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns;
+const TOWNS = [...(townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns, ...siteTowns<Building>()];
 
 // How many tags at once: a few at rest, more with the helper on.
 const MAX_TAGS = 12;

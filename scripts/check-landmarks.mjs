@@ -72,6 +72,8 @@ export function landmarkProblems({ events, people }) {
       for (const b of [...era.buildings, ...era.water]) buildings.add(b.id);
       for (const g of era.gates) gates.add(`${t.id}/${slug(g.name)}`);
     }
+  // Those made in code of the towns without a researched plan (a modelled one goes by its model).
+  for (const list of Object.values(read("../src/data/sites.json").sites)) for (const b of list) if (!b.model) buildings.add(b.id);
   const titles = new Set(events.map((e) => e.title));
   const checkRefs = (where, refs, needed) => {
     if (!Array.isArray(refs)) return problems.push(`${where}: refs must be a list`);

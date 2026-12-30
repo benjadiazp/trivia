@@ -113,7 +113,7 @@ in budgeted steps, the WebGL path's leftovers).
 - From a fresh reviewer, 2026-12-23: Roma and Éfeso read as even carpets with no landmark in the view; the Greek houses' walls show torn black holes near by (the model). The three-storey blocks look too Roman for Derbe and for Atenas at -300 (its opinion, not researched). M-L.
 - The great buildings once missing while the temple's model was drawn (seen once, before 19f203f): not seen again on 2026-12-23 in 18 openings at Jerusalén 30 E.C. (6 alone, 6 with a second map open, 6 during a build; other agents on the PC throughout). 16 were seen drawn as they came, one only in its last picture, and one could not be read (the picture was taken on a blank screen). Nothing in the page's console; the browser's own log, read in 3 more openings, had no pipeline error. Cause unproven. What is normal: on a busy PC the year's towns come 16-19 s after arriving (20-29 s during a build), and in 6 timed openings the buildings' mesh was in the scene 3-6 s before the temple's model was drawn. Look again only if it is seen. `towns.ts`, `webgpu/asyncPipelines.ts`.
 - Babilonia's palace has three courts; the real five are from the excavations, no JW publication read gives a number, so it stays as it is (2026-12-30) unless the owner wants it. 2026-12-23. S. `monuments.ts`.
-- Towns without a researched plan have houses only: Nínive no palace, temple or citadel; Bet-san, Rabá, Damasco and Samaria no temple, theatre or forum (Perspicacia «Decápolis» names theatres, temples and baths). Seen by a fresh reviewer, 2026-12-23. L. Research first; `towns.json` sites.
+- Great buildings still missing in generated towns (2026-12-30, towns-and-buildings.md, "Nínive's and Samaria's palaces"): Damasco's calle Recta (1.5 km × 26 m, Perspicacia «Recta»; the lanes must learn to cross a `flat` building), Nínive's real circuit of 12 km with 15 gates and its moat (L, a researched plan). Bet-san, Rabá and Sebaste: no source dates or measures a building in the map's years. M.
 - Styles left open for want of a source: Gaza after Gabinio's rebuilding (Perspicacia: probably on another site), Tolemaida and Hamat as Greek cities. A town's changes go in `townSpec.mjs` `RESTYLED`. 2026-12-23. S.
 - Not seen again on 2026-12-23: the 621 ms step at -1000 without the worker (three openings of main, two visits each: 105 ms at most, "towns jerusalen 2", which could be cut), and the `Line2NodeMaterial` error on the phone proxy (with and without `?memoria=baja`, four journeys each, read from the browser's log; a hook on `console.error` alone can miss it). S. Only if seen again.
 - After a year change the old town is held till the new one's fields are laid out: some 0.2-0.6 s more on a desktop, but 3.5-6 s more on the phone proxy (shown at 9.4-11.7 s, before 5.7-6.1 s, when its fields then took till after 13 s). Seen 2026-12-24. The latest [December 29 measurements](performance.md#combined-follow-up-measurements-december-29) at 4× CPU slowdown show 3.83 s from the fields request to the start of the handoff, down from 5.27 s in wave 36. Consider laying out the fields in a worker if slow devices still hit the timeout. M. `farmland.ts` `aheadSteps`, `frameWork.ts` `budget`.
@@ -206,11 +206,10 @@ What was done, and every fact the owner should review:
 `plans/places-assessment.md`, "Applied".
 
 - The map's narration is complete as of 2026-12-23: the 118 missing lines were recorded on the PC with the owner's yes (246 of 246; 7,295 credits). A step or event whose `title` or `text` changes, and any new one, needs its clip again: `npm run voice -- --game mapa --dry-run` gives the count. The owner had not read the new texts before recording.
-- Regions of Acts not named on the map yet (assessment §2, tier 3). Its towns are done (2026-12-22); Peor and Pitom have no known site, Tarsis is off the map.
+- Jonás's plant (stories.md, "Jonás 4"): watch it playing, for the wind; the leaves by the worm are flat plates; the people before the city are small. S. `jonahPlant.ts`, `journeys.json`.
 - Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
 - The moments on water, left (2026-12-24, stories.md, "The moments on water, wave 12"). Need a model: a viper. Can be done: the ropes at Cauda look like stiff poles in the men's hands; Cnido's headwind shows only a little and no Cnido is seen; nobody steps ashore at Regio; the sailors don't react when the fish takes Jonás; the skiff hoisted in at Cauda; rain rings on decks and hulls (`webgpu/weather.ts`); a model, a hull or Jesús, gone for a moment as it changes level of detail (`webgpu/models.ts`; cause in stories.md, "second round"). S-M. `tales.ts`, `voyage.ts`, `journeys.json`.
-- Stories to make: Jonás's plant and the east wind (Jon 4:8), not researched.
 
 ## C: Meshy credits (waits for a new 3D workflow)
 
@@ -220,7 +219,7 @@ What was done, and every fact the owner should review:
 - Trees: oak, terebinth, juniper, poplar, reed (stand-ins now). R42.
 - Houses: Canaanite, Egyptian, Mesopotamian, Greek and Roman Meshy houses "under way" (R8); house-mes-m1 remade (its roof slab; out of the towns, `FLAWED`), or cut in Blender (D); more kinds where one model repeats (house-jud-m2's stairs). R8, terrain-and-ground, towns-and-buildings.
 - Creation: animated dinosaurs, more creatures (fish, a small herd dinosaur). R38.
-- Great buildings for new major cities (Samaria, Meguidó, Hazor, Susa) once those places exist. PL §1.
+- Great buildings for new major cities (Meguidó, Hazor, Susa) once those places exist. PL §1.
 
 ## D: the owner's machines, eyes or credits
 

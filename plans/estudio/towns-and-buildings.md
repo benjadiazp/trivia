@@ -1183,6 +1183,55 @@ leaves out its levelled ground, so they may not be bare), Rabá 30 25 + 10 → 1
 Rabá -1000 32 + 50 → 29 + 52. More doors need steps now, as more houses stand
 on slopes. The rest need the houses farther apart.
 
+## Nínive's and Samaria's palaces, December 30
+
+Both had houses only. `sites.json` takes great buildings made in code now
+(no `model`): drawn by their id in `monuments.ts`, named and with their card
+by it (`siteTowns`, landmarks.ts).
+
+- **Nínive, palace of Senaquerib** (732-632 a.E.C.). 450 × 210 m, halls,
+  courts and rooms (Perspicacia «Senaquerib»). La Atalaya 15/8/1976 says
+  180 × 190 m and 80 rooms: Perspicacia wins. Ten winged bulls at the entrance
+  and bands of glazed brick, blue, orange and red (La Atalaya 15/11/1960
+  págs. 685-688): the bulls are plain blocks of alabaster, no figure cut in
+  them. No source gives the year it was built: 732 is the year we know he
+  reigned (2 Reyes 18:13). Illustration: the layout, the height (13 m), the
+  terrace, the spot (the west side, toward the Tigris).
+- **Nínive, the king's palace** (from about 844, Jonás's year, until 732). That Jonás's king had a throne
+  there is all that is known (Jonás 3:6): the rest is illustration, and the
+  card says so.
+- **Nínive's wall**: 11 m thick, 14 m high, towers every 19 m. La Atalaya
+  15/8/1976: 12 km round, probably 30 m high, up to 45 m thick in places, 15
+  great gates. The town is drawn as a generated one of 100 ha, 3.5 km round,
+  and the gate's model is 13 m high. Owed: a researched plan with the real
+  circuit, its gates and the moat (Perspicacia «Senaquerib»), as Babilonia's.
+- **Samaria, the kings' palace** (until 740). 90 × 180 m, what seem to be its
+  foundations, given to the time of Omrí, Acab and Jehú (Perspicacia
+  «Arqueología»). Illustration: its spot near the top, its height and shape;
+  that it stood until the Assyrians took the city is ours.
+  Its courts too are ours; of the masonry the article only says how fine it is.
+- With the rooms of the sixteenth round none stands on a palace or before its
+  entrance, and a street passes each front (8 m from Samaria's door, 13 m from
+  Senaquerib's; 32 m, over open ground, from the king's of Jonás's day).
+- Triangles: 3,620, 14,740 and 5,400, in the town's one mesh of great
+  buildings. The thicker walls and Nínive's closer towers were not counted.
+- **Samaria's wall of the kings**: 8 m thick, for the double walls that in
+  places were a bulwark of almost 10 m (same article).
+- **Left out, and why**:
+  - Baal's temple in Samaria, Astoret's and Dagón's in Bet-san: pagan
+    temples, no measures given.
+  - The theatres, temples and baths of Escitópolis and Filadelfia:
+    Perspicacia «Decápolis» names them for Gerasa and "other cities" and puts
+    their height in the second century E.C., after the map's years; «Rabá»
+    says of its great amphitheatre only that it is Roman.
+  - Sebaste's buildings: «Samaria» says Herodes built, not what.
+  - Damasco's calle Recta has measures (1.5 km long, 26 m wide with its
+    colonnades, Perspicacia «Recta») and fits the town as drawn, 1 km from
+    west to east. A `flat` building stops every lane that meets it, so the
+    town's plan must learn to cross it first. The best next one.
+  - Samaria's pool, 10 × 5 m: too small to read, and a generated town has no
+    `water` yet.
+
 ## Rooms wall to wall, sixteenth round (December 30)
 
 The walled towns of the land read as houses set apart on bare earth. They are now

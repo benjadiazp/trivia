@@ -608,6 +608,44 @@
         {"model": "jars", "x": -7, "z": 9.4, "face": 200}
       ]
     },
+    "jonas-planta": {
+      "at": [36.3592, 43.1618], "facing": 268, "bare": 16, "wild": 60, "night": 0.72, "dark": [8.6, 12.6],
+      "cast": [
+        {"model": "jonas", "x": 0.5, "z": 0.25, "face": 0, "clip": "sit", "first": true},
+        {"model": "+booth", "x": 0.5, "z": 0},
+        {"model": "+seat", "x": 0.5, "z": 0.08, "face": 0},
+        {"model": "+gourd", "x": -1.12, "z": 0, "grow": [9.4, 12.2]}
+      ]
+    },
+    "jonas-gusano": {
+      "at": [36.3592, 43.1618], "facing": 268, "bare": 16, "wild": 60, "night": 0.42, "dark": [-2, 3.4],
+      "cast": [
+        {"model": "+worm", "x": -1.04, "z": 0.27, "face": 10, "up": 0.62, "scale": 1.6},
+        {"model": "jonas", "x": 0.5, "z": 0.25, "face": 0, "clip": "sit", "first": true, "show": [0, 7.4]},
+        {"model": "jonas", "x": 0.5, "z": 0.95, "face": 8, "clip": "pray", "show": [7.4, 99]},
+        {"model": "+booth", "x": 0.5, "z": 0},
+        {"model": "+seat", "x": 0.5, "z": 0.08, "face": 0},
+        {"model": "+gourd", "x": -1.12, "z": 0, "wilt": [4, 6.6]},
+        {"model": "+dryGourd", "x": -1.12, "z": 0, "grow": [4, 6.6]},
+        {"model": "israelite-shepherd", "x": -9, "z": 40, "face": 150, "clip": "idle"},
+        {"model": "sheep", "x": -13, "z": 38, "face": 120},
+        {"model": "sheep", "x": -11.6, "z": 41.5, "face": 95},
+        {"model": "sheep", "x": -14.8, "z": 42, "face": 140},
+        {"model": "sheep", "x": -12.6, "z": 45, "face": 60},
+        {"model": "sheep", "x": -16.3, "z": 38.8, "face": 100},
+        {"model": "goat", "x": -10.4, "z": 45.6, "face": 130},
+        {"model": "ox", "x": 13, "z": 52, "face": 250},
+        {"model": "ox", "x": 16.2, "z": 55, "face": 235},
+        {"model": "assyrian", "x": 14.2, "z": 49.6, "face": 40, "clip": "idle"},
+        {"model": "assyrian", "x": 2.8, "z": 74, "face": 10, "clip": "idle"},
+        {"model": "townswoman", "x": 4.1, "z": 74.6, "face": -20, "clip": "idle"},
+        {"model": "israelite-child", "x": 3.4, "z": 76, "face": 190, "clip": "idle"},
+        {"model": "donkey", "x": 5.6, "z": 78.5, "face": 20},
+        {"model": "assyrian", "x": -24, "z": 82, "face": 95, "clip": "idle"},
+        {"model": "camel", "x": -28, "z": 84, "face": 80},
+        {"model": "camel", "x": -31.6, "z": 81, "face": 95}
+      ]
+    },
     "jope": {
       "at": [32.05305, 34.7455], "facing": 270, "bare": 34, "decks": [[-8, 7, 5.5, 36, -0.25]],
       "cast": [
