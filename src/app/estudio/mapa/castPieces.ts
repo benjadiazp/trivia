@@ -31,6 +31,11 @@ export function castInPieces(mesh: THREE.Mesh, near = false) {
   const p = at.array;
   const tris = Math.floor(at.count / 3);
   const pieces: THREE.BufferGeometry[] = [];
+  // A wall moved with its ground (cityWalls.ts regroundWall) goes up or down
+  // this far at most from where it was built: its pieces' bounds, taken as
+  // they are cut, are widened by that rather than worked out again.
+  const bounds: { sphere: THREE.Sphere; radius: number }[] = [];
+  const movedBy = () => ((whole.userData.movedBy as number | undefined) ?? 0);
   /** A piece: `count` triangles from `from` on, of the buffers or of the sorted list. */
   const piece = (from: number, count: number, index: THREE.BufferAttribute | null) => {
     let [ax, ay, az, bx, by, bz] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
@@ -51,6 +56,7 @@ export function castInPieces(mesh: THREE.Mesh, near = false) {
     if (index) g.setIndex(index);
     g.setDrawRange(from * 3, count * 3);
     g.boundingSphere = new THREE.Box3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz)).getBoundingSphere(new THREE.Sphere());
+    bounds.push({ sphere: g.boundingSphere, radius: g.boundingSphere.radius + movedBy() });
     pieces.push(g);
     const twin = new THREE.Mesh(g);
     // Its mesh's material, whichever that is now (a falling wall has its own).
@@ -114,6 +120,7 @@ export function castInPieces(mesh: THREE.Mesh, near = false) {
       else twin.layers.enable(CAST_LAYER);
   };
   show(near);
+  (whole as unknown as THREE.EventDispatcher<{ moved: object }>).addEventListener("moved", () => bounds.forEach((b) => (b.sphere.radius = b.radius + movedBy())));
   // They share its buffers: gone from the GPU together.
   whole.addEventListener("dispose", () => pieces.forEach((g) => g.dispose()));
   return show;
