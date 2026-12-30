@@ -344,10 +344,12 @@ function brickPalace(b: Builder, W: number, D: number, H: number, courts: number
   door(0, Z, 1, 7, 9, BLUE);
 }
 
-/** A palace of Asiria (metres): its terrace, and its wings (odd places) and courts from front to back and, of its front and back rows of courts, from left to right. */
-type AssyrianPlan = { terrace: number; deep: number[]; front: number[]; back: number[]; bulls: boolean };
-const KINGS_PALACE: AssyrianPlan = { terrace: 2.5, deep: [12, 22, 12, 16, 10], front: [10, 74, 10], back: [10, 30, 10, 34, 10], bulls: false };
-const SENAQUERIB: AssyrianPlan = { terrace: 6, deep: [18, 64, 22, 74, 20], front: [18, 62, 16, 46, 16, 122, 16, 70, 16, 38, 18], back: [18, 56, 16, 60, 20, 96, 18, 72, 16, 48, 18], bulls: true };
+/** A palace of courts (metres): its terrace, and its wings (odd places) and courts from front to back and, of its front and back rows of courts, from left to right. `stone`: of hewn stone, with plain walls. */
+type CourtsPlan = { terrace: number; deep: number[]; front: number[]; back: number[]; bulls?: boolean; stone?: boolean };
+const KINGS_PALACE: CourtsPlan = { terrace: 2.5, deep: [12, 22, 12, 16, 10], front: [10, 74, 10], back: [10, 30, 10, 34, 10] };
+const SENAQUERIB: CourtsPlan = { terrace: 6, deep: [18, 64, 22, 74, 20], front: [18, 62, 16, 46, 16, 122, 16, 70, 16, 38, 18], back: [18, 56, 16, 60, 20, 96, 18, 72, 16, 48, 18], bulls: true };
+/** On its foundations of some 90 × 180 m, of splendid masonry (Perspicacia «Arqueología»); how its courts lay is ours. */
+const SAMARIA: CourtsPlan = { terrace: 1.5, deep: [9, 26, 10, 30, 9], front: [9, 36, 9, 66, 9, 36, 9], back: [9, 28, 9, 44, 9, 30, 9, 27, 9], stone: true };
 /**
  * The palaces of Nínive, of mud brick on a terrace faced with stone, their
  * wings of rooms round open courts. Of Senaquerib's the ground plan's size is
@@ -357,8 +359,8 @@ const SENAQUERIB: AssyrianPlan = { terrace: 6, deep: [18, 64, 22, 74, 20], front
  * no figure cut in them. The layout, the heights and the terrace are ours, and
  * all of the palace of Jonás's day but that there was one (Jonás 3:6).
  */
-function assyrianPalace(b: Builder, W: number, D: number, H: number, plan: AssyrianPlan) {
-  const [BRICKS, PARAPET, FACING, ALABASTER] = ["#b8956a", "#ae8a60", "#b3a78f", "#ded7c8"];
+function courtsPalace(b: Builder, W: number, D: number, H: number, plan: CourtsPlan) {
+  const [BRICKS, PARAPET, FACING, ALABASTER] = plan.stone ? ["#b3a78c", "#a99d82", "#a0957c", "#c9c0aa"] : ["#b8956a", "#ae8a60", "#b3a78f", "#ded7c8"];
   const T = plan.terrace;
   const sum = (l: number[]) => l.reduce((a, v) => a + v, 0);
   b.box(-W / 2, 0, -D / 2, W / 2, T, D / 2, FACING, 0.03);
@@ -418,7 +420,7 @@ function assyrianPalace(b: Builder, W: number, D: number, H: number, plan: Assyr
     });
   }
   // The outside: blank walls with buttresses, stepped merlons along the top.
-  for (const s of [-1, 1]) {
+  if (!plan.stone) for (const s of [-1, 1]) {
     for (let x = -X + 4; x < X - 3; x += 8) if (s < 0 || Math.abs(x) > 17) b.box(x - 1.4, T, Math.min(s * Z, s * (Z + 0.7)), x + 1.4, T + H * 0.8, Math.max(s * Z, s * (Z + 0.7)), BRICKS, 0.03);
     for (let z = -Z + 4; z < Z - 3; z += 8) b.box(Math.min(s * X, s * (X + 0.7)), T, z - 1.4, Math.max(s * X, s * (X + 0.7)), T + H * 0.85, z + 1.4, BRICKS, 0.03);
   }
@@ -454,7 +456,7 @@ function assyrianPalace(b: Builder, W: number, D: number, H: number, plan: Assyr
 }
 
 /** The great buildings with their gate between two towers in the middle of their front (+z). */
-export const GATED = new Set(["palacio-babilonia", "palacio-verano", "esagila", "palacio-senaquerib", "palacio-rey-ninive"]);
+export const GATED = new Set(["palacio-babilonia", "palacio-verano", "esagila", "palacio-senaquerib", "palacio-rey-ninive", "palacio-samaria"]);
 
 /** The wall round the ziggurat's precinct, 7 m high, with buttresses and a gate each side. */
 function precinctWall(b: Builder, W: number, D: number) {
@@ -1062,8 +1064,9 @@ export function* monumentGeometrySteps(id: string, W: number, D: number, H: numb
   else if (id === "cerca-etemenanki") precinctWall(on, W, D);
   else if (id === "palacio-babilonia" || id === "palacio-verano") brickPalace(on, W, D, H, 3);
   else if (id === "esagila") brickPalace(on, W, D, H, 2, true);
-  else if (id === "palacio-senaquerib") assyrianPalace(on, W, D, H, SENAQUERIB);
-  else if (id === "palacio-rey-ninive") assyrianPalace(on, W, D, H, KINGS_PALACE);
+  else if (id === "palacio-senaquerib") courtsPalace(on, W, D, H, SENAQUERIB);
+  else if (id === "palacio-rey-ninive") courtsPalace(on, W, D, H, KINGS_PALACE);
+  else if (id === "palacio-samaria") courtsPalace(on, W, D, H, SAMARIA);
   else if (id === "casa-bosque-libano") hallOfPillars(on, W, D, H, 3);
   else if (id === "portico-trono") hallOfPillars(on, W, D, H, 2);
   else if (id.startsWith("patio") || id.startsWith("gran-patio") || id.startsWith("recinto")) court(on, W, D, H, PAVING);

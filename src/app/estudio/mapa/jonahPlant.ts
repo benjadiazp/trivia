@@ -103,7 +103,7 @@ const VINES: THREE.Vector3[][] = [
   [V(0, -0.05, 0), V(0.05, 0.5, 0.05), V(-0.1, 1.2, 0.3), V(post + 0.05, 1.9, 0.5), V(post - 0.4, roofAt(0.5) + 0.2, 0.55), V(B - 0.3, roofAt(0.5) + 0.24, 0.6), V(B - 1.4, roofAt(0.4) + 0.14, 0.45)],
 ];
 
-/** The plant over the shelter; `dry`: as the worm and the heat leave it, brown and hanging (Jonás 4:7). Both have the same leaves in the same order. */
+/** The plant over the shelter; `dry`: as the worm and the heat leave it, brown and hanging (Jonás 4:7). Of the same leaves, in the same order. */
 export function gourd(dry: boolean) {
   const pieces: { key: number; g: THREE.BufferGeometry }[] = [];
   const green = dry ? ["#8d7440", "#7a6236", "#9c8550", "#6b5733"] : ["#4d7a34", "#5d8a3c", "#3f6a2d", "#6c9645"];
@@ -119,6 +119,8 @@ export function gourd(dry: boolean) {
     const LEAVES = 62;
     for (let i = 0; i < LEAVES; i++) {
       const n = v * 100 + i;
+      // Withered, more than half have fallen: the sun comes through.
+      if (dry && rnd(n + 3) < 0.58) continue;
       // (Its foot bare: the worm is seen on the stem.)
       const u = 0.16 + (0.84 * (i + rnd(n) * 0.8)) / LEAVES;
       const at = curve.getPointAt(Math.min(1, u));
