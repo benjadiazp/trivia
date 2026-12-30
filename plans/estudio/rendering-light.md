@@ -775,6 +775,9 @@ for directly, with no map and no extra pass:
   closed in a lane is. The first try looked at five points toward the sun from
   every pixel, and took a tall wall for a house of 7 m; this one
   gives a town's wall its whole shade, as the shadow maps do.
+  In a street of Rabá at 4K, the scale held at 1, the frame is 11.3 to 11.5 ms
+  with it and 11.3 without (`--params escala=1`: with the scale left free, two
+  builds draw different sizes and compare nothing).
   One more texture for the ground: 15. Gone past 600 m, and with `sombras=1`.
 - Both are as strong as the key light's own shadows are (`shadeStrength`): faint
   by the moon, almost none under a story's cloud.

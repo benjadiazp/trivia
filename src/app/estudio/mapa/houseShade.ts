@@ -46,6 +46,7 @@ export const houseShade = {
 export const noHouses = texture(1);
 
 type Box = { x: number; z: number; yaw: number; hw: number; hd: number; top: number };
+const ROOMS = new Set<number>([KIND.room, KIND.shed]);
 const CASTS = /^(house|rahab-house|wall-|city-gate)/;
 
 const ofModel = (m: ModelInstance): Box => {
@@ -139,8 +140,8 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
     for (const b of built) {
       if (Math.hypot(b.center[0] - cx, b.center[1] - cz) > side + 0.3) continue;
       for (const m of b.models) if (m.visible !== false && CASTS.test(m.model)) add(ofModel(m), m.position.y);
-      // The rooms built on to them (townRooms.ts).
-      for (const k of b.blocks) if (k.kind === KIND.room || k.kind === KIND.shed) add({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2, top: k.y + k.h }, k.y);
+      // The rooms built on to them and between them (townRooms.ts, townInsulae.ts: a kind's fraction is its door).
+      for (const k of b.blocks) if (ROOMS.has(Math.floor(k.kind ?? 0))) add({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2, top: k.y + k.h }, k.y);
       if (!down.has(b.id)) for (const p of b.wall?.pieces ?? []) add({ x: p.x, z: p.z, yaw: p.yaw, hw: (p.w * METER) / 2, hd: (p.d * METER) / 2, top: p.y + p.h * METER * WALLS }, p.y);
     }
     tops.fill(0);
