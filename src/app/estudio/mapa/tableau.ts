@@ -183,7 +183,7 @@ type Block = [x: number, y: number, z: number, w: number, h: number, d: number];
  * over another and cut by upright cracks, dark in them. Nothing over `top`
  * (where people stand).
  */
-function outcrop(blocks: Block[], detail: (n: number) => number, tones: [string, string], top = Infinity) {
+export function outcrop(blocks: Block[], detail: (n: number) => number, tones: [string, string], top = Infinity) {
   const [light, dark] = tones.map((t) => new THREE.Color(t));
   const c = new THREE.Color();
   const q = (u: number) => Math.sign(u) * Math.abs(u) ** 0.55;

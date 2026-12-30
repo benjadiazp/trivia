@@ -17,6 +17,7 @@ import * as THREE from "three";
 import type { Act } from "./acts";
 import { castOf, clamp01, frameAt, loops, manyOf, mix, painted, rnd, smooth, toward, walks } from "./actKit";
 import type { Subject } from "./cinema";
+import { createMaltaShore } from "./maltaShore";
 import { TABLEAUX } from "./tableau";
 import type { StoryContext } from "./story";
 import { METER } from "./units";
@@ -277,6 +278,12 @@ export function createWreck(ctx: StoryContext): Act {
   /** A point of the ship (metres: along, across, over the keel) in the world, as she lies now. */
   const aboard = (along: number, across: number, up: number, out: THREE.Vector3) => out.set(across, up, along).applyMatrix4(hull.matrixWorld);
 
+  // The beach itself.
+  const rock = ctx.rock?.() ?? wood;
+  // (`edge` is below: asked for only once the scene is laid.)
+  const shore = createMaltaShore({ frame: f, ground, edge: (x) => edge(x), rock, wood });
+  group.add(shore.group);
+
   // The water's edge, column by column of the frame: the ground comes in finer as one looks at it.
   let edgeAt = 0;
   const edges = new Map<number, number>();
@@ -337,6 +344,8 @@ export function createWreck(ctx: StoryContext): Act {
   const onDeck = castOf(ABOARD.map((p) => p.model));
   const landing = castOf([...SWIMMERS.map((p) => p.model), ...LAST.map((p) => p.model)]);
   const nobody = castOf([]);
+  // The brush behind the beach goes with whoever is there (story.ts puts it with the tableau's own people, around the fire).
+  for (const cast of [onDeck, landing, nobody]) cast.all.push(...shore.brush);
   const standAboard = (o: (typeof onDeck.all)[number], along: number, across: number, face: number, clip: string | undefined, n: number, at: number) => {
     aboard(along, across, deckAt(along), o.position);
     o.yaw = yaw - THREE.MathUtils.degToRad(face);
@@ -426,6 +435,7 @@ export function createWreck(ctx: StoryContext): Act {
   const lay: Act["at"] = (scene, t, live) => {
     drawn = { scene, t };
     ask();
+    shore.lay();
     const at = clockOf(scene, t);
     const dt = live ? Math.min(0.1, Math.max(0, t - lastT)) : 0;
     lastT = t;
@@ -489,7 +499,7 @@ export function createWreck(ctx: StoryContext): Act {
   };
   return {
     group,
-    models: (scene) => ["merchant-ship", ...new Set(scene === "aground" ? ABOARD.map((p) => p.model) : scene === "ashore" ? landing.all.map((o) => o.model) : [])],
+    models: (scene) => ["merchant-ship", "shrub", ...new Set(scene === "aground" ? ABOARD.map((p) => p.model) : scene === "ashore" ? landing.all.map((o) => o.model) : [])],
     at: lay,
     subject(ref, scene): Subject | null {
       return (t) => {
@@ -528,6 +538,8 @@ export function createWreck(ctx: StoryContext): Act {
         o.mesh.dispose();
       }
       wood.dispose();
+      shore.dispose();
+      if (rock !== wood) rock.dispose();
     },
   };
 }
