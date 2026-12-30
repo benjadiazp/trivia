@@ -1,0 +1,258 @@
+// Poses the shared motions (mixamo.ts) lack, made in code when they load
+// (animation.ts), after `hold-walk`: sitting on the ground, both arms held up
+// and those who hold them (Éxodo 17:12), an embrace (Génesis 46:29), an
+// angry crowd (Lucas 4:28, 29), a staff or both hands held out toward the sky
+// (Éxodo 9:23, 33) and people led by the hand (Génesis 19:16).
+//
+// Each says where a few bones point, from the T-pose: a limb along `to`, with
+// its front (the kneecap; for an arm, the thumb) toward `front`. The rest of
+// the body is that of a clip of the file.
+import { Matrix4, Quaternion, Vector3 } from "three";
+import MODELS from "@/data/models.json";
+import type { AnimData } from "./animation";
+import { HOLD_WALK } from "./holdWalk";
+import { poserOf, type ClipSet, type Track } from "./mixamo";
+
+type V = [number, number, number];
+type Turns = Record<string, Quaternion>;
+/** `body`: the clip the rest of the body is from; `goes`: that clip's own time goes on under it (else held at its start); `ease`: how much of it (0 to 1) goes in getting there from that clip, for one played once. */
+type Made = { body: string; goes?: boolean; ease?: number; seconds: number; frames: number; hips?: V; at: (phase: number) => Turns };
+
+const DEG = Math.PI / 180;
+const basis = (to: V, front: V) => {
+  const y = new Vector3(...to).normalize();
+  const x = y.clone().cross(new Vector3(...front)).normalize();
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, x.clone().cross(y)));
+};
+const from = (axis: V) => basis(axis, [0, 0, 1]).invert();
+const LEG = from([0, -1, 0]);
+const ARM = { Left: from([1, 0, 0]), Right: from([-1, 0, 0]) };
+const leg = (to: V, front: V) => basis(to, front).multiply(LEG);
+const arm = (side: "Left" | "Right", to: V, thumb: V) => basis(to, thumb).multiply(ARM[side]);
+/** The body bent forward, turned to its left and leant to its right (degrees). */
+const bent = (pitch: number, yaw = 0, roll = 0) =>
+  new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw * DEG).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch * DEG)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * DEG));
+/** The same for both sides, given for the left. */
+const both = (f: (side: "Left" | "Right", m: 1 | -1) => Turns): Turns => ({ ...f("Left", 1), ...f("Right", -1) });
+const smooth = (x: number) => (x < 1 ? x * x * (3 - 2 * x) : 1);
+const wave = (phase: number, turns = 1, late = 0) => Math.sin((phase * turns + late) * Math.PI * 2);
+
+export const SIT_GROUND = "sit-ground";
+export const ARMS_UP = "arms-up";
+export const HOLD_UP = "hold-up";
+export const EMBRACE = "embrace";
+export const ANGRY = "angry";
+export const ANGRY_WALK = "angry-walk";
+export const RAISE_STAFF = "raise-staff";
+export const SPREAD_HANDS = "spread-hands";
+/** Walking hand in hand: who leads one on each side, and who goes at the left or at the right of whom. */
+export const LEAD_WALK = "lead-walk";
+export const LED_LEFT = "led-left";
+export const LED_RIGHT = "led-right";
+
+/** An arm out and down to the hand of whoever walks beside. The same for both, so that their hands meet halfway. */
+const handOut = (side: "Left" | "Right", m: 1 | -1, p: number): Turns => {
+  const swing = wave(p) * 0.03;
+  return {
+    [`${side}Arm`]: arm(side, [0.6 * m, -0.78, 0.06 + swing], [0, 0.1, 1]),
+    [`${side}ForeArm`]: arm(side, [0.66 * m, -0.7, 0.2 + swing], [0, 0.2, 1]),
+    [`${side}Hand`]: arm(side, [0.75 * m, -0.6, 0.2], [0, 0.2, 1]),
+  };
+};
+
+const MADE: Record<string, Made> = {
+  // Legs crossed: the knees out and near the ground, the shins folded under
+  // the robe, the hands on the knees. He breathes.
+  [SIT_GROUND]: {
+    body: "sit",
+    seconds: 4,
+    frames: 60,
+    hips: [0, -0.695, 0],
+    at: (p) => {
+      const breath = wave(p) * 0.8;
+      return {
+        Hips: bent(-6),
+        Spine: bent(4 + breath * 0.5),
+        Spine1: bent(8 + breath),
+        Spine2: bent(10 + breath),
+        Neck: bent(6),
+        Head: bent(2 + breath * 0.5, wave(p, 1, 0.2) * 3),
+        ...both((side, m) => ({
+          [`${side}UpLeg`]: leg([0.74 * m, -0.26, 0.7], [0.3 * m, 1, 0.2]),
+          [`${side}Leg`]: leg([-0.95 * m, -0.05, -0.1 + 0.14 * m], [0.1 * m, 0.35, 1]),
+          [`${side}Foot`]: leg([-0.5 * m, -0.6, 0.3], [-0.6 * m, 0.1, 0.8]),
+          [`${side}Arm`]: arm(side, [0.24 * m, -0.95, 0.14], [-0.3 * m, 0.2, 0.9]),
+          [`${side}ForeArm`]: arm(side, [0.24 * m, -0.4, 0.88], [-0.7 * m, 0.7, 0.2]),
+          [`${side}Hand`]: arm(side, [-0.05 * m, -0.5, 0.86], [-0.9 * m, 0.3, 0.2]),
+        })),
+      };
+    },
+  },
+  // Seated (a seat's height), both arms up and out, the elbows bent: tired.
+  [ARMS_UP]: {
+    body: "sit",
+    seconds: 4,
+    frames: 60,
+    at: (p) => {
+      const tired = wave(p) * 0.02;
+      return {
+        Neck: bent(-4),
+        Head: bent(-4),
+        ...both((side, m) => ({
+          [`${side}Arm`]: arm(side, [0.8 * m, (side === "Right" ? 0.95 : 0.42) + tired, 0.2], [0, 0.4, 0.9]),
+          [`${side}ForeArm`]: arm(side, [0.2 * m, 0.96, 0.1], [-0.9 * m, 0.1, 0.3]),
+          [`${side}Hand`]: arm(side, [0.1 * m, 0.98, 0.12], [-0.9 * m, 0.1, 0.3]),
+        })),
+      };
+    },
+  },
+  // Standing, both hands ahead at the height of a seated man's raised forearm.
+  [HOLD_UP]: {
+    body: "idle",
+    seconds: 4,
+    frames: 60,
+    at: (p) => {
+      const tired = wave(p) * 0.02;
+      return both((side, m) => ({
+        [`${side}Arm`]: arm(side, [0.25 * m, -0.7, 0.7], [-0.5 * m, 0.7, 0.5]),
+        [`${side}ForeArm`]: arm(side, [-0.3 * m, 0.16 + tired, 0.95], [-0.4 * m, 0.8, -0.4]),
+        [`${side}Hand`]: arm(side, [-0.35 * m, 0.2, 0.92], [-0.4 * m, 0.8, -0.3]),
+      }));
+    },
+  },
+  // Played once: the right arm goes over the other's shoulder and the left
+  // under his arm, the heads side by side. Two who face each other fit.
+  [EMBRACE]: {
+    body: "idle",
+    ease: 0.7,
+    seconds: 2,
+    frames: 60,
+    at: () => ({
+      Spine: bent(5, 0, 3),
+      Spine1: bent(9, 0, 6),
+      Spine2: bent(12, 0, 8),
+      Neck: bent(14, 0, 12),
+      Head: bent(16, 10, 12),
+      RightArm: arm("Right", [-0.42, 0.16, 0.9], [0.3, 0.9, 0]),
+      RightForeArm: arm("Right", [0.5, -0.3, 0.8], [0.2, 0.9, 0.2]),
+      RightHand: arm("Right", [0.85, -0.45, 0.2], [0.3, 0.9, 0]),
+      LeftArm: arm("Left", [0.5, -0.55, 0.65], [-0.2, 0.8, 0.4]),
+      LeftForeArm: arm("Left", [-0.5, 0.05, 0.86], [0, 1, 0]),
+      LeftHand: arm("Left", [-0.92, 0.1, 0.35], [0, 1, 0]),
+    }),
+  },
+  // Shouting, the right arm shaken overhead, the left thrust out at him.
+  [ANGRY]: {
+    body: "idle",
+    seconds: 1.8,
+    frames: 54,
+    at: (p) => {
+      const shake = wave(p, 3);
+      const sway = wave(p);
+      return {
+        Spine: bent(4 + sway * 2),
+        Spine1: bent(7 + sway * 2, 6),
+        Spine2: bent(9 + sway * 3, 12),
+        Neck: bent(3, 4),
+        Head: bent(1 + shake * 2, 0),
+        RightArm: arm("Right", [-0.62, 0.52 + shake * 0.05, 0.5], [0.4, 0.5, 0.6]),
+        RightForeArm: arm("Right", [0.12, 0.86 - shake * 0.12, 0.35 + shake * 0.32], [0.9, 0, 0.1]),
+        LeftArm: arm("Left", [0.35, -0.25 + sway * 0.1, 0.8], [-0.3, 0.9, 0.2]),
+        LeftForeArm: arm("Left", [-0.05, 0.12 + sway * 0.1, 0.98], [-0.4, 0.9, 0]),
+      };
+    },
+  },
+  // The same crowd driving him on: both arms ahead, pushing in turn.
+  [ANGRY_WALK]: {
+    body: "walk",
+    goes: true,
+    seconds: 1.0333,
+    frames: 31,
+    at: (p) => ({
+      Spine1: bent(8),
+      Spine2: bent(12),
+      Neck: bent(4),
+      Head: bent(0),
+      ...both((side, m) => {
+        const push = wave(p) * m;
+        return {
+          [`${side}Arm`]: arm(side, [0.32 * m, -0.35 + push * 0.22, 0.75], [-0.4 * m, 0.9, 0.2]),
+          [`${side}ForeArm`]: arm(side, [-0.12 * m, 0.4 - push * 0.2, 0.9], [-0.7 * m, 0.7, -0.2]),
+          [`${side}Hand`]: arm(side, [0, 0.85, 0.5], [-0.9 * m, 0.1, 0]),
+        };
+      }),
+    }),
+  },
+  // Played once: the right arm goes straight up, and what it holds with it
+  // (Moisés's staff goes with his forearm).
+  [RAISE_STAFF]: {
+    body: "idle",
+    ease: 0.6,
+    seconds: 2,
+    frames: 30,
+    at: () => ({
+      Spine2: bent(-4),
+      Neck: bent(-6),
+      Head: bent(-12),
+      RightArm: arm("Right", [-0.45, 0.86, 0.24], [0.3, 0, 0.95]),
+      RightForeArm: arm("Right", [-0.1, 0.98, 0.16], [0.3, 0, 0.95]),
+      RightHand: arm("Right", [-0.05, 0.98, 0.1], [0.3, 0, 0.95]),
+    }),
+  },
+  // Played once: both hands are held out toward the sky, open. (No higher:
+  // a mantle bound to the arms is torn from the back.)
+  [SPREAD_HANDS]: {
+    body: "idle",
+    ease: 0.7,
+    seconds: 2,
+    frames: 30,
+    at: () => ({
+      Spine2: bent(-5),
+      Neck: bent(-8),
+      Head: bent(-14),
+      ...both((side, m) => ({
+        [`${side}Arm`]: arm(side, [0.55 * m, -0.5, 0.66], [0.5 * m, 0.6, 0]),
+        [`${side}ForeArm`]: arm(side, [0.36 * m, 0.72, 0.58], [0.85 * m, -0.1, -0.4]),
+        [`${side}Hand`]: arm(side, [0.38 * m, 0.6, 0.7], [0.85 * m, -0.1, -0.4]),
+      })),
+    }),
+  },
+  [LEAD_WALK]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => both((side, m) => handOut(side, m, p)) },
+  // (At his left, one gives him the right hand.)
+  [LED_LEFT]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Spine2: bent(3), ...handOut("Right", -1, p) }) },
+  [LED_RIGHT]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Spine2: bent(3), ...handOut("Left", 1, p) }) },
+};
+export const CODE_CLIPS = Object.keys(MADE);
+
+const rowsOf = (clips: Record<string, { start: number; frames: number }>) => Object.values(clips).reduce((n, c) => Math.max(n, c.start + c.frames), 0);
+// (holdWalk.ts, imported above, has put its own in first.)
+for (const { anim } of Object.values(MODELS as unknown as Record<string, { anim?: AnimData }>)) {
+  if (anim?.family !== "mixamo" || !anim.clips[HOLD_WALK]) continue;
+  let start = anim.clips[HOLD_WALK].start + anim.clips[HOLD_WALK].frames;
+  for (const [name, { seconds, frames, goes, body }] of Object.entries(MADE)) {
+    anim.clips[name] = { start, frames, seconds, stride: goes ? anim.clips[body].stride : 0 };
+    start += frames;
+  }
+}
+
+/** The clips with these after them. */
+export function withCodeClips(set: ClipSet): ClipSet {
+  if (!set.layout[HOLD_WALK]) return set;
+  const { pose, hips, hipsBone } = poserOf(set);
+  const layout = { ...set.layout };
+  const tracks = { ...set.tracks };
+  let start = rowsOf(set.layout);
+  for (const [name, { body, goes, ease, seconds, frames, hips: moved, at }] of Object.entries(MADE)) {
+    layout[name] = { start, frames, seconds, from: 0 };
+    start += frames;
+    const times = Array.from({ length: frames + 1 }, (_, k) => (k * seconds) / frames);
+    const turns: Record<string, number[]> = {};
+    for (const t of times) for (const [bone, q] of Object.entries(pose(body, goes ? t : 0, at(t / seconds), ease ? smooth(t / seconds / ease) : 1))) (turns[bone] ??= []).push(...q.toArray());
+    const { from } = set.layout[body];
+    const place = moved
+      ? { bone: hipsBone, path: "translation" as const, times: [0], values: hips(...moved) }
+      : set.tracks[body].filter((t) => t.path === "translation").map((t) => ({ ...t, times: Array.from(t.times, (q) => q - from) }))[0];
+    tracks[name] = [...Object.entries(turns).map(([bone, values]): Track => ({ bone, path: "rotation", times, values })), ...(place ? [place] : [])];
+  }
+  return { ...set, layout, tracks };
+}

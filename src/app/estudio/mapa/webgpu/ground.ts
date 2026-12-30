@@ -326,7 +326,8 @@ export function roadMaskNodeMaterial() {
   const ab = seg.zw.sub(seg.xy);
   const t = clamp(dot(p.sub(seg.xy), ab).div(max(dot(ab, ab), 1e-6)), 0, 1);
   const d = length(p.sub(seg.xy).sub(ab.mul(t)));
-  const cov = clamp(info.x.add(0.5).sub(d), 0, 1);
+  // (`info.w`: how much weaker a way narrower than its texels is painted: roads.ts `faint`.)
+  const cov: N = clamp(info.x.add(0.5).sub(d), 0, 1).mul(info.w.oneMinus());
   const inside: N = p.x.greaterThanEqual(clip.x).and(p.y.greaterThanEqual(clip.y)).and(p.x.lessThanEqual(clip.z)).and(p.y.lessThanEqual(clip.w));
   m.maskNode = inside.and(cov.greaterThanEqual(0.5 / 127));
   // Kinds: 0 dirt road, 1 paved road (red, with its bit), 2 track (green),

@@ -97,8 +97,6 @@ export type ModelInstance = {
    * never counts it as walking (it stands in its idle loop instead).
    */
   ride?: boolean;
-  /** Let down this far into the ground to sit on it (world units): its contact shadow stays on top. */
-  sunk?: number;
   /** Leaning with the ground under it (a cart on a slope): forward and sideways, in radians. */
   tilt?: [number, number];
   /**
@@ -147,9 +145,14 @@ export const LEVELS = [
 ];
 // The date palms' own limits: Jericó's groves are thousands, and drew 5 to 7 M
 // triangles alone. A palm's lighter levels keep its look at a smaller size than
-// a house's or a person's. (The olive's and the vine's don't: their lightest is
-// paler and thinner, seen at once on Sicar's hill; compared 2026-12-23.)
+// a house's or a person's.
 export const PALM_LEVELS = [0.008, 0.018, LEVELS[2].until];
+// The olives and the vines clothe whole hillsides, 0.9 M triangles each on
+// Sicar's: their middle level ends nearer too. Only since their lightest one
+// has its leaves back (scripts/models/fuller-leaves.mjs): it was thinner, and
+// seen to change. Their cards begin where the rest's do.
+export const LEAFY = new Set(["olive-tree", "grapevine"]);
+export const LEAFY_LEVELS = [LEVELS[0].until, 0.022, LEVELS[2].until];
 // Seen from low down (`low` to `high`: the sine of the camera's height over it)
 // they are cards from here on: there the card is the model's own shape and
 // colour, and a grove stands deep behind itself. From above, the card shows the

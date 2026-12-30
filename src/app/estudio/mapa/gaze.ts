@@ -39,14 +39,14 @@ export function lookAt(who: ModelInstance, at: THREE.Vector3 | null) {
 export const releaseLooks = () => wanted.clear();
 
 // Clips in which the head has its own business (bowed, on the ground, at work).
-const BUSY = new Set(["pray", "bow", "kneel", "dig", "plant", "milk", "work", "pull", "water"]);
+const BUSY = new Set(["pray", "bow", "kneel", "dig", "plant", "milk", "work", "pull", "water", "embrace"]);
 /** Whether someone in this clip can look up from it. */
 export const freeToLook = (clip?: string) => !clip || !BUSY.has(clip);
 
 /** About where a person's eyes are (world), standing or sitting. */
 export function eyesOf(o: ModelInstance, out: THREE.Vector3) {
   const c = o.clip?.name;
-  const k = c === "sit" ? 0.52 : c === "kneel" || c === "pray" ? 0.7 : 0.92;
+  const k = c === "sit" || c === "arms-up" ? 0.52 : c === "sit-ground" ? 0.5 : c === "kneel" || c === "pray" ? 0.7 : 0.92;
   return out.set(o.position.x, o.position.y + MODELS[o.model].meters[1] * k * o.scale * METER, o.position.z);
 }
 
@@ -59,7 +59,8 @@ export function bodyOf(o: ModelInstance) {
   const tall = MODELS[o.model].meters[1] * (o.stretch?.[1] ?? 1) * o.scale * METER;
   const c = o.clip?.name;
   // Sitting: enough for a child, whose head is a bigger part of it; a man's name stands a hand higher than it need.
-  const k = c === "sit" ? 0.72 : c === "kneel" || c === "pray" ? 0.78 : 1;
+  // (Rowing they sit too; bent over somebody, or to the ground, the head is far lower.)
+  const k = c === "sit" || c === "row" || c === "arms-up" ? 0.72 : c === "sit-ground" ? 0.6 : c === "kneel" || c === "pray" ? 0.78 : c === "plant" || c === "dig" || c === "bow" ? 0.74 : 1;
   const lean = o.tilt?.[0] ?? 0;
   if (Math.abs(lean) < 0.3) return { x: o.position.x, z: o.position.z, h: tall * k };
   const along = (Math.sin(lean) * tall) / 2;

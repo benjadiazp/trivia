@@ -143,7 +143,10 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "flood", "tableau", "inscription", "grade"];
+const actScenes = [...readFileSync(new URL("../src/app/estudio/mapa/acts.ts", import.meta.url), "utf8").matchAll(/scenes: \[([^\]]+)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((n) => n[1]));
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "flood", "tableau", "sign", "act", "inscription", "grade"];
+// (signs.ts)
+const SIGNS = ["hail", "gosen", "hailEnds", "assembly", "harvestThunder", "rainEnds", "plea", "dawn", "fireFalls", "smokeFar"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -159,6 +162,8 @@ for (const j of journeys) {
     if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
     if (s.scene?.scale != null && !(typeof s.scene.scale === "number" && s.scene.scale >= 1)) problems.push(`${j.id} step ${i}: scale must be a number ≥ 1 (times life size)`);
     // A filmed step's own length: every shot must start before it ends.
+    // The towns of another year than its own, to show what fell in it before and after.
+    if (s.scene?.standing != null && !(Number.isInteger(s.scene.standing) && s.scene.effects?.length)) problems.push(`${j.id} step ${i}: standing must be a year, of a step with effects`);
     if (s.scene?.seconds != null && !(typeof s.scene.seconds === "number" && s.scene.seconds > Math.max(3, ...(s.scene.shots ?? []).map((h) => h.at)) && s.scene.shots)) problems.push(`${j.id} step ${i}: seconds needs shots, and to outlast the last one's start`);
     for (const e of s.scene?.effects ?? []) {
       if (!EFFECTS.includes(e.type)) problems.push(`${j.id} step ${i}: effect "${e.type}" unknown`);
@@ -207,6 +212,17 @@ for (const j of journeys) {
           const over = t.inTown == null && townAt(t.cast.flatMap((c) => [[c.x, c.z], ...(c.to ? [c.to] : [])]).map((q) => degreesOf(t, q)), s.year ?? s.around, townData, places);
           if (over) problems.push(`${j.id} step ${i}: tableau "${e.id}" stands inside ${over} in ${s.year ?? s.around}`);
         }
+      }
+      // What comes from the sky over a tableau, in its metres (signs.ts).
+      if (e.type === "sign") {
+        if (!SIGNS.includes(e.scene)) problems.push(`${j.id} step ${i}: sign "${e.scene}" unknown`);
+        if (!s.scene.effects.some((o) => o.type === "tableau") || !s.scene.seconds) problems.push(`${j.id} step ${i}: a sign needs a tableau and scene.seconds`);
+      }
+      // An account told in code: one of its module's scenes (acts.ts SCENES), at life size, as long as the step says.
+      if (e.type === "act") {
+        if (!actScenes.includes(e.scene)) problems.push(`${j.id} step ${i}: act "${e.scene}" unknown (acts.ts SCENES)`);
+        if (s.scene?.scale !== 1 || s.scene?.travel !== "none" || !(s.scene?.seconds > 0)) problems.push(`${j.id} step ${i}: an act step needs scene.scale 1, travel "none" and its seconds`);
+        else if (!(s.scene.shots ?? []).every((h) => h.at < s.scene.seconds)) problems.push(`${j.id} step ${i}: a shot starts after the scene ends`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);

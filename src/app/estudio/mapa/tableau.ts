@@ -27,12 +27,16 @@
 // in the town, on open ground or a court of its own. A ship is `afloat`; with
 // `aground` [how much its bow and its left side rise, metres a metre; how deep
 // its keel lies] it is stuck fast. `sail`: how much of it is gathered up
-// (models.ts).
+// (models.ts). `decks` (of the tableau) [x0, z0, x1, z1, up]: floors made here
+// (a quay, a paved court), `up` metres over the ground of the middle, and whoever
+// comes onto one stands on it. `wild` (of the tableau): no field is laid out
+// within so many metres, whose rows are painted on the ground.
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
 import { steppedClip } from "./animation";
 import type { Subject } from "./cinema";
+import { ANGRY, ANGRY_WALK, LEAD_WALK, LED_LEFT, LED_RIGHT } from "./codeClips";
 import { HOLD_WALK } from "./holdWalk";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
@@ -44,7 +48,7 @@ import { floatShip } from "./water";
 
 /** `holds`: a prop in the hands of someone whose clip is `carry`. */
 type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
-type Tableau = { at: [number, number]; facing: number; bare: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
+type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
 export const CLEARINGS = clearingsOf(TABLEAUX);
@@ -76,6 +80,13 @@ function frameOf({ at, facing }: Tableau, project: Context["project"]) {
   const b = THREE.MathUtils.degToRad(facing);
   const [sx, sz] = [Math.sin(b), -Math.cos(b)];
   return { xz: (x: number, z: number): [number, number] => [ox + (sx * z - sz * x) * METER, oz + (sz * z + sx * x) * METER], yaw: (heading: number) => Math.PI - b - heading };
+}
+/** The same of one by its id, for what goes on over it (signs.ts). */
+export const tableauFrame = (id: string, project: Context["project"]) => frameOf(TABLEAUX[id], project);
+/** Whether a point is on ground no field may reach (sceneLand.ts). */
+export function wildGround(project: Context["project"]) {
+  const spots = Object.values(TABLEAUX).flatMap((t) => (t.wild ? [{ at: project(...t.at), r: t.wild * METER }] : []));
+  return (x: number, z: number) => spots.some((c) => Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 /** Whether a point is where a tableau's people stand: nothing grows there, in any year (sceneLand.ts). */
 export function tableauGround(project: Context["project"]) {
@@ -272,6 +283,24 @@ function stoneJars() {
     return [tinted(new THREE.LatheGeometry(line, 20).translate(...at), i % 2 ? "#e2d9c2" : "#d5cab0", i), tinted(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 18).translate(at[0], 0.72, at[2]), "#5c0f1c")];
   }));
 }
+/** Two-handled jars of wine or oil set down on a quay or by an inn: their points in the sand, leaning on one another, two of them lying. (The town kit's stack of jars looked like a brick tower this near.) */
+function amphorae() {
+  const line = [[0.001, 0], [0.03, 0.01], [0.04, 0.07], [0.1, 0.18], [0.165, 0.34], [0.185, 0.5], [0.16, 0.6], [0.075, 0.68], [0.058, 0.74], [0.06, 0.82], [0.082, 0.84], [0.082, 0.87], [0.055, 0.87], [0.05, 0.78]].map(([x, y]) => new THREE.Vector2(x, y));
+  const jar = (hex: string, n: number) =>
+    mergeGeometries([
+      tinted(new THREE.LatheGeometry(line, 16), hex, n),
+      ...[-1, 1].map((s) => tinted(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.06, 0.8], [0.13, 0.81], [0.155, 0.74], [0.13, 0.62]].map(([x, y]) => new THREE.Vector3(s * x, y, 0))), 8, 0.016, 5), hex, n)),
+    ]);
+  const clay = ["#b06f48", "#a5633f", "#bd8058", "#99593a", "#c39267"];
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const [row, k] = [Math.floor(i / 3), i % 3];
+    const lean = 0.1 + 0.05 * Math.sin(i * 3.7);
+    parts.push(jar(clay[(i * 2) % 5], i).rotateY(i * 1.3).rotateX(-lean).rotateZ(0.07 * Math.sin(i * 5.1)).translate((k - 1) * 0.4 + (row % 2) * 0.18, -0.07, row * 0.36 - 0.3));
+  }
+  for (const [x, z, turn, n] of [[0.15, -0.85, 1.3, 1], [-0.75, -0.6, 0.5, 3]]) parts.push(jar(clay[n], n).rotateX(Math.PI / 2).rotateY(turn).translate(x, 0.17, z));
+  return mergeGeometries(parts);
+}
 /** Twelve baskets of what was left over (Marcos 6:43). */
 function baskets() {
   const parts: THREE.BufferGeometry[] = [];
@@ -365,10 +394,178 @@ function bench() {
     wood(0.42, 0.07, 0.035, 0, 0.3, 0.05, "#8f6b45", 3),
   ]);
 }
+/** The wood he split for the offering and laid on his son to carry (Génesis 22:3, 6): a bundle tied twice, across the arms, its middle where the hands hold it. */
+const firewood = () => mergeGeometries([
+  ...Array.from({ length: 11 }, (_, i) => {
+    const [a, r] = [i * 2.4, 0.034 * Math.sqrt(i)];
+    return tinted(new THREE.CylinderGeometry(0.03, 0.036, 0.72 + 0.12 * Math.sin(i * 5.1), 6, 3).rotateZ(Math.PI / 2 + 0.05 * Math.sin(i * 3)).translate(0.03 * Math.sin(i * 4), 0.05 + Math.sin(a) * r, 0.05 + Math.cos(a) * r), i % 3 ? "#7a5a3c" : "#a58156", i);
+  }),
+  ...[-0.2, 0.2].map((x) => tinted(new THREE.TorusGeometry(0.145, 0.012, 5, 16).rotateY(Math.PI / 2).translate(x, 0.05, 0.05), "#c9b083")),
+]);
+/** The same wood set out on the altar (Génesis 22:9), one row over the other. */
+const altarWood = () => mergeGeometries(Array.from({ length: 13 }, (_, i) => {
+  const [low, k] = i < 6 ? [true, i - 2.5] : [false, i - 9];
+  const g = new THREE.CylinderGeometry(0.036, 0.045, low ? 1.25 : 0.95, 7, 3).rotateX(Math.PI / 2);
+  if (low) g.rotateY(Math.PI / 2);
+  return tinted(g.rotateY(0.09 * Math.sin(i * 7)).translate(low ? 0 : k * 0.16, low ? 0.84 : 0.92, low ? k * 0.15 : 0), i % 3 ? "#7a5a3c" : "#a58156", i);
+}));
+/** A ram's horns on the sheep (which has none), curled back, down and forward again: in its own metres, its head toward +z. */
+function ramHorns() {
+  const horn = (side: number) => {
+    const at = (t: number) => {
+      const a = 1.9 - t * 7.2;
+      const r = 0.15 * (1 - 0.45 * t);
+      return new THREE.Vector3(0.045 + side * (0.05 + 0.13 * t ** 0.8), 0.93 + Math.sin(a) * r, 0.36 + Math.cos(a) * r);
+    };
+    const rows = 40;
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => at(i / 15))), rows, 0.045, 8);
+    const p = g.getAttribute("position");
+    const path = g.parameters.path;
+    const c = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.floor(i / 9) / rows;
+      path.getPointAt(t, c);
+      // To a point, and ringed.
+      const k = (1 - 0.86 * t) * (0.93 + 0.07 * Math.cos(t * 90));
+      p.setXYZ(i, c.x + (p.getX(i) - c.x) * k, c.y + (p.getY(i) - c.y) * k, c.z + (p.getZ(i) - c.z) * k);
+    }
+    g.computeVertexNormals();
+    return tinted(g, "#a08a63", side);
+  };
+  return mergeGeometries([horn(1), horn(-1)]);
+}
+/** The bare limestone of the Areópago: a low shelf for who speaks, its top 0.55 m up, and the broken crest of the hill behind it. */
+const areopago = () =>
+  mergeGeometries([
+    outcrop([[0, -0.35, 3, 5.6, 1.9, 3.9], [-3.6, -0.5, 5.2, 4.4, 2.6, 3.6], [3.8, -0.4, 5.4, 4.8, 2.7, 3.8], [-1.2, 0, 1.2, 1.5, 0.4, 0.8], [1.5, 0, 1.1, 1.7, 0.36, 0.7]], (n) => (n < 3 ? 26 : 9), ["#cdc4b2", "#7d7263"], 0.55),
+    outcrop([[-7, -0.1, 6.6, 4.6, 2.9, 3.6], [-3.4, 0, 8, 4.8, 2.4, 3.4], [0.8, -0.2, 8.4, 5, 2.1, 3.2], [4.8, 0.1, 7.8, 4.6, 2.9, 3.4], [8.2, -0.1, 6.6, 4.4, 2.5, 3.6]], () => 22, ["#c6bda9", "#776c5d"]),
+  ]);
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, seed = 0) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, seed);
+/**
+ * A stone quay run out from the shore, 13.5 x 29 m, its top at y = 0: slabs
+ * over a dark core, squared courses down its sides into the water, mooring
+ * stones, and the gangway up to the ship that lies across its end. (Jope's port
+ * had works; what they were like in Jonás' day is not known: illustration.)
+ */
+const QUAY = { x: [-8, 5.5], z: [7, 36] };
+function quay() {
+  const [x0, x1] = QUAY.x;
+  const [z0, z1] = QUAY.z;
+  const rnd = (i: number) => (((Math.sin(i * 127.1) * 43758.5453) % 1) + 1) % 1;
+  const tones = ["#c3b494", "#b3a382", "#cbbd9e", "#a89877"];
+  const parts = [box(x1 - x0 - 0.16, 3, z1 - z0 - 0.16, (x0 + x1) / 2, -1.55, (z0 + z1) / 2, "#5d5341")];
+  let n = 0;
+  for (let z = z0; z < z1 - 0.05; z += 1) {
+    // Each row's joints off its neighbour's.
+    for (let x = x0 - (Math.round(z - z0) % 2) * 0.8; x < x1 - 0.05; x += 1.6) {
+      const [a, b] = [Math.max(x, x0), Math.min(x + 1.6, x1)];
+      n++;
+      parts.push(box(b - a - 0.035, 0.2, 0.965, (a + b) / 2, -0.1 - 0.018 * rnd(n), z + 0.5, tones[Math.floor(rnd(n + 40) * 4)], n));
+    }
+  }
+  const course = (along: (s: number) => [number, number], length: number, turned: boolean) => {
+    for (let row = 0; row < 5; row++)
+      for (let s = -(row % 2) * 0.7; s < length - 0.05; s += 1.4) {
+        const [a, b] = [Math.max(s, 0), Math.min(s + 1.4, length)];
+        n++;
+        const [x, z] = along((a + b) / 2);
+        // Wet and weedy at the waterline and under it.
+        const hex = row > 1 ? "#5f6148" : row > 0 ? "#8d8064" : tones[Math.floor(rnd(n) * 4)];
+        const [w, d] = [b - a - 0.03, 0.4 + 0.05 * rnd(n + 9)];
+        parts.push(box(turned ? d : w, 0.52, turned ? w : d, x, -0.49 - row * 0.55, z, hex, n));
+      }
+  };
+  course((s) => [x0, z0 + s], z1 - z0, true);
+  course((s) => [x1, z0 + s], z1 - z0, true);
+  course((s) => [x0 + s, z1], x1 - x0, false);
+  for (const [x, z] of [[x0 + 0.7, 16], [x0 + 0.7, 27], [x1 - 0.7, 17], [x1 - 0.7, 28], [-5.5, z1 - 0.7], [3.6, z1 - 0.7]]) parts.push(tinted(new THREE.CylinderGeometry(0.17, 0.23, 0.75, 10).translate(x, 0.3, z), "#8f8267", x));
+  // Two planks side by side with cleats, up to her rail.
+  const [rise, run] = [1.25, 4.3];
+  const slope = Math.atan2(rise, run);
+  const up = (g: THREE.BufferGeometry) => g.rotateX(-slope).translate(-1.2, rise / 2 + 0.05, z1 - 0.7 + run / 2);
+  for (const x of [-0.24, 0.24]) parts.push(tinted(up(new THREE.BoxGeometry(0.44, 0.07, Math.hypot(rise, run)).translate(x, 0, 0)), "#7b5c3d", x));
+  for (let i = 0; i < 8; i++) parts.push(tinted(up(new THREE.BoxGeometry(0.9, 0.05, 0.07).translate(0, 0.06, (i - 3.5) * 0.55)), "#5f452c", i));
+  return mergeGeometries(parts);
+}
+/** The sand people have trodden from the houses down to the quay, laid on the ground as it lies (DRAPED), fading into the grass. */
+function strand() {
+  const [w, d] = [54, 62];
+  const g = new THREE.PlaneGeometry(w, d, w, d).rotateX(-Math.PI / 2).translate(-1, 0, -6);
+  g.deleteAttribute("uv");
+  const p = g.getAttribute("position");
+  const out = new Float32Array(p.count * 4);
+  const [sand, dark] = [new THREE.Color("#c2ab80"), new THREE.Color("#9c8560")];
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const [x, z] = [p.getX(i), p.getZ(i)];
+    const n = rough(x * 0.35, 0, z * 0.35, 1, 4);
+    // Broad along the water, narrower up among the houses.
+    const half = 11 + 13 * THREE.MathUtils.smoothstep(z, -22, 8);
+    const k = Math.min((half - Math.abs(x + 1)) / 7, (z + 36) / 8, (26 - z) / 5) + 0.45 * n;
+    c.copy(sand).lerp(dark, THREE.MathUtils.clamp(0.35 + 0.45 * rough(x * 0.9, 2, z * 0.9, 1, 3), 0, 1));
+    out.set([c.r, c.g, c.b, 0.94 * THREE.MathUtils.smoothstep(k, 0, 1)], i * 4);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(out, 4));
+  return g;
+}
+/**
+ * The court of a Roman house, open toward us (z = -6.4): plastered walls with
+ * their lower band red, a tiled porch on posts round three sides, a door and
+ * high windows, and its paving, whose top is y = 0. "Una casa alquilada" (Hechos
+ * 28:30, 31) is all the text says: illustration.
+ */
+function romanCourt() {
+  const [half, front, back] = [7.4, -6.4, 7.2];
+  const [cream, red, wood, dark] = ["#e0d3b6", "#8e3b2c", "#6b4a30", "#2a2019"];
+  const parts: THREE.BufferGeometry[] = [];
+  const wall = (x0: number, x1: number, z0: number, z1: number) => {
+    const [w, d, x, z] = [Math.abs(x1 - x0), Math.abs(z1 - z0), (x0 + x1) / 2, (z0 + z1) / 2];
+    parts.push(box(w, 3.4, d, x, 2.55, z, cream), box(w + 0.03, 1.5, d + 0.03, x, 0.12, z, red), box(w + 0.05, 0.07, d + 0.05, x, 0.9, z, "#d8b45e"), box(w + 0.22, 0.16, d + 0.22, x, 4.32, z, "#b4573a"));
+  };
+  wall(-half - 0.4, half + 0.4, back, back + 0.4);
+  for (const s of [-1, 1]) {
+    wall(s * half, s * (half + 0.4), front, back);
+    wall(s * 5.1, s * (half + 0.4), front - 0.4, front);
+  }
+  // Paving in two tones of stone.
+  const rnd = (i: number) => (((Math.sin(i * 91.7) * 43758.5453) % 1) + 1) % 1;
+  parts.push(box(2 * half, 0.5, back - front + 0.6, 0, -0.29, (front + back) / 2 - 0.3, "#6f6656"));
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 15; j++) parts.push(box(0.9, 0.06, 0.88, -half + 0.47 + i * 0.924, -0.03, front - 0.1 + j * 0.91 + 0.45, ["#b9ad95", "#a89c85", "#c4b9a2"][Math.floor(rnd(i * 17 + j) * 3)], i + j));
+  // The porch: posts on stone feet, a beam, and tiles falling toward the court.
+  const [inX, inZ] = [5.2, 4.9];
+  const posts = [...[-5.2, -2.6, 0, 2.6, 5.2].map((x) => [x, inZ]), ...[-1, 1].flatMap((s) => [2.1, -0.7, -3.5, -6.1].map((z) => [s * inX, z]))];
+  for (const [x, z] of posts) parts.push(tinted(new THREE.CylinderGeometry(0.13, 0.16, 2.75, 14).translate(x, 1.42, z), "#ddd0b4", x), tinted(new THREE.CylinderGeometry(0.165, 0.175, 0.95, 14).translate(x, 0.5, z), red, z), box(0.46, 0.14, 0.46, x, 0.05, z, "#c4b9a2"), box(0.4, 0.12, 0.4, x, 2.82, z, "#ddd0b4"));
+  parts.push(box(2 * inX + 0.3, 0.2, 0.24, 0, 2.97, inZ, wood), ...[-1, 1].map((s) => box(0.24, 0.2, inZ - front, s * inX, 2.97, (inZ + front) / 2, wood)));
+  const tiles = (long: number, deep: number) => {
+    const g = new THREE.PlaneGeometry(long, deep, Math.round(long / 0.3) * 4, 14);
+    const p = g.getAttribute("position");
+    for (let v = 0; v < p.count; v++) {
+      const [x, y] = [p.getX(v), p.getY(v)];
+      // Rows of cover tiles, each course lapping the one below.
+      const lap = (((y + deep / 2) / 0.36) % 1 + 1) % 1;
+      p.setXYZ(v, x, y, 0.055 * Math.max(0, Math.cos((x / 0.3) * Math.PI * 2)) + 0.03 * (1 - lap));
+    }
+    g.computeVertexNormals();
+    return tinted(g, "#b8613f");
+  };
+  const fall = 1.05;
+  const shed = (long: number, place: (g: THREE.BufferGeometry) => THREE.BufferGeometry) => {
+    const deep = Math.hypot(2.6, fall);
+    const tilt = -Math.PI / 2 + Math.atan2(fall, 2.6);
+    parts.push(place(tiles(long, deep).rotateX(tilt)), place(tinted(new THREE.BoxGeometry(long, deep, 0.06).translate(0, 0, -0.06).rotateX(tilt), dark)));
+  };
+  // (Its low edge toward the court: +y of the sheet is ahead, up at the wall.)
+  shed(2 * half, (g) => g.scale(1, 1, 1).rotateY(Math.PI).translate(0, 3.6, back - 1.25));
+  for (const s of [-1, 1]) shed(back - front, (g) => g.rotateY(s > 0 ? -Math.PI / 2 : Math.PI / 2).translate(s * (half - 1.25), 3.6, (front + back) / 2));
+  // The door to the rooms, and two more ways in under the porch.
+  for (const [x, w] of [[0, 1.5], [-4, 1.1], [4, 1.1]]) parts.push(box(w + 0.3, 2.35, 0.1, x, 1.17, back - 0.03, wood), box(w, 2.2, 0.12, x, 1.1, back - 0.05, x ? dark : "#7d5736"), ...(x ? [] : [box(0.05, 2.1, 0.14, 0, 1.08, back - 0.06, dark)]));
+  return mergeGeometries(parts);
+}
 /** How many puffs the bright cloud is made of (a draw each). */
 const PUFFS = 28;
 /** A torn puff of cloud, lit from above, clear at its edges. */
-function cloudPuff() {
+export function cloudPuff() {
   const N = 128;
   const at = (x: number, y: number) => (((Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1) + 1) % 1;
   const noise = (x: number, y: number) => {
@@ -396,11 +593,47 @@ function cloudPuff() {
   return map;
 }
 /** Of weathered limestone (webgpu/materials.ts), not flat colour. */
-const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef"]);
+/** A palm the hail broke (Éxodo 9:25): its trunk snapped, the head lying beside it. */
+function brokenPalm() {
+  const parts = [tinted(new THREE.CylinderGeometry(0.17, 0.25, 2.5, 9, 6).translate(0, 1.2, 0), "#8a7355")];
+  // Splinters where it gave way.
+  for (let i = 0; i < 6; i++) parts.push(tinted(new THREE.ConeGeometry(0.05, 0.3 + (i % 3) * 0.14, 4).translate(Math.cos(i) * 0.11, 2.55, Math.sin(i) * 0.11), "#c3a877", i));
+  // The rest of it, one end on the ground.
+  parts.push(tinted(new THREE.CylinderGeometry(0.13, 0.17, 4.6, 9, 8).rotateZ(Math.PI / 2 - 0.16).translate(2.6, 0.55, 0.25), "#8a7355", 2));
+  for (let i = 0; i < 15; i++) {
+    const g = new THREE.PlaneGeometry(2.3, 0.34, 9, 1).rotateX(-Math.PI / 2).translate(1.15, 0, 0);
+    const p = g.getAttribute("position");
+    for (let v = 0; v < p.count; v++) {
+      const k = p.getX(v) / 2.3;
+      p.setXYZ(v, p.getX(v) * (1 - 0.12 * k), 0.55 * Math.sin(k * 2.2) * (0.35 + (i % 3) * 0.3) - 0.3 * k, p.getZ(v) * (1 - 0.75 * k) + 0.02 * (v % 2));
+    }
+    g.computeVertexNormals();
+    parts.push(tinted(g.rotateY((i / 15) * 5 - 2.5).translate(4.85, 0.28, 0.25), i % 3 ? "#6b7d3c" : "#94874a", i));
+  }
+  return mergeGeometries(parts);
+}
+/** The pillar of salt (Génesis 19:26), seen from afar: a shape wrapped as she was, no face. */
+function saltPillar() {
+  const line = [[0.001, 0], [0.36, 0], [0.33, 0.12], [0.25, 0.4], [0.21, 0.8], [0.24, 1.15], [0.23, 1.28], [0.12, 1.38], [0.13, 1.48], [0.11, 1.6], [0.001, 1.65]].map(([x, y]) => new THREE.Vector2(x, y));
+  const g = new THREE.LatheGeometry(line, 30);
+  const p = g.getAttribute("position");
+  for (let v = 0; v < p.count; v++) {
+    const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)];
+    const k = 1 + 0.12 * rough(x * 3, y * 2, z * 3, 1.6, 4) + 0.05 * Math.sin(Math.atan2(z, x) * 9 + y * 2);
+    p.setXYZ(v, x * k, y, z * k * 0.8);
+  }
+  return tinted(smooth(g), "#e9e4d8");
+}
+const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef", "+areopago"]);
 /** Where the hands hold something, ahead of the body and up (metres): standing (the clip `carry`), and lower as they walk (holdWalk.ts). */
 const HANDS = { stand: [0.36, 1.08], walk: [0.34, 0.94] };
-/** What people sit on, and its width and depth (metres), for the soft shadow under it. */
-const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55] };
+/** What some do on the way as they do it standing. */
+const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK, [LEAD_WALK]: LEAD_WALK, [LED_LEFT]: LED_LEFT, [LED_RIGHT]: LED_RIGHT };
+/** What is laid on the ground as it lies, soft at its edges: so far over it (metres), and whoever walks on it as much; nearer, the ground as drawn came through in great straight-edged pieces. */
+const DRAPED = new Set(["+strand"]);
+const LAID = 0.1;
+/** What people sit on and other low things, and their width and depth (metres), for the soft shadow under them. */
+const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6] };
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
   "+bier": () => bier(true),
@@ -409,6 +642,7 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+fire": sticks,
   "+stoneJars": stoneJars,
   "+baskets": baskets,
+  "+amphorae": amphorae,
   "+ravens": ravens,
   "+twelveStones": twelveStones,
   "+fiveLoaves": fiveLoaves,
@@ -424,6 +658,15 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+cairn": cairn,
   "+pillar": pillarStone,
   "+reef": reef,
+  "+brokenPalm": brokenPalm,
+  "+saltPillar": saltPillar,
+  "+firewood": firewood,
+  "+altarWood": altarWood,
+  "+ramHorns": ramHorns,
+  "+areopago": areopago,
+  "+quay": quay,
+  "+strand": strand,
+  "+romanCourt": romanCourt,
 };
 
 export function createTableaux(ctx: Context) {
@@ -463,6 +706,7 @@ export function createTableaux(ctx: Context) {
   const stand = ground;
   const rock = ctx.rock?.() ?? cloth;
   const falling = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, emissive: "#8fb0b8", emissiveIntensity: 0.25 });
+  const trodden = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // Each made the first time a step needs it.
   const props = new Map<string, THREE.Mesh>();
   // `nth`: a scene may set out several of one (the seats at Puteoli).
@@ -470,13 +714,27 @@ export function createTableaux(ctx: Context) {
     const key = nth ? `${name}#${nth}` : name;
     let m = props.get(key);
     if (!m) {
-      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : cloth);
+      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : DRAPED.has(name) ? trodden : cloth);
       m.scale.setScalar(METER);
-      m.castShadow = m.receiveShadow = true;
+      m.receiveShadow = true;
+      m.castShadow = !DRAPED.has(name);
       group.add(m);
       props.set(key, m);
     }
     return m;
+  };
+  /** Its points on the ground under them (again when a finer tile comes in). */
+  const drape = (m: THREE.Mesh, c: Cast, f: ReturnType<typeof frameOf>) => {
+    const y = (x: number, z: number) => ground(...f.xz(c.x + x, c.z + z));
+    const p = m.geometry.getAttribute("position");
+    let sum = 0;
+    for (let i = 0; i < p.count; i += 97) sum += y(p.getX(i), p.getZ(i)) / METER;
+    if (Math.abs(sum - (m.userData.ground ?? NaN)) < 0.02) return;
+    m.userData.ground = sum;
+    for (let i = 0; i < p.count; i++) p.setY(i, (y(p.getX(i), p.getZ(i)) - m.position.y) / METER + LAID);
+    p.needsUpdate = true;
+    m.geometry.computeVertexNormals();
+    m.geometry.computeBoundingSphere();
   };
   // A brook: its water, the gravel it runs on and the stones in it and along
   // it, laid on the ground as drawn there (again when a finer tile comes in).
@@ -680,8 +938,13 @@ export function createTableaux(ctx: Context) {
       const list = listOf(id);
       const { on: stand, built } = footing(t, f);
       const middle = stand(...f.xz(0, 0));
+      const laid = t.cast.some((c) => DRAPED.has(c.model));
       /** The height of what one of the cast stands on. */
-      const under = (c: Cast, x: number, z: number) => (c.level ? middle : stand(x, z)) + (c.up ?? 0) * METER;
+      const under = (c: Cast, x: number, z: number, p: { x: number; z: number }) => {
+        const sand = laid && !DRAPED.has(c.model) ? LAID * METER : 0;
+        const deck = c.level ? undefined : t.decks?.find(([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1);
+        return (c.level ? middle : deck ? Math.max(stand(x, z) + sand, middle + deck[4] * METER) : stand(x, z) + sand) + (c.up ?? 0) * METER;
+      };
       group.visible = true;
       for (const m of props.values()) m.visible = false;
       if (glow) glow.visible = false;
@@ -725,10 +988,11 @@ export function createTableaux(ctx: Context) {
           // (With the people: they wait for the court they stand on.)
           if (!here || !built) continue;
           const prop = propOf(c.model, nth);
-          prop.position.set(x, under(c, x, z), z);
+          prop.position.set(x, under(c, x, z, p), z);
           prop.rotation.y = f.yaw(p.heading);
           prop.scale.setScalar((c.scale ?? 1) * METER);
           prop.visible = true;
+          if (DRAPED.has(c.model)) drape(prop, c, f);
           if (SEATS[c.model]) {
             const [w, d] = SEATS[c.model];
             seats.push({ position: prop.position, yaw: prop.rotation.y, width: w * prop.scale.x, depth: d * prop.scale.x });
@@ -753,8 +1017,8 @@ export function createTableaux(ctx: Context) {
           }
           continue;
         }
-        o.position.set(x, under(c, x, z), z);
-        o.ride = c.up || c.level || t.floor ? true : undefined;
+        o.position.set(x, under(c, x, z, p), z);
+        o.ride = c.up || c.level || t.floor || t.decks ? true : undefined;
         if (c.holds && o.visible) {
           const nth = used.get(c.holds) ?? 0;
           used.set(c.holds, nth + 1);
@@ -766,11 +1030,10 @@ export function createTableaux(ctx: Context) {
           held.scale.setScalar(METER);
           held.visible = true;
         }
-        // `sit` is a chair's height: on the ground they are let down, legs and all.
-        o.sunk = c.clip === "sit" && c.up && c.up < 0 ? -c.up * METER : undefined;
         const anim = MODELS[o.model]?.anim;
-        if (p.moving && c.clip === "carry" && anim?.clips[HOLD_WALK]) {
-          o.clip = steppedClip(anim, HOLD_WALK, Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);
+        const gait = p.moving && c.clip ? GAITS[c.clip] : undefined;
+        if (gait && anim?.clips[gait]) {
+          o.clip = steppedClip(anim, gait, Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);
           continue;
         }
         const plays = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] && s >= (c.begin ?? 0);
@@ -808,6 +1071,7 @@ export function createTableaux(ctx: Context) {
       for (const m of props.values()) m.geometry.dispose();
       cloth.dispose();
       falling.dispose();
+      trodden.dispose();
       for (const m of brook ? [brook.water, brook.bed, brook.stones] : []) m.geometry.dispose();
       brook?.look.water.dispose();
       brook?.look.bed.dispose();

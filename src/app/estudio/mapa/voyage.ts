@@ -85,14 +85,20 @@ const GIRTHS: { z: number; half: [number, number][] }[] = [
 ];
 /** When each rope goes under her, and when it is tight (seconds). */
 export const ROPES = GIRTHS.map((g, i) => ({ z: g.z, from: 1.6 + i * 2.2, tight: 4.4 + i * 2.2 }));
+const ROPE_ROWS = 200;
+/** How much of a rope is out when the share `k` of it has been passed: whole rows of its triangles, from her left side down under the keel and up the other. */
+export const ropeOut = (count: number, k: number) => Math.round(k * ROPE_ROWS) * (count / ROPE_ROWS);
 /** The ropes round her hull, each a doubled cable from rail to rail and in over it to the hands that haul it: in the ship's own metres, its middle at the keel. */
 export function ropeGeometry(i: number) {
   const { z, half } = GIRTHS[i];
   const side = (s: number) => half.map(([y, x]) => new THREE.Vector3(s * (x + 0.07), y, z));
-  // Over the rail and down to the hands at a man's waist.
-  const inboard = (s: number) => [new THREE.Vector3(s * (half[half.length - 1][1] - 0.2), 4.4, z), new THREE.Vector3(s * 2.75, WAIST + 1.02, z), new THREE.Vector3(s * 1.7, WAIST + 0.9, z)];
+  // Over the rail, sagging to the hands at a man's waist, and its slack falling
+  // behind them to lie in a bight on the deck: straight and cut off at the
+  // hands, it looked like a pole held out.
+  const inboard = (s: number) =>
+    [[half[half.length - 1][1] - 0.2, 4.4, 0], [3.05, WAIST + 0.84, 0], [2.4, WAIST + 0.93, 0], [1.95, WAIST + 0.6, 0.02], [1.6, WAIST + 0.16, 0.05], [1.2, WAIST + 0.06, 0.14], [0.75, WAIST + 0.06, 0.3], [0.5, WAIST + 0.06, 0.02], [0.8, WAIST + 0.06, -0.26], [1.2, WAIST + 0.07, -0.3]].map(([x, y, dz]) => new THREE.Vector3(s * x, y, z + dz));
   const points = [...inboard(-1).reverse(), ...side(-1).reverse(), ...side(1), ...inboard(1)];
-  const cables = [-0.16, 0.16].map((dz) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => p.clone().setZ(p.z + dz)), false, "catmullrom", 0.2), 110, 0.065, 6));
+  const cables = [-0.16, 0.16].map((dz) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => p.clone().setZ(p.z + dz)), false, "catmullrom", 0.35), ROPE_ROWS, 0.05, 6));
   return cables;
 }
 
@@ -258,8 +264,8 @@ export const COASTER = {
 };
 /** The way of the small boat, from the ship's middle (metres ahead, to the left), and when it goes. */
 export const BOAT_WAY: Partial<Record<VoyageScene, { from: [number, number]; to: [number, number]; t: [number, number]; down: [number, number] }>> = {
-  // Her sail is in before the shot from beside her, and she runs on by her way.
-  mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4], down: [1.4, 3.6] },
+  // Under sail nearly to the ship's side; it is in as she lies alongside.
+  mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4], down: [7, 9.2] },
   // Alongside, her sail in, as the step ends (14 s: storyTimes.ts): what comes later never plays.
   siracusa: { from: [40, 80], to: [17, 9], t: [-4, 14], down: [11.4, 13.4] },
 };

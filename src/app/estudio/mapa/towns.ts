@@ -93,8 +93,9 @@ export function createTowns(ctx: TownContext) {
   // Walls brought down by a story (Jericó): seconds since they gave way.
   // Kept here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
+  const breaches = new Map<string, { x: number; z: number; r: number }>();
   // The walls (townWalls.ts): one mesh for each town.
-  const { dispose: disposeWalls, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
+  const { dispose: disposeWalls, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen, breaches });
   // The great buildings, each made by monuments.ts, merged into one mesh (townMonuments.ts).
   const monumentMaterial = ctx.gpu.monument();
   const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows, !!ctx.sunShade);
@@ -140,7 +141,11 @@ export function createTowns(ctx: TownContext) {
   let blocksTask: WorkHandle | null = null;
   const focusTo = (b: Built) => {
     const at = aim();
-    return at ? Math.hypot(b.center[0] - at.x, b.center[1] - at.z) : 0;
+    if (!at) return 0;
+    // (Asked of every town every frame: Math.hypot makes garbage of its numbers.)
+    const dx = b.center[0] - at.x;
+    const dz = b.center[1] - at.z;
+    return Math.sqrt(dx * dx + dz * dz);
   };
   function* blocksSteps(next: Built[], ground: (x: number, z: number) => number, pause: () => void): Generator<unknown, () => void, undefined> {
     const of = next.filter((b) => focusTo(b) < BLOCKS_REACH);
@@ -759,11 +764,13 @@ export function createTowns(ctx: TownContext) {
     /** What lays shade on the ground (houseShade.ts). */
     casting: () => ({ built, down: fallen }),
     /** Brings a town's walls down: seconds since they gave way, or null standing. True when copies were hidden or shown. */
-    fall(id: string, since: number | null) {
+    fall(id: string, since: number | null, breach?: { x: number; z: number; r: number }) {
       flushWalls(id);
       if (fallen.get(id) === (since ?? undefined)) return false;
       if (since != null) fallen.set(id, since);
       else fallen.delete(id);
+      if (since != null && breach) breaches.set(id, breach);
+      else breaches.delete(id);
       return applyFall();
     },
     /**
@@ -771,7 +778,7 @@ export function createTowns(ctx: TownContext) {
      * gate with its size, when it gives way and which way is out. Not the
      * part with Rahab's house, which stood.
      */
-    breakables(id: string, color: string): Breakable[] {
+    breakables(id: string, color: string, breach?: { x: number; z: number; r: number }): Breakable[] {
       flushWalls(id);
       const b = built.find((t) => t.id === id);
       if (!b) return [];
@@ -782,7 +789,7 @@ export function createTowns(ctx: TownContext) {
         const st = p.stretch ?? [1, 1, 1];
         out.push({ x: p.position.x, z: p.position.z, y: p.position.y, yaw: p.yaw, w: m[0] * st[0] * p.scale, h: m[1] * st[1] * p.scale, d: m[2] * st[2] * p.scale, delay, out: [Math.sin(p.yaw), Math.cos(p.yaw)], color });
       }
-      return out;
+      return breach ? out.filter((p) => Math.hypot(p.x - breach.x, p.z - breach.z) < breach.r * METER) : out;
     },
     /** A built town's wall, as world x, z points (none when it isn't built). */
     outline: (id: string) => (flush(), built).find((b) => b.id === id)?.poly ?? null,
@@ -948,7 +955,9 @@ export function createTowns(ctx: TownContext) {
       let moved = false;
       built.forEach((b, bi) => {
         // Only the towns near where the camera looks: the others stand still.
-        if (Math.hypot(b.center[0] - focus!.x, b.center[1] - focus!.z) > REACH) return;
+        const dx = b.center[0] - focus!.x;
+        const dz = b.center[1] - focus!.z;
+        if (dx * dx + dz * dz > REACH * REACH) return;
         if (b.crowd) {
           if (gpuCrowds) {
             if (crowdOnGpu(b, dt) || (crowdEntries.get(b)?.onCpu && b.crowd.step(dt, b.surfaceAt))) moved = true;
@@ -1062,6 +1071,8 @@ export function createTowns(ctx: TownContext) {
       const b = built.find((t) => t.id === id);
       return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, model: a.inst.model, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger, inst: a.inst })) ?? [];
     },
+    /** Before `reground`, in steps: how far each town of the year reaches, for telling which of them the new ground touches. */
+    measureSteps: () => sites.measureSteps([...cache.values(), ...(job?.done.values() ?? []), ...(job?.old.values() ?? [])]),
     /**
      * The ground changed (relief, fine tiles): build again on it. With
      * `areas` (tiles streamed in or let go, boxes in world units) only the

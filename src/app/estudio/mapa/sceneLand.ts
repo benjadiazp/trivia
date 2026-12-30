@@ -2,6 +2,7 @@
 // where, the land's ecology, the fields and their terraces, Babilonia's
 // river, the trees, and the grass, flowers, stones and shrubs round the
 // camera. Built at the same point of createMapScene as before.
+import { actGround } from "./acts";
 import * as THREE from "three";
 import type { SceneLifetime } from "./sceneLifetime";
 import { createBabylonRiver } from "./babylon";
@@ -19,7 +20,8 @@ import { GALILEE_HILLS, HILLS_MOIST, galileeHills } from "./plantScatter";
 import { inRift as inRiftAt, riverTest } from "./terrain";
 import { METER } from "./models";
 import { stageGround } from "./stages";
-import { tableauGround } from "./tableau";
+import { tableauGround, wildGround } from "./tableau";
+import { taleGround } from "./tales";
 import { floodGround } from "./floodSpots";
 import type { buildTerrainOff } from "./terrainPaint";
 import type { GroundLookup } from "./sceneGround";
@@ -143,13 +145,14 @@ export function createSceneLand(deps: SceneLandDeps) {
     waterMaterial: (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<typeof gpu.mirrorWaterMaterial>[0]) as unknown as THREE.Material,
   });
   own(babylonRiver);
+  const wild = wildGround(terrain.project);
   const farmland = createFarmland({
     ecology,
     fineAt,
     underWater: (x, z) => underWater(x, z),
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
+    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z) || wild(x, z),
     wayDistance: (x, z) => countryside.wayDistance(x, z),
     onStage: (x, z) => onStage(x, z),
     project: terrain.project,
@@ -235,9 +238,9 @@ export function createSceneLand(deps: SceneLandDeps) {
    * fine one, and what was planted on it was left standing in the lake.
    */
   const underWater = (x: number, z: number) => underLake(x, z) || inWater(x, z);
-  // The bare spots the staged accounts are told on (stages.ts, tableau.ts).
-  const [staged, setOut, byArk] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project)];
-  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z);
+  // The bare spots the staged accounts are told on (stages.ts, tableau.ts, tales.ts, acts.ts).
+  const [staged, setOut, byArk, told, inAct] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project), taleGround(terrain.project), actGround(terrain.project)];
+  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z) || told(x, z) || inAct(x, z);
   const vegetation = createVegetation({
     ecology,
     farmland,

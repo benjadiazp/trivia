@@ -84,17 +84,23 @@ export function createContactShadows(scene: THREE.Scene) {
 
   let seats: Seat[] = [];
 
-  /** Writes a card at slot n, `w` by `d`, `up` over `p` (shrinking away at the edge of the range). */
-  const patch = (n: number, p: THREE.Vector3, yaw: number, w: number, d: number, eye: THREE.Vector3, up = 0) => {
+  // A card's turn, width and depth, for patch: handed over as arguments, each number was garbage (a third of the street's).
+  const size = new Float64Array(3);
+  /** If a place is near enough for a card. */
+  const inRange = (p: THREE.Vector3, eye: THREE.Vector3) => {
     const dx = p.x - eye.x;
     const dz = p.z - eye.z;
-    const d2 = dx * dx + dz * dz;
-    if (d2 > RANGE * RANGE) return false;
-    const fade = 1 - Math.max(0, Math.sqrt(d2) / RANGE - 0.8) / 0.2;
-    const sx = w * fade;
-    const sz = d * fade;
-    const c = Math.cos(yaw);
-    const sn = Math.sin(yaw);
+    return dx * dx + dz * dz <= RANGE * RANGE;
+  };
+  /** Writes the card of `size` at slot n, over `p`, in range (shrinking away at its edge). */
+  const patch = (n: number, p: THREE.Vector3, eye: THREE.Vector3) => {
+    const dx = p.x - eye.x;
+    const dz = p.z - eye.z;
+    const fade = 1 - Math.max(0, Math.sqrt(dx * dx + dz * dz) / RANGE - 0.8) / 0.2;
+    const sx = size[1] * fade;
+    const sz = size[2] * fade;
+    const c = Math.cos(size[0]);
+    const sn = Math.sin(size[0]);
     // A turn about the vertical, then the scale (as Object3D's matrix).
     const o = n * 16;
     matrices[o] = c * sx;
@@ -111,16 +117,20 @@ export function createContactShadows(scene: THREE.Scene) {
     matrices[o + 11] = 0;
     // (From the mesh, which stands by the camera: a 32-bit number at Roma moves in steps of 15 cm.)
     matrices[o + 12] = p.x - mesh.position.x;
-    matrices[o + 13] = p.y + up + 0.02 * METER;
+    matrices[o + 13] = p.y + 0.02 * METER;
     matrices[o + 14] = p.z - mesh.position.z;
     matrices[o + 15] = 1;
-    return true;
   };
-  /** A copy's card: a little wider than its footprint. */
+  /** A copy's card, a little wider than its footprint; false out of range (most of those that move). */
   const card = (n: number, inst: ModelInstance, eye: THREE.Vector3) => {
+    if (!inRange(inst.position, eye)) return false;
     const m = MODELS[inst.model].meters;
     const s = inst.scale * METER * (inst.stretch ? Math.max(inst.stretch[0], inst.stretch[2]) : 1);
-    return patch(n, inst.position, inst.yaw, Math.max(m[0] * 1.7, 0.9) * s, Math.max(m[2] * 1.7, 0.9) * s, eye, inst.sunk);
+    size[0] = inst.yaw;
+    size[1] = Math.max(m[0] * 1.7, 0.9) * s;
+    size[2] = Math.max(m[2] * 1.7, 0.9) * s;
+    patch(n, inst.position, eye);
+    return true;
   };
 
   return {
@@ -221,7 +231,11 @@ export function createContactShadows(scene: THREE.Scene) {
         }
       for (let i = 0; i < seats.length && n < CAP; i++) {
         const s = seats[i];
-        if (patch(n, s.position, s.yaw, s.width * 1.7, s.depth * 1.7, eye)) n++;
+        if (!inRange(s.position, eye)) continue;
+        size[0] = s.yaw;
+        size[1] = s.width * 1.7;
+        size[2] = s.depth * 1.7;
+        patch(n++, s.position, eye);
       }
       mesh.count = n;
       // Only what was written goes up to the GPU (fewer cards: only the count).

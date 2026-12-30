@@ -21,6 +21,7 @@ import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, hous
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
 import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
+import { agedColor, upperRoom, wingSteps } from "./townRooms";
 import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
 import { housesInReach } from "./townWalkers";
@@ -112,7 +113,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // `room`: how far it may reach out on each side (metres): not into the house next door.
   // `fitted`: turned to its slope, its terrace laid later (townYards.ts bankSteps).
   const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number, room = 9, fitted = false) => {
-    const color = inst.model.startsWith("house-") ? houseStone(inst.model) : footingColor(inst.model, land);
+    const color = inst.model.startsWith("house-") ? agedColor(houseStone(inst.model), inst.position.x, inst.position.z) : footingColor(inst.model, land);
     const box = (grow: number, up: number, kind: number = KIND.footing) =>
       blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w: w + grow * METER, h: up - bottom + 0.3 * METER, d: d + grow * METER, yaw: inst.yaw, color, kind });
     const drop = (top - bottom) / METER;
@@ -158,7 +159,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (houseVariety() && isGeneric(id) && scale === 1) scale = 0.94 + 0.12 * hashOf(x, z, 7);
     // And of their own build, thinner or stouter (a child less so).
     const person = houseVariety() && isGeneric(id) && !stretch;
-    const own = person ? buildOf(id, x, z) : dig != null ? stretch : stretch ? undefined : houseShape(id, x, z);
+    const own = person ? buildOf(id, x, z) : dig != null || (stretch && id.startsWith("house-")) ? stretch : stretch ? undefined : houseShape(id, x, z);
     if (own) stretch = own;
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
     if (own) inst.varied = true;
@@ -227,7 +228,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       }
     }
     models.push(inst);
-    if (own) models.push(...houseExtras(inst));
+    if (own) {
+      const upper = upperRoom(inst, yardColor(id, land));
+      // (With the yards: too small to see from where a town has none.)
+      if (upper && !skipYards) blocks.push(upper.block);
+      models.push(...houseExtras(inst, upper?.spot));
+    }
     return inst;
   };
   // The ground levelled under the great buildings (pads.ts), before anything
@@ -324,7 +330,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // Where an account is staged among its houses (`inTown`, tableaux.json):
   // no house, yard, stall or grown lane, whatever the plan round it. Jonás
   // preached at a crossroads until the lanes moved, and then in a house.
-  const clearings = ctx.clearings.flatMap(([lat, lon, r]): [number, number, number][] => {
+  const clearings = ctx.clearings.flatMap(([lat, lon, r, of]): [number, number, number][] => {
+    if (of !== undefined && !(of >= era.from && of < era.until)) return [];
     const [x, z] = ctx.project(lat, lon);
     return poly && !era.razed && inside(x, z, poly) ? [[x, z, r * METER]] : [];
   });
@@ -615,12 +622,21 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const extent = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz)));
     const LANE = 24 * METER;
     const CROSS = 60 * METER;
-    // A lane bends gently, as streets did in towns that grew over time.
-    const bend = (u: number, v: number) => Math.sin(u / (70 * METER) + v * 37.0) * 3 * METER + Math.sin(u / (23 * METER) + v * 11.0) * 1 * METER;
+    // A lane bends gently, as streets did in towns that grew over time. In a
+    // city of the land they wind over the hill together, and their cross
+    // streets with them, cut short here and there: from above Jerusalén was a
+    // ruled grid of lanes 24 m apart, all at one angle.
+    const winding = look.style === "levant" && !era.fate;
+    const bend = (u: number, v: number) => winding ? (Math.sin(u / (105 * METER) + v / (260 * METER) + 1) * 13 + Math.sin(u / (43 * METER) - v / (120 * METER) + 2) * 5) * METER : Math.sin(u / (70 * METER) + v * 37.0) * 3 * METER + Math.sin(u / (23 * METER) + v * 11.0) * 1 * METER;
     // A town that grew (the generated ones, Salem, Jebús): lanes branching
     // off the main streets, alleys into the corners (townPlan.ts).
     if (organic) {
       const spread = river ? 2 : polyArea > 4e5 * METER ** 2 ? 1.5 : 1;
+      // The market right inside the gate: every alley, led on to the market,
+      // ran straight to it, a fan of them (Mahanaim). There they join the
+      // nearest lane instead, the way in branching as it goes on.
+      const mainLong = [...main].reduce((n, i) => n + streets[i].points.length * 4 * METER, 0);
+      const byGate = mainLong < extent * 0.35;
       yield* growLanesSteps({
         streets,
         main,
@@ -630,7 +646,19 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         max: Math.max(700, Math.round((polyArea / METER ** 2 / 1e4) * STREETS_PER_HA) / spread ** 2),
         spread,
         box: { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) },
-        alley: (from, onStreet) => {
+        alley: (from, onStreet, nearest) => {
+          const to = byGate ? nearest(80 * METER) : null;
+          if (to) {
+            const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / (3 * METER));
+            // (Not dead straight, nor from one side of a way to the next as if ruled.)
+            const sway = (hashOf(from[0], from[1], 371) - 0.5) * 0.3;
+            const way = Array.from({ length: n + 1 }, (_, i): [number, number] => {
+              const t = i / n;
+              const off = Math.sin(t * Math.PI) * sway;
+              return [from[0] + (to[0] - from[0]) * t - (to[1] - from[1]) * off, from[1] + (to[1] - from[1]) * t + (to[0] - from[0]) * off];
+            });
+            if (n > 1 && way.slice(0, -1).every((p) => openOrganic(...p))) return resample(way);
+          }
           const route = field.route(field.nearestFree(from[0], from[1], 3), (c) => onStreet(...field.centre(c)));
           if (route.length < 2 || !onStreet(...route[route.length - 1])) return null;
           const path = resample([from, ...route]);
@@ -657,7 +685,26 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       flush();
       yield "6";
     }
-    if (!organic) for (let u = -extent; u <= extent; u += CROSS) lay(cx + ux * u + uz * extent, cz + uz * u - ux * extent, cx + ux * u - uz * extent, cz + uz * u + ux * extent, 3.5);
+    if (!organic && winding) {
+      const step = 4 * METER;
+      let n = 0;
+      for (let u = -extent; u <= extent; u += CROSS * (0.75 + 0.5 * hashOf(n, extent, 381)), n++) {
+        let run: [number, number][] = [];
+        const flush = () => {
+          if (run.length > 2) streets.push({ points: run, width: 3.5 * METER });
+          run = [];
+        };
+        for (let v = -extent; v <= extent; v += step) {
+          const uu = u + (Math.sin(v / (75 * METER) + n * 0.6) * 9 + Math.sin(v / (31 * METER) + n * 1.7) * 2) * METER;
+          const [x, z] = [cx + ux * uu - uz * v, cz + uz * uu + ux * v];
+          // From one lane to the next at least, or not at all.
+          const block = Math.floor((v - bend(uu, v) + extent) / LANE);
+          if (open(x, z) && hashOf(n, block, 382) > 0.28) run.push([x, z]);
+          else flush();
+        }
+        flush();
+      }
+    } else if (!organic) for (let u = -extent; u <= extent; u += CROSS) lay(cx + ux * u + uz * extent, cz + uz * u - ux * extent, cx + ux * u - uz * extent, cz + uz * u + ux * extent, 3.5);
     // One network: junctions where streets meet, cut-off stretches joined by
     // an alley along the way to the market (at most 60 m) or left out.
     const joined = joinNetwork(streets, main, (from, onMain) => {
@@ -885,6 +932,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         lane: LANE,
         width: 3.5 * METER,
         bend,
+        together: winding,
         streets,
         near: streetGrid,
         random,
@@ -934,21 +982,45 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // (the Greek, Egyptian and Mesopotamian models have their court inside).
   // Left out of a town far from the camera: thousands of walls too small to
   // see from there (towns.ts builds it again on the way in).
-  const joined = !!poly && !era.razed && era.open !== "camp" && look.style === "levant";
+  // (Of a Greek or Roman town, only between the land's own houses.)
+  const landHouses = localHousesFor(era, ctx.centerOf(townId));
+  const joined = !!poly && !era.razed && era.open !== "camp" && (look.style === "levant" || !!landHouses);
   const yardWalls: Instance[] = [];
   const yardBoxes: Box[] = [];
   if (joined && !skipYards) {
+    const joins = (h: { inst: ModelInstance }) => look.style === "levant" || landHouses!.includes(h.inst.model);
     const yards = yield* yardSteps({
       homes,
+      joins,
       ground,
       inStreet,
-      color: yardColor(homes[0]?.inst.model ?? "", land),
+      color: yardColor(look.style === "levant" ? (homes[0]?.inst.model ?? "") : landHouses![0], land),
       taken: takenBox,
     });
     for (const k of yards) {
       blocks.push(k);
       yardBoxes.push({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
-      if (k.kind === KIND.yard) yardWalls.push(k);
+      if (k.kind !== KIND.terrace) yardWalls.push(k);
+    }
+    // The wings, where the yards left the ground free.
+    const laid = pointGrid([{ points: [...yardBoxes, ...courtWalls].map((k) => [k.x, k.z]), width: 0 }]);
+    const inWay = [...yardBoxes, ...courtWalls];
+    const wings = yield* wingSteps({
+      homes,
+      joins,
+      ground,
+      inStreet,
+      stoneOf: (h) => yardColor(h.inst.model, land),
+      taken: (b) => {
+        let hit = false;
+        laid.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 10 * METER, (_, i) => (hit ||= gapBetween(b, inWay[i]) < 0.05 * METER));
+        return hit || takenBox(b);
+      },
+    });
+    for (const k of wings) {
+      blocks.push(k);
+      yardBoxes.push({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
+      yardWalls.push(k);
     }
   }
   // The terraces of the steep quarters, clear of the yards: a yard's wall cut
@@ -984,11 +1056,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     return { x, z, yaw, hw: (m[0] * scale * (stretch?.[0] ?? 1) * METER) / 2, hd: (m[2] * scale * (stretch?.[2] ?? 1) * METER) / 2 };
   };
   const stallBoxes = stalls.map((q) => thingBox(q.id, q.x, q.z, q.yaw));
-  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => yardColor(h.inst.model, land), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
+  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => agedColor(yardColor(h.inst.model, land), h.inst.position.x, h.inst.position.z), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
   // The steps of the doors without a terrace, now that all they could run into stands.
   const wanting = ways.filter((w) => "inst" in w);
   const flights = yield* doorSteps({
-    doors: [...wanting.map((h) => ({ h, top: h.floor, out: 0.2, color: houseStone(h.inst.model) })), ...doors],
+    doors: [...wanting.map((h) => ({ h, top: h.floor, out: 0.2, color: agedColor(houseStone(h.inst.model), h.inst.position.x, h.inst.position.z) })), ...doors],
     ground,
     homes,
     // (The things set down already: a courtyard's oven and mill, a cart, a wood pile.)
@@ -1014,7 +1086,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (!("steps" in f)) feet.push(f);
     else if (f.foot) feet.push(f.foot);
   }
-  const doorstairs = flights.flatMap((f) => (f && f !== "none" ? [f.steps] : []));
+  const doorstairs = flights.flatMap((f) => (f && f !== "none" ? [f.steps, ...(f.lower ?? [])] : []));
   banks.push(...doorstairs);
   blocks.push(...banks);
   // The paths from those doors to the street.
@@ -1071,7 +1143,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const [x1, z1] = poly[(i + 1) % poly.length];
         model(`wall-stub${tag}`, (x0 + x1) / 2, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0), 1, [Math.hypot(x1 - x0, z1 - z0) / METER / 28, 1, 1]);
       }
-    const count = Math.round((radius / METER) ** 2 / (era.fate === "fire" ? 2600 : 520));
+    const count = Math.round((radius / METER) ** 2 / (era.fate === "fire" ? 2600 : REAL_TOWNS.has(townId) ? 150 : 520));
     for (let k = 0; k < count; k++) {
       const a = random() * Math.PI * 2;
       const r = Math.sqrt(random()) * radius * 0.9;
@@ -1079,7 +1151,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const z = cz + Math.sin(a) * r;
       if (ctx.waterAt(x, z)) continue;
       const v = Math.floor(random() * 3);
-      model(era.fate !== "fire" && random() < 0.45 ? `house-shell${tag}-${v}` : `rubble${tag}-${v}`, x, z, random() * Math.PI * 2, 0.8 + random() * 0.5);
+      const what = era.fate !== "fire" && random() < (REAL_TOWNS.has(townId) ? 0.85 : 0.45) ? `house-shell${tag}-${v}` : `rubble${tag}-${v}`;
+      const [yaw, size] = [random() * Math.PI * 2, 0.8 + random() * 0.5];
+      // A real outline (Jerusalén's) is no circle, and what is left of the temple lies clear of the houses.
+      if (REAL_TOWNS.has(townId) && (!inside(x, z, poly) || era.buildings.some((b) => ((p) => Math.hypot(x - p[0], z - p[1]) < (Math.hypot(b.w, b.d) / 2 + 12) * METER)(ctx.project(b.lat, b.lon))))) continue;
+      model(what, x, z, yaw, size);
     }
   }
 

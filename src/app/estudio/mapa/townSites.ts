@@ -134,18 +134,39 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
   const extentOf = (b: Built) => {
     const cached = extents.get(b);
     if (cached !== undefined) return cached;
-    let r = 0;
-    const reach = (x: number, z: number) => (r = Math.max(r, Math.hypot(x - b.center[0], z - b.center[1])));
-    for (const st of [...b.streets, ...b.exits]) for (const [x, z] of st.points) reach(x, z);
-    for (const [x, z] of b.houses) reach(x, z);
+    // Squared: a new year asks for all its towns at once, some 400,000
+    // points, and Math.hypot took 21 ms of one frame over them.
+    const [cx, cz] = b.center;
+    let square = 0;
+    const reach = (x: number, z: number) => {
+      const d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+      if (d > square) square = d;
+    };
+    for (const st of b.streets) for (const p of st.points) reach(p[0], p[1]);
+    for (const st of b.exits) for (const p of st.points) reach(p[0], p[1]);
+    for (const h of b.houses) reach(h[0], h[1]);
     for (const k of b.blocks) reach(k.x, k.z);
     for (const m of b.models) reach(m.position.x, m.position.z);
     for (const p of b.poly ?? []) reach(p[0], p[1]);
     // A margin for the pads and anything placed past the last point.
-    r += 0.02;
+    const r = Math.sqrt(square) + 0.02;
     extents.set(b, r);
     return r;
   };
+  /**
+   * Measures the towns not measured yet, about a millisecond a step: the
+   * first `update` after a new year wants every town's reach at once.
+   */
+  function* measureSteps(towns: Iterable<Built>): Generator<unknown, void, undefined> {
+    let since = performance.now();
+    for (const b of towns) {
+      if (extents.has(b)) continue;
+      extentOf(b);
+      if (performance.now() - since < 1) continue;
+      yield "measure";
+      since = performance.now();
+    }
+  }
 
   const waitingForTiles = (towns: Built[]) => {
     if (!ctx.ground) return false;
@@ -165,8 +186,9 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
   // while zooming only the relief changes, a dozen times a second at worst,
   // and reading it again for every copy took ~1.1 s of a 16 s zoom, up to
   // 25 ms of it in one frame. Read again (a batch a step) once new tiles or
-  // pads changed it.
-  const footings = new WeakMap<Built, { pads: string; y: Float64Array }>();
+  // pads changed it. `tiles`: those it was read from (tilesKey), empty when
+  // they changed meanwhile.
+  const footings = new WeakMap<Built, { pads: string; tiles: string; y: Float64Array }>();
   /** The pads that level the ground a town stands on, its own and its neighbours', to tell whether they changed. */
   const padsUnder = (b: Built, pads: Pad[]) => {
     const r = extentOf(b);
@@ -185,11 +207,14 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
   function* regroundOne(b: Built, pads: Pad[], relief: number, ground: (x: number, z: number) => number): Generator<unknown, () => (() => void) | null | undefined, undefined> {
     const at = epoch;
     const box = grounded.get(b)?.box;
-    const stands = box ? tilesKey(box, false) : "";
+    const tiles = box ? tilesKey(box, false) : "";
     const under = padsUnder(b, pads);
     let full = footings.get(b);
-    if (!full || full.pads !== under) {
-      full = { pads: under, y: new Float64Array(b.models.length + b.blocks.length) };
+    // (New tiles are drawn a moment before `update` hears of them: a town stood
+    // on its old heights in between, and set down as standing on the new
+    // tiles, was passed over by that update and stayed up to 86 m off.)
+    if (!full || full.pads !== under || full.tiles !== tiles) {
+      full = { pads: under, tiles, y: new Float64Array(b.models.length + b.blocks.length) };
       let n = 0;
       for (const { position } of b.models) {
         full.y[n] = ground(position.x, position.z);
@@ -199,11 +224,12 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
         full.y[n] = ground(p.x, p.z);
         if (++n % 64 === 0) yield "reground";
       }
+      if (box && tilesKey(box, false) !== tiles) full.tiles = "";
       // Kept only if the ground stayed as it was meanwhile.
       if (epoch === at) footings.set(b, full);
     }
     late.delete(b);
-    const { y } = full;
+    const { y, tiles: stands } = full;
     // (Drawn from a copy of their own, made after this: nothing moves yet.)
     b.blocks.forEach((k, i) => (k.y = y[b.models.length + i] * relief + b.blockOff[i]));
     if (b.wall) yield "reground";
@@ -292,7 +318,7 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
     reachOf, tilesOver, groundFor, settleBuilt, waitingForTiles, groundCheck,
     get epoch() { return epoch; },
     needsPlacement: (b: Built, relief: number) => b.epoch !== epoch || stoodAt.get(b) !== relief,
-    regroundOne, update,
+    regroundOne, update, measureSteps,
     drop: (b: Built) => late.delete(b),
     hasDeferred: () => late.size > 0,
     expireDeferred() {

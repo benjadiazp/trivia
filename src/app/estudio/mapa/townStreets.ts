@@ -53,6 +53,9 @@ export function trimmed(streets: Street[], houses: XZ[], kept: (x: number, z: nu
 /** How far a door may be from the street its path goes to (m), and how wide that path is. */
 const PATH_REACH = 26;
 const PATH_WIDTH = 1.3 * METER;
+/** Where neither a straight way nor one round a corner is free, one is looked for by squares this wide, over no more of them than this. */
+const PACE = 1.2 * METER;
+const MOST_PACES = 420;
 /** Half the room a walker needs (walk.ts), where a path begins. */
 const BODY = 0.3 * METER;
 
@@ -140,7 +143,60 @@ export function* pathSteps(o: { feet: Foot[]; streets: Street[]; solid: Box[]; w
       const near = ends.map((q) => ({ at: q.at, d: Math.hypot(q.at[0] - by[0], q.at[1] - by[1]) })).sort((p, q) => p.d - q.d);
       for (const { at } of near.slice(0, 3)) if (clear(by, at) && !throughWall(foot, by, false, 0.2 * METER)) return [foot, by, at];
     }
-    return null;
+    return ends.length ? wayRound(foot) : null;
+  };
+  /** The shortest way by squares to a street or a path within reach, its corners only; or null. */
+  const wayRound = ([x, z]: XZ): XZ[] | null => {
+    const key = (i: number, j: number) => i * 1000 + j;
+    const at = (i: number, j: number): XZ => [x + i * PACE, z + j * PACE];
+    const from = new Map<number, number>([[0, 0]]);
+    let edge: [number, number][] = [[0, 0]];
+    let end: { i: number; j: number; to: XZ } | null = null;
+    // (All of the squares as far on at once: the first to come by a street is the nearest.)
+    while (edge.length && !end && from.size < MOST_PACES) {
+      const next: [number, number][] = [];
+      for (const [i, j] of edge) {
+        for (const [a, b] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+          const [p, q] = [i + a, j + b];
+          if (from.has(key(p, q)) || Math.hypot(p, q) * PACE > PATH_REACH * METER) continue;
+          const [px, pz] = at(p, q);
+          from.set(key(p, q), key(i, j));
+          if (inSolid(px, pz) || !o.free(px, pz) || (!i && !j && throughWall([x, z], [px, pz], false, 0.2 * METER))) continue;
+          let to: XZ | null = null;
+          let d0 = Infinity;
+          streetGrid.near(px, pz, 6 * METER, (st, k, d) => {
+            if (d < streets[st].width / 2 + PACE && d < d0) [to, d0] = [streets[st].points[k], d];
+          });
+          pathGrid.near(px, pz, PACE, (st, k, d) => {
+            if (d < d0) [to, d0] = [paths[st].points[k], d];
+          });
+          if (to) {
+            end = { i: p, j: q, to };
+            break;
+          }
+          next.push([p, q]);
+        }
+        if (end) break;
+      }
+      edge = next;
+    }
+    if (!end) return null;
+    const back: XZ[] = [end.to];
+    for (let k = key(end.i, end.j); k; k = from.get(k)!) {
+      const i = Math.round(k / 1000);
+      back.push(at(i, k - i * 1000));
+    }
+    back.push([x, z]);
+    back.reverse();
+    // Straight over what it goes round in steps, wherever that is clear.
+    const way: XZ[] = [back[0]];
+    for (let k = 0; k < back.length - 1; ) {
+      let on = back.length - 1;
+      while (on > k + 1 && !(clear(back[k], back[on]) && (k || !throughWall(back[0], back[on], false, 0.2 * METER)))) on--;
+      way.push(back[on]);
+      k = on;
+    }
+    return way;
   };
   for (const [n, foot] of feet.entries()) {
     if (n % 24 === 23) yield "paths";

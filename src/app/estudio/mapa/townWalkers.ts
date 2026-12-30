@@ -84,7 +84,7 @@ export function stepWalkers(b: Built, crossings: Map<string, [number, number][]>
       const t = w.at! - i0;
       const [ax, az] = pts[i0];
       const [bx, bz] = pts[i0 + 1];
-      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const len = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) || 1;
       const x = ax + (bx - ax) * t + (-(bz - az) / len) * w.side!;
       const z = az + (bz - az) * t + ((bx - ax) / len) * w.side!;
       w.inst.position.set(x, groundAt(x, z), z);
@@ -95,7 +95,7 @@ export function stepWalkers(b: Built, crossings: Map<string, [number, number][]>
     const p = w.inst.position;
     const nx = p.x + Math.sin(w.heading) * w.speed * dt;
     const nz = p.z + Math.cos(w.heading) * w.speed * dt;
-    const blocked = (w.poly && !inside(nx, nz, w.poly)) || Math.hypot(nx - w.home[0], nz - w.home[1]) > w.range || nearHouse(b.walkHouses, nx, nz);
+    const blocked = (w.poly && !inside(nx, nz, w.poly)) || (nx - w.home[0]) * (nx - w.home[0]) + (nz - w.home[1]) * (nz - w.home[1]) > w.range * w.range || nearHouse(b.walkHouses, nx, nz);
     if (blocked) {
       // Turn and, for an animal, graze a moment.
       w.heading += Math.PI * (0.5 + Math.random());

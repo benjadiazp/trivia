@@ -15,6 +15,7 @@
 // played here by that same code, a moment every half second, so that nobody
 // is checked where he stood before the code moved him.
 //
+// Of the tableaux, that nobody stands where the sea is.
 // Of the scenes on the water, that who is aboard stands in the boat, on its deck.
 //
 // Not covered, their places being known only on the open map: Jericó's march
@@ -108,10 +109,11 @@ globalThis.document ??= {
   },
 };
 const { Scene } = await import("three");
-const { createTales, STERN } = await map("tales.ts");
+const { createTales, ENDS, STERN } = await map("tales.ts");
 const { createGabaon } = await map("gabaon.ts");
 const { createBabylon } = await map("babylon.ts");
 const { createStages } = await map("stages.ts");
+const { createActs } = await map("acts.ts");
 const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("storyTimes.ts");
 /**
  * Of the scenes on the water, whoever a boat carries (`ride`) must stand in
@@ -121,6 +123,7 @@ const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("
  */
 const { waterCuts } = await map("water.ts");
 const { CLIMB, VOYAGE_SCENES, deckAt } = await map("voyage.ts");
+const { ROW, ROWER } = await map("rowing.ts");
 const AT_SEA = new Set(["jonahStorm", "calm", "walkWater", ...VOYAGE_SCENES]);
 const overboard = (part, t, list, unit, aboard) => {
   for (const o of list) {
@@ -133,12 +136,13 @@ const overboard = (part, t, list, unit, aboard) => {
       const along = (dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw)) / unit;
       const across = (dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw)) / unit;
       const ship = h.halfLength > h.halfWidth * 3;
-      // The storm's boat has its stern planked over, where Jesús sleeps.
-      const planks = (z) => (part === "calm" && h === waterCuts.hulls[0] && z < STERN.from ? STERN.up : 0);
+      // The storm's boat has its stern planked over, where Jesús sleeps; the other night's, both ends decked.
+      const planks = (z) => (part === "calm" && h === waterCuts.hulls[0] && z < STERN.from ? STERN.up : part === "walkWater" && Math.abs(z) > ENDS.from ? ENDS.up : 0);
       // The gunwale of a fishing boat's cut is 58 cm over its floor; a ship's is its waist deck.
       const floor = (h.gunwale + (h.bow * along + h.side * across) * unit) / unit + (ship ? deckAt(along) - deckAt(0) : -0.58) + planks(along);
       if (Math.abs(along) > h.halfLength / unit - 0.3 || Math.abs(across) > (h.halfWidth / unit) * Math.sqrt(1 - (along / (h.halfLength / unit)) ** 2 * 0.8)) return "is outside the hull";
-      const off = o.position.y / unit - floor;
+      // Who rows is raised by the thwart he sits on.
+      const off = o.position.y / unit - floor - (o.clip?.name === ROW ? ROWER.up : 0);
       return Math.abs(off) > (part === "calm" && o.model === "jesus" ? 0.3 : 0.1) ? `stands ${off.toFixed(2)} m off the deck` : null;
     });
     if (why.some((w) => w === null)) continue;
@@ -152,10 +156,10 @@ const overboard = (part, t, list, unit, aboard) => {
  * passes. `aboard`: how many were looked at in the boats, and who was not on the planks.
  */
 const played = (e, scale, g) => {
-  const ctx = { scene: new Scene(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {} };
-  const made = { tale: createTales, gabaon: createGabaon, babylon: createBabylon, stage: createStages }[e.type](ctx);
+  const ctx = { scene: new Scene(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {}, fallWalls() {}, requestRender() {} };
+  const made = { tale: createTales, gabaon: createGabaon, babylon: createBabylon, stage: createStages, act: createActs }[e.type](ctx);
   const part = e.scene ?? e.phase ?? e.stage;
-  const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type][part];
+  const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type]?.[part] ?? e.seconds;
   const out = new Map();
   const aboard = { looks: 0, wet: new Map() };
   const unit = scale * METER;
@@ -258,7 +262,7 @@ const yearOf = (year) => {
     const kind = { ...p, ...townKind(p.id) };
     if (p.kind !== "city" && kind.open !== "camp") return null;
     const from = kind.years?.[0] ?? p.from;
-    const until = kind.years?.[1] ?? p.until;
+    const until = kind.years?.[1] ?? p.stoodUntil ?? p.until;
     const planned = TOWNS.find((t) => t.id === p.id)?.eras.find((e) => year >= e.from && year < e.until);
     if (!planned && ((from != null && year < from) || (until != null && year >= until) || RUINED[p.id]?.some((r) => year >= r.from && year < r.until))) return null;
     return planned ?? generatedEra({ id: p.id, lat: p.lat, lon: p.lon, from, until, size: 1, israel: kind.israel, open: kind.open }, year, ctx).era;
@@ -308,7 +312,9 @@ if (failed) console.error(`\nSome town${ALL ? "" : " on a grid"} has over ${MAX}
 const scenes = [];
 for (const j of json("journeys").journeys ?? json("journeys"))
   j.steps.forEach((s, i) => {
-    const staged = ["tableau", "stage", "tale", "gabaon", "babylon"];
+    const staged = ["tableau", "stage", "tale", "gabaon", "babylon", "act"];
+    // (The towns drawn may be those of another year: Jerusalén before its fall.)
+    const year = s.scene?.standing ?? s.year ?? s.around;
     // Filmed at life size without a stage: who stands at its place, and an altar with words on it.
     if (s.scene?.shots && s.scene.scale === 1 && s.scene.travel === "none" && !s.scene.effects?.some((e) => staged.includes(e.type))) {
       const p = places.find((q) => q.id === s.place);
@@ -316,6 +322,10 @@ for (const j of json("journeys").journeys ?? json("journeys"))
       for (const e of s.scene.effects ?? []) if (e.type === "inscription") scenes.push({ name: `${j.id} step ${i}`, year: s.year ?? s.around, t: e, spots: [["the altar", 0, 0]] });
     }
     for (const e of s.scene?.effects ?? []) {
+      if (e.type === "act") {
+        scenes.push({ name: `${j.id} step ${i}, ${e.scene}`, year, t: {}, play: (g) => played({ ...e, seconds: s.scene.seconds }, 1, g) });
+        continue;
+      }
       if (e.type === "tale" || e.type === "gabaon" || e.type === "babylon" || (e.type === "stage" && e.scene !== "baptism")) {
         scenes.push({ name: `${j.id} step ${i}, ${e.scene ?? e.phase ?? e.stage}`, year: s.year ?? s.around, t: {}, play: (g) => played(e, s.scene.scale ?? 1, g) });
         continue;
@@ -330,6 +340,7 @@ for (const j of json("journeys").journeys ?? json("journeys"))
 let inside = 0;
 let towns = 0;
 const wet = new Map();
+const atSea = [];
 let carried = 0;
 /** Who a scene told in code shows, and where (its boats' people counted on the way). */
 const playedOn = (g, s) => {
@@ -341,6 +352,15 @@ const playedOn = (g, s) => {
 for (const year of new Set(scenes.map((s) => s.year))) {
   const { g, eraOf, build } = yearOf(year);
   const here = scenes.filter((s) => s.year === year).map((s) => ({ ...s, spots: s.play ? playedOn(g, s) : s.spots.map(([who, x, z]) => [who, ...g.project(...degreesOf(s.t, [x, z])), 0.3]) }));
+  // People set out on the shore, on the ground of the finest tiles: at Sidón
+  // and Bellos Puertos they stood on the sea.
+  for (const { name, t } of here.filter((s) => s.t.cast)) {
+    const feet = t.cast.filter((c) => MODELS[c.model]?.anim).flatMap((c) => [[c.model, c.x, c.z], ...(c.to ? [[c.model, ...c.to]] : [])]).filter(([, x, z]) => !t.decks?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1));
+    const at = feet.map(([who, x, z]) => [who, ...g.project(...degreesOf(t, [x, z]))]);
+    standOn(g, at.map(([, x, z]) => ({ minX: x, maxX: x, minZ: z, maxZ: z })));
+    const swims = at.find(([, x, z]) => Math.abs(g.groundAt(x, z)) < 0.02 * METER);
+    if (swims) atSea.push(`${name}: ${swims[0]} stands on the sea`);
+  }
   for (const p of places) {
     const [px, pz] = g.project(p.lat, p.lon);
     // By anyone in it, not its first: a scene can go from town to town (Elías runs 26 km to Jezreel).
@@ -386,6 +406,7 @@ for (const year of new Set(scenes.map((s) => s.year))) {
   }
 }
 console.log(`\n${scenes.length} scenes, against ${towns} towns near them: ${inside ? `${inside} of their people or things are in a house, a wall or a building` : "nobody in a house, a wall or a building"}`);
+for (const what of atSea) console.error(what);
 for (const [what, t] of wet) console.error(`${what} (at ${t} s)`);
 console.log(`Aboard the boats (${carried} looks): ${wet.size ? `${wet.size} not on their planks` : "everybody inside a hull, on its planks"}`);
-if (failed || inside || wet.size) process.exit(1);
+if (failed || inside || wet.size || atSea.length) process.exit(1);
