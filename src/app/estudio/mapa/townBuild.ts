@@ -526,7 +526,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const [mx, mz] = profile.market === "gate" && planGates.length ? [planGates[0][0] + (cx - planGates[0][0]) * 0.22, planGates[0][1] + (cz - planGates[0][1]) * 0.22] : [cx, cz];
   let streetGrid = pointGrid([]);
   let plazaR = 0;
-  const organic = era.layout === "organic" && !era.fate;
+  // (Jerusalén's own plans name no streets; they were narrow and winding,
+  // plans/research/jerusalem.md. Only a Greek or Roman town has a grid.)
+  const organic = (era.layout === "organic" || (walled && look.style === "levant" && !era.layout)) && !era.fate;
   const polyArea = poly ? Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2) : 0;
   if (poly && !era.razed) {
     const walls: [number, number][][] = [[...poly, poly[0]], ...innerLines];
@@ -639,7 +641,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       // ran straight to it, a fan of them (Mahanaim). There they join the
       // nearest lane instead, the way in branching as it goes on.
       const mainLong = [...main].reduce((n, i) => n + streets[i].points.length * 4 * METER, 0);
-      const byGate = mainLong < extent * 0.35;
+      // (And in the land's walled towns, whose lanes nobody has drawn: Rabá was
+      // such a fan from its market to every wall.)
+      const byGate = mainLong < extent * 0.35 || (walled && look.style === "levant");
       yield* growLanesSteps({
         streets,
         main,
@@ -1116,9 +1120,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       kept: [
         { boxes: keepOut?.boxes ?? [], by: 1.8 },
         { boxes: [...taken, ...stairs, ...forecourts, ...stallBoxes], by: 1 },
-        { boxes: [...banks.map(boxOf), ...courtWays], by: 0.5 },
+        { boxes: [...banks.filter((k) => k.kind === KIND.steps).map(boxOf), ...courtWays], by: 0.6 },
       ],
       circles: [...clearings, round(mx, mz, Math.max(plazaR / METER, 11)), ...gateWays.map((g) => round(g.x - g.out[0] * 6 * METER, g.z - g.out[1] * 6 * METER, 7))],
+      terraces: banks.filter((k) => k.kind !== KIND.steps).map(boxOf),
       courts: courts.map((k) => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.half, hd: k.half })),
       ground,
       wet: ctx.waterAt,

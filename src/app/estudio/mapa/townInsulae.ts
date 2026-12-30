@@ -25,6 +25,8 @@ const FREE = 0;
 const KEPT = 1;
 const WALL = 2;
 const COURT = 3;
+/** A terrace before a house's door: built up to its very edge, or a walker who drops off it is shut in the slot. */
+const TERRACE = 4;
 
 /** A room's sides (m): the least, and what most have. */
 const LEAST = 2.3;
@@ -66,6 +68,7 @@ export function* insulaSteps(o: {
   /** What no room touches, and how far it stays from it (m): great buildings, pools, stairs, the town's walls, terraces, doors' steps, stalls. */
   kept: { boxes: Box[]; by: number }[];
   circles: [number, number, number][];
+  terraces: Box[];
   /** The courtyards houses share already. */
   courts: Box[];
   ground: (x: number, z: number) => number;
@@ -135,6 +138,7 @@ export function* insulaSteps(o: {
   for (const st of o.streets) way(st.points, st.width / 2 + 0.3 * M);
   for (const st of o.paths) way(st.points, 0.8 * M);
   yield "insulae ground";
+  for (const b of o.terraces) stamp(b, 0.05 * M, TERRACE);
   for (const b of o.courts) stamp(b, 0.2 * M, COURT);
   for (const b of o.homes) stamp(b, 0, WALL);
   // The way out of every house's door, as far as the lane; where none is near, a yard before it.
@@ -144,7 +148,7 @@ export function* insulaSteps(o: {
     let what = FREE;
     for (let d = 0.6 * M; d < 13 * M; d += cell) {
       what = at(b.x + sx * (b.hd + d), b.z + sz * (b.hd + d));
-      if (what === KEPT || what === WALL) break;
+      if (what !== FREE) break;
       far = d;
     }
     const out = what === KEPT ? far + cell : Math.min(far, 2.6 * M);
@@ -191,14 +195,14 @@ export function* insulaSteps(o: {
       if (deep > want && deep - want < LEAST * M && deep > 6.2 * M) deep = deep - (LEAST + 0.2) * M;
       else if (deep - want >= LEAST * M) deep = want;
       else if (end === WALL) deep += court ? 0 : SHARED * M;
-      else deep -= (0.1 + own(p, salt + 2) * 0.55) * M;
+      else deep -= (end === TERRACE ? 0 : 0.1 + own(p, salt + 2) * 0.55) * M;
       if (deep < LEAST * M) continue;
       // The slot left at either end is taken too.
       let from = 0;
       const next = freeFrom(px + tx * (len - 0.45 * M), pz + tz * (len - 0.45 * M), ox, oz, deep - 0.4 * M, tx, tz, (SLOT + 0.45) * M) - 0.45 * M;
-      if (met !== FREE && next > 0.05 * M) len += next + (met === WALL && !court ? SHARED * M : -0.12 * M);
+      if (met !== FREE && next > 0.05 * M) len += next + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.12 * M);
       const before = freeFrom(px + tx * 0.45 * M, pz + tz * 0.45 * M, ox, oz, deep - 0.4 * M, -tx, -tz, (SLOT + 0.45) * M) - 0.45 * M;
-      if (met !== FREE && before > 0.05 * M) from = before + (met === WALL && !court ? SHARED * M : -0.12 * M);
+      if (met !== FREE && before > 0.05 * M) from = before + (met === WALL && !court ? SHARED * M : met === TERRACE ? 0 : -0.12 * M);
       const into = p.is === "court" ? 0 : 0.15 * M;
       const [a, d] = [(len - from) / 2, (deep - into) / 2];
       const b: Placed = { x: px + tx * a + ox * d, z: pz + tz * a + oz * d, yaw, hw: (len + from) / 2, hd: (deep + into) / 2, is: court ? "court" : "room" };
@@ -236,7 +240,7 @@ export function* insulaSteps(o: {
   const beside = (b: Box, side: number, out: number) => {
     const yaw = b.yaw + (side * Math.PI) / 2;
     const [half, far] = side % 2 ? [b.hd, b.hw] : [b.hw, b.hd];
-    const seen = [0, 0, 0, 0];
+    const seen = [0, 0, 0, 0, 0];
     for (let k = 0; k < 7; k++) {
       const t = ((k + 0.5) / 7 - 0.5) * 2 * half * 0.92;
       seen[at(b.x + Math.sin(yaw) * (far + out) + Math.cos(yaw) * t, b.z + Math.cos(yaw) * (far + out) - Math.sin(yaw) * t)] += 1 / 7;
@@ -275,7 +279,8 @@ export function* insulaSteps(o: {
           }
           const [x, z] = edge((a + e) / 2, -THICK / 2);
           const f = sampleFootprint(ground, x, z, yaw, (e - a) / 2, THICK / 2, 2);
-          blocks.push({ part: "yard", x, z, y: f.min - 0.3 * M, w: e - a, h: f.max - f.min + high + 0.3 * M, d: THICK, yaw, color, kind: KIND.yard });
+          // (A plain box: thousands of them, and nobody sees their underside or needs a floor behind their rim.)
+          blocks.push({ part: "box", x, z, y: f.min - 0.3 * M, w: e - a, h: f.max - f.min + high + 0.3 * M, d: THICK, yaw, color, kind: KIND.yard });
           stamp({ x, z, yaw, hw: (e - a) / 2, hd: 0.45 * M }, 0, WALL);
         }
       }
@@ -297,7 +302,7 @@ export function* insulaSteps(o: {
     let best = 0.45;
     const open = [0, 1, 2, 3].map((side) => {
       const s = beside(b, side, 0.55 * M);
-      const score = s[KEPT] * 1.15 + s[COURT] + s[FREE] * 0.4;
+      const score = s[KEPT] * 1.15 + s[COURT] + s[FREE] * 0.4 + s[TERRACE] * 0.3;
       if (score > best) [door, best] = [side, score];
       return s;
     });
