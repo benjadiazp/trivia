@@ -144,7 +144,9 @@ for (const e of events) {
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
 const actScenes = [...readFileSync(new URL("../src/app/estudio/mapa/acts.ts", import.meta.url), "utf8").matchAll(/scenes: \[([^\]]+)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((n) => n[1]));
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "flood", "tableau", "act", "inscription", "grade"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "flood", "tableau", "sign", "act", "inscription", "grade"];
+// (signs.ts)
+const SIGNS = ["hail", "gosen", "hailEnds", "assembly", "harvestThunder", "rainEnds", "plea", "dawn", "fireFalls", "smokeFar"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -210,6 +212,11 @@ for (const j of journeys) {
           const over = t.inTown == null && townAt(t.cast.flatMap((c) => [[c.x, c.z], ...(c.to ? [c.to] : [])]).map((q) => degreesOf(t, q)), s.year ?? s.around, townData, places);
           if (over) problems.push(`${j.id} step ${i}: tableau "${e.id}" stands inside ${over} in ${s.year ?? s.around}`);
         }
+      }
+      // What comes from the sky over a tableau, in its metres (signs.ts).
+      if (e.type === "sign") {
+        if (!SIGNS.includes(e.scene)) problems.push(`${j.id} step ${i}: sign "${e.scene}" unknown`);
+        if (!s.scene.effects.some((o) => o.type === "tableau") || !s.scene.seconds) problems.push(`${j.id} step ${i}: a sign needs a tableau and scene.seconds`);
       }
       // An account told in code: one of its module's scenes (acts.ts SCENES), at life size, as long as the step says.
       if (e.type === "act") {

@@ -10,7 +10,7 @@ const { aliases } = json("aliases");
 const clipsOf = (m) => (models[m] ?? models[aliases[m]?.base])?.anim?.clips;
 
 // (`look` and `idle` are left out: whoever lacks them stands, which is much the same.)
-const ACTIONS = new Set(["talk", "pray", "sit", "sit-ground", "point", "carry", "bow", "work", "water", "kneel", "arms-up", "hold-up", "embrace", "angry"]);
+const ACTIONS = new Set(["talk", "pray", "sit", "sit-ground", "point", "carry", "bow", "work", "water", "kneel", "arms-up", "hold-up", "embrace", "angry", "raise-staff", "spread-hands", "lead-walk", "led-left", "led-right"]);
 
 test("whoever a story's scene gives something to do has a model that can do it", () => {
   const bad = [];
