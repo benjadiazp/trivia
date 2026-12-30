@@ -1965,8 +1965,7 @@ the time), and the fish without eye or mouth (greatFish.ts has both).
 - The clips made in code go through one chain, `withMadeClips` (rowing.ts), in
   the order they are listed as they load. In another order people play one
   another's clips; `scripts/test-map/rowing.test.mjs` checks every row.
-- Left, small: the wood on the Carmelo's altars is a plain brown block; a
-  field's straight edge shows beside the sand as Sidón opens (`wild` would
+- Left, small: a field's straight edge shows beside the sand as Sidón opens (`wild` would
   cure it) and a faint straight change of tone in the sand at Bellos Puertos.
 - Left: a lioness for the Flood (the mane is part of the lion's mesh and its
   picture, so it needs a model).
@@ -1986,6 +1985,33 @@ The journey's "Una planta le da sombra" and "La lección de la planta"
   away from the shelter. The worm is the first of its cast, so `@stageLead`
   finds it. Withered, the plant drops more than half its leaves.
 - Weak: the wind shows only as dust and haze in the paused pictures (no clip was
-  watched); the people and animals before the city are small and soft; the big
-  leaves are flat plates seen from a metre away, by the worm.
+  watched); the people and animals before the city are small and soft.
 - Two new lines to record.
+
+## Nine small faults, December 30
+
+- **Jonás 4** (`jonahPlant.ts`, `webgpu/leaf.ts`): four stems leave one root at
+  the foot of the front post and hold on to the posts. A leaf's place in the
+  list is a little after its stem's, so nothing hangs in the air as it grows.
+  Leaves are lobed, creased and rolled; veins, mottling and the light through
+  the blade are in the material. The worm is on the stem, where only small
+  leaves grow. It slid some 5 cm across the stem as the camera moved: 32-bit
+  places at Nínive go in steps of 8 cm. The plant's material now takes its
+  matrices worked out on the CPU (`highpModelViewMatrix`).
+- **`templo-doce`**: the teacher in white sits, on a bench; close up his lap
+  holds, and his hem flares out stiffly in front of his shins.
+- **`muchacho`, `jose-joven`**: made from `timoteo`, who has no beard, and no
+  longer from Juan. Both now wear Timoteo's clothes, his satchel too.
+- **Malta** (`maltaShore.ts`): shelves of rock at the bay's ends, loose blocks,
+  driftwood, a line of weed, brush inland, a darker strip of wet sand. An act
+  beside a tableau now shows its own copies too (`joined`, story.ts).
+- **Carmelo** (`logs.ts`): two courses of six stones, split logs laid
+  crosswise, the bull in pieces on top (1 Reyes 18:23, 31, 33).
+- **Babel, Egypt's hail**: shots nearer. **607**: a third of the breach's dust.
+- **The rowed boat**: the oars' blades follow each wave by 32 cm at most, so a
+  handle strays some 14 cm (worked out, not measured), not 30-38.
+- Weak: Malta's wet sand hardly shows under the storm; in Babel's last seconds
+  the groups are small again; a blade may hang over a deep trough.
+- Seen and not touched: the fire on the Carmelo is a hard-edged slab of light
+  and the water of its trench a thin line far wider than the altar; a round
+  patch of another colour on the backs of some mantles (the boat in the storm).

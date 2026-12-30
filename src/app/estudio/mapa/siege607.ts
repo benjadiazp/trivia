@@ -428,7 +428,7 @@ export function createSiege(ctx: StoryContext): Act {
           if (t >= GIVES) say("wallsFall", 0.8);
           if (t >= GIVES + 1.6) say("warCry", 0.5);
           const d = 1 - smooth(GIVES + 0.3, GIVES + 2.2, t);
-          if (t >= GIVES) for (let i = rate(20 * d); i > 0; i--) ctx.emit("dust", v.set(...f.xz((Math.random() - 0.5) * OPEN, (Math.random() - 0.5) * 10), 0).set(v.x, up(0, 0) + 5 * Math.random() * METER, v.y), 1, 5, 0.3);
+          if (t >= GIVES) for (let i = rate(9 * d); i > 0; i--) ctx.emit("dust", v.set(...f.xz((Math.random() - 0.5) * OPEN, (Math.random() - 0.5) * 10), 0).set(v.x, up(0, 0) + 5 * Math.random() * METER, v.y), 1, 4, 0.22);
         }
         return { list: breach.shown(), night: 0, weather: { mode: "clear", haze: 0.35, wind: 7, windDir: 0.4 } };
       }

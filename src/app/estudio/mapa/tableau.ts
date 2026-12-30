@@ -67,6 +67,8 @@ type Context = {
   /** Whether those are drawn yet: their heights are known a second or two before. */
   courtDrawn?: (x: number, z: number) => boolean;
   rock?: () => THREE.Material;
+  /** The leaves of Jonás's plant (webgpu/leaf.ts). */
+  leaf?: () => THREE.Material;
   brook?: () => { water: THREE.Material; bed: THREE.Material };
   /** Soft shadows under the seats set out (contactShadows.ts). */
   seats?: (list: Seat[]) => void;
@@ -181,7 +183,7 @@ type Block = [x: number, y: number, z: number, w: number, h: number, d: number];
  * over another and cut by upright cracks, dark in them. Nothing over `top`
  * (where people stand).
  */
-function outcrop(blocks: Block[], detail: (n: number) => number, tones: [string, string], top = Infinity) {
+export function outcrop(blocks: Block[], detail: (n: number) => number, tones: [string, string], top = Infinity) {
   const [light, dark] = tones.map((t) => new THREE.Color(t));
   const c = new THREE.Color();
   const q = (u: number) => Math.sign(u) * Math.abs(u) ** 0.55;
@@ -636,6 +638,8 @@ const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK, [
 /** What is laid on the ground as it lies, soft at its edges: so far over it (metres), and whoever walks on it as much; nearer, the ground as drawn came through in great straight-edged pieces. */
 const DRAPED = new Set(["+strand"]);
 const LAID = 0.1;
+/** Drawn with the plant's material: its leaves, and what must not slide along them a step away from the camera. */
+const LEAFY = new Set(["+gourd", "+dryGourd", "+booth", "+worm"]);
 /** What people sit on and other low things, and their width and depth (metres), for the soft shadow under them. */
 const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6] };
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
@@ -713,6 +717,7 @@ export function createTableaux(ctx: Context) {
   };
   const stand = ground;
   const rock = ctx.rock?.() ?? cloth;
+  let leaves: THREE.Material | null = null;
   const falling = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, emissive: "#8fb0b8", emissiveIntensity: 0.25 });
   const trodden = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // Each made the first time a step needs it.
@@ -722,7 +727,7 @@ export function createTableaux(ctx: Context) {
     const key = nth ? `${name}#${nth}` : name;
     let m = props.get(key);
     if (!m) {
-      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : DRAPED.has(name) ? trodden : cloth);
+      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : DRAPED.has(name) ? trodden : LEAFY.has(name) ? (leaves ??= ctx.leaf?.() ?? cloth) : cloth);
       m.scale.setScalar(METER);
       m.receiveShadow = true;
       m.castShadow = !DRAPED.has(name);
@@ -1096,6 +1101,7 @@ export function createTableaux(ctx: Context) {
       glow?.material.map?.dispose();
       glow?.material.dispose();
       if (rock !== cloth) rock.dispose();
+      if (leaves !== cloth) leaves?.dispose();
     },
   };
 }

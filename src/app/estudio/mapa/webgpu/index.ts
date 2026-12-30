@@ -76,6 +76,7 @@ export { createGpuWater } from "./water";
 export { floodParts } from "./flood";
 export { wakeMaterial } from "./wakes";
 export { brookMaterials } from "./brook";
+export { leafMaterial } from "./leaf";
 export { asyncDraws } from "./asyncPipelines";
 export { createPickGlow } from "./pickGlow";
 

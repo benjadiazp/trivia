@@ -1803,7 +1803,8 @@ function assembleScene(
           seed: 31,
           // Broken in from outside, not falling out all round.
           ...(breach ? { block: 0.9, push: 2.2 } : {}),
-          onLand: (at, count) => (breach ? vfx.emit("dust", at, 1, 6, 0.5) : vfx.emit("dust", at, Math.min(6, 1 + Math.floor(count / 20)), 14, 1.4)),
+          // (A breach is seen from 40 m: a great puff for every stone hid the whole of it for four seconds.)
+          onLand: (at, count) => (breach ? Math.random() < 0.4 && vfx.emit("dust", at, 1, 4, 0.26) : vfx.emit("dust", at, Math.min(6, 1 + Math.floor(count / 20)), 14, 1.4)),
         });
       debris.at(key, since);
     },
@@ -1846,6 +1847,7 @@ function assembleScene(
     masonry: () => gpu.masonryNodeMaterial(1) as unknown as THREE.Material,
     modelParts: (model, level) => gpuModels.partsOf(model, level),
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },
+    leaf: () => gpu.leafMaterial() as unknown as THREE.Material,
     floodParts: () => gpu.floodParts(water.waves),
     strikeCamp: (k) => camp.strike(k),
     note: (text) => {

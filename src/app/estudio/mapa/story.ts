@@ -154,6 +154,8 @@ export type StoryContext = {
   modelParts?: (model: string, level: number) => Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 }[]>;
   /** A brook's water and the gravel under it (webgpu/brook.ts). */
   brook?: () => { water: THREE.Material; bed: THREE.Material };
+  /** The leaves of Jonás's plant (tableau.ts). */
+  leaf?: () => THREE.Material;
   /** The Flood's water, the ark's wood, the springs and the rainbow (webgpu/flood.ts). */
   floodParts?: () => FloodParts;
   /** A short line on screen over the scene (the hours passing at Gabaón), or none. */
@@ -461,6 +463,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // The model layer hears of the scene's copies only when their number changes.
   let shownCount = -1;
   let shownMarch: ModelInstance[] | null = null;
+  /** A tableau's people and its act's, together. */
+  let joined: { of: ModelInstance[]; more: ModelInstance[]; list: ModelInstance[] } | null = null;
   const publish = (march: ModelInstance[] | null) => {
     if (actors.count === shownCount && march === shownMarch) return;
     shownCount = actors.count;
@@ -1023,7 +1027,12 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (b.walls) jericho(step.to, b.walls, t, live);
     const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylonMade().at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stagesMade().at(b.stage, t, live) : b.flood ? floodMade().at(b.flood, t, live) : b.tableau ? tableaux.at(b.tableau, t, live) : b.act ? acts.at(b.act, t, live) : null;
     // Beside a tableau, an act sets out things alone: the wreck behind the fire at Malta.
-    if (b.act && b.tableau) acts.at(b.act, t, live);
+    if (b.act && b.tableau && battle) {
+      // Both have something to show: one list, the same while both theirs are.
+      const more = acts.at(b.act, t, live).list;
+      if (joined?.of !== battle.list || joined.more !== more) joined = { of: battle.list, more, list: [...battle.list, ...more] };
+      battle.list = joined.list;
+    }
 
     const sign = b.sign && b.tableau ? signsMade().at(b.sign, b.tableau, t, live) : null;
 

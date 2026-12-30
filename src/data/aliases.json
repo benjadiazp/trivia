@@ -247,7 +247,7 @@
     "zaqueo": {"base": "lucas", "named": true, "looks": [{"mantle": "#7a2f3a", "tunic": "#dcc89a", "bag": "#5a3a22", "hair": "#2c211a"}], "wears": [{"piece": "turban", "colour": "#e0d2ae"}, {"piece": "moneyBag", "colour": "#7a5230"}]},
     "cleopas": {"base": "lot", "named": true, "looks": [{"coat": "#6f7a4a", "tunic": "#d8c7a0", "cloth": "#efe4c8"}]},
     "melquisedec": {"base": "noe", "named": true, "looks": [{"robe": "#efe8d6", "cloth": "#e8dcc0", "sash": "#c79a45", "bands": [[0.04, 0.09, 0, "#c79a45"]]}], "wears": [{"piece": "headband", "colour": "#d8a93a"}]},
-    "jose-joven": {"base": "juan-apostol", "looks": [{"mantle": "#cdb58a", "tunic": "#dccba6", "hair": "#2a1c12"}]},
+    "jose-joven": {"base": "timoteo", "looks": [{}]},
     "santiago-2": {"base": "isaac", "named": true, "looks": [{"tunic": "#b9a078", "mantle": "#4a5d46", "cloth": "#cbbd98"}]},
     "jesus-nino": {"base": "timoteo", "looks": [{}]},
     "abimelec": {"base": "nehemias", "looks": [{"coat": "#6a2f45", "trim": "#d9ae45", "shoes": "#5a3a22"}], "wears": [{"piece": "headband", "colour": "#e0b344"}]},
@@ -258,7 +258,7 @@
     "townswoman": {"base": "sara", "looks": [{"veil": "#d9cdb0", "dress": "#4f6c72", "belt": "#8a5a3a"}, {"veil": "#8d6f86", "dress": "#c9b48c", "belt": "#5a3f58"}, {"veil": "#c98f62", "dress": "#6b4a3a", "belt": "#d8c79c"}]},
     "lea": {"base": "maria", "named": true, "looks": [{"veil": "#b98a5e", "dress": "#5f6f52", "belt": "#d2bd8e"}]},
     "aristarco": {"base": "greek-man", "named": true, "looks": [{"tunic": "#c9b88f", "mantle": "#54614f", "shoes": "#4a3322", "hair": "#2c2018"}]},
-    "muchacho": {"base": "juan-apostol", "looks": [{"mantle": "#e2d8bf", "tunic": "#ece4d0", "hair": "#20150f"}]},
+    "muchacho": {"base": "timoteo", "looks": [{}]},
     "lazaro": {
       "base": "levite-priest",
       "named": true,
