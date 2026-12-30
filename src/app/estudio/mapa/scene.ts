@@ -1005,6 +1005,7 @@ function assembleScene(
   };
   const regrounding = latestWork(work, "reground", { priority: -1, drawless: true });
   function* regroundSteps(): Generator<unknown, void, undefined> {
+    yield* towns.measureSteps();
     // What changed is taken here, when the step runs, not when it is queued:
     // a newer change cancels a task still waiting, and its own few tiles
     // then stood for a new relief too. The towns stayed at the old relief's

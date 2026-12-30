@@ -2433,3 +2433,73 @@ separately. `refactor-abort.json` covers leaving with terrain metadata
 held. `refactor-failure.json` covers a missing adapter and an exception
 when attaching the story note. The same tracked resources were absent.
 All results and recordings are local in `bench/results/`.
+
+## Speed and smoothness, December 30
+
+Measured on the owner's PC (GTX 1080 Ti) while five other agents worked: the
+processor was 28-96 % busy, so counts, named steps and bytes are given before
+milliseconds, and longest frames of single runs prove little. Unminified
+builds (`MAP_PROFILE=1`), 1470x745 at ratio 1.
+
+- **Long frames as a story opens.** Two named parts are gone. A new year's
+  towns were all measured in one step (`regroundSteps`, 24 ms here and up to
+  52 before): `towns.measureSteps` does it a town at a time, and reads the
+  same heights. The grade baked its colour table anew at each change of mood:
+  each mood's table is kept and only mixed (`webgpu/colourGrade.ts`; 80 mixes
+  give the same bytes, 2.6 to 0.9 ms). What is left in the longest frames is
+  three's own drawing and the collector; no single part of ours is over 15 ms.
+- **The stop five seconds after the first picture.** The effects that wait for
+  their moment (glow, shafts, lens blur, motion blur) had their fourteen
+  pipelines made in one frame, chosen for it, and it took 216 ms (220 with
+  Chrome's shader cache warm). They are asked for asynchronously now, the
+  passes left empty meanwhile, which nothing reads. `--first-minute`, one run
+  of each build: no frame over 50 ms from the fifth second on, cold or warm.
+  The effects run on until each has its pipelines, so one that failed is asked
+  for again. A storm and entering Cine afterwards made none in a frame
+  (`--hitch storm,cine`; the storm's longest frame 17 ms, Cine's 83 with 17
+  over 50 on a processor 72-95 % busy: no better than before).
+  The first five seconds are as before (seven frames over 100 ms, up to 423,
+  mostly the driver's compiles behind «Preparando»).
+- **A town could stand on old heights.** `offGround` showed 66 models of a
+  town 73 m under the ground, at rest: finer tiles had come while it was being
+  stood, and it was then noted as standing on them. It now notes the tiles it
+  was read from and is read again if they changed (`townSites.ts`, a test in
+  `towns.test.mjs`). The fault was older than the change above, which made it
+  likelier. Six fresh tabs at Jerusalén, 30 E.C.: all 0, `slotsCheck` and
+  `pollCheck` too.
+- **The console.** «CopyExternalImageToTexture» came from two writings
+  (Atenas' altar, the title on the stake) whose canvases were warmed before
+  anything was painted on them. «Draw with an index count of 0» was the roads'
+  mask drawn with no road in it.
+- **The street's garbage.** 35 to 22 MB/s at 60 frames (`heap.mjs --calle`,
+  three rounds each). The contact shadows made 10 of them for people out of
+  range: the distance is tested first now.
+- **Olives and vines.** Their lightest level has more and larger leaves and
+  the middle one's tone (`scripts/models/fuller-leaves.mjs`), so it comes
+  nearer (`LEAFY_LEVELS`). «La mujer samaritana»: 3.0 to 1.7 M triangles of
+  models in the step, 3.6 to 2.6, 1.6 to 0.8 and 4.2 to 3.2 M in three free
+  views. Seen from the same cameras at 9 and 15 h the two levels' tones are
+  within 0-15 % (the low sun at 15 h the worst). This can be seen: from 300 to
+  900 m the orchards read darker and the rows of vines fuller than before, and
+  the pale trees among dark ones are gone. The far cards are still baked from
+  the old, paler level; no band shows where they begin (Sicar, 9 and 15 h).
+- **Stand-in textures.** `check:mapa` refuses one whose filter differs from
+  the real texture's (`standIns.test.mjs`).
+
+Measured and left alone:
+
+- *A worker for the farmland's parcels.* Since December 29 the layout for
+  Jerusalén and its four neighbours is some 29 ms in all, in slices of about
+  1 ms, and at most 4-6 ms of any long frame.
+- *A hill test for whole towns, fields and plant groups.* A frame at
+  Jerusalén from 1 km has some 149 draws: 108 of models (already tested
+  against the depth), 21 of ground and lines (the ground already tested
+  against the hills) and 7 of towns. Its street 221, 164, 36 and 7; Galilea
+  170, 127, 24 and 4; the valley of Siquem 274, 220, 31 and 10; Jericó from
+  low 259, 195, 28 and 23. Hiding every town would save 4-23 draws.
+- *Out-of-view work until idle.* In the first minute only the stop above is
+  longer than 50 ms after the first five seconds; towns far off and the far
+  ecology are in none.
+
+Not measured: the owner's size (2560x1440 at 1.5) and paired frame times
+against the build before; the machine was too busy for either.
