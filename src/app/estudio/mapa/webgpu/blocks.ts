@@ -237,12 +237,20 @@ export function blockNodeMaterial(stone = false) {
       const wide = select(an.x.greaterThan(an.z), s.z, s.x);
       const wx = across.sub(select(n.z.greaterThan(0.5), select(own1.lessThan(0.5), wide.mul(0.28), wide.mul(-0.28)), own2.sub(0.5).mul(wide.mul(0.4))));
       const has = flat.not().and(wide.greaterThan(METER * 2.2)).and(n.z.lessThan(0.5).or(wide.greaterThan(METER * 3.4)));
-      const pane = has.and(max(abs(wx).sub(METER * 0.24), abs(up.sub(METER * 1.65)).sub(METER * 0.32)).lessThan(0));
+      // (In a frame of dressed stone, as the houses' windows: bare holes, it read as a box.)
+      const hole = max(abs(wx).sub(METER * 0.3), abs(up.sub(METER * 1.6)).sub(METER * 0.4));
+      const pane = has.and(hole.lessThan(0));
+      const frame = has.and(hole.lessThan(METER * 0.16)).and(doorway.not());
       const beam = length(vec2(fract(across.div(METER * 0.75)).sub(0.5).mul(METER * 0.75), up.sub(METER * 2.3)));
-      const beams = select(flat.not().and(n.z.greaterThan(0.5)), smoothstep(METER * 0.06, METER * 0.09, beam).oneMinus(), float(0));
+      const beams = select(flat.not(), smoothstep(METER * 0.06, METER * 0.09, beam).oneMinus(), float(0));
       // Its roof in trodden earth, the parapet as its walls.
       const top = flat.and(p.y.lessThan(s.y.sub(METER * 0.1)));
-      c.mulAssign(select(top, color(EARTH).div(own), vec3(1)).mul(select(lintel, float(1.25), float(1))));
+      // Rain runs down from the parapet's foot, further here and there; a course of coping over it.
+      const run = sin(across.div(METER * 0.31).add(own2.mul(40))).mul(sin(across.div(METER * 0.83).add(own1.mul(40)))).mul(0.5).add(0.5);
+      const stain = smoothstep(run.mul(METER * -1.5).sub(METER * 0.2), 0, p.y.sub(roof)).mul(smoothstep(0, METER * 0.08, p.y.sub(roof)).oneMinus()).mul(0.26);
+      const coping = smoothstep(METER * 0.05, METER * 0.07, abs(p.y.sub(s.y).add(METER * 0.08))).oneMinus();
+      c.mulAssign(select(flat, float(1), stain.oneMinus().mul(coping.mul(0.2).add(1))));
+      c.mulAssign(select(top, color(EARTH).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
       c.assign(mix(mix(c, wood.mul(1.6), beams), wood, select(doorway, float(1), float(0))));
       c.mulAssign(select(pane.and(doorway.not()), float(0.14), float(1)));
     });
