@@ -103,7 +103,9 @@ export function onLand(cx: number, cz: number, radius: number, waterAt?: (x: num
 /** How wide the rim of a "yard" shape's top is (of its side), and the height that marks the floor inside it: no other shape has a corner there. */
 const RIM = 0.05;
 export const SUNK = 0.9;
-const TOWN_SHAPES = ["box", "steps", "yard", "bank"];
+/** How wide the wings of a "court" shape are (of its side), round its open court. */
+export const WING = 0.31;
+const TOWN_SHAPES = ["box", "steps", "yard", "bank", "court"];
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
   // The same without the underside, which nobody sees (townYards.ts; thousands),
@@ -128,6 +130,32 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
       quad([ia[0], 1, ia[1]], [ib[0], 1, ib[1]], [ib[0], SUNK, ib[1]], [ia[0], SUNK, ia[1]]);
     }
     quad([-i, SUNK, i], [i, SUNK, i], [i, SUNK, -i], [-i, SUNK, -i]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  },
+  // A whole house of the river lands (townInsulae.ts): four wings round a court
+  // open to the sky, whose floor is the ground itself. One copy for what took
+  // three or four rooms: Babilonia has 470 hectares of them. Its roof behind the
+  // parapet at `SUNK`, as the shape above.
+  court: () => {
+    const at: number[] = [];
+    const index: number[] = [];
+    const quad = (...corners: number[][]) => {
+      const n = at.length / 3;
+      for (const p of corners) at.push(...p);
+      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    };
+    const [i, c] = [0.5 - RIM / 2, 0.5 - WING];
+    for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) {
+      const ring = (r: number, y: number) => [[ax * r, y, az * r], [bx * r, y, bz * r]];
+      // From the foot up, over the parapet, across the roof and down into the court.
+      const lines = [ring(0.5, 0), ring(0.5, 1), ring(i, 1), ring(i, SUNK), ring(c, SUNK), ring(c, 0)];
+      for (let k = 1; k < lines.length; k++) quad(lines[k - 1][0], lines[k - 1][1], lines[k][1], lines[k][0]);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));

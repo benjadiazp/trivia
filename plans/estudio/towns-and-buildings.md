@@ -1311,3 +1311,45 @@ Its faults: bare lanes, black outlines on the stones and stamped plaster, Rabá 
 blocks, villas, roofless houses, bare roofs and yards. Those were then worked on, and not judged
 again. It also named what this round did not touch: the great buildings' blank or bluish faces,
 people close by, town walls too tall for Belén, three parallel tracks down to Rabá's wall.
+
+## Mesopotamia's houses round their courts, seventeenth round (December 30)
+
+Babilonia and Nínive read worst of all: small houses scattered on bare earth. They are
+now built up as the land's towns are, with houses of their own country (`river` in `townInsulae.ts`).
+
+- **What supports it** (Perspicacia): «Casa»: a single door, as a rule, gives onto an inner court, from
+  which one enters every room; roofs one could walk across; some houses of two storeys. «Arquitectura»:
+  the south, without wood or stone, built above all with mud brick; Ur had streets and buildings of
+  two storeys. «Cálah»: gardens and orchards within the walls. Jeremías 29:5: the exiles plant
+  gardens in Babilonia. 2 Reyes 18:32: Asiria, a land of vineyards and olive trees. **Ours**: the houses'
+  sizes, how many are of two storeys, how many gardens there are and where, and what grows in them.
+- **How**: one new block shape, `court` (40 triangles): four wings round an open court, in one copy,
+  where rooms would take three or four. Houses of 8 to 15 m grow from the lanes and from the
+  houses there; three houses in, most places become a walled garden; then small stores in what is left.
+  No house within 1 m of water (all its corners are asked, not only its middle).
+- **Trees**: date palms south of 34° N (Babilonia, Ur, Susa), olive trees north of it.
+- **Which towns**: every walled one in Mesopotamia's style: Ur, Harán, Cálah, Carquemis, Susa and Ecbátana
+  too. Not those drawn from afar. The land's towns are as they were (Jerusalén 30: 40,077 blocks still).
+
+| Node, one town | house models | blocks | build (ms) |
+|---|---|---|---|
+| Babilonia -539 (472 ha) | 14,730 → 2,449 | 11,571 → 51,945 | 1,289 → 1,639 |
+| Nínive -700 (104 ha) | 3,561 → 524 | 2,877 → 11,612 | 312 → 363 |
+
+About 48 % of the ground inside the walls is under a roof. Half of the new houses show no street
+door: they stand behind others, and no passage to them is drawn.
+
+The price, both builds in turns, 2560×1440 at 1.5 with the sharpness held, three pairs (the PC was
+not quiet, but the pairs' GPU times agree):
+
+| Babilonia -539 | GPU ms | draws | triangles |
+|---|---|---|---|
+| from 1 km | 15.5 → 16.3 | 240 → 249 | 4.4 → 7.0 M |
+| its houses from 300 m (`babilonia-539-calles`, a new scenario) | 14.2 → 15.6 | 137 → 148 | 2.8 → 5.7 M |
+
+With the sharpness free the new one looked faster (12.4 → 10.1 ms), which was only the map drawing with
+fewer pixels: compare builds with `--nitidez`. A year change to Babilonia stands whole in 8.1 to 9.6 s (7.8 to 8.0
+before), to Nínive in 6 as before; the worst frames are alike (74 to 151 ms, before 75 to 117).
+
+Checked: nothing off the ground and no wrong slot in five fresh tabs of each city; `check:casas` in every year with a scene there;
+pictures of Jonás in Nínive, the fall of Babilonia, Babel, and the six other cities.

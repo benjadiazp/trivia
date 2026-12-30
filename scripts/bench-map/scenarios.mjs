@@ -42,6 +42,12 @@ export const SCENARIOS = [
     setup: `await B.go(-539, "babilonia", 0.1);`,
   },
   {
+    // The biggest town of all, houses wall to wall from edge to edge of the view.
+    id: "babilonia-539-calles",
+    label: "Babilonia 539 a.E.C., its houses from 300 m",
+    setup: `await B.go(-539, "babilonia", 0.03); const { controls, camera, groundAt } = mapa.scene.debug(); const t = controls.target; const x = t.x + 0.055, z = t.z + 0.035, y = groundAt(x, z); const by = [camera.position.x - t.x, camera.position.y - t.y, camera.position.z - t.z]; t.set(x, y, z); camera.position.set(x + by[0], y + by[1], z + by[2]); controls.update(); await B.sleep(1500);`,
+  },
+  {
     id: "tormenta",
     label: "Storm over Jerusalén 30 E.C., 1 km",
     setup: `await B.go(30, "jerusalen", 0.1); mapa.weather.setWeatherMode("storm");`,

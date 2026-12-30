@@ -14,7 +14,7 @@ import { pointGrid } from "./streets";
 import { gapBetween, hashOf, houseVariety, quarterOf, sampleFootprint, type Box } from "./townStanding";
 
 /** The plaster of the rooms by the land of their house (models.json's pictures), then bare stone's. */
-const PLASTER: Record<string, string> = { jud: "#dcc5a6", can: "#bf9f78", isr: "#a78c69", bas: "#a68f73" };
+const PLASTER: Record<string, string> = { jud: "#dcc5a6", can: "#bf9f78", isr: "#a78c69", bas: "#a68f73", mes: "#c09c6e" };
 /** Limewashed lately, or after years of rain and smoke: the quarter's age and the house's own. */
 const TONES = [0.8, 0.88, 0.95, 1.02, 1.08];
 const toned = new Map<string, string>();

@@ -15,7 +15,7 @@ const streets = [
 ];
 const homes = [[-25, -8, 0], [30, -5, 0], [-30, 11, Math.PI], [25, 14, Math.PI]].map(([x, z, yaw]) => ({ x: x * M, z: z * M, yaw, hw: 4 * M, hd: 4 * M }));
 const kept = { x: 45 * M, z: 35 * M, yaw: 0.2, hw: 7 * M, hd: 6 * M };
-const build = () => {
+const build = (more = {}) => {
   const steps = insulaSteps({
     poly: [[-60, -50], [60, -50], [60, 50], [-60, 50]].map(([x, z]) => [x * M, z * M]),
     streets,
@@ -29,6 +29,7 @@ const build = () => {
     wet: () => false,
     look: () => ({ color: "#dcc5a6", kind: KIND.room }),
     stone: () => "#cdb294",
+    ...more,
   });
   let r = steps.next();
   while (!r.done) r = steps.next();
@@ -60,6 +61,24 @@ test("no room stands in a lane, before a house's door or by what is kept clear",
     assert.ok(gapBetween(kept, box(k)) > 0.2 * M);
     for (const h of homes) assert.ok(gapBetween({ x: h.x + Math.sin(h.yaw) * (h.hd + 0.8 * M), z: h.z + Math.cos(h.yaw) * (h.hd + 0.8 * M), yaw: h.yaw, hw: 0.4 * M, hd: 0.4 * M }, box(k)) > 0);
   }
+});
+
+test("a town of Mesopotamia is built of whole houses round their courts, with gardens, off the lanes and out of the water", () => {
+  // A river along the quarter's east side.
+  const wet = (x) => x > 40 * M;
+  const { blocks, things } = build({ river: true, palms: true, wet });
+  const houses = blocks.filter((k) => k.part === "court");
+  assert.ok(houses.length > 12, `${houses.length} houses`);
+  assert.ok(houses.filter((k) => k.kind - Math.floor(k.kind) < 0.3).length > houses.length / 3, "a third of them at least with a door on the lane");
+  assert.ok(things.some((t) => t.id === "date-palm"), "no palm");
+  assert.ok(!build({ river: true, wet }).things.some((t) => t.id === "date-palm"), "a palm in the north");
+  for (const k of houses) {
+    assert.ok(Math.min(k.w, k.d) > 7.5 * M, "a house too narrow for its court");
+    for (const st of streets) for (const [x, z] of st.points) assert.ok(gapBetween({ x, z, yaw: 0, hw: 0, hd: 0 }, box(k)) > st.width / 2 - 0.5 * M);
+    const reach = Math.abs(Math.cos(k.yaw)) * (k.w / 2) + Math.abs(Math.sin(k.yaw)) * (k.d / 2);
+    assert.ok(k.x + reach < 41 * M, "a house in the river");
+  }
+  for (const [i, a] of houses.entries()) for (const b of houses.slice(i + 1)) assert.ok(gapBetween(box(a), box(b)) > -0.8 * M, "two houses one in the other");
 });
 
 test("the same houses always give the same rooms", () => assert.deepEqual(build().blocks, built.blocks));

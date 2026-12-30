@@ -235,9 +235,15 @@ export function blockNodeMaterial(stone = false) {
       // fraction, townInsulae.ts: below the upper of two storeys, or nowhere.)
       const says = k.sub(floor(k.add(0.05)));
       const lower = says.greaterThan(0.15).and(says.lessThan(0.3));
-      const front = n.z.greaterThan(0.5).and(says.lessThan(0.3)).and(says.greaterThan(0.05).or(s.y.lessThan(METER * 4.1)));
+      // (Inside the court of a "court" shape, cities.ts: a door into each wing, of
+      // each storey, and its walls darker toward the ground, where little sky is seen.)
+      const inner = flat.not().and(max(abs(p.x).div(s.x), abs(p.z).div(s.z)).lessThan(0.4));
+      const front = inner.not().and(n.z.greaterThan(0.5)).and(says.lessThan(0.3)).and(says.greaterThan(0.05).or(s.y.lessThan(METER * 4.1)));
       const at1 = select(lower, up.add(METER * 2.75), up);
       const doorway = front.and(abs(dx1).lessThan(METER * 0.46)).and(at1.lessThan(METER * 1.95));
+      const upper = up.greaterThan(0);
+      const at2 = select(upper, up, up.add(METER * 2.75));
+      const within = inner.and(abs(across).lessThan(METER * 0.5)).and(at2.greaterThan(0)).and(at2.lessThan(METER * 1.9));
       const plank = fract(dx1.div(METER * 0.24));
       const wood: N = vec3(0.17, 0.1, 0.055).mul(mix(float(1), smoothstep(0.0, 0.12, min(plank, plank.oneMinus())).mul(0.55).add(0.45), nearBy)).mul(smoothstep(METER * 0.02, METER * 0.07, abs(at1.sub(METER * 1.1))).mul(0.3).add(0.7)).div(own).toVar();
       const lintel = front.and(abs(dx1).lessThan(METER * 0.72)).and(at1.greaterThan(METER * 1.95)).and(at1.lessThan(METER * 2.14));
@@ -247,7 +253,7 @@ export function blockNodeMaterial(stone = false) {
       // (Few and small, as such houses had them, and no two walls alike: about one in
       // three has none. One of a size in the middle of every wall read as a die's.)
       const own3 = fract(own1.mul(7.31).add(own2.mul(3.17)).add(n.x.mul(0.37)).add(n.z.mul(0.21)).add(1));
-      const has = flat.not().and(wide.greaterThan(METER * 2.2)).and(n.z.lessThan(0.5).or(wide.greaterThan(METER * 3.4))).and(own3.greaterThan(0.3));
+      const has = flat.not().and(inner.not()).and(wide.greaterThan(METER * 2.2)).and(n.z.lessThan(0.5).or(wide.greaterThan(METER * 3.4))).and(own3.greaterThan(0.3));
       const slit = fract(own3.mul(5.7));
       // (In a frame of dressed stone, as the houses' windows: bare holes, it read as a box.)
       // (On a steep plot, of a lower storey too, to one side of the upper ones.)
@@ -278,6 +284,8 @@ export function blockNodeMaterial(stone = false) {
       c.mulAssign(select(top, select(mat, vec3(0.4, 0.29, 0.14).mul(sin(mz.div(METER * 0.035)).mul(nearBy).mul(0.12).add(1)), color(EARTH)).mul(own2.mul(0.32).add(0.84)).div(own), vec3(1)).mul(select(lintel.or(frame), float(1.22), float(1))));
       c.assign(mix(mix(c, wood.mul(1.6), beams), wood, select(doorway, float(1), float(0))));
       // (A hole in the dark: its wall's stones showed through it.)
+      c.mulAssign(select(inner, mix(0.5, 1, smoothstep(0, roof, p.y)), float(1)));
+      c.assign(select(within, vec3(0.06, 0.045, 0.035).div(own), c));
       c.assign(select(pane.and(doorway.not()), select(shut, wood.mul(1.15), vec3(0.045, 0.036, 0.03).div(own)), c));
     });
     return c;

@@ -12,9 +12,19 @@
 // theirs, until a lane, a door's way or another room stops them. The ground is
 // kept as a grid of half-metre squares, so asking what stands there is one look.
 //
+// In Mesopotamia (`river`), whole houses in place of rooms: four wings of mud
+// brick round an inner court, blank to the street but for one door, wall to wall.
+// Perspicacia «Casa»: as a rule a single door gave onto the court, and from it
+// one went into every room; roofs one could walk across, some houses of two
+// storeys; «Arquitectura»: the south of Mesopotamia, without wood or stone, built
+// above all with mud brick; at Ur, streets and buildings of two storeys. Between them
+// walled gardens, with date palms in the south and olive trees in the north: «Cálah» had gardens and orchards within its
+// walls, and the exiles in Babilonia were told to plant theirs (Jeremías 29:5). How
+// large the houses are, how many gardens and where, is ours.
+//
 // Worked out from where the houses stand, never from the town's seeded draws,
 // and all of one shape with the yards and rooms there were (no draws of their own).
-import { KIND, type Instance } from "./cities";
+import { KIND, WING, type Instance } from "./cities";
 import { METER } from "./models";
 import { hashOf, quarterOf, sampleFootprint, type Box } from "./townStanding";
 import type { Street } from "./streets";
@@ -32,6 +42,20 @@ const TERRACE = 4;
 const LEAST = 2.3;
 const SIDE = [3.1, 5];
 const DEEP = [3.2, 4.8];
+/** What is tried against a wall: its sides (m), the least of them, the share of that size tried in turn, and from what depth it leaves room for another behind. */
+type Cut = { side: number[]; deep: number[]; least: number; sizes: number[]; split: number };
+const ROOM: Cut = { side: SIDE, deep: DEEP, least: LEAST, sizes: [1, 0.72], split: 6.2 };
+/** Smaller, for what is still bare. */
+const TIGHT: Cut = { ...ROOM, sizes: [0.72, 0.5] };
+/** Mesopotamia's: a house round its court, a walled garden, and the rooms and stores between them, larger so as to be fewer. */
+const HOUSE: Cut = { side: [10, 15], deep: [10, 14.5], least: 8, sizes: [1, 0.75], split: Infinity };
+const GARDEN: Cut = { side: [13, 24], deep: [12, 20], least: 9, sizes: [1, 0.7], split: Infinity };
+const STORE: Cut = { side: [4, 8], deep: [3.4, 5.4], least: 3.2, sizes: [1, 0.75], split: 7 };
+/** The share of its places that become a garden, by quarter; and from this many houses in from the lane, most do. */
+const GARDENS = [0.02, 0.2];
+const DEEP_IN = 3;
+/** The beds of a garden: greens, and turned earth. */
+const GREENS = ["#66713f", "#74783f", "#5a6a3c", "#857d4c", "#7a6244"];
 /** A room is made this much longer (m) at most to close the slot beside it. */
 const SLOT = 2.2;
 /** A courtyard's sides (m), and the share of the places that become one, in the closest quarter and the openest. */
@@ -60,13 +84,17 @@ export const NO_DOOR = 0.4;
  * which among the land's flat roofs read as another country's; and of the ones
  * modelled open to the sky, which side by side read as ruins.
  */
-const GIVEN: Record<string, number> = { "house-jud-m0": 0.85, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-cla-m0": 0.8, "house-cla-m1": 0.8, "house-cla-m2": 0.8 };
+const GIVEN: Record<string, number> = { "house-jud-m0": 0.85, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-cla-m0": 0.8, "house-cla-m1": 0.8, "house-cla-m2": 0.8, "house-mes-m0": 0.85, "house-mes-m2": 0.85, "house-mes-m3": 0.85 };
 export const givenUp = (kind: string, x: number, z: number) => hashOf(x, z, 400) < (GIVEN[kind] ?? 0.38) * (0.7 + 0.6 * quarterOf(x, z, 401));
 
-type Placed = Box & { is: "house" | "room" | "court" };
+type Placed = Box & { is: "house" | "room" | "court" | "home" | "garden"; /** How many stand between it and what it grew from. */ far?: number };
 export type Household = { id: string; x: number; z: number; yaw: number; scale: number; /** On a roof: its height; else the ground's. */ y?: number };
 
 export function* insulaSteps(o: {
+  /** A town of Mesopotamia: houses round their courts, and gardens. */
+  river?: boolean;
+  /** Whether date palms grow there; if not, olive trees (2 Reyes 18:32: Asiria, a land of vineyards and olive trees). */
+  palms?: boolean;
   poly: [number, number][];
   streets: Street[];
   paths: Street[];
@@ -182,12 +210,13 @@ export function* insulaSteps(o: {
     met = FREE;
     return most;
   };
-  /** A room's sizes tried, of what it would be; and the last ones, for what is still bare. */
-  const SIZES = [1, 0.72];
-  const TIGHT = [0.72, 0.5];
   const placed: Placed[] = o.homes.map((b) => ({ ...b, is: "house" as const }));
+  const corners = (b: Box, by: number) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]): [number, number] => {
+    const [lx, lz] = [i * (b.hw + by), j * (b.hd + by)];
+    return [b.x + lx * Math.cos(b.yaw) + lz * Math.sin(b.yaw), b.z - lx * Math.sin(b.yaw) + lz * Math.cos(b.yaw)];
+  });
   /** A room or a yard against one side of what stands (0 its front, then round to its right), from one corner of it; null where there is none. */
-  const against = (p: Placed, side: number, corner: number, court: boolean, salt: number, sizes = SIZES): Placed | null => {
+  const against = (p: Placed, side: number, corner: number, court: boolean, salt: number, cut = ROOM, is: Placed["is"] = court ? "court" : "room"): Placed | null => {
     const yaw = p.yaw + (side * Math.PI) / 2;
     // Outward, and along the wall from the corner it starts at.
     const [ox, oz] = [Math.sin(yaw), Math.cos(yaw)];
@@ -198,28 +227,29 @@ export function* insulaSteps(o: {
     const pz = p.z + oz * out - tz * half;
     // (Most sides are taken already: told by their first square.)
     if (at(px + tx * 0.15 * M + ox * 0.45 * M, pz + tz * 0.15 * M + oz * 0.45 * M) !== FREE) return null;
-    for (const small of sizes) {
-      let len = Math.max(LEAST * M, between(court ? YARD : SIDE, own(p, salt)) * small);
-      let deep = freeFrom(px, pz, tx, tz, len, ox, oz, 9 * M);
+    const sides = court && cut === ROOM ? { side: YARD, deep: YARD, least: LEAST } : cut;
+    for (const small of cut.sizes) {
+      let len = Math.max(sides.least * M, between(sides.side, own(p, salt)) * small);
+      let deep = freeFrom(px, pz, tx, tz, len, ox, oz, Math.max(9, sides.deep[1] + 3) * M);
       const end = met;
-      if (deep < (court ? YARD[0] * M * small : LEAST * M)) continue;
-      const want = between(court ? YARD : DEEP, own(p, salt + 1));
-      if (deep > want && deep - want < LEAST * M && deep > 6.2 * M) deep = deep - (LEAST + 0.2) * M;
+      if (deep < (cut === ROOM && court ? YARD[0] * M * small : sides.least * M)) continue;
+      const want = between(sides.deep, own(p, salt + 1)) * (cut === ROOM || cut === TIGHT ? 1 : small);
+      if (deep > want && deep - want < LEAST * M && deep > cut.split * M) deep = deep - (LEAST + 0.2) * M;
       else if (deep - want >= LEAST * M) deep = want;
       else if (end === WALL) deep += court ? 0 : SHARED * M;
       else if (end === TERRACE) deep += court ? 0 : INTO * M;
       else deep -= own(p, salt + 2) * 0.55 * M;
-      if (deep < LEAST * M) continue;
+      if (deep < sides.least * M) continue;
       // The slot left at either end is taken too.
       let from = 0;
       const next = freeFrom(px + tx * (len - 0.45 * M), pz + tz * (len - 0.45 * M), ox, oz, deep - 0.4 * M, tx, tz, (SLOT + 0.45) * M) - 0.45 * M;
       if (met !== FREE && next > 0.05 * M) len += next + (met === WALL && !court ? SHARED * M : met === TERRACE && !court ? INTO * M : -0.05 * M);
       const before = freeFrom(px + tx * 0.45 * M, pz + tz * 0.45 * M, ox, oz, deep - 0.4 * M, -tx, -tz, (SLOT + 0.45) * M) - 0.45 * M;
       if (met !== FREE && before > 0.05 * M) from = before + (met === WALL && !court ? SHARED * M : met === TERRACE && !court ? INTO * M : -0.05 * M);
-      const into = p.is === "court" ? 0 : 0.15 * M;
+      const into = p.is === "court" || p.is === "garden" ? 0 : 0.15 * M;
       const [a, d] = [(len - from) / 2, (deep - into) / 2];
-      const b: Placed = { x: px + tx * a + ox * d, z: pz + tz * a + oz * d, yaw, hw: (len + from) / 2, hd: (deep + into) / 2, is: court ? "court" : "room" };
-      if (o.wet(b.x, b.z)) continue;
+      const b: Placed = { x: px + tx * a + ox * d, z: pz + tz * a + oz * d, yaw, hw: (len + from) / 2, hd: (deep + into) / 2, is, far: (p.far ?? 0) + 1 };
+      if (o.wet(b.x, b.z) || (o.river && corners(b, 1 * M).some(([x, z]) => o.wet(x, z)))) continue;
       if (!court) {
         const f = sampleFootprint(ground, b.x, b.z, b.yaw, b.hw, b.hd, 2);
         if (f.max - f.min > (BASE + DUG - 0.4) * M) continue;
@@ -238,6 +268,17 @@ export function* insulaSteps(o: {
     for (let n = 0; n < 4; n++) {
       const side = (first + n) % 4;
       const corner = own(p, 404 + side) < 0.5 ? 1 : -1;
+      if (o.river) {
+        const far = p.far ?? 0;
+        const share = far >= DEEP_IN ? 0.75 : GARDENS[0] + (GARDENS[1] - GARDENS[0]) * quarterOf(p.x, p.z, 402);
+        const green = p.is !== "garden" && far > 0 && own(p, 408 + side) < share;
+        for (const [k, c] of [corner, -corner].entries()) {
+          const salt = 412 + side * 8 + k * 4;
+          const b = (green && k === 0 ? against(p, side, c, true, salt, GARDEN, "garden") : null) ?? against(p, side, c, false, salt, HOUSE, "home");
+          if (b) placed.push(b);
+        }
+        continue;
+      }
       // (No yard opens on another, nor a room's every side on one.)
       const court = p.is !== "court" && own(p, 408 + side) < yards;
       for (const [k, c] of [corner, -corner].entries()) {
@@ -253,8 +294,8 @@ export function* insulaSteps(o: {
       const [ax, az] = st.points[k - 1];
       const [x, z] = st.points[k];
       for (const side of [0, Math.PI]) {
-        const lane: Placed = { x, z, yaw: Math.atan2(-(z - az), x - ax) + side, hw: 2 * M, hd: st.width / 2 + 0.7 * M, is: "court" };
-        const b = against(lane, 0, 1, false, side ? 460 : 464);
+        const lane: Placed = { x, z, yaw: Math.atan2(-(z - az), x - ax) + side, hw: 2 * M, far: -1, hd: st.width / 2 + 0.7 * M, is: "court" };
+        const b = o.river ? against(lane, 0, 1, false, side ? 460 : 464, HOUSE, "home") : against(lane, 0, 1, false, side ? 460 : 464);
         if (b) placed.push(b);
       }
       if (i < placed.length) yield* grow();
@@ -267,11 +308,12 @@ export function* insulaSteps(o: {
     if (n % 128 === 127) yield "insulae";
     for (let side = 0; side < 4; side++)
       for (const c of [1, -1]) {
-        const b = placed[n].is === "court" ? null : against(placed[n], side, c, false, 470 + side * 4 + c, TIGHT);
+        const b = placed[n].is === "court" || placed[n].is === "garden" ? null : against(placed[n], side, c, false, 470 + side * 4 + c, o.river ? STORE : TIGHT);
         if (b) placed.push(b);
       }
   }
-  yield* grow();
+  // (Mesopotamia's stores are the last: another round of houses against them would find no room.)
+  if (!o.river) yield* grow();
   const blocks: Instance[] = [];
   const things: Household[] = [];
   /** What lies `out` before a side of a box: the share of it that is each kind of square. */
@@ -289,7 +331,7 @@ export function* insulaSteps(o: {
   const THICK = 0.4 * M;
   for (const [n, b] of placed.entries()) {
     if (n % 128 === 127) yield "insulae yards";
-    if (b.is !== "court") continue;
+    if (b.is !== "court" && b.is !== "garden") continue;
     const color = o.stone(b.x, b.z);
     const high = (1.5 + own(b, 420) * 0.9) * M;
     let open = false;
@@ -323,6 +365,28 @@ export function* insulaSteps(o: {
         }
       }
     }
+    if (b.is === "garden") {
+      // Beds of greens between trodden ways, under their trees and a few of another kind.
+      const spot = (lx: number, lz: number): [number, number] => [b.x + lx * Math.cos(b.yaw) + lz * Math.sin(b.yaw), b.z - lx * Math.sin(b.yaw) + lz * Math.cos(b.yaw)];
+      const rows = Math.max(2, Math.round((b.hd * 2) / (5 * M)));
+      const deep = (b.hd * 2 - 1.6 * M) / rows;
+      for (let k = 0; k < rows; k++) {
+        const lz = -b.hd + 0.8 * M + (k + 0.5) * deep;
+        const [x, z] = spot(0, lz);
+        const f = sampleFootprint(ground, x, z, b.yaw, b.hw - 1.2 * M, deep / 2 - 0.5 * M, 3);
+        if (f.max - f.min < 0.8 * M && own(b, 480 + k) < 0.85) blocks.push({ part: "box", x, z, y: f.min - 0.2 * M, w: b.hw * 2 - 2.4 * M, h: f.max - f.min + 0.3 * M, d: deep - 1 * M, yaw: b.yaw, color: GREENS[Math.floor(own(b, 490 + k) * GREENS.length)], kind: KIND.yard });
+        const palms = own(b, 500 + k) < 0.75 ? 1 + Math.floor((own(b, 510 + k) * b.hw) / (7 * M)) : 0;
+        for (let q = 0; q < palms; q++) {
+          const lx = (((q + 0.2 + own(b, 520 + k * 4 + q) * 0.6) / palms) * 2 - 1) * (b.hw - 1.6 * M);
+          const [px, pz] = spot(lx, lz + deep / 2);
+          if (Math.abs(lz + deep / 2) > b.hd - 1.2 * M) continue;
+          const fruit = own(b, 530 + k * 4 + q) < 0.22;
+          const tall = own(b, 550 + k * 4 + q);
+          things.push({ id: fruit ? "sycamore-fig" : o.palms ? "date-palm" : "olive-tree", x: px, z: pz, yaw: own(b, 540 + k * 4 + q) * 6.28, scale: fruit ? 0.35 : o.palms ? 0.6 + tall * 0.4 : 0.45 + tall * 0.25 });
+        }
+      }
+      continue;
+    }
     // The household's things in it (Perspicacia «Casa», «Horno»).
     const pick = own(b, 430);
     if (pick < 0.62) {
@@ -340,7 +404,8 @@ export function* insulaSteps(o: {
       things.push({ id: own(b, 436) < 0.5 ? "woodpile" : "jars", x: b.x + lx * Math.cos(b.yaw) + lz * Math.sin(b.yaw), z: b.z - lx * Math.sin(b.yaw) + lz * Math.cos(b.yaw), yaw: b.yaw + (side * Math.PI) / 2, scale: 0.65 });
     }
     if (n % 128 === 127) yield "insulae rooms";
-    if (b.is !== "room") continue;
+    if (b.is !== "room" && b.is !== "home") continue;
+    const home = b.is === "home";
     // Its door on the side that opens onto a lane or a yard.
     let door = -1;
     let best = 0.45;
@@ -358,11 +423,11 @@ export function* insulaSteps(o: {
     const floor = Math.max(before + 0.12 * M, f.max - DUG * M);
     const entered = door >= 0 && floor - before < SILL * M;
     const r = own(b, 440);
-    const two = r < 0.1 + 0.16 * quarterOf(b.x, b.z, 441);
+    const two = r < (home ? 0.22 + 0.4 * quarterOf(b.x, b.z, 441) : o.river ? 0 : 0.1 + 0.16 * quarterOf(b.x, b.z, 441));
     const top = floor + between(HIGH, own(b, 442)) + (two ? STOREY * M : 0);
     const look = o.look(b.x, b.z);
     const y = f.min - 0.3 * M;
-    blocks.push({ part: "yard", x: b.x, z: b.z, y, w: hw * 2, h: top - y, d: hd * 2, yaw, color: look.color, kind: look.kind + (entered ? (two ? LOWER_DOOR : 0.1) : NO_DOOR) });
+    blocks.push({ part: home ? "court" : "yard", x: b.x, z: b.z, y, w: hw * 2, h: top - y, d: hd * 2, yaw, color: look.color, kind: look.kind + (entered ? (two ? LOWER_DOOR : 0.1) : NO_DOOR) });
     const roof = top - 0.45 * M;
     // By a door on the lane, what a household leaves there: a bench of stones
     // (they sat and talked at their doors, Ezequiel 33:30), jars, firewood.
@@ -386,6 +451,26 @@ export function* insulaSteps(o: {
     const s = Math.sin(yaw);
     const on = (lx: number, lz: number): [number, number] => [b.x + lx * c + lz * s, b.z - lx * s + lz * c];
     const up = own(b, 443);
+    if (home) {
+      // On one of its wings, and in the court what a household uses there.
+      const [wing, long] = [hw * 2 * WING, hd * 2];
+      const side = own(b, 446) < 0.5 ? -1 : 1;
+      const lx = side * (hw - wing / 2);
+      if (up < 0.2) {
+        const d = long * (0.28 + own(b, 445) * 0.2);
+        const [x, z] = on(lx, (own(b, 444) - 0.5) * (long - d) * 0.9);
+        blocks.push({ part: "yard", x, z, y: roof - 0.2 * M, w: wing - 0.1 * M, h: (2.5 + own(b, 447) * 0.4) * M + 0.2 * M, d, yaw: yaw, color: look.color, kind: look.kind + 0.1 });
+      } else if (up > 0.86) {
+        const [x, z] = on(lx, (own(b, 444) - 0.5) * long * 0.6);
+        things.push({ id: up < 0.9 ? "drying-flax" : up < 0.94 ? "roof-shade" : up < 0.98 ? `drying-mat-${Math.floor(own(b, 448) * 3)}` : "jars", x, z, yaw, scale: 0.7, y: roof });
+      }
+      const inside = own(b, 451);
+      if (inside < 0.4) {
+        const [x, z] = on((own(b, 452) - 0.5) * hw * 0.3, -hd * (0.5 - WING) * 1.1);
+        things.push({ id: inside < 0.14 ? "bread-oven" : inside < 0.24 ? "jars" : inside < 0.31 ? "hand-mill" : o.palms ? "date-palm" : "olive-tree", x, z, yaw, scale: inside < 0.31 ? 0.7 : o.palms ? 0.55 + own(b, 453) * 0.25 : 0.45 });
+      }
+      continue;
+    }
     if (up < 0.14 && Math.min(hw, hd) > 1.7 * M) {
       const [w, d] = [hw * (0.5 + own(b, 444) * 0.16), hd * (0.5 + own(b, 445) * 0.2)];
       const side = own(b, 446) < 0.5 ? -1 : 1;
@@ -396,7 +481,7 @@ export function* insulaSteps(o: {
       things.push({ id, x: b.x, z: b.z, yaw, scale: id === "jars" ? 0.6 : 0.7, y: roof });
     }
     // An outside stair up to it, in the yard or along the free ground beside it.
-    if (two || own(b, 449) > 0.4) continue;
+    if (two || o.river || own(b, 449) > 0.4) continue;
     for (let side = 0; side < 4; side++) {
       if (side === door || open[side][COURT] + open[side][FREE] < 0.99) continue;
       const wallYaw = b.yaw + (side * Math.PI) / 2;

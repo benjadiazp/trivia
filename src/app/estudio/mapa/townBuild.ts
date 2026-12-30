@@ -297,7 +297,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // (Of the Greek and Roman ones only as far north as Damasco: in Antioquía or
   // Tarso such houses are a few among others, and nothing read says they stood so.)
   const inLand = (ctx.centerOf(townId)?.[0] ?? 90) < 33.7;
-  const dense = walled && !era.razed && (look.style === "levant" || (!!landHouses?.length && inLand)) && !skipYards && houseVariety();
+  // And of Mesopotamia's, all of them (townInsulae.ts `river`).
+  const riverLand = look.style === "mesopotamia";
+  const dense = walled && !era.razed && (look.style === "levant" || riverLand || (!!landHouses?.length && inLand)) && !skipYards && houseVariety();
   const gateModel = gateModelFor(spec);
   const planGatePoints = era.gates.map((g) => ctx.project(g.lat, g.lon));
   // Where each gate of the ring stands and its way out, square to the wall.
@@ -1116,8 +1118,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   let filled: ((x: number, z: number) => boolean) | null = null;
   if (dense && poly) {
     const round = (x: number, z: number, r: number): [number, number, number] => [x, z, r * METER];
-    const own = look.style === "levant" ? (homes[0]?.inst.model ?? "house-jud-m0") : landHouses![0];
+    const own = riverLand ? "house-mes-m0" : look.style === "levant" ? (homes[0]?.inst.model ?? "house-jud-m0") : landHouses![0];
     const insulae = yield* insulaSteps({
+      river: riverLand,
+      // Babilonia, Ur and Susa; not Asiria, Harán nor the heights of Ecbátana.
+      palms: (ctx.centerOf(townId)?.[0] ?? 90) < 34,
       poly,
       streets,
       paths,
