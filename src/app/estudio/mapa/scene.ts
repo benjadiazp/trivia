@@ -1839,6 +1839,7 @@ function assembleScene(
     modelParts: (model, level) => gpuModels.partsOf(model, level),
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },
     floodParts: () => gpu.floodParts(water.waves),
+    leaf: () => gpu.leafMaterial() as unknown as THREE.Material,
     strikeCamp: (k) => camp.strike(k),
     note: (text) => {
       storyNote.textContent = text ?? "";

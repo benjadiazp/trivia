@@ -154,6 +154,8 @@ export type StoryContext = {
   modelParts?: (model: string, level: number) => Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 }[]>;
   /** A brook's water and the gravel under it (webgpu/brook.ts). */
   brook?: () => { water: THREE.Material; bed: THREE.Material };
+  /** The leaves of Jonás's plant (tableau.ts). */
+  leaf?: () => THREE.Material;
   /** The Flood's water, the ark's wood, the springs and the rainbow (webgpu/flood.ts). */
   floodParts?: () => FloodParts;
   /** A short line on screen over the scene (the hours passing at Gabaón), or none. */
