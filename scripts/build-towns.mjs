@@ -86,7 +86,9 @@ const eras = research.eras.map((e) => ({
   from: e.from,
   until: e.until,
   razed: e.state === "razed",
-  walls: e.state === "razed" ? [] : e.walls.map(pt),
+  // A city burned down (`fate`): its broken walls and houses are laid along its old line.
+  ...(e.fate ? { fate: e.fate } : {}),
+  walls: e.state === "razed" && !e.fate ? [] : e.walls.map(pt),
   inner: (e.inner_walls ?? []).map((w) => ({ name: w.name, path: w.path.map(pt), ...(w.from != null ? { from: w.from } : {}) })),
   gates: e.state === "razed" ? [] : e.gates.map((g) => ({ name: g.name, lat: round(g.lat), lon: round(g.lon) })),
   buildings: e.buildings.filter((b) => !SKIP.has(b.id) && b.lat != null).map(building),

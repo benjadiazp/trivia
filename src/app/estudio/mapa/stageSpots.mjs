@@ -45,9 +45,13 @@ export function degreesOf({ at, facing }, [x, z]) {
  * Where a tableau stands inside a town (`inTown`: the metres round it): the
  * town's plan keeps its houses, yards and lanes off it (townBuild.ts).
  * @param {Record<string, { at: [number, number], inTown?: number }>} tableaux
- * @returns {[lat: number, lon: number, metres: number][]}
+ * @returns {[lat: number, lon: number, metres: number, year?: number][]}
  */
-export const clearingsOf = (tableaux) => Object.values(tableaux).flatMap((t) => (t.inTown ? [/** @type {[number, number, number]} */ ([...t.at, t.inTown])] : []));
+export const clearingsOf = (tableaux) => [...Object.values(tableaux).flatMap((t) => (t.inTown ? [/** @type {[number, number, number]} */ ([...t.at, t.inTown])] : [])), ...BREACH_LANE];
+/** The breach of 607 in Jerusalén's north wall (siege607.ts). @type {[number, number]} */
+export const BREACH = [31.78037, 35.23467];
+/** The way in behind it, which only the city of that siege keeps open: its lanes move whenever the towns' plan does. @type {[lat: number, lon: number, metres: number, year: number][]} */
+const BREACH_LANE = [[9, 8], [20, 5], [31, 4]].map(([south, r]) => [BREACH[0] - south / 111320, BREACH[1], r, -608]);
 const inside = ([lat, lon], poly) => {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {

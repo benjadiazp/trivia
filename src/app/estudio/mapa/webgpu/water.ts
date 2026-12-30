@@ -270,7 +270,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const nearBox = uniform(new THREE.Vector4(0, 0, 1, 0));
   let nearBody: WaterBodyId | null = null;
   let latLonOf: ((x: number, z: number) => [number, number]) | null = null;
-  type Job = { x0: number; z0: number; size: number; body: Body; water: number; row: number; depth: Float32Array };
+  type Job = { x0: number; z0: number; size: number; body: Body; water: number; row: number; depth: Float32Array; /** The ground as drawn, where that is another depth. */ floor: Float32Array };
   let job: Job | null = null;
   let nearAt: { x: number; z: number; size: number; body: Body; relief: number; depth: Float32Array; water: number; checked: number } | null = null;
   // Finer terrain tiles stream in after the picture was taken: a few of its
@@ -308,6 +308,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       for (let i = 0; i < NEAR; i++) {
         const x = j.x0 + (i + 0.5) * step;
         let d = (j.water - ctx.groundAt(x, z)) / RISE;
+        let floor = d;
         // Where no fine tile is loaded the coarse ground stops at sea level
         // (terrain.ts): there the elevation data says how deep the sea is.
         if (Math.abs(d) < 0.05 && j.body.level === null && latLonOf) {
@@ -315,9 +316,11 @@ export function createGpuWater(ctx: GpuWaterContext) {
           // The ground is drawn from every other sample of that data: land one
           // of the others alone has (by Cauda, 2 km of it) is sea to the eye,
           // and as land it was a flat white sheet of foam on the water.
-          d = ctx.depthAt(lat, lon) || ctx.floorAt(lat, lon) || d;
+          floor = ctx.floorAt(lat, lon);
+          d = ctx.depthAt(lat, lon) || floor || d;
         }
         j.depth[j.row * NEAR + i] = d;
+        j.floor[j.row * NEAR + i] = floor;
       }
     }
     if (j.row < NEAR) return false;
@@ -383,6 +386,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       nearData[k * 4] = half(Math.max(-50, Math.min(4000, j.depth[k])));
       nearData[k * 4 + 1] = half(side[k] <= 0 ? 0 : Math.min(60000, dist[k] * metres));
       nearData[k * 4 + 2] = half(Math.max(-10, Math.min(10, side[k])));
+      nearData[k * 4 + 3] = half(Math.max(0, Math.min(4000, j.floor[k])));
     }
     const old = nearTex;
     nearTex = nearTexture(nearData);
@@ -422,7 +426,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
     // colour deepens with the distance to the shore instead.
     const colour: N = lake ? max(n.x.mul(k), min(lake.max, max(shore.mul(lake.slope), min(shore.mul(0.035), 4)))) : max(depth, data.mul(k.oneMinus()));
     // Where the picture knows the lake's shoreline: which side of it this is.
-    return { depth, colour, shore, near: k, side: n.z, debug: vec3(k, n.x.div(10), n.y.div(500)) };
+    return { depth, floor: min(depth, mix(data, n.w, k)) as N, colour, shore, near: k, side: n.z, debug: vec3(k, n.x.div(10), n.y.div(500)) };
   };
 
   const geometry = clipmapGeometry();
@@ -503,7 +507,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
     // (Never over still water: on land the depth is negative, and the sea
     // rose with the ground, through it in flat white patches with ruled edges
     // all along the coast.)
-    const bed = max(at.depth, 0).mul(u.relief).mul(7).mul(0.85);
+    // As drawn: the coarse ground slopes down from the last land over
+    // hundreds of metres, where the data has the sea 6 m deep at once. Each
+    // trough off Malta's beach laid 100 m of sand bare.
+    const bed = max(at.floor, 0).mul(u.relief).mul(7).mul(0.85);
     // Where the water gives way (water.ts waterCuts): no waves inside a
     // boat's hull, the surface held at the feet of who stands on it.
     // Taken where the waves have carried each point to: they also move it
@@ -983,7 +990,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
           const z = Math.round(target.z / s) * s;
           const depth = new Float32Array(NEAR * NEAR);
           nearAt = { x, z, size, body: here, relief, depth, water, checked: now };
-          job = { x0: x - size / 2, z0: z - size / 2, size, body: here, water, row: 0, depth };
+          job = { x0: x - size / 2, z0: z - size / 2, size, body: here, water, row: 0, depth, floor: new Float32Array(NEAR * NEAR) };
         }
       }
       if (job && runJob(job, 48)) job = null;

@@ -13,7 +13,7 @@ import { METER } from "./models";
 import { BUDGET } from "./memory";
 import { weatherWind } from "./weather";
 
-export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "splash" | "ash" | "lava" | "cinder" | "hail";
+export type VfxKind = "dust" | "smoke" | "soot" | "fire" | "spark" | "spray" | "splash" | "ash" | "lava" | "cinder" | "hail";
 
 // `gravity` (m/s²) pulls a particle down; `out` (m/s) throws it sideways.
 type Spec = { life: [number, number]; size: [number, number]; grow: number; rise: number; drag: number; color: [string, string]; alpha: number; glow: boolean; frame: number; gravity?: number; out?: number };
@@ -21,6 +21,8 @@ type Spec = { life: [number, number]; size: [number, number]; grow: number; rise
 const SPECS: Record<VfxKind, Spec> = {
   dust: { life: [4, 8], size: [9, 20], grow: 2.2, rise: 1.4, drag: 0.6, color: ["#a88d66", "#c4ad88"], alpha: 0.8, glow: false, frame: 0 },
   smoke: { life: [4, 8], size: [1.2, 2.5], grow: 3, rise: 1.6, drag: 0.3, color: ["#8a8580", "#bdb7ae"], alpha: 0.35, glow: false, frame: 0 },
+  // The dark smoke of a city on fire, seen from hundreds of metres (siege607.ts).
+  soot: { life: [6, 11], size: [6, 12], grow: 2.2, rise: 7, drag: 0.12, color: ["#25211e", "#544b44"], alpha: 0.6, glow: false, frame: 0 },
   fire: { life: [0.5, 1.1], size: [0.8, 1.6], grow: -0.4, rise: 2.2, drag: 0.2, color: ["#ffb347", "#ff6a1a"], alpha: 0.9, glow: true, frame: 1 },
   spark: { life: [0.8, 1.8], size: [0.12, 0.25], grow: -0.5, rise: 3.5, drag: 0.1, color: ["#ffd27a", "#ff9a3a"], alpha: 1, glow: true, frame: 2 },
   spray: { life: [1, 2], size: [2, 5], grow: 1.5, rise: 0.5, drag: 0.8, color: ["#e3eef2", "#ffffff"], alpha: 0.5, glow: false, frame: 0 },

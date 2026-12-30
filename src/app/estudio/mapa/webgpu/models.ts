@@ -636,6 +636,8 @@ export function createGpuModels(
       looseWanted = loose;
       requestRender();
     },
+    /** A model's own shapes, for a scene that cuts them up (wreck.ts). */
+    partsOf: (model: string, level: number) => registry.partsOf(model, level),
     prefer: registry.prefer,
     ahead: registry.ahead,
     /** Whether a copy can be seen: it has its place in the list drawn, and its model has been on screen. */

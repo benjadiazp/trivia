@@ -134,6 +134,7 @@ export function createModelAssets({ renderer, work, addLegs, addDraws }: AssetOp
 
   return {
     levels, load,
+    partsOf: (model: string, level: number) => loadedParts(model, level).then(({ parts }) => parts),
     prefetch(model: string, level: number) {
       if (MODELS[model] && !PROCEDURAL[model]) loadedParts(baseOf(model), level).catch(() => {});
     },

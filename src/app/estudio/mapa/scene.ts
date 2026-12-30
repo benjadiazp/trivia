@@ -515,7 +515,7 @@ function assembleScene(
     scene,
     work,
     gpu: {
-      wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number } },
+      wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number }; near: { value: THREE.Vector3 } },
       monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
     },
     shadows: !!shadows,
@@ -967,6 +967,16 @@ function assembleScene(
     requestRender: () => requestRender(),
   });
   let currentYear = NaN;
+  // The towns of another year than the step's own (journeys.json `scene.standing`), until the year moves on or the story ends.
+  let standing: { year: number; of?: number } | null = null;
+  const townsYear = () => standing?.year ?? currentYear;
+  const letStand = (step: StoryStep | null) => {
+    const before = townsYear();
+    standing = step?.standing !== undefined ? { year: step.standing, of: step.year } : null;
+    if (townsYear() === before || !Number.isFinite(currentYear)) return;
+    inspect.setYear(townsYear());
+    towns.setYear(townsYear());
+  };
   let waysOf = 0;
   let symbolsOf = 0;
   let hallTask: WorkHandle | null = null;
@@ -1769,10 +1779,10 @@ function assembleScene(
     requestRender: () => requestRender(),
     groundAt,
     townOutline: (id) => towns.outline(id),
-    fallWalls: (id, since) => {
+    fallWalls: (id, since, breach) => {
       // Asked every frame of the story: touch() reads every copy's flags, so
       // only when a gate came or went.
-      if (towns.fall(id, since)) models.touch();
+      if (towns.fall(id, since, breach)) models.touch();
       const key = `walls-${id}`;
       if (since == null) {
         debris.clear(key);
@@ -1780,9 +1790,11 @@ function assembleScene(
       }
       // Jericó's walls: mud brick on a stone base, the colour of its earth.
       if (!debris.has(key))
-        debris.collapse(key, towns.breakables(id, "#b39470"), {
+        debris.collapse(key, towns.breakables(id, breach ? "#a89a80" : "#b39470", breach), {
           seed: 31,
-          onLand: (at, count) => vfx.emit("dust", at, Math.min(6, 1 + Math.floor(count / 20)), 14, 1.4),
+          // Broken in from outside, not falling out all round.
+          ...(breach ? { block: 0.9, push: 2.2 } : {}),
+          onLand: (at, count) => (breach ? vfx.emit("dust", at, 1, 6, 0.5) : vfx.emit("dust", at, Math.min(6, 1 + Math.floor(count / 20)), 14, 1.4)),
         });
       debris.at(key, since);
     },
@@ -1822,6 +1834,8 @@ function assembleScene(
     courtDrawn: (x, z) => towns.courtsDrawn(x, z),
     inRiver: (lat, lon) => land.inRiver(lat, lon),
     rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
+    masonry: () => gpu.masonryNodeMaterial(1) as unknown as THREE.Material,
+    modelParts: (model, level) => gpuModels.partsOf(model, level),
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },
     floodParts: () => gpu.floodParts(water.waves),
     strikeCamp: (k) => camp.strike(k),
@@ -1955,11 +1969,12 @@ function assembleScene(
     setYear(year) {
       setWeatherYear(year);
       currentYear = year;
+      if (standing && standing.of !== year) standing = null;
       // Before the towns: they tell the tags what stands this year.
-      inspect.setYear(year);
+      inspect.setYear(townsYear());
       // The roads first: the towns join their gates to them.
       roads.setYear(year);
-      towns.setYear(year);
+      towns.setYear(townsYear());
       babylonRiver.setYear(year);
       camp.setYear(year);
       travel.setYear(year);
@@ -2038,6 +2053,7 @@ function assembleScene(
       storyShift = options?.shiftX ?? 0;
       storyRise = options?.shiftY ?? 0;
       navigation.beginStory();
+      letStand(step);
       camp.setStory(step.to, step.year);
       inspect.setStoryPeople(step.people ?? [], step.event);
       names.storyOpen = true;
@@ -2079,6 +2095,7 @@ function assembleScene(
     },
     preparingStory: story.preparing,
     seekStory(step, t) {
+      letStand(step);
       score.seek(step, t, () => story.seek(step, t));
     },
     playCreation(from, to) {
@@ -2114,6 +2131,7 @@ function assembleScene(
       const leaveRidge = !!flood.ground && !navigation.flying && !walking && !navigation.userMoved;
       prefetch.cancel();
       storyRunning = false;
+      letStand(null);
       story.stop();
       gpuModels.prefer([], []);
       camp.setStory(null);
