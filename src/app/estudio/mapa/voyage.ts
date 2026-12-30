@@ -258,8 +258,8 @@ export const COASTER = {
 };
 /** The way of the small boat, from the ship's middle (metres ahead, to the left), and when it goes. */
 export const BOAT_WAY: Partial<Record<VoyageScene, { from: [number, number]; to: [number, number]; t: [number, number]; down: [number, number] }>> = {
-  // Her sail is in before the shot from beside her, and she runs on by her way.
-  mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4], down: [1.4, 3.6] },
+  // Under sail nearly to the ship's side; it is in as she lies alongside.
+  mira: { from: [-13, 50], to: [1.2, 5.6], t: [-3, 9.4], down: [7, 9.2] },
   // Alongside, her sail in, as the step ends (14 s: storyTimes.ts): what comes later never plays.
   siracusa: { from: [40, 80], to: [17, 9], t: [-4, 14], down: [11.4, 13.4] },
 };
