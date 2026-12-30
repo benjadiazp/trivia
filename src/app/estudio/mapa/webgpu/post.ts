@@ -256,11 +256,14 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     node.updateBefore = (frame: N) => {
       if (on()) return run(frame);
       let result: unknown;
-      whenReady(() => (result = run(frame)));
+      if (!whenReady(() => (result = run(frame)))) gatesWaiting = true;
       return result;
     };
   }
   const whenReady = asyncDraws(renderer, () => true, () => {});
+  // An effect run this frame has pipelines to come: all run on till none has
+  // (asyncDraws asks again for one that failed only while it is drawn).
+  let gatesWaiting = false;
   quietly(velocity, () => settings.aa === "traa" || blur.value > 0.01);
   const gated: { node: N; on: () => boolean }[] = [];
   /**
@@ -726,9 +729,10 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         return false;
       }
       overlayTo(overlayScene);
+      gatesWaiting = false;
       built.pipeline.render();
       drewPass = true;
-      if (forceGates > 0 && --forceGates === 0) releaseIdle();
+      if (forceGates > 1 || (forceGates === 1 && !gatesWaiting)) if (--forceGates === 0) releaseIdle();
       return true;
     },
     /**
