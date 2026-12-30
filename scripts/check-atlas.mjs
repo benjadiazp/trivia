@@ -143,7 +143,9 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "flood", "tableau", "inscription", "grade"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "flood", "tableau", "sign", "inscription", "grade"];
+// (signs.ts)
+const SIGNS = ["hail", "gosen", "hailEnds", "assembly", "harvestThunder", "rainEnds", "plea", "dawn", "fireFalls", "smokeFar"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -207,6 +209,11 @@ for (const j of journeys) {
           const over = t.inTown == null && townAt(t.cast.flatMap((c) => [[c.x, c.z], ...(c.to ? [c.to] : [])]).map((q) => degreesOf(t, q)), s.year ?? s.around, townData, places);
           if (over) problems.push(`${j.id} step ${i}: tableau "${e.id}" stands inside ${over} in ${s.year ?? s.around}`);
         }
+      }
+      // What comes from the sky over a tableau, in its metres (signs.ts).
+      if (e.type === "sign") {
+        if (!SIGNS.includes(e.scene)) problems.push(`${j.id} step ${i}: sign "${e.scene}" unknown`);
+        if (!s.scene.effects.some((o) => o.type === "tableau") || !s.scene.seconds) problems.push(`${j.id} step ${i}: a sign needs a tableau and scene.seconds`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);

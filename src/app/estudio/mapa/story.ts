@@ -29,6 +29,7 @@ import { ARK as NOAHS_ARK } from "./floodSpots";
 import type { FloodParts } from "./webgpu/flood";
 import type { Seat } from "./contactShadows";
 import { createTableaux } from "./tableau";
+import { createSigns, type Signs, type SignScene } from "./signs";
 import { personOfModel } from "./landmarks";
 import { JERICHO, sceneSeconds } from "./storyTimes";
 
@@ -68,6 +69,9 @@ export type Effect =
   | { type: "flood"; scene: FloodScene }
   // A few people set out at the step's place, in data (tableau.ts, src/data/tableaux.json).
   | { type: "tableau"; id: string }
+  // What comes from the sky over that tableau (signs.ts): hail and fire on
+  // Egipto, thunder at the wheat harvest, the fire on Sodoma and its smoke.
+  | { type: "sign"; scene: SignScene }
   // The picture's colours while the step plays (webgpu/post.ts, «Color»): a
   // mood of the grade or a look of its own, `amount` 0-1 of it.
   | ({ type: "grade"; amount?: number } & StoryGrade)
@@ -508,6 +512,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const floodMade = () => (deluge ??= createFlood(ctx));
   // The steps set out in data (tableau.ts).
   const tableaux = createTableaux(ctx);
+  // What comes from the sky over them (signs.ts), made in idle time or by its first step.
+  let signs: Signs | null = null;
+  const signsMade = () => (signs ??= createSigns(ctx));
   const altar = createInscribedAltar(ctx);
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
@@ -551,6 +558,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     flood?: FloodScene;
     /** A few people set out at its place (tableau.ts). */
     tableau?: string;
+    /** What comes from the sky over them (signs.ts). */
+    sign?: SignScene;
   };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
@@ -594,6 +603,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (flooded) floodMade().begin(flooded.scene);
     return {
       tableau: step.effects.find((e): e is Extract<Effect, { type: "tableau" }> => e.type === "tableau")?.id,
+      sign: step.effects.find((e): e is Extract<Effect, { type: "sign" }> => e.type === "sign")?.scene,
       stage: stage?.scene,
       flood: flooded?.scene,
       tale: tale?.scene,
@@ -999,9 +1009,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (b.walls) jericho(step.to, b.walls, t, live);
     const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylonMade().at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stagesMade().at(b.stage, t, live) : b.flood ? floodMade().at(b.flood, t, live) : b.tableau ? tableaux.at(b.tableau, t, live) : null;
 
+    const sign = b.sign && b.tableau ? signsMade().at(b.sign, b.tableau, t, live) : null;
+
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
-    setStoryNight(Math.max(dark, battle?.night ?? 0));
+    setStoryNight(Math.max(dark, battle?.night ?? 0, sign?.night ?? 0));
     // The weather on the water: a storm rising and falling with the step, or
     // the strong east wind that held the sea open all night (Éxodo 14:21).
     const storm = step.effects.find((e) => e.type === "storm");
@@ -1017,7 +1029,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       const { type: _t, ...w } = told;
       void _t;
       setWeatherStory(w);
-    } else if (battle && "weather" in battle && battle.weather) setWeatherStory(battle.weather);
+    } else if (sign) setWeatherStory(sign.weather);
+    else if (battle && "weather" in battle && battle.weather) setWeatherStory(battle.weather);
     else if (storm) {
       const k = smooth(0, 3, t) * (1 - smooth(T - 2, T, t));
       setWeatherStory({ mode: "storm", rain: 0.4 + 0.5 * k, storm: k, wind: 6 + ((storm.wind ?? 20) - 6) * k, ...(storm.direction !== undefined ? { windDir: storm.direction } : {}) });
@@ -1049,6 +1062,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     stages?.clear();
     deluge?.clear();
     tableaux.clear();
+    signs?.clear();
     if (altar.group.visible) {
       altar.clear();
       ctx.note?.(null);
@@ -1201,7 +1215,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     preparing: () => preparing,
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
-    kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, altar.group],
+    kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, signsMade().group, altar.group],
     *hall() {
       const b = babylonMade();
       do yield;
@@ -1222,6 +1236,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       stages?.dispose();
       deluge?.dispose();
       tableaux.dispose();
+      signs?.dispose();
       altar.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();
