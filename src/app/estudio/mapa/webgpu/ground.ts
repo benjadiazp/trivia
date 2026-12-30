@@ -972,7 +972,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const r3 = hash(cell.add(77.1)).toVar();
         const wide = r3.mul(r3).mul(0.16).add(0.14);
         const spot = smoothstep(0.7, 1, length(fract(p).sub(vec2(r1, r2).mul(0.4).add(0.3))).div(wide)).oneMinus();
-        const here = step(fract(r1.mul(7).add(r3.mul(3))), patchN.mul(0.6).add(0.1));
+        const here = step(fract(r1.mul(7).add(r3.mul(3))), patchN.mul(0.68).add(0.14));
         layer(spot.mul(here).mul(scrubK).mul(0.85), mix(vec3(0.075, 0.09, 0.028), vec3(0.15, 0.17, 0.095), step(0.55, r2)), tLitter, 0.95);
       });
       layer(scree, gravel, tSoil, 0.85);
