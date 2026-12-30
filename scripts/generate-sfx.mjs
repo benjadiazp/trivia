@@ -109,6 +109,10 @@ export const MAP_SOUNDS = {
   // The battle for Gabaón (gabaon.ts).
   battle: { prompt: "An ancient battle in open hill country: bronze swords striking shields, spears clattering, many men shouting and running, chaos, dust, no music, no horns", duration: 8 },
   hail: { prompt: "A violent hailstorm on rocky hillsides: huge hailstones pounding the ground and stones with hard cracking impacts everywhere, roaring wind, heavy rolling thunder overhead, outdoors, no rain, no music", duration: 12 },
+  // Belsasar's feast and the troops in the riverbed (babylon.ts); the ship driven aground (wreck.ts).
+  feast: { prompt: "A great banquet of hundreds of guests in a large echoing stone palace hall in the ancient Near East: loud merry murmur and laughter without words, metal cups clinking, wine poured, dishes set down, no music, no modern sounds, cut off all at once at the end", duration: 9.2 },
+  wading: { prompt: "Many soldiers wading in a column through thigh-deep river water at night, steady sloshing and splashing of dozens of legs, water dripping, no voices, no music", duration: 13 },
+  shipBreaks: { prompt: "A large ancient wooden sailing ship runs hard aground on a sandbar in heavy surf: a deep thud, long groaning of timbers, planks cracking and splintering, waves crashing over the hull, no voices, no music", duration: 8 },
   // The weather (weather.ts). The heavy rain reuses `downpour`, the hail loop `hail`.
   rain: { prompt: "Steady moderate rain falling outdoors on stone paving, earth and flat roofs in a small ancient town, drops pattering and dripping from eaves, a little water running, no thunder, no wind gusts, no voices", duration: 20, loop: true },
   rainWater: { prompt: "Rain falling on the open surface of a calm lake, countless drops hissing and plinking on the water, soft and continuous, no shore, no thunder", duration: 20, loop: true },

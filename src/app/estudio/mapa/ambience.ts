@@ -10,7 +10,7 @@
 import { audioContext, sfxEnabled, subscribeSfx } from "../../sfx";
 
 export const AMBIENCE = ["sea", "surf", "lake", "river", "wind", "desertWind", "birds", "gulls", "town", "flock", "palms", "crickets", "storm", "rain", "rainHeavy", "rainWater", "gale", "hailLoop"] as const;
-export const STORY_SOUNDS = ["ramsHorn", "longBlast", "warCry", "wallsFall", "march", "rainWood", "downpour", "seaOpens", "seaCloses", "chariots", "crowd", "fire", "eruption", "dinoCalls", "battle", "hail", "thunderNear", "thunderFar"] as const;
+export const STORY_SOUNDS = ["feast", "wading", "shipBreaks", "ramsHorn", "longBlast", "warCry", "wallsFall", "march", "rainWood", "downpour", "seaOpens", "seaCloses", "chariots", "crowd", "fire", "eruption", "dinoCalls", "battle", "hail", "thunderNear", "thunderFar"] as const;
 export type Ambience = (typeof AMBIENCE)[number];
 export type StorySound = (typeof STORY_SOUNDS)[number];
 export type Levels = Partial<Record<Ambience, number>>;

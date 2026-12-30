@@ -490,7 +490,7 @@ export function createWreck(ctx: StoryContext): Act {
       }
       if (Math.abs(at - HIT) < 0.25) for (let i = rate(500); i > 0; i--) ctx.emit("splash", aboard(8 + 7 * Math.random(), (Math.random() - 0.5) * 9, 2.5, v), 1, 1.4, 2.6);
       const strike = scene === "aground" && at >= HIT ? "strike" : "";
-      if (strike && heard !== strike) ctx.sound("wallsFall", 0.4);
+      if (strike && heard !== strike) ctx.sound("shipBreaks", 0.5);
       heard = strike;
     }
     // A bay's seas (`fetch`): the open sea's own, 5 m high, stood over the ship at every crest.
