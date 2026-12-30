@@ -10,7 +10,8 @@
 // (a town far from the camera is built without: towns.ts `skipYards`).
 import { KIND, type Instance } from "./cities";
 import { METER, type ModelInstance } from "./models";
-import { gapBetween, hashOf, sampleFootprint, type Box, SET_BACK } from "./townStanding";
+import { gapBetween, hashOf, quarterOf, sampleFootprint, type Box, SET_BACK } from "./townStanding";
+import { agedColor, roomLook } from "./townRooms";
 import { pointGrid, resample, type Street } from "./streets";
 
 /** A house as it stands: its copy and its sides (world units). */
@@ -21,8 +22,8 @@ export const homeBox = (h: Home): Box => ({ x: h.inst.position.x, z: h.inst.posi
 const WIDEST = 13 * METER;
 /** Narrower than this it is only a slot between two walls, closed at the front. */
 const YARD = 1.6 * METER;
-/** A yard wall's height over the ground, and how thick it is. */
-const HIGH = 1.5 * METER;
+/** A yard wall's height over the ground, the lowest and the highest of them, and how thick it is. */
+const HIGH = [1.2 * METER, 2.3 * METER];
 const THICK = 0.45 * METER;
 /** How far a wall runs into the house it ends at: a house's own wall stands a little in from its sides as measured, and a wall ending at those stood by itself. */
 const INTO = 0.5 * METER;
@@ -30,9 +31,18 @@ const INTO = 0.5 * METER;
 const TERRACE = 2 * METER;
 /** The way into a yard. */
 const DOORWAY = 1.05 * METER;
+/** A gap up to this wide may be one room from house to house, or have a room right across its back. */
+const SPANNED = 5.4 * METER;
+const BACK_ROOM = 8 * METER;
+/** The share of the gaps so built up, in the openest quarter and the closest. */
+const BUILT_UP = [0.2, 0.75];
+/** The most the ground may fall under such a room (m): its floor is one. */
+const ROOM_FALL = 1.5 * METER;
 
 type YardOptions = {
   homes: Home[];
+  /** Whether a house shares a yard with its neighbours at all. */
+  joins?: (h: Home) => boolean;
   ground: (x: number, z: number) => number;
   /** Whether a street runs there (`streetsIn`). */
   inStreet: (box: Box) => boolean;
@@ -96,6 +106,8 @@ const APRON_RISE = 2;
 /** One length of a terrace's wall, and the most of them to each side of a house. */
 const LENGTH = 2.4 * METER;
 const LENGTHS = 7;
+/** The share of the houses' sides with such a lane at all: with one at each, a hillside read as ruled with long parallel walls. */
+const LANED = 0.6;
 
 /** A terrace's steps, where one steps off them, and the room kept free there. */
 type Way = { st: Box; foot: Foot; off?: Box; poor?: boolean };
@@ -292,7 +304,8 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
       const high = Math.max(0.7 * METER, Math.min(2 * METER, h.floor - ground(from.x + from.hd * s, from.z + from.hd * c)));
       const row: { b: Box; low: number }[] = [];
       let met = false;
-      for (let k = 0; k < LENGTHS; k++) {
+      const most = hashOf(from.x, from.z, 202 + side) < LANED ? 3 + Math.floor(hashOf(from.x, from.z, 205 + side) * (LENGTHS - 2)) : 0;
+      for (let k = 0; k < most; k++) {
         let f = fall(x, z);
         for (let it = 0; it < 3; it++) {
           const by = Math.max(-1.5 * METER, Math.min(1.5 * METER, (ground(x, z) - (h.floor - high)) / Math.max(0.25, f.slope)));
@@ -327,13 +340,14 @@ export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefi
   const done = new Set<number>();
   for (const [i, a] of boxes.entries()) {
     if (i % 64 === 63) yield "yards";
+    if (o.joins && !o.joins(homes[i])) continue;
     const c = Math.cos(a.yaw);
     const s = Math.sin(a.yaw);
     for (const side of [-1, 1]) {
       // The nearest house beside it, wall facing wall.
       let best: { j: number; gap: number; z0: number; z1: number } | null = null;
       grid.near(a.x, a.z, a.hw + WIDEST + 8 * METER, (_, j) => {
-        if (j === i) return;
+        if (j === i || (o.joins && !o.joins(homes[j]))) return;
         const b = boxes[j];
         const turn = Math.abs(Math.sin(b.yaw - a.yaw));
         if (turn > 0.26) return;
@@ -368,14 +382,34 @@ export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefi
       grid.near(yard.x, yard.z, Math.hypot(yard.hw, yard.hd) + 8 * METER, (_, k) => (shared ||= k !== i && k !== j && gapBetween(inner, boxes[k]) < 0));
       if (shared) continue;
       const put = (b: Box, bottom: number, top: number, color: string, kind: number) => out.push({ part: "yard", x: b.x, z: b.z, y: bottom, w: b.hw * 2, h: top - bottom, d: b.hd * 2, yaw: b.yaw, color, kind });
+      const own = (salt: number) => hashOf(yard.x, yard.z, salt);
+      const near = homes[i].inst;
+      const stone = agedColor(o.color, yard.x, yard.z);
+      /** A room of the house beside it, its floor on the hill's higher side; false where the ground falls too far under it. */
+      const room = (b: Box) => {
+        const f = sampleFootprint(ground, b.x, b.z, b.yaw, b.hw, b.hd, 3);
+        if (f.max - f.min > ROOM_FALL) return false;
+        const look = roomLook(near.model, o.color, b.x, b.z);
+        out.push({ part: "yard", x: b.x, z: b.z, y: f.min - 0.3 * METER, w: b.hw * 2, h: f.max - f.min + (3.05 + own(25) * 0.7) * METER, d: b.hd * 2, yaw: b.yaw, ...look });
+        return true;
+      };
+      const closely = own(26) < BUILT_UP[0] + (BUILT_UP[1] - BUILT_UP[0]) * quarterOf(yard.x, yard.z, 27);
+      // Built up from house to house: a room set back a little from their
+      // fronts. What is left before it belongs to the street.
+      if (closely && gap <= SPANNED && z1 - z0 > 3.4 * METER) {
+        const front = z1 - (0.3 + own(28) * 1.9) * METER;
+        const deep = Math.min(front - z0, (3 + own(29) * 3) * METER);
+        if (room(part(-0.15 * METER, gap + 0.15 * METER, front - deep, front))) continue;
+      }
       let floor = -Infinity;
       if (gap > YARD) {
         const f = sampleFootprint(ground, yard.x, yard.z, yard.yaw, yard.hw, yard.hd, 3);
         // Not over the floor of the lower house: it would cut across its windows.
         floor = Math.max(f.min, Math.min(f.max + 0.06 * METER, f.min + TERRACE, Math.min(homes[i].inst.position.y, homes[j].inst.position.y) + 0.3 * METER));
         // (The wall that shows below it in its yard's stone, its top beaten earth.)
-        put(yard, f.min - 0.3 * METER, floor, o.color, KIND.terrace);
+        put(yard, f.min - 0.3 * METER, floor, stone, KIND.terrace);
       }
+      const high = HIGH[0] + (HIGH[1] - HIGH[0]) * own(30);
       /** A length of wall, in pieces where the ground falls along it. */
       const wall = (x0: number, x1: number, z: number) => {
         if (x0 === 0) x0 = -INTO;
@@ -386,26 +420,29 @@ export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefi
         for (let k = 0; k < n; k++) {
           const b = n === 1 ? whole : part(x0 + ((x1 - x0) * k) / n, x0 + ((x1 - x0) * (k + 1)) / n, z - THICK / 2, z + THICK / 2);
           const f = n === 1 ? g : sampleFootprint(ground, b.x, b.z, b.yaw, b.hw, b.hd, 2);
-          put(b, f.min - 0.3 * METER, Math.max(f.max, Math.min(floor, f.max + METER)) + HIGH, o.color, KIND.yard);
+          put(b, f.min - 0.3 * METER, Math.max(f.max, Math.min(floor, f.max + METER)) + high, stone, KIND.yard);
         }
       };
-      const front = z1 - THICK;
       if (gap <= YARD) {
-        wall(0, gap, front);
+        wall(0, gap, z1 - THICK);
         continue;
       }
+      // Its wall to the street stands a little back or further out, each its
+      // own: in one line from yard to yard they read as one long wall.
+      const front = z1 - THICK - own(31) * Math.min(2.2 * METER, (z1 - z0) * 0.3);
       // To the street, with a way in beside one of the houses.
       const door = gap > 2.6 * METER ? DOORWAY : 0;
-      const first = hashOf(yard.x, yard.z, 21) < 0.5;
+      const first = own(21) < 0.5;
       wall(first ? door : 0, first ? gap : gap - door, front);
+      // Behind, a room from house to house, a store or a stable in a corner
+      // of the wider ones, or only the wall.
+      const back = front - z0;
+      if (closely && gap <= BACK_ROOM && back > 4.6 * METER && room(part(-0.15 * METER, gap + 0.15 * METER, z0 + 0.1 * METER, z0 + Math.min(3.6 * METER, back * 0.55)))) continue;
       wall(0, gap, z0 + THICK);
-      // A store or a stable against the back wall of the wider ones.
-      if (gap > 4.6 * METER && hashOf(yard.x, yard.z, 22) < 0.6) {
-        const w = (2.6 + hashOf(yard.x, yard.z, 23) * 1.6) * METER;
-        const x0 = hashOf(yard.x, yard.z, 24) < 0.5 ? 0 : gap - w;
-        const b = part(x0, x0 + w, z0 + THICK / 2, z0 + THICK / 2 + Math.min(2.8 * METER, (z1 - z0) * 0.5));
-        const f = sampleFootprint(ground, b.x, b.z, b.yaw, b.hw, b.hd, 2);
-        put(b, f.min - 0.3 * METER, Math.max(f.max, Math.min(floor, f.max + METER)) + 2.5 * METER, o.color, KIND.yard);
+      if (gap > 4.6 * METER && own(22) < 0.6) {
+        const w = (2.6 + own(23) * 1.6) * METER;
+        const x0 = own(24) < 0.5 ? 0 : gap - w;
+        room(part(x0, x0 + w, z0 + THICK / 2, z0 + THICK / 2 + Math.min((2.4 + own(32) * 1.4) * METER, back * 0.5)));
       }
     }
   }

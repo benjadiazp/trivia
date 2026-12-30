@@ -21,6 +21,7 @@ import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, hous
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
 import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
+import { agedColor, upperRoom, wingSteps } from "./townRooms";
 import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
 import { housesInReach } from "./townWalkers";
@@ -112,7 +113,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // `room`: how far it may reach out on each side (metres): not into the house next door.
   // `fitted`: turned to its slope, its terrace laid later (townYards.ts bankSteps).
   const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number, room = 9, fitted = false) => {
-    const color = inst.model.startsWith("house-") ? houseStone(inst.model) : footingColor(inst.model, land);
+    const color = inst.model.startsWith("house-") ? agedColor(houseStone(inst.model), inst.position.x, inst.position.z) : footingColor(inst.model, land);
     const box = (grow: number, up: number, kind: number = KIND.footing) =>
       blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w: w + grow * METER, h: up - bottom + 0.3 * METER, d: d + grow * METER, yaw: inst.yaw, color, kind });
     const drop = (top - bottom) / METER;
@@ -158,7 +159,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (houseVariety() && isGeneric(id) && scale === 1) scale = 0.94 + 0.12 * hashOf(x, z, 7);
     // And of their own build, thinner or stouter (a child less so).
     const person = houseVariety() && isGeneric(id) && !stretch;
-    const own = person ? buildOf(id, x, z) : dig != null ? stretch : stretch ? undefined : houseShape(id, x, z);
+    const own = person ? buildOf(id, x, z) : dig != null || (stretch && id.startsWith("house-")) ? stretch : stretch ? undefined : houseShape(id, x, z);
     if (own) stretch = own;
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
     if (own) inst.varied = true;
@@ -227,7 +228,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       }
     }
     models.push(inst);
-    if (own) models.push(...houseExtras(inst));
+    if (own) {
+      const upper = upperRoom(inst, yardColor(id, land));
+      // (With the yards: too small to see from where a town has none.)
+      if (upper && !skipYards) blocks.push(upper.block);
+      models.push(...houseExtras(inst, upper?.spot));
+    }
     return inst;
   };
   // The ground levelled under the great buildings (pads.ts), before anything
@@ -934,21 +940,45 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // (the Greek, Egyptian and Mesopotamian models have their court inside).
   // Left out of a town far from the camera: thousands of walls too small to
   // see from there (towns.ts builds it again on the way in).
-  const joined = !!poly && !era.razed && era.open !== "camp" && look.style === "levant";
+  // (Of a Greek or Roman town, only between the land's own houses.)
+  const landHouses = localHousesFor(era, ctx.centerOf(townId));
+  const joined = !!poly && !era.razed && era.open !== "camp" && (look.style === "levant" || !!landHouses);
   const yardWalls: Instance[] = [];
   const yardBoxes: Box[] = [];
   if (joined && !skipYards) {
+    const joins = (h: { inst: ModelInstance }) => look.style === "levant" || landHouses!.includes(h.inst.model);
     const yards = yield* yardSteps({
       homes,
+      joins,
       ground,
       inStreet,
-      color: yardColor(homes[0]?.inst.model ?? "", land),
+      color: yardColor(look.style === "levant" ? (homes[0]?.inst.model ?? "") : landHouses![0], land),
       taken: takenBox,
     });
     for (const k of yards) {
       blocks.push(k);
       yardBoxes.push({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
-      if (k.kind === KIND.yard) yardWalls.push(k);
+      if (k.kind !== KIND.terrace) yardWalls.push(k);
+    }
+    // The wings, where the yards left the ground free.
+    const laid = pointGrid([{ points: [...yardBoxes, ...courtWalls].map((k) => [k.x, k.z]), width: 0 }]);
+    const inWay = [...yardBoxes, ...courtWalls];
+    const wings = yield* wingSteps({
+      homes,
+      joins,
+      ground,
+      inStreet,
+      stoneOf: (h) => yardColor(h.inst.model, land),
+      taken: (b) => {
+        let hit = false;
+        laid.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 10 * METER, (_, i) => (hit ||= gapBetween(b, inWay[i]) < 0.05 * METER));
+        return hit || takenBox(b);
+      },
+    });
+    for (const k of wings) {
+      blocks.push(k);
+      yardBoxes.push({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
+      yardWalls.push(k);
     }
   }
   // The terraces of the steep quarters, clear of the yards: a yard's wall cut
@@ -984,11 +1014,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     return { x, z, yaw, hw: (m[0] * scale * (stretch?.[0] ?? 1) * METER) / 2, hd: (m[2] * scale * (stretch?.[2] ?? 1) * METER) / 2 };
   };
   const stallBoxes = stalls.map((q) => thingBox(q.id, q.x, q.z, q.yaw));
-  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => yardColor(h.inst.model, land), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
+  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => agedColor(yardColor(h.inst.model, land), h.inst.position.x, h.inst.position.z), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
   // The steps of the doors without a terrace, now that all they could run into stands.
   const wanting = ways.filter((w) => "inst" in w);
   const flights = yield* doorSteps({
-    doors: [...wanting.map((h) => ({ h, top: h.floor, out: 0.2, color: houseStone(h.inst.model) })), ...doors],
+    doors: [...wanting.map((h) => ({ h, top: h.floor, out: 0.2, color: agedColor(houseStone(h.inst.model), h.inst.position.x, h.inst.position.z) })), ...doors],
     ground,
     homes,
     // (The things set down already: a courtyard's oven and mill, a cart, a wood pile.)

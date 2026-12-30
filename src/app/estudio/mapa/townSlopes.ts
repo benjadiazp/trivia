@@ -13,7 +13,7 @@
 // Worked out from where the houses were put, never from the town's seeded
 // draws: the rest of its plan stays as it was.
 import { METER, MODELS } from "./models";
-import { type Box, DIG_SHARE, hashOf, hasCourt, houseShape } from "./townStanding";
+import { type Box, DIG_SHARE, hashOf, hasCourt, houseShape, houseVariety, quarterOf } from "./townStanding";
 import { pointGrid, type Street } from "./streets";
 
 /** A house to be built: its model, place and scale; `stretch` and `dig` (m) once fitted to a slope. */
@@ -36,6 +36,21 @@ const APART = 0.15;
 const SMALLER = 0.86;
 /** The share of a Greek or Roman hill town's steep plots with a house of the land's own (`local`). */
 const LOCAL_SHARE = 0.5;
+/**
+ * The house of several floors under a red tiled roof (more a Roman town's
+ * tenement than a house of the land): in a Greek or Roman town of Canaan and
+ * round it, this share of those drawn keep it, by quarter. It was the only
+ * Greek house narrow enough for most slopes, so a third of Rabá's were it.
+ */
+const TENEMENT = "house-cla-m1";
+const TENEMENTS = [0.05, 0.55];
+/** The two-storey houses told apart most easily, and the low ones as wide that stand in place of some: few in one quarter, most in another. */
+const LOWER: Record<string, string[]> = { "house-jud-m0": ["house-jud-m2"], "house-can-m1": ["house-can-m0", "house-can-m2"] };
+const LOWERED = [0, 0.75];
+/** How far (radians) the houses of a quarter are turned from straight down their slope, and each by itself: rows on one hill all looked one way. */
+const TURN = [0.3, 0.12];
+/** The most such a turn may add to the fall along a house's front (m): its base is that much higher at one end. */
+const TURN_FALL = 0.6;
 /** The share of the steep plots with a second house built against the first, where there is room, on the same level of the hill. */
 const PAIRED = 0.45;
 /** The farthest a house is moved from its plot (m). */
@@ -53,6 +68,24 @@ const boxOf = (p: Plot): Box => {
   const own = p.stretch ?? houseShape(p.kind, p.x, p.z) ?? [1, 1, 1];
   return { x: p.x, z: p.z, yaw: p.yaw, hw: (m[0] * p.scale * own[0] * METER) / 2, hd: (m[2] * p.scale * own[2] * METER) / 2 };
 };
+
+/**
+ * The kind a house is built as, where the one drawn for it would repeat too
+ * much round there: never wider than the one drawn, so it stands in its place
+ * as it is. Its `stretch` is given where it must be shallower than its own.
+ */
+function recast(p: Plot, local?: string[]): Plot {
+  if (!houseVariety()) return p;
+  let kind = p.kind;
+  if (kind === TENEMENT && local?.length && hashOf(p.x, p.z, 245) > TENEMENTS[0] + (TENEMENTS[1] - TENEMENTS[0]) * quarterOf(p.x, p.z, 246) ** 2) kind = local[Math.floor(hashOf(p.x, p.z, 247) * local.length)];
+  const lower = LOWER[kind];
+  if (lower && hashOf(p.x, p.z, 248) < LOWERED[0] + (LOWERED[1] - LOWERED[0]) * quarterOf(p.x, p.z, 249)) kind = lower[Math.floor(hashOf(p.x, p.z, 239) * lower.length)];
+  const own = kind !== p.kind && houseShape(kind, p.x, p.z);
+  const drawn = houseShape(p.kind, p.x, p.z);
+  if (!own || !drawn) return p;
+  const [a, b] = [MODELS[p.kind].meters, MODELS[kind].meters];
+  return { ...p, kind, stretch: [Math.min(own[0], (a[0] * drawn[0]) / b[0]), own[1], Math.min(own[2], (a[2] * drawn[2]) / b[2])] };
+}
 
 export function* fitToSlopeSteps(o: {
   plots: Plot[];
@@ -74,7 +107,7 @@ export function* fitToSlopeSteps(o: {
   };
   /** The house for a steep plot: of its own kind if that fits the hill, else of another that does; how it is made to fit and how deep it is dug in. */
   const fitted = (p: Plot, { dx, dz, slope }: ReturnType<typeof fallAt>): Plot => {
-    const local = !!o.local?.length && o.kinds.includes(p.kind) && hashOf(p.x, p.z, 243) < LOCAL_SHARE;
+    const local = !!o.local?.length && (o.local.includes(p.kind) || (o.kinds.includes(p.kind) && hashOf(p.x, p.z, 243) < LOCAL_SHARE));
     // How each house of the land would stand here: its base once it is dug in.
     const tried = (local ? o.local! : o.kinds.includes(p.kind) ? o.kinds : [p.kind]).map((kind) => {
       const m = MODELS[kind].meters;
@@ -96,7 +129,14 @@ export function* fitToSlopeSteps(o: {
     const least = Math.min(...tried.map((t) => t.base));
     const good = tried.filter((t) => t.base <= Math.max(LOW_BASE, least + 0.3));
     const pick = good.find((t) => t.kind === p.kind) ?? good[Math.floor(hashOf(p.x, p.z, 240) * good.length)];
-    return { ...p, kind: pick.kind, stretch: pick.stretch, dig: pick.dig, yaw: Math.atan2(dx, dz) };
+    if (pick.kind === TENEMENT && p.kind !== TENEMENT && o.local?.length) {
+      // (Only for want of another that fits.)
+      const other = recast({ ...p, kind: TENEMENT }, o.local);
+      if (other.kind !== TENEMENT) return fitted(other, { dx, dz, slope });
+    }
+    const most = TURN_FALL / (slope * MODELS[pick.kind].meters[0]);
+    const turn = houseVariety() ? Math.max(-most, Math.min(most, (quarterOf(p.x, p.z, 236) - 0.5) * 2 * TURN[0] + (hashOf(p.x, p.z, 237) - 0.5) * 2 * TURN[1])) : 0;
+    return { ...p, kind: pick.kind, stretch: pick.stretch, dig: pick.dig, yaw: Math.atan2(dx, dz) + turn };
   };
   const fitOf = (p: Plot, steep: boolean, ox = p.x, oz = p.z): Fit => {
     const b = boxOf(p);
@@ -104,8 +144,9 @@ export function* fitToSlopeSteps(o: {
   };
   const fits: Fit[] = [];
   let any = false;
-  for (const [n, p] of o.plots.entries()) {
+  for (const [n, drawn] of o.plots.entries()) {
     if (n % 256 === 255) yield "slopes";
+    const p = recast(drawn, o.local);
     const way = fallAt(p.x, p.z);
     let steep = false;
     if (way.slope > STEEP && p.kind.startsWith("house-")) {
@@ -116,7 +157,7 @@ export function* fitToSlopeSteps(o: {
     any ||= steep;
     fits.push(fitOf(steep ? fitted(p, way) : p, steep));
   }
-  if (!any) return o.plots;
+  if (!any) return fits.map((f) => f.p);
 
   /** How far two houses must be moved apart, and which way (from a to b); null when clear. */
   const clash = (a: Fit, b: Fit): { by: number; x: number; z: number } | null => {
@@ -279,8 +320,8 @@ export function* fitToSlopeSteps(o: {
       const way = fallAt(x, z);
       // (Not round a spur or a gully, where the two would turn from each other.)
       const yaw = Math.atan2(way.dx, way.dz);
-      if (way.slope < STEEP || Math.cos(yaw - f.p.yaw) < 0.95) continue;
-      const p = { ...fitted({ kind, x, z, yaw, scale: f.p.scale }, way), yaw: f.p.yaw };
+      if (way.slope < STEEP || Math.cos(yaw - f.p.yaw) < 0.9) continue;
+      const p = { ...fitted(recast({ kind, x, z, yaw, scale: f.p.scale }, o.local), way), yaw: f.p.yaw };
       const b = boxOf(p);
       // Fronts in one line.
       const across = side * (f.b.hw + b.hw + (APART + 0.02) * METER);
