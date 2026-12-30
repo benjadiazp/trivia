@@ -427,8 +427,8 @@
         ] } },
       { "place": "babilonia", "around": -2200, "note": "En los días de Péleg (2269-2030 a.E.C.); la Biblia no da el año (Perspicacia «Babel», «Cronología»).", "title": "Se dispersan por toda la tierra", "text": "Poco a poco dejan de construir, y Jehová los dispersa por toda la tierra. Por eso la ciudad se llama Babel, que significa confusión.", "people": [], "refs": ["Génesis 10:25", "Génesis 11:8, 9"], "scene": { "travel": "none", "scale": 1, "seconds": 17, "standing": -2300, "music": "journey", "effects": [{ "type": "act", "scene": "scattered" }], "shots": [
           { "kind": "track", "at": 0, "subject": "@people", "relative": true, "distance": [16, 13], "height": [3, 2.4], "angle": [28, 16], "aim": 1.4, "fov": 48, "lag": 0, "lead": 0, "ease": "out" },
-          { "kind": "crane", "at": 6, "subject": "@tower", "distance": [128, 158], "height": [22, 46], "angle": [214, 200], "aim": 5, "fov": 48, "blend": 0 },
-          { "kind": "crane", "at": 11.6, "subject": "@tower", "distance": [158, 200], "height": [46, 88], "angle": [200, 188], "aim": 2, "fov": 48, "blend": 0.8 }
+          { "kind": "crane", "at": 6, "subject": "@tower", "distance": [98, 108], "height": [8, 13], "angle": [212, 205], "aim": 6, "fov": 48, "blend": 0 },
+          { "kind": "crane", "at": 11.6, "subject": "@tower", "distance": [108, 135], "height": [13, 36], "angle": [205, 190], "aim": 4, "fov": 48, "blend": 0.8 }
         ] } }
     ]
   }
