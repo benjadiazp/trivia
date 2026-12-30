@@ -1182,3 +1182,132 @@ Doors that need steps and have none, or only a landing: Jerusalén 30 141 + 41 �
 leaves out its levelled ground, so they may not be bare), Rabá 30 25 + 10 → 10 + 11,
 Rabá -1000 32 + 50 → 29 + 52. More doors need steps now, as more houses stand
 on slopes. The rest need the houses farther apart.
+
+## Nínive's and Samaria's palaces, December 30
+
+Both had houses only. `sites.json` takes great buildings made in code now
+(no `model`): drawn by their id in `monuments.ts`, named and with their card
+by it (`siteTowns`, landmarks.ts).
+
+- **Nínive, palace of Senaquerib** (732-632 a.E.C.). 450 × 210 m, halls,
+  courts and rooms (Perspicacia «Senaquerib»). La Atalaya 15/8/1976 says
+  180 × 190 m and 80 rooms: Perspicacia wins. Ten winged bulls at the entrance
+  and bands of glazed brick, blue, orange and red (La Atalaya 15/11/1960
+  págs. 685-688): the bulls are plain blocks of alabaster, no figure cut in
+  them. No source gives the year it was built: 732 is the year we know he
+  reigned (2 Reyes 18:13). Illustration: the layout, the height (13 m), the
+  terrace, the spot (the west side, toward the Tigris).
+- **Nínive, the king's palace** (from about 844, Jonás's year, until 732). That Jonás's king had a throne
+  there is all that is known (Jonás 3:6): the rest is illustration, and the
+  card says so.
+- **Nínive's wall**: 11 m thick, 14 m high, towers every 19 m. La Atalaya
+  15/8/1976: 12 km round, probably 30 m high, up to 45 m thick in places, 15
+  great gates. The town is drawn as a generated one of 100 ha, 3.5 km round,
+  and the gate's model is 13 m high. Owed: a researched plan with the real
+  circuit, its gates and the moat (Perspicacia «Senaquerib»), as Babilonia's.
+- **Samaria, the kings' palace** (until 740). 90 × 180 m, what seem to be its
+  foundations, given to the time of Omrí, Acab and Jehú (Perspicacia
+  «Arqueología»). Illustration: its spot near the top, its height and shape;
+  that it stood until the Assyrians took the city is ours.
+  Its courts too are ours; of the masonry the article only says how fine it is.
+- With the rooms of the sixteenth round none stands on a palace or before its
+  entrance, and a street passes each front (8 m from Samaria's door, 13 m from
+  Senaquerib's; 32 m, over open ground, from the king's of Jonás's day).
+- Triangles: 3,620, 14,740 and 5,400, in the town's one mesh of great
+  buildings. The thicker walls and Nínive's closer towers were not counted.
+- **Samaria's wall of the kings**: 8 m thick, for the double walls that in
+  places were a bulwark of almost 10 m (same article).
+- **Left out, and why**:
+  - Baal's temple in Samaria, Astoret's and Dagón's in Bet-san: pagan
+    temples, no measures given.
+  - The theatres, temples and baths of Escitópolis and Filadelfia:
+    Perspicacia «Decápolis» names them for Gerasa and "other cities" and puts
+    their height in the second century E.C., after the map's years; «Rabá»
+    says of its great amphitheatre only that it is Roman.
+  - Sebaste's buildings: «Samaria» says Herodes built, not what.
+  - Damasco's calle Recta has measures (1.5 km long, 26 m wide with its
+    colonnades, Perspicacia «Recta») and fits the town as drawn, 1 km from
+    west to east. A `flat` building stops every lane that meets it, so the
+    town's plan must learn to cross it first. The best next one.
+  - Samaria's pool, 10 × 5 m: too small to read, and a generated town has no
+    `water` yet.
+
+## Rooms wall to wall, sixteenth round (December 30)
+
+The walled towns of the land read as houses set apart on bare earth. They are now
+built up: `townInsulae.ts` fills the ground between the modelled houses with rooms that
+share walls, round small yards, and the models are what stands out along the lanes.
+What supports it is in `plans/research/jerusalem.json` (Perspicacia «Casa», «Calle»,
+«Ciudad»): rooms 3.5 to 4.5 m across round a yard with its oven, flat roofs of beams and
+earth with a parapet, stairs outside, houses so close that one could go from roof to
+roof, narrow winding lanes.
+
+- **How**: the town is a grid of half-metre squares (lanes, great buildings, walls, terraces and
+  each house's way to its lane are kept). From every house, then from every room, a room
+  or a yard is tried against each side until the ground runs out; then from the lanes into
+  blocks with no house; then smaller rooms in what is left. Last of all, so every door
+  keeps its way. Nothing is taken from the town's seeded draws: crowds stay the same.
+- **No new draws**: rooms are the yards' one shape. What a room's door does goes in
+  the fraction of its `kind` (+0.1 a door, +0.2 in the lower of two storeys, +0.4 none).
+- **Which towns** (`dense` in `townBuild.ts`): every walled one in the land's style, Fenicia's and
+  Siria's too (11 at -1800, 41 to 51 from -1200 to 30; the largest Hazor at -1200, 14,720 rooms, and Jerusalén, some 25,000), and the Greek or
+  Roman ones as far north as Damasco (at 30: Bet-san, Rabá, Damasco, Tiberíades, Cesarea, Cesarea de
+  Filipo, Samaria). Not Antioquía, Seleucia or Tarso, not villages, ruins, or towns drawn from afar.
+- **Fewer models** (`givenUp`): 38 to 85 % of the houses by kind give their plot to rooms,
+  most of all the arched one, the tiled villas and those modelled open to the sky.
+- **Lanes**: decided that a walled town of the land whose plan names no streets is laid with winding
+  lanes (`organic`), Jerusalén too, in place of its bent grid; and Rabá -1000 is no
+  longer a fan from its market. Every gate still reaches the market.
+- **Looks** (`webgpu/blocks.ts`): windows few, small, of several sizes, some shuttered, a third
+  of the walls with none; roofs worn along the parapet, a mat on some; joints of
+  stones no longer black close by; plaster without its stamped cracks. A bench, jars or
+  firewood by some doors: the bench is ours (Ezequiel 33:30 has them talking at their doors).
+- **Jerusalén, 607**: the lane behind the breach stays open (`BREACH_LANE` is among the circles kept
+  clear). Looked at steps 2, 3 and 5: the soldiers' way in is clear, the fires burn among the rooms, and the
+  ruins that follow have none of them.
+
+Before and after (houses: the models drawn; build: best of 3 or 4 in Node, busy PC):
+
+| | houses | blocks | models | paths | build (ms) |
+|---|---|---|---|---|---|
+| Jerusalén 30 | 3,686 → 1,848 | 15,512 → 40,077 | 11,646 → 12,516 | 1,037 → 460 | 541 → 717 |
+| Jerusalén -1000 | 519 → 374 | 2,174 → 5,337 | 2,062 → 2,657 | 170 → 108 | 97 → 151 |
+| Rabá -1000 | 1,191 → 595 | 4,662 → 6,288 | 3,530 → 2,804 | 220 → 206 | 192 → 152 |
+| Rabá 30 | 2,463 → 832 | 7,874 → 20,665 | | 1,138 → 503 | 286 → 265 |
+| Belén 30 | 192 → 79 | 693 → 1,203 | 627 → 517 | 27 → 16 | 24 → 23 |
+
+| the same cameras, whole frame | draws | triangles |
+|---|---|---|
+| Jerusalén 30, 1 km | 82 → 81 | 2.06 → 2.57 M (+24.9 %) |
+| Jerusalén 30, 300 m | 88 → 87 | 2.08 → 2.59 M (+24.6 %) |
+| Jerusalén -1000, 300 m | 79 → 79 | 1.61 → 1.68 M |
+| Rabá -1000, 300 m | 49 → 49 | 1.03 → 1.07 M |
+| Belén, 300 m | 84 → 84 | 2.05 → 2.19 M |
+| Rabá 30, 300 m | 53 → 53 | 1.13 → 1.42 M (+25 %) |
+| Bet-san 30, 300 m | 58 → 58 | 1.37 → 1.72 M (+26 %) |
+| Hazor -1200, 300 m | 46 → 46 | 1.05 → 1.36 M (+30 %) |
+| Damasco 30, 300 m | 25 → 27 | 0.12 → 0.49 M |
+| Capernaúm 30 (a village: the look of its rooms only) | 51 → 51 | 1.10 → 1.10 M |
+
+Again on the merged build, Jerusalén 30: 87 draws and 2.60 M at 300 m, 74 and 2.56 M at 1 km, nothing in the
+console. A lane there with things by its doors took 6 draws more. Looked at too: Jericó's walls falling round
+its rooms, and Zaqueo. Not looked at: the moment a town built from afar, without rooms, is
+built again near by with them, and about half of its houses give way.
+
+From another year to the town standing whole, median of three openings each, the two builds
+by turns: Jerusalén 30 8.25 → 8.34 s, Jerusalén -1000 6.03 → 6.19, Belén 8.25 → 8.58.
+
+In Node, then, a town's layout takes about a third longer at Jerusalén 30 and half as long again at -1000.
+
+Doors of the models that need steps and have none: Jerusalén 30 149 of 1,344 → 78 of 592, -1000 91 of 335 → 65 of
+221 (fewer because there are fewer models: the share went up from 11 to 13 % and from 27 to 29 %), Rabá -1000 29 of 811 → 5 of 385.
+Some 38 % of Jerusalén's rooms show no door: their sides are all shared, or the ground is too low before them.
+Walks that end shut in: 1 of 2,400 over six layouts, and 2 of 1,500 over ten more (Tiberíades, Cesarea de Filipo). About half of the ground inside the walls is
+now under a roof at Rabá, Belén and Jerusalén 30 (45-48 %; 13-34 % is bare, the temple mount included).
+
+A blind viewer, on the pictures before the last changes: Jerusalén 30 from 300 m and 1 km and Rabá
+-1000 yes; Belén and Jerusalén -1000 partly; Rabá 30 and three of four views from a lane no.
+Its faults: bare lanes, black outlines on the stones and stamped plaster, Rabá 30's half-empty
+blocks, villas, roofless houses, bare roofs and yards. Those were then worked on, and not judged
+again. It also named what this round did not touch: the great buildings' blank or bluish faces,
+people close by, town walls too tall for Belén, three parallel tracks down to Rabá's wall.

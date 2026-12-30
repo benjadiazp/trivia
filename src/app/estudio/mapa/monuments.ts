@@ -345,8 +345,119 @@ function brickPalace(b: Builder, W: number, D: number, H: number, courts: number
   door(0, Z, 1, 7, 9, BLUE);
 }
 
+/** A palace of courts (metres): its terrace, and its wings (odd places) and courts from front to back and, of its front and back rows of courts, from left to right. `stone`: of hewn stone, with plain walls. */
+type CourtsPlan = { terrace: number; deep: number[]; front: number[]; back: number[]; bulls?: boolean; stone?: boolean };
+const KINGS_PALACE: CourtsPlan = { terrace: 2.5, deep: [12, 22, 12, 16, 10], front: [10, 74, 10], back: [10, 30, 10, 34, 10] };
+const SENAQUERIB: CourtsPlan = { terrace: 6, deep: [18, 64, 22, 74, 20], front: [18, 62, 16, 46, 16, 122, 16, 70, 16, 38, 18], back: [18, 56, 16, 60, 20, 96, 18, 72, 16, 48, 18], bulls: true };
+/** On its foundations of some 90 × 180 m, of splendid masonry (Perspicacia «Arqueología»); how its courts lay is ours. */
+const SAMARIA: CourtsPlan = { terrace: 1.5, deep: [9, 26, 10, 30, 9], front: [9, 36, 9, 66, 9, 36, 9], back: [9, 28, 9, 44, 9, 30, 9, 27, 9], stone: true };
+/**
+ * The palaces of Nínive, of mud brick on a terrace faced with stone, their
+ * wings of rooms round open courts. Of Senaquerib's the ground plan's size is
+ * known, that it was halls, courts and rooms (Perspicacia «Senaquerib»), its
+ * bands of glazed brick, blue, orange and red, and the ten winged bulls at its
+ * entrance (La Atalaya 15/11/1960 págs. 685-688): here plain blocks of pale alabaster, with
+ * no figure cut in them. The layout, the heights and the terrace are ours, and
+ * all of the palace of Jonás's day but that there was one (Jonás 3:6).
+ */
+function courtsPalace(b: Builder, W: number, D: number, H: number, plan: CourtsPlan) {
+  const [BRICKS, PARAPET, FACING, ALABASTER] = plan.stone ? ["#b3a78c", "#a99d82", "#a0957c", "#c9c0aa"] : ["#b8956a", "#ae8a60", "#b3a78f", "#ded7c8"];
+  const T = plan.terrace;
+  const sum = (l: number[]) => l.reduce((a, v) => a + v, 0);
+  b.box(-W / 2, 0, -D / 2, W / 2, T, D / 2, FACING, 0.03);
+  buttresses(b, -W / 2, -D / 2, W / 2, D / 2, T - 0.6, 12, 0.5);
+  const [X, Z] = [sum(plan.front) / 2, sum(plan.deep) / 2];
+  // Merlons of two steps, wide below and narrow above.
+  const merlons = (x0: number, x1: number, z0: number, z1: number, y: number, every: number) => {
+    const alongX = x1 - x0 >= z1 - z0;
+    const len = alongX ? x1 - x0 : z1 - z0;
+    const n = Math.max(1, Math.round(len / every));
+    for (let i = 0; i < n; i++) {
+      const m = (alongX ? x0 : z0) + ((i + 0.5) * len) / n;
+      for (const [r, a, c] of [[0.75, 0, 0.6], [0.36, 0.6, 1.2]]) {
+        if (alongX) b.box(m - r, y + a, z0, m + r, y + c, z1, PARAPET, 0.02);
+        else b.box(x0, y + a, m - r, x1, y + c, m + r, PARAPET, 0.02);
+      }
+    }
+  };
+  const wing = (x0: number, z0: number, x1: number, z1: number, h: number) => {
+    const y = T + h;
+    b.box(x0, T - 0.1, z0, x1, y, z1, BRICKS, 0.03);
+    b.box(x0 + 0.8, y, z0 + 0.8, x1 - 0.8, y + 0.1, z1 - 0.8, ROOF, 0.04);
+    for (const [a, c, e, f] of [[x0, x1, z0, z0 + 0.8], [x0, x1, z1 - 0.8, z1], [x0, x0 + 0.8, z0 + 0.8, z1 - 0.8], [x1 - 0.8, x1, z0 + 0.8, z1 - 0.8]]) b.box(a, y, e, c, y + 1, f, PARAPET, 0.02);
+  };
+  // The bull's block: its plinth, its body and its raised head, told only by their outline.
+  const bull = (x: number, z: number, k: number) => {
+    b.box(x - 0.95 * k, T, z - 0.4 * k, x + 0.95 * k, T + 0.35 * k, z + 4.6 * k, ALABASTER, 0.01);
+    b.box(x - 0.75 * k, T + 0.35 * k, z - 0.2 * k, x + 0.75 * k, T + 3.1 * k, z + 4 * k, ALABASTER, 0.01);
+    b.box(x - 0.6 * k, T + 3.1 * k, z + 2.6 * k, x + 0.6 * k, T + 4.7 * k, z + 4 * k, ALABASTER, 0.01);
+  };
+  // A door in a wall's face at z, looking to the front.
+  const door = (x: number, z: number, w: number, h: number) => {
+    b.box(x - w / 2 - 0.8, T, z, x + w / 2 + 0.8, T + h + 0.9, z + 0.25, ALABASTER, 0.01);
+    b.box(x - w / 2, T, z + 0.1, x + w / 2, T + h, z + 0.35, DARK, 0);
+  };
+  const glazed = (x0: number, x1: number, z: number, y: number) => {
+    for (const [a, c, hex] of [[0, 0.5, "#3f6f9c"], [0.5, 0.75, "#c98a3c"], [0.75, 1.25, "#3f6f9c"]] as const) b.box(x0, y + a, z, x1, y + c, z + 0.12, hex, 0.01);
+  };
+  // The outer wings, and the cross wing of the throne between the two rows of courts.
+  const zs = [Z];
+  for (const v of plan.deep) zs.push(zs[zs.length - 1] - v);
+  wing(-X, zs[1], X, zs[0], H * 0.9);
+  wing(-X, zs[3], X, zs[2], H * 1.2);
+  wing(-X, zs[5], X, zs[4], H);
+  // The wings between the courts of each row, some higher, the rooms' doors on the courts.
+  for (const [row, near, far] of [[plan.front, zs[1], zs[2]], [plan.back, zs[3], zs[4]]] as const) {
+    let x = -X;
+    row.forEach((w, i) => {
+      if (i % 2 === 0) wing(x, far, x + w, near, i === 0 || i === row.length - 1 ? H : H * (0.72 + 0.1 * ((i * 7) % 4)));
+      else {
+        b.box(x, T, far, x + w, T + 0.12, near, "#a38c69", 0.03);
+        for (let u = 5; u < w - 3; u += 9) b.box(x + u, T, far, x + u + 1.7, T + 3, far + 0.12, DARK, 0);
+        for (let v = 6; v < near - far - 4; v += 10)
+          for (const [a, c] of [[x, x + 0.12], [x + w - 0.12, x + w]]) b.box(a, T, far + v, c, T + 3, far + v + 1.7, DARK, 0);
+      }
+      x += w;
+    });
+  }
+  // The outside: blank walls with buttresses, stepped merlons along the top.
+  if (!plan.stone) for (const s of [-1, 1]) {
+    for (let x = -X + 4; x < X - 3; x += 8) if (s < 0 || Math.abs(x) > 17) b.box(x - 1.4, T, Math.min(s * Z, s * (Z + 0.7)), x + 1.4, T + H * 0.8, Math.max(s * Z, s * (Z + 0.7)), BRICKS, 0.03);
+    for (let z = -Z + 4; z < Z - 3; z += 8) b.box(Math.min(s * X, s * (X + 0.7)), T, z - 1.4, Math.max(s * X, s * (X + 0.7)), T + H * 0.85, z + 1.4, BRICKS, 0.03);
+  }
+  merlons(-X, X, Z - 0.8, Z, T + H * 0.9 + 1, 3);
+  merlons(-X, X, -Z, -Z + 0.8, T + H + 1, 5);
+  for (const row of [-X, X - 0.8]) merlons(row, row + 0.8, zs[4], zs[1], T + H + 1, 5);
+  merlons(-X, X, zs[2] - 0.8, zs[2], T + H * 1.2 + 1, 4);
+  // The gate between two towers, and the way up the terrace to it.
+  const k = plan.bulls ? 1.15 : 0.7;
+  const g = 4 * k;
+  for (const s of [-1, 1]) {
+    const [x0, x1] = [Math.min(s * g, s * (g + 10 * k)), Math.max(s * g, s * (g + 10 * k))];
+    b.box(x0, T - 0.1, Z - 4, x1, T + H * 1.15 + 1, Z + 2.5 * k, BRICKS, 0.03);
+    merlons(x0, x1, Z + 2.5 * k - 0.8, Z + 2.5 * k, T + H * 1.15 + 1, 2.4);
+    merlons(x0, x1, Z - 4, Z - 3.2, T + H * 1.15 + 1, 2.4);
+    if (!plan.bulls) continue;
+    glazed(x0 + 0.6, x1 - 0.6, Z + 2.5 * k, T + H * 1.02);
+    // Two at the gate, two before each tower; four at the throne's door.
+    bull(s * (g + 1.1), Z + 2.2 * k, k);
+    bull(s * (g + 7.4), Z + 2.2 * k, k * 0.9);
+    bull(s * 5, zs[2], k);
+    bull(s * 9, zs[2], k * 0.9);
+  }
+  door(0, Z, 2 * g - 1.6, plan.bulls ? 7.5 : 4.6);
+  door(0, zs[2], plan.bulls ? 6 : 3.4, plan.bulls ? 8 : 4.4);
+  if (plan.bulls) {
+    bull(-g - 14.5, Z, k * 0.9);
+    bull(g + 14.5, Z, k * 0.9);
+    glazed(-16, 16, zs[2], T + H * 1.05);
+  }
+  const STEPS = Math.ceil(T / 0.5);
+  for (let i = 0; i < STEPS; i++) b.box(-g - 1, 0, D / 2 - 0.1, g + 1, (T * (i + 1)) / STEPS, D / 2 + (STEPS - i) * 1.1, FACING, 0.02);
+}
+
 /** The great buildings with their gate between two towers in the middle of their front (+z). */
-export const GATED = new Set(["palacio-babilonia", "palacio-verano", "esagila"]);
+export const GATED = new Set(["palacio-babilonia", "palacio-verano", "esagila", "palacio-senaquerib", "palacio-rey-ninive", "palacio-samaria"]);
 
 /** The wall round the ziggurat's precinct, 7 m high, with buttresses and a gate each side. */
 function precinctWall(b: Builder, W: number, D: number) {
@@ -969,6 +1080,9 @@ export function* monumentGeometrySteps(id: string, W: number, D: number, H: numb
   else if (id === "cerca-etemenanki") precinctWall(on, W, D);
   else if (id === "palacio-babilonia" || id === "palacio-verano") brickPalace(on, W, D, H, 3);
   else if (id === "esagila") brickPalace(on, W, D, H, 2, true);
+  else if (id === "palacio-senaquerib") courtsPalace(on, W, D, H, SENAQUERIB);
+  else if (id === "palacio-rey-ninive") courtsPalace(on, W, D, H, KINGS_PALACE);
+  else if (id === "palacio-samaria") courtsPalace(on, W, D, H, SAMARIA);
   else if (id === "casa-bosque-libano") hallOfPillars(on, W, D, H, 3);
   else if (id === "portico-trono") hallOfPillars(on, W, D, H, 2);
   else if (id.startsWith("patio") || id.startsWith("gran-patio") || id.startsWith("recinto")) court(on, W, D, H, PAVING);

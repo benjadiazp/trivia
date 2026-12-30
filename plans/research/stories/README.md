@@ -14,6 +14,7 @@ these files (2026-12-23).
 | Sodoma | `sodoma.md` | about 1919 | `mamre`, `sodoma`, `zoar` |
 | The seventh plague | `granizo-egipto.md` | 1513 | `egipto`, `gosen` |
 | Samuel's thunder | `trueno-samuel.md` | about 1117 | `guilgal` |
+| Jonás's plant (made) | `jonas-planta.md` | about 844 | `ninive` |
 | Jerusalén destroyed | `jerusalen-607.md` | 609-607 | `jerusalen`, `jerico`, `ribla` |
 | Pablo's shipwreck | `naufragio.md` | about 58 E.C. | `bellos-puertos` to `malta` |
 

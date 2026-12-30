@@ -4,6 +4,7 @@
 // the scene (inspect.ts: name tags, picking) and the info card
 // (Inspector.tsx), so both name a thing the same way.
 import data from "@/data/landmarks.json";
+import siteData from "@/data/sites.json";
 import townData from "@/data/towns.json";
 
 export type Landmark = {
@@ -52,9 +53,12 @@ export const personOfModel = (model: string, isPerson: (id: string) => boolean):
   return isPerson(id) ? id : undefined;
 };
 
-type Building = { id: string; name: string; from?: number; until?: number };
+type Building = { id: string; name: string; from?: number; until?: number; model?: string };
 type Era = { id: string; from: number; until: number; buildings: Building[]; water: Building[]; gates: { name: string }[] };
-const TOWNS = (townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns;
+/** The great buildings made in code of towns without a researched plan (sites.json), as towns with one long era: a modelled one is named by its model. */
+export const siteTowns = <B>() =>
+  Object.entries((siteData as unknown as { sites: Record<string, (B & { model?: string })[]> }).sites).map(([id, list]) => ({ id, eras: [{ id: "", from: -Infinity, until: Infinity, buildings: list.filter((b) => !b.model) as B[], water: [] as B[], gates: [] as { name: string; lat: number; lon: number }[] }] }));
+const TOWNS = [...(townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns, ...siteTowns<Building>()];
 
 /**
  * When a building stands on the map: its own years where the research

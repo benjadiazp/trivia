@@ -21,7 +21,8 @@ import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, hous
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
 import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
-import { agedColor, upperRoom, wingSteps } from "./townRooms";
+import { agedColor, roomLook, upperRoom, wingSteps } from "./townRooms";
+import { givenUp, insulaSteps } from "./townInsulae";
 import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
 import { housesInReach } from "./townWalkers";
@@ -84,8 +85,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     for (const p of platforms) {
       const dx = x - p.x;
       const dz = z - p.z;
-      // Most ground asked for is far from it: told without turning.
-      if (!p.shape && Math.abs(dx) + Math.abs(dz) > p.w + p.d) continue;
+      // Most ground asked for is far from it: told without turning (its corners
+      // stand out a little of the square its size gives: hence twice).
+      if (Math.abs(dx) + Math.abs(dz) > (p.w + p.d) * (p.shape ? 2 : 1)) continue;
       const lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
       const lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
       if (p.shape ? inShape(lx, lz, p.shape) : Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, p.top);
@@ -289,6 +291,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const radius0 = poly ? Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz))) / METER : 0;
   const spec = wallSpec({ town: townId, era: era.id, style: look.style, basalt: profile.houses === "basalt", judean: profile.houses === "judean", radius: radius0 });
   const half = spec.thick / 2;
+  // A walled town of the land: built up wall to wall between its houses
+  // (townInsulae.ts), some of whose plots go to that too. (From afar neither.)
+  const landHouses = localHousesFor(era, ctx.centerOf(townId));
+  // (Of the Greek and Roman ones only as far north as Damasco: in Antioquía or
+  // Tarso such houses are a few among others, and nothing read says they stood so.)
+  const inLand = (ctx.centerOf(townId)?.[0] ?? 90) < 33.7;
+  const dense = walled && !era.razed && (look.style === "levant" || (!!landHouses?.length && inLand)) && !skipYards && houseVariety();
   const gateModel = gateModelFor(spec);
   const planGatePoints = era.gates.map((g) => ctx.project(g.lat, g.lon));
   // Where each gate of the ring stands and its way out, square to the wall.
@@ -523,7 +532,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const [mx, mz] = profile.market === "gate" && planGates.length ? [planGates[0][0] + (cx - planGates[0][0]) * 0.22, planGates[0][1] + (cz - planGates[0][1]) * 0.22] : [cx, cz];
   let streetGrid = pointGrid([]);
   let plazaR = 0;
-  const organic = era.layout === "organic" && !era.fate;
+  // (Jerusalén's own plans name no streets; they were narrow and winding,
+  // plans/research/jerusalem.md. Only a Greek or Roman town has a grid.)
+  const organic = (era.layout === "organic" || (walled && look.style === "levant" && !era.layout)) && !era.fate;
   const polyArea = poly ? Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2) : 0;
   if (poly && !era.razed) {
     const walls: [number, number][][] = [[...poly, poly[0]], ...innerLines];
@@ -636,7 +647,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       // ran straight to it, a fan of them (Mahanaim). There they join the
       // nearest lane instead, the way in branching as it goes on.
       const mainLong = [...main].reduce((n, i) => n + streets[i].points.length * 4 * METER, 0);
-      const byGate = mainLong < extent * 0.35;
+      // (And in the land's walled towns, whose lanes nobody has drawn: Rabá was
+      // such a fan from its market to every wall.)
+      const byGate = mainLong < extent * 0.35 || (walled && look.style === "levant");
       yield* growLanesSteps({
         streets,
         main,
@@ -807,6 +820,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       for (const [n, h] of fitted.entries()) {
         if (n % 32 === 31) yield "stand";
         houses.push([h.x, h.z]);
+        if (dense && givenUp(h.kind, h.x, h.z)) continue;
         model(h.kind, h.x, h.z, h.yaw, h.scale, h.stretch, h.dig);
       }
     };
@@ -983,11 +997,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // Left out of a town far from the camera: thousands of walls too small to
   // see from there (towns.ts builds it again on the way in).
   // (Of a Greek or Roman town, only between the land's own houses.)
-  const landHouses = localHousesFor(era, ctx.centerOf(townId));
   const joined = !!poly && !era.razed && era.open !== "camp" && (look.style === "levant" || !!landHouses);
   const yardWalls: Instance[] = [];
   const yardBoxes: Box[] = [];
-  if (joined && !skipYards) {
+  if (joined && !skipYards && !dense) {
     const joins = (h: { inst: ModelInstance }) => look.style === "levant" || landHouses!.includes(h.inst.model);
     const yards = yield* yardSteps({
       homes,
@@ -1056,7 +1069,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     return { x, z, yaw, hw: (m[0] * scale * (stretch?.[0] ?? 1) * METER) / 2, hd: (m[2] * scale * (stretch?.[2] ?? 1) * METER) / 2 };
   };
   const stallBoxes = stalls.map((q) => thingBox(q.id, q.x, q.z, q.yaw));
-  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => agedColor(yardColor(h.inst.model, land), h.inst.position.x, h.inst.position.z), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
+  const { blocks: banks, feet: ways, sills } = fronts.length ? yield* bankSteps({ homes, fronts, ground, inStreet, close: dense, taken: (b) => takenBox(b) || inYard(b), atStall: (b) => stallBoxes.some((q) => gapBetween(b, q) < 0), colorOf: (h) => agedColor(yardColor(h.inst.model, land), h.inst.position.x, h.inst.position.z), walls: [...courtWalls, ...yardWalls.map(boxOf)] }) : { blocks: [], feet: [], sills: [] };
   // The steps of the doors without a terrace, now that all they could run into stands.
   const wanting = ways.filter((w) => "inst" in w);
   const flights = yield* doorSteps({
@@ -1099,6 +1112,36 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         free: (x, z) => !inTaken(x, z, METER) && !ctx.waterAt(x, z) && !keepOut?.hits(x, z, 0, 0.7 * METER, 0.7 * METER),
       })
     : [];
+  // The rooms and small yards between, last of all: every door keeps its steps and its way to the street.
+  let filled: ((x: number, z: number) => boolean) | null = null;
+  if (dense && poly) {
+    const round = (x: number, z: number, r: number): [number, number, number] => [x, z, r * METER];
+    const own = look.style === "levant" ? (homes[0]?.inst.model ?? "house-jud-m0") : landHouses![0];
+    const insulae = yield* insulaSteps({
+      poly,
+      streets,
+      paths,
+      homes: homes.map(homeBox),
+      kept: [
+        { boxes: keepOut?.boxes ?? [], by: 1.8 },
+        { boxes: [...taken, ...stairs, ...forecourts, ...stallBoxes], by: 1 },
+        { boxes: [...banks.filter((k) => k.kind === KIND.steps).map(boxOf), ...courtWays], by: 0.6 },
+      ],
+      circles: [...clearings, round(mx, mz, Math.max(plazaR / METER, 11)), ...gateWays.map((g) => round(g.x - g.out[0] * 6 * METER, g.z - g.out[1] * 6 * METER, 7))],
+      terraces: banks.filter((k) => k.kind !== KIND.steps).map(boxOf),
+      courts: courts.map((k) => ({ x: k.x, z: k.z, yaw: k.yaw, hw: k.half, hd: k.half })),
+      ground,
+      wet: ctx.waterAt,
+      look: (x, z) => roomLook(own, yardColor(own, land), x, z),
+      stone: (x, z) => agedColor(yardColor(own, land), x, z),
+    });
+    blocks.push(...insulae.blocks);
+    for (const t of insulae.things) {
+      const inst = model(t.id, t.x, t.z, t.yaw, t.scale);
+      if (t.y != null) inst.position.y = t.y;
+    }
+    filled = insulae.built;
+  }
   // A few with a vine, a fig or the household's jars on the earth behind the wall.
   for (const k of banks) {
     const pick = hashOf(k.x, k.z, 230);
@@ -1218,7 +1261,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       if (keepOut?.hits(x, z, turn, 1 * METER, 1 * METER) || onYardWall(x, z) || inClearing(x, z, METER)) continue;
       // (Told after the draws, so what is drawn after them stays: not in a street nor on a door's steps.)
       const b = thingBox(thing, x, z, turn);
-      if (!inStreet(b) && !onStairsOf(b)) model(thing, x, z, turn);
+      if (!inStreet(b) && !onStairsOf(b) && !filled?.(x, z)) model(thing, x, z, turn);
     }
   }
 
