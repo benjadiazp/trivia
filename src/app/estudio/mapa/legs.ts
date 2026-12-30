@@ -8,11 +8,14 @@
 // So that piece is bound again as each level loads (webgpu/modelAssets.ts,
 // viewer.ts), by where its points are along the bones of their own side.
 // The clothes round it were bound well and are left alone.
+//
+// What of it the clothes hide is left out: clothes and skin bend a little
+// differently, and thighs showed through the tunic of whoever sat.
 import * as THREE from "three";
 import { boneKey, type Skeleton } from "./mixamo";
 
-/** The people whose legs need it (scripts/test-map/legs.test.mjs finds others). */
-export const MISBOUND = ["israelite-fisherman", "elias", "centurion", "josue"];
+/** The people whose legs need it (scripts/test-map/legs.test.mjs finds others), and how high their skin is kept: a hand over the hem (metres). */
+export const BARE: Record<string, number> = { "israelite-fisherman": 0.62, elias: 0.62, centurion: 0.68, josue: 0.6 };
 /** What reaches this low is legs or footwear (the coarsest level cuts them in pieces); clothes end higher, a cape at 0.25 (metres). */
 const GROUND = 0.2;
 /** Points this near are one point, split only by the texture's seams (metres). */
@@ -59,7 +62,7 @@ export function grounded(points: THREE.Vector3[], tris: THREE.BufferAttribute) {
 export function boneLegs(model: string, geometry: THREE.BufferGeometry, local: THREE.Matrix4, rig: Skeleton | undefined) {
   const index = geometry.getAttribute("skinIndex");
   const weight = geometry.getAttribute("skinWeight");
-  if (!MISBOUND.includes(model) || !rig || !index || !weight || !geometry.index) return;
+  if (!(model in BARE) || !rig || !index || !weight || !geometry.index) return;
   const pos = geometry.getAttribute("position") as THREE.BufferAttribute;
   const points = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(local));
   const at = joints(rig);
@@ -67,7 +70,8 @@ export function boneLegs(model: string, geometry: THREE.BufferGeometry, local: T
   const hips = bone("Hips");
   const sides = ["Left", "Right"].map((side) => ["UpLeg", "Leg", "Foot"].map((part) => bone(side + part)));
   const middle = (at[sides[0][0]].x + at[sides[1][0]].x) / 2;
-  for (const i of grounded(points, geometry.index)) {
+  const legs = new Set(grounded(points, geometry.index));
+  for (const i of legs) {
     const { x, y } = points[i];
     const [thigh, shin, foot] = sides[x > middle ? 0 : 1];
     const all: [number, number][] = [];
@@ -86,4 +90,17 @@ export function boneLegs(model: string, geometry: THREE.BufferGeometry, local: T
     weight.setXYZW(i, a[1], b[1], c[1], 0);
   }
   index.needsUpdate = weight.needsUpdate = true;
+  // Left out too: the laces that join the centurion's sandals to each other.
+  const tris = geometry.index;
+  const kept: number[] = [];
+  for (let t = 0; t < tris.count; t += 3) {
+    const three = [tris.getX(t), tris.getX(t + 1), tris.getX(t + 2)];
+    if (legs.has(three[0])) {
+      if (three.every((i) => points[i].y > BARE[model])) continue;
+      const xs = three.map((i) => points[i].x - middle);
+      if (three.every((i) => points[i].y < GROUND) && Math.min(...xs) < 0 && Math.max(...xs) > 0) continue;
+    }
+    kept.push(...three);
+  }
+  geometry.setIndex(kept);
 }

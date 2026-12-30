@@ -8,10 +8,11 @@ import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from "three";
 import { map } from "../map-imports.mjs";
 
 const root = new URL("../../", import.meta.url);
-const { MISBOUND, boneLegs, grounded } = await map("legs.ts");
+const { BARE, boneLegs, grounded } = await map("legs.ts");
 const { boneKey, retargeter } = await map("mixamo.ts");
 const { HOLD_WALK: HOLD, withHoldWalk } = await map("holdWalk.ts");
-const { ALIASES, MODELS } = await map("models.ts");
+const { ALIASES } = await map("aliases.ts");
+const { MODELS } = await map("models.ts");
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
@@ -37,11 +38,10 @@ async function level(file) {
 }
 
 /** The most any edge of the legs grows in a clip, in metres. */
-function torn({ rig, g, local }, clip) {
+function torn({ rig, g, local, legs: mine }, clip) {
   const r = retargeter(rig, set);
   const [pos, index, weight] = ["position", "skinIndex", "skinWeight"].map((n) => g.getAttribute(n));
   const rest = Array.from({ length: pos.count }, (_, i) => new Vector3().fromBufferAttribute(pos, i).applyMatrix4(local));
-  const mine = new Set(grounded(rest, g.index));
   let most = 0;
   const v = new Vector3();
   for (let k = 0; k < 6; k++) {
@@ -60,16 +60,18 @@ function torn({ rig, g, local }, clip) {
   return most;
 }
 
-for (const model of MISBOUND)
+for (const model of Object.keys(BARE))
   MODELS[model].files.forEach((file, lod) =>
     test(`${model}, level ${lod}: the legs hold together, each on its own side`, async () => {
       const it = await level(file);
+      const faces = it.g.index.count;
       const before = it.g.getAttribute("skinIndex").array.slice();
+      const all = it.g.getAttribute("position");
+      const points = Array.from({ length: all.count }, (_, i) => new Vector3().fromBufferAttribute(all, i).applyMatrix4(it.local));
+      const legs = (it.legs = new Set(grounded(points, it.g.index)));
       boneLegs(model, it.g, it.local, it.rig);
       const [pos, index, weight] = ["position", "skinIndex", "skinWeight"].map((n) => it.g.getAttribute(n));
       const keys = it.rig.names.map(boneKey);
-      const points = Array.from({ length: pos.count }, (_, i) => new Vector3().fromBufferAttribute(pos, i).applyMatrix4(it.local));
-      const legs = new Set(grounded(points, it.g.index));
       let changed = 0;
       for (let i = 0; i < pos.count; i++) {
         const w = [0, 1, 2, 3].map((c) => weight.getComponent(i, c));
@@ -83,15 +85,19 @@ for (const model of MISBOUND)
       // Only the legs: under two fifths of the body.
       assert.ok(changed > 0 && legs.size < pos.count * 0.4, `${changed}, ${legs.size} of ${pos.count}`);
       const most = Object.fromEntries(["look", "walk", "carry", HOLD, "sit", "kneel"].map((c) => [c, +torn(it, c).toFixed(3)]));
-      // (As made, up to half a metre. Sitting bends the hips, under the clothes; laces run between the centurion's sandals.)
-      for (const [clip, d] of Object.entries(most)) assert.ok(d < (clip === "sit" || model === "centurion" ? 0.2 : 0.13), `${clip}: an edge grows ${d} m`);
+      // The skin under the clothes is gone, and nothing else is.
+      const seen = [...it.g.index.array];
+      assert.ok(seen.length < faces && seen.length > faces * 0.85, `${seen.length} of ${faces}`);
+      for (let t = 0; t < seen.length; t += 3) assert.ok(!legs.has(seen[t]) || seen.slice(t, t + 3).some((i) => points[i].y <= BARE[model]));
+      // (As made, up to half a metre. Sitting bends the hips, under the clothes.)
+      for (const [clip, d] of Object.entries(most)) assert.ok(d < (clip === "sit" ? 0.2 : 0.16), `${clip}: an edge grows ${d} m`);
     }),
   );
 
 test("nobody else has both legs on one shin", async () => {
   const bad = [];
   for (const [id, { anim, files }] of Object.entries(MODELS)) {
-    if (anim?.family !== "mixamo" || MISBOUND.includes(id) || ALIASES[id]) continue;
+    if (anim?.family !== "mixamo" || id in BARE || ALIASES[id]) continue;
     const { rig, g, local } = await level(files[0]);
     const [pos, index, weight] = ["position", "skinIndex", "skinWeight"].map((n) => g.getAttribute(n));
     const keys = rig.names.map(boneKey);

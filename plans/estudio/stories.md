@@ -1808,6 +1808,8 @@ recoloured; small tears in the Pharisee's lap and the townsman's mantle.
   the potter, the beggar, the Canaanite, Eliseo).
 - `legs.ts` binds that piece again as a level loads, to the thigh, shin and
   foot of its own side. No model file changed. The clothes are left alone.
+  The skin the clothes hide is left out, or thighs show through the tunic of
+  whoever sits, and so are laces that joined the centurion's sandals.
 - `scripts/test-map/legs.test.mjs` measures how far the legs' edges stretch in
   six clips at each level, and fails if anybody else has the fault. The
   worst edge of the fisherman's legs grew 54 cm as made; now 17, sitting.
