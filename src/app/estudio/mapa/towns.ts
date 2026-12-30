@@ -92,8 +92,9 @@ export function createTowns(ctx: TownContext) {
   // Walls brought down by a story (Jericó): seconds since they gave way.
   // Kept here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
+  const breaches = new Map<string, { x: number; z: number; r: number }>();
   // The walls (townWalls.ts): one mesh for each town.
-  const { dispose: disposeWalls, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
+  const { dispose: disposeWalls, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen, breaches });
   // The great buildings, each made by monuments.ts, merged into one mesh (townMonuments.ts).
   const monumentMaterial = ctx.gpu.monument();
   const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows);
@@ -753,11 +754,13 @@ export function createTowns(ctx: TownContext) {
     /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
     paintable: () => paintableOf(built),
     /** Brings a town's walls down: seconds since they gave way, or null standing. True when copies were hidden or shown. */
-    fall(id: string, since: number | null) {
+    fall(id: string, since: number | null, breach?: { x: number; z: number; r: number }) {
       flushWalls(id);
       if (fallen.get(id) === (since ?? undefined)) return false;
       if (since != null) fallen.set(id, since);
       else fallen.delete(id);
+      if (since != null && breach) breaches.set(id, breach);
+      else breaches.delete(id);
       return applyFall();
     },
     /**
@@ -765,7 +768,7 @@ export function createTowns(ctx: TownContext) {
      * gate with its size, when it gives way and which way is out. Not the
      * part with Rahab's house, which stood.
      */
-    breakables(id: string, color: string): Breakable[] {
+    breakables(id: string, color: string, breach?: { x: number; z: number; r: number }): Breakable[] {
       flushWalls(id);
       const b = built.find((t) => t.id === id);
       if (!b) return [];
@@ -776,7 +779,7 @@ export function createTowns(ctx: TownContext) {
         const st = p.stretch ?? [1, 1, 1];
         out.push({ x: p.position.x, z: p.position.z, y: p.position.y, yaw: p.yaw, w: m[0] * st[0] * p.scale, h: m[1] * st[1] * p.scale, d: m[2] * st[2] * p.scale, delay, out: [Math.sin(p.yaw), Math.cos(p.yaw)], color });
       }
-      return out;
+      return breach ? out.filter((p) => Math.hypot(p.x - breach.x, p.z - breach.z) < breach.r * METER) : out;
     },
     /** A built town's wall, as world x, z points (none when it isn't built). */
     outline: (id: string) => (flush(), built).find((b) => b.id === id)?.poly ?? null,

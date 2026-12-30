@@ -3726,6 +3726,7 @@
    "until": -455,
    "note": "El 9 de Tamuz de 607 a.E.C. se abrió brecha; el 10 de Ab Nebuzaradán quemó el templo, el palacio y las casas grandes y derribó los muros. 70 años de desolación. En 537 vuelven los judíos y levantan el altar; en 536 ponen los cimientos del templo; se termina en 515. Los muros siguen derribados hasta 455. Mismo anillo que la era anterior, pero en ruinas (state: \"razed\").",
    "state": "razed",
+   "fate": "burned",
    "walls": [
     [
      31.77658,
