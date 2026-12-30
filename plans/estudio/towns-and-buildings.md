@@ -1079,3 +1079,70 @@ the mount's slanted outline, so the strip along the walls is paved too.
 can flicker: from ~860 m, six small camera moves, 0.04 pixels in 1,000 jumped
 and came back (0.09 before). `check:casas` passes. Test:
 `scripts/test-map/esplanade.test.mjs`.
+
+## Towns told apart, and set on their slopes: fifteenth round, December 30
+
+An outside review called the towns the weakest part: regular roads, repeated
+roofs, thin construction, sudden foundations. All of this comes from each
+house's place (`hashOf`, and `quarterOf`: noise some 55 m across, one value a
+quarter), never from the seeded draws, and nothing adds a draw call.
+
+- **Rooms and wings** (`townRooms.ts`, new): an upper room on the roof of
+  12-60 % of the flat-roofed houses by quarter (2 Reyes 4:10; Perspicacia
+  «Cámara superior»), rooms across the shared yards instead of only walls, and
+  a one-storey wing against a house's side or back where the ground is free
+  (`wingSteps`; 45-90 % by quarter). They are copies of the yards' one shape,
+  whose material draws a door, windows, beams and an earth roof, and sinks the
+  roof 45 cm behind a real parapet (`KIND.room`, `KIND.shed`).
+- **Which house**: `recast` in `townSlopes.ts` turns most red-roofed
+  `house-cla-m1` of a Greek town of the land into the land's own (Rabá 30 E.C.:
+  845 of 2,413 before, 145 of 2,463 now), and some two-storey houses into low
+  ones by quarter (Jerusalén -1000 and 30, Rabá -1000).
+- **Winding lanes**: Jerusalén was a ruled grid, lanes 24 m apart at one angle.
+  In the towns with a grid and the land's own style the lanes now bend together
+  (18 m at most) and the cross streets, 45-75 m apart, wave and miss one
+  block in four. A Greek or Roman grid stays ruled. All gates still reach the
+  market in the seven towns looked at.
+- **No fan at Mahanaim**: with the market right inside the gate, each alley was
+  led to the market and ran straight at it. There (main street under 0.35 of
+  the town's reach) an alley now joins the nearest lane (`growLanes`'s
+  `nearest`). 196 houses became 220.
+- **Yard walls**: their heights vary from 1.2 to 2.3 m, front walls stand back,
+  and long parallel ones are broken by rooms.
+- **Bases**: of the house's own stone, lighter or darker by quarter, darker at
+  the foot, with earth splashed on it. A house turns up to 0.3 rad to its
+  slope as long as its base grows no more than 0.25 m.
+- **Doors**: two or more stone treads before a landing too high to climb
+  where there is room (few: 8 at Rabá -1000), and a path found on a 1.2 m grid
+  (`wayRound`) when neither the straight way nor one corner reaches the street.
+- **Their paths** are painted at their share of a texel and fade out by 6 m a
+  texel, instead of stopping at 720 m (`faint` in `roads.ts`).
+- **Babilonia -539**: decided: the gate goes on the axis. The outline's corner at the
+  Ishtar gate was moved 37 m west along its own edge, so the wall opens right
+  behind the arch; no other gate moved and no rule for other towns changed.
+  Every house and street was laid anew (15,545 to 14,730; 1,402 to 1,259).
+- **Bare ground** in a village fades out past its lanes and its market.
+- **The walk** (`walk.ts` `leadsOn`): before a drop, and before he is set down,
+  a flood over 10 cm steps asks whether the place leads anywhere. Rabá -1000:
+  1 of 500 walks stuck and 3 of 16 nudges into closed places before, none now.
+  None of 300 stuck at Jerusalén 30, Belén, Mahanaim or Rabá -1000 on the final layout.
+
+| | houses | blocks | base 50/90/99 % (m) | paths |
+|---|---|---|---|---|
+| Jerusalén 30 | 3,565 → 3,686 | 13,093 → 15,937 | 0.81/1.58/1.95 → 0.89/1.58/2.00 | 889 → 1,024 |
+| Jerusalén -1000 | 504 → 519 | 1,954 → 2,247 | 0.95/1.58/2.10 → 1.09/1.71/2.33 | 138 → 170 |
+| Rabá 30 | 2,413 → 2,463 | 7,012 → 8,286 | 0.81/1.71/2.25 → 1.05/1.83/2.26 | 1,036 → 1,118 |
+| Rabá -1000 | 1,187 → 1,191 | 4,060 → 4,703 | 0.89/1.70/2.06 → 1.03/1.83/2.14 | 190 → 221 |
+| Belén 30 | 189 → 192 | 525 → 704 | 0.95/1.59/1.96 → 0.96/1.72/1.98 | 21 → 26 |
+| Capernaúm 30 | 373 → 373 | 511 → 747 | 0.49/0.70/1.32 → same | 0 → 0 |
+| Mahanaim 30 | 196 → 220 | 824 → 1,037 | 0.81/1.63/1.87 → 0.96/1.75/2.03 | 66 → 71 |
+
+So the bases are 1-24 cm taller at the median than before, not lower: the turning costs that.
+Building a town in the worker (best of 8, two runs each, in Node): Jerusalén 30
+382-391 → 460-461 ms, Rabá 30 213-217 → 249 ms, Jerusalén -1000 88-90 → 95-100 ms.
+
+Doors that need steps and have none, or only a landing: Jerusalén 30 141 + 41 →
+149 + 28 (some 110 of the bare ones stand by the temple mount, where the count
+leaves out its levelled ground, so they may not be bare), Rabá 30 25 + 10 → 10 + 11,
+Rabá -1000 32 + 50 → 29 + 52. More doors need steps now, as more houses stand
+on slopes. The rest need the houses farther apart.
