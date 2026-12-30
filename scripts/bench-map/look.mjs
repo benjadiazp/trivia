@@ -95,13 +95,13 @@ const helpers = {
     return evaluate(`(async()=>{for(let i=0,still=0;i<120;i++){await B.sleep(400);const d=B.d();still=!d.towns.busy()&&!(d.work?.pending?.()>0)&&d.storyModels.length?still+1:0;if(still>4)return"settled"}return"late"})()`);
   },
   seek,
-  /** Beside the copy of a model nearest the camera, sharp: its clip and how many there are. `turn`: degrees from its front. */
-  async near(model, { t, turn = 30, metres = 3, up = 1.4, at = 0.9 } = {}) {
+  /** Beside the copy of a model nearest the camera, sharp: its clip and how many there are. `turn`: degrees from its front; `clip`: only of those in that clip. */
+  async near(model, { t, clip, turn = 30, metres = 3, up = 1.4, at = 0.9 } = {}) {
     await evaluate("window.look=null");
     if (t !== undefined) await seek(t);
     return evaluate(`(async()=>{const d=B.d(),c=d.camera,V=c.position.constructor,u=1e-4;
       if(!window.looking){window.looking=true;const r=d.post.render;d.post.render=function(f){const L=window.look;if(L){c.position.copy(L.p);c.up.set(0,1,0);c.lookAt(L.a);c.updateMatrixWorld();f={...f,lens:{depth:L.p.distanceTo(L.a),range:1,amount:0}}}return r.call(this,f)}}
-      const all=d.storyModels.filter(x=>x.model===${JSON.stringify(model)}).sort((a,b)=>a.position.distanceTo(c.position)-b.position.distanceTo(c.position));
+      const all=d.storyModels.filter(x=>x.model===${JSON.stringify(model)}${clip ? `&&x.clip?.name===${JSON.stringify(clip)}` : ""}).sort((a,b)=>a.position.distanceTo(c.position)-b.position.distanceTo(c.position));
       if(!all.length)return"none";const{position:p,yaw=0,clip}=all[0],a=${turn}*Math.PI/180+yaw;
       window.look={a:new V(p.x,p.y+${at}*u,p.z),p:new V(p.x+Math.sin(a)*${metres}*u,p.y+${up}*u,p.z+Math.cos(a)*${metres}*u)};
       await B.sleep(900);return{clip:clip?.name,copies:all.length}})()`);
