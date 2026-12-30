@@ -26,7 +26,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { IMPOSTOR_RANGE, LEVELS, PALM_CARDS, PALM_LEVELS, STAND_IN_RANGE } from "../models";
+import { IMPOSTOR_RANGE, LEAFY_LEVELS, LEVELS, PALM_CARDS, PALM_LEVELS, STAND_IN_RANGE } from "../models";
 import type { CastBoxes } from "./shadows";
 import type { N } from "./common";
 import {
@@ -43,6 +43,7 @@ import {
   PREFETCH,
   WANTS,
   CARD_SHOWN,
+  LEAVES,
   PALM,
   LEVEL_SHOWN,
   CAST_SHOWN,
@@ -72,8 +73,8 @@ export function createModelCulling(
   const planes = uniformArray(Array.from({ length: 6 }, () => new THREE.Vector4()), "vec4");
   const pixels = uniform(1000);
   const far = uniform(1000);
-  // (The palms' own after the rest's: `limits` picks.)
-  const until = uniformArray([...LEVELS.map((l) => l.until), ...PALM_LEVELS], "float");
+  // (The palms' own after the rest's, then the olives' and vines': `limits` picks.)
+  const until = uniformArray([...LEVELS.map((l) => l.until), ...PALM_LEVELS, ...LEAFY_LEVELS], "float");
   const lod = uniform(1);
   // Shadows (shadows.ts): where they fall (away from the key light), how far
   // a copy's shadow reaches per metre of its size, and out to what distance
@@ -308,7 +309,7 @@ export function createModelCulling(
       const included: N = mirrored.lessThan(0.5).or(loadedNow.bitAnd(REFLECTS).notEqual(0)).toVar();
       ok.assign(ok.and(included));
       const palm: N = loadedNow.bitAnd(PALM).notEqual(0);
-      const limits: N = select(palm, uint(L), uint(0)).toVar();
+      const limits: N = select(palm, uint(L), select(loadedNow.bitAnd(LEAVES).notEqual(0), uint(2 * L), uint(0))).toVar();
       // A palm whose card isn't made yet (or not shown yet) keeps its lightest level as far as
       // the rest do: without it the groves were bare ground on arriving.
       const cardless: N = loadedNow.bitAnd(1 << CARD_SHOWN).equal(0).or(flags.bitAnd(PLAIN).equal(0));

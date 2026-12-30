@@ -140,7 +140,11 @@ export function createTowns(ctx: TownContext) {
   let blocksTask: WorkHandle | null = null;
   const focusTo = (b: Built) => {
     const at = aim();
-    return at ? Math.hypot(b.center[0] - at.x, b.center[1] - at.z) : 0;
+    if (!at) return 0;
+    // (Asked of every town every frame: Math.hypot makes garbage of its numbers.)
+    const dx = b.center[0] - at.x;
+    const dz = b.center[1] - at.z;
+    return Math.sqrt(dx * dx + dz * dz);
   };
   function* blocksSteps(next: Built[], ground: (x: number, z: number) => number, pause: () => void): Generator<unknown, () => void, undefined> {
     const of = next.filter((b) => focusTo(b) < BLOCKS_REACH);
@@ -944,7 +948,9 @@ export function createTowns(ctx: TownContext) {
       let moved = false;
       built.forEach((b, bi) => {
         // Only the towns near where the camera looks: the others stand still.
-        if (Math.hypot(b.center[0] - focus!.x, b.center[1] - focus!.z) > REACH) return;
+        const dx = b.center[0] - focus!.x;
+        const dz = b.center[1] - focus!.z;
+        if (dx * dx + dz * dz > REACH * REACH) return;
         if (b.crowd) {
           if (gpuCrowds) {
             if (crowdOnGpu(b, dt) || (crowdEntries.get(b)?.onCpu && b.crowd.step(dt, b.surfaceAt))) moved = true;
@@ -1058,6 +1064,8 @@ export function createTowns(ctx: TownContext) {
       const b = built.find((t) => t.id === id);
       return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, model: a.inst.model, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger, inst: a.inst })) ?? [];
     },
+    /** Before `reground`, in steps: how far each town of the year reaches, for telling which of them the new ground touches. */
+    measureSteps: () => sites.measureSteps([...cache.values(), ...(job?.done.values() ?? []), ...(job?.old.values() ?? [])]),
     /**
      * The ground changed (relief, fine tiles): build again on it. With
      * `areas` (tiles streamed in or let go, boxes in world units) only the

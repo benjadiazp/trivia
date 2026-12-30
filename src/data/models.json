@@ -1783,17 +1783,17 @@
   "tris": [
    6520,
    4000,
-   800
+   1000
   ],
   "files": [
    "/models/olive-tree-lod0-5a563b6b9d7a.glb",
    "/models/olive-tree-lod1-9d4efa80290b.glb",
-   "/models/olive-tree-lod2-21bb4a55a444.glb"
+   "/models/olive-tree-lod2-9c67b6b49e5f.glb"
   ],
   "ktx2": [
    "/models/olive-tree-lod0-a555fc94b469.glb",
    "/models/olive-tree-lod1-18a1d50a4ef3.glb",
-   "/models/olive-tree-lod2-67501dd3da7c.glb"
+   "/models/olive-tree-lod2-6cedc8f40751.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; general Bible-scene olive (Getsemaní, Mount of Olives)",
   "note": "Scaled to 6 m height; crown ~6.9 m wide. Texture is silvery grey-green (flat render matches the picture)."
@@ -1958,17 +1958,17 @@
   "tris": [
    5447,
    4000,
-   800
+   1400
   ],
   "files": [
    "/models/grapevine-lod0-9cab61dacb0d.glb",
    "/models/grapevine-lod1-483199050be8.glb",
-   "/models/grapevine-lod2-264790413106.glb"
+   "/models/grapevine-lod2-a799d47a18a7.glb"
   ],
   "ktx2": [
    "/models/grapevine-lod0-2bb9ba0df36b.glb",
    "/models/grapevine-lod1-05ea8e65003b.glb",
-   "/models/grapevine-lod2-6c2e18383a36.glb"
+   "/models/grapevine-lod2-dfac4854a9bc.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; vineyard row (Isa 5:1-7)",
   "note": "Generated taller than asked (2 m at 4 m length); fitted non-uniformly to 4 x 1.5 x 1.1 m. Long side along X."

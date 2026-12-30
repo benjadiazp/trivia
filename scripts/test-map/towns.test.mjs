@@ -143,6 +143,26 @@ test("pads for the next build do not alter the standing town before the swap", (
   assert.equal(sites.pads().length, 0);
 });
 
+test("a town stood between a tile's arrival and its news is stood again on the new ground", () => {
+  const { ground, sites } = terrain();
+  const town = { models: [{ position: { x: 0, y: 0, z: 0 } }], modelOff: [0], blocks: [], houses: [], streets: [], exits: [], center: [0, 0] };
+  sites.settleBuilt(town, plan, sites.groundFor(plan));
+  const stand = (height) => {
+    const g = sites.regroundOne(town, [], 1, () => height);
+    let step = g.next();
+    while (!step.done) step = g.next();
+    step.value();
+  };
+  stand(8);
+  // The finer tile is drawn; the towns hear of it a moment later.
+  ground.fine.set("a", tile());
+  stand(20);
+  assert.equal(town.models[0].position.y, 20);
+  const news = [{ min: { x: -1, z: -1 }, max: { x: 1, z: 1 } }];
+  sites.update(news, news, new Map([["a", town]]), null, () => false);
+  assert.equal(sites.needsPlacement(town, 1), false);
+});
+
 test("zoom reuses full heights, and a new tile during sampling prevents stale reuse", () => {
   const { sites } = terrain();
   const town = { models: Array.from({ length: 64 }, () => ({ position: { x: 0, y: 0, z: 0 } })), modelOff: Array(64).fill(1), blocks: [], houses: [], streets: [], exits: [], center: [0, 0] };
