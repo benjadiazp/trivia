@@ -50,7 +50,7 @@ const LOWERED = [0, 0.75];
 /** How far (radians) the houses of a quarter are turned from straight down their slope, and each by itself: rows on one hill all looked one way. */
 const TURN = [0.3, 0.12];
 /** The most such a turn may add to the fall along a house's front (m): its base is that much higher at one end. */
-const TURN_FALL = 0.6;
+const TURN_FALL = 0.25;
 /** The share of the steep plots with a second house built against the first, where there is room, on the same level of the hill. */
 const PAIRED = 0.45;
 /** The farthest a house is moved from its plot (m). */
