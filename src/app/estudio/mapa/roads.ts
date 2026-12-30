@@ -187,7 +187,9 @@ export function createRoads(
     return geometry;
   };
   const renderMask = (into: THREE.RenderTarget) => {
-    if (!painter) return;
+    if (!painter || !maskMesh) return;
+    // No road in the box: the mask is only cleared (Chrome warns of an empty draw).
+    maskMesh.visible = !!maskMesh.geometry.getIndex()?.count;
     const r = painter.renderer;
     const before = r.getRenderTarget();
     r.getClearColor(clearColor);
