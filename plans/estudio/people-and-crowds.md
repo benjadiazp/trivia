@@ -281,3 +281,42 @@ between read-backs) nor seen by eye. Nobody stood stuck (4 s still, not waiting)
 a wall, nobody stuck. Pictures from two streets of Jerusalén and one of
 Capernaúm show nobody in a wall, but few people to judge by: in the 100 s at
 Jerusalén, a caravan of camels and two or three walkers.
+
+## Clothes in one piece, and poses made in code (2026-12-30)
+
+- **Why clothes came apart.** Blender's automatic weights (autorig.py) took
+  each of the ~130 pieces a model's skin is cut in for its texture as a body
+  of its own: of two points at one place, one went with the thigh and one
+  with the shin. In every clip the stories use, 90 to 1,000 such points opened
+  (worst: Pablo sitting, 76 cm). The fault is in the rigging, not in Meshy's
+  models: the 12 people Meshy rigged have none.
+- **`scripts/models/mend-weights.mjs`** mends the files (50 people, three
+  levels, WebP and KTX2; only the weights change, 1.2 MB more in all): one
+  weight at one place; what still jumps is spread; belts and sashes tied to a
+  forearm go back to the waist; arms bend at elbow and wrist; the priest's
+  robe and the Assyrian's kilt are bound again to the legs. The lighter levels
+  take theirs from the full one. `import-models.mjs` runs it on every person it
+  imports, and `legs.test.mjs` checks that no seam is open. Mending when the
+  files load was tried first: 17 to 80 ms a file, too much.
+- **Measured after:** no seam opens. The most an edge still grows:
+  Moisés with both arms up 31 cm, the angry fisherman 31, the fisherman
+  pulling 26, Pablo sitting 25: cloth stretched between two limbs, not torn.
+- **Poses** (`codeClips.ts`, added when the shared motions load, after
+  `hold-walk`): `sit-ground` (legs crossed), `arms-up` (seated, both arms),
+  `hold-up` (standing, hands ahead under another's arm), `embrace` (played
+  once, with `begin`), `angry`, and `angry-walk`, which whoever has `angry`
+  plays while he moves. Each says where a few bones point; the rest is a clip
+  of the file. 325 rows more in each person's texture (172 kB).
+- **Used:** the 5,000 and Caná sit on the ground (the chair's pose let down
+  40 cm is gone, with `sunk`); Moisés sits on the stone with Aarón and Hur at
+  his forearms (Éxodo 17:12; `codeClips.test.mjs` measures their hands); José
+  and Jacob embrace (Génesis 46:29); 14 of Nazaret's crowd shake their arms
+  and push (Lucas 4:28, 29).
+- **Jesús at 12** is `timoteo`'s model, a beardless young man in a tunic and
+  mantle, at 0.84: no beard, but still a grown youth's shoulders. A model of a
+  boy that can sit would be better (`israelite-child` has no `sit`).
+- **Still weak:** the robe under Jesús' mantle at the left shoulder; a flap of
+  skin by the Assyrian's spear hand; a cloak pinned to the hand (Isaac's base)
+  opens like a wing when he raises the arm. The far cards were baked from the
+  files before the mending: the same shapes, but `bake-cards.mjs` (it needs
+  KTX-Software) will list them as changed.
