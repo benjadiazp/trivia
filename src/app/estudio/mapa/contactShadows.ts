@@ -84,9 +84,8 @@ export function createContactShadows(scene: THREE.Scene) {
 
   let seats: Seat[] = [];
 
-  // A card's turn, width, depth and height over its place, for patch: handed
-  // over as arguments, each number was garbage (a third of the street's).
-  const size = new Float64Array(4);
+  // A card's turn, width and depth, for patch: handed over as arguments, each number was garbage (a third of the street's).
+  const size = new Float64Array(3);
   /** If a place is near enough for a card. */
   const inRange = (p: THREE.Vector3, eye: THREE.Vector3) => {
     const dx = p.x - eye.x;
@@ -118,7 +117,7 @@ export function createContactShadows(scene: THREE.Scene) {
     matrices[o + 11] = 0;
     // (From the mesh, which stands by the camera: a 32-bit number at Roma moves in steps of 15 cm.)
     matrices[o + 12] = p.x - mesh.position.x;
-    matrices[o + 13] = p.y + size[3] + 0.02 * METER;
+    matrices[o + 13] = p.y + 0.02 * METER;
     matrices[o + 14] = p.z - mesh.position.z;
     matrices[o + 15] = 1;
   };
@@ -130,7 +129,6 @@ export function createContactShadows(scene: THREE.Scene) {
     size[0] = inst.yaw;
     size[1] = Math.max(m[0] * 1.7, 0.9) * s;
     size[2] = Math.max(m[2] * 1.7, 0.9) * s;
-    size[3] = inst.sunk ?? 0;
     patch(n, inst.position, eye);
     return true;
   };

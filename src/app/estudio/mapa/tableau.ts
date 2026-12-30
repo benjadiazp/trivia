@@ -33,6 +33,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import data from "@/data/tableaux.json";
 import { steppedClip } from "./animation";
 import type { Subject } from "./cinema";
+import { ANGRY, ANGRY_WALK } from "./codeClips";
 import { HOLD_WALK } from "./holdWalk";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
@@ -399,6 +400,8 @@ function cloudPuff() {
 const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef"]);
 /** Where the hands hold something, ahead of the body and up (metres): standing (the clip `carry`), and lower as they walk (holdWalk.ts). */
 const HANDS = { stand: [0.36, 1.08], walk: [0.34, 0.94] };
+/** What some do on the way as they do it standing. */
+const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK };
 /** What people sit on, and its width and depth (metres), for the soft shadow under it. */
 const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55] };
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
@@ -766,11 +769,10 @@ export function createTableaux(ctx: Context) {
           held.scale.setScalar(METER);
           held.visible = true;
         }
-        // `sit` is a chair's height: on the ground they are let down, legs and all.
-        o.sunk = c.clip === "sit" && c.up && c.up < 0 ? -c.up * METER : undefined;
         const anim = MODELS[o.model]?.anim;
-        if (p.moving && c.clip === "carry" && anim?.clips[HOLD_WALK]) {
-          o.clip = steppedClip(anim, HOLD_WALK, Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);
+        const gait = p.moving && c.clip ? GAITS[c.clip] : undefined;
+        if (gait && anim?.clips[gait]) {
+          o.clip = steppedClip(anim, gait, Math.hypot(p.x - c.x, p.z - c.z), s - (c.t?.[0] ?? 0), s);
           continue;
         }
         const plays = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] && s >= (c.begin ?? 0);

@@ -832,14 +832,14 @@
    800
   ],
   "files": [
-   "/models/soldier-assyria-lod0-77710ee3f818.glb",
-   "/models/soldier-assyria-lod1-796dc4209b20.glb",
-   "/models/soldier-assyria-lod2-6774be185f83.glb"
+   "/models/soldier-assyria-lod0-36d1bfc0d319.glb",
+   "/models/soldier-assyria-lod1-4a1547786a59.glb",
+   "/models/soldier-assyria-lod2-7b5b5648b339.glb"
   ],
   "ktx2": [
-   "/models/soldier-assyria-lod0-913d64d2c9d5.glb",
-   "/models/soldier-assyria-lod1-1343c044f124.glb",
-   "/models/soldier-assyria-lod2-15977c8cf841.glb"
+   "/models/soldier-assyria-lod0-d833a088a3c8.glb",
+   "/models/soldier-assyria-lod1-a504b691e881.glb",
+   "/models/soldier-assyria-lod2-f151f49cc203.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -991,14 +991,14 @@
    799
   ],
   "files": [
-   "/models/soldier-babylon-lod0-13a7a033f093.glb",
-   "/models/soldier-babylon-lod1-782c9ac49492.glb",
-   "/models/soldier-babylon-lod2-46d2dcaf9af0.glb"
+   "/models/soldier-babylon-lod0-da360d76bed0.glb",
+   "/models/soldier-babylon-lod1-62fbde7f5e52.glb",
+   "/models/soldier-babylon-lod2-fee1f92d34a8.glb"
   ],
   "ktx2": [
-   "/models/soldier-babylon-lod0-97a63fde9663.glb",
-   "/models/soldier-babylon-lod1-b6b34fd6b361.glb",
-   "/models/soldier-babylon-lod2-156dca62d75e.glb"
+   "/models/soldier-babylon-lod0-7845e152dbff.glb",
+   "/models/soldier-babylon-lod1-dfc2e974e12f.glb",
+   "/models/soldier-babylon-lod2-ec7480e0ecc2.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -1277,14 +1277,14 @@
    800
   ],
   "files": [
-   "/models/centurion-lod0-2b4b4d9cc8a3.glb",
-   "/models/centurion-lod1-1cb9834b5742.glb",
-   "/models/centurion-lod2-a397f5a20e21.glb"
+   "/models/centurion-lod0-763717feef49.glb",
+   "/models/centurion-lod1-2dba890f3b75.glb",
+   "/models/centurion-lod2-5bee0eb07fd4.glb"
   ],
   "ktx2": [
-   "/models/centurion-lod0-825039eb35a9.glb",
-   "/models/centurion-lod1-8d72a82ee964.glb",
-   "/models/centurion-lod2-5cd31e1e20f6.glb"
+   "/models/centurion-lod0-7b63ec2ecac9.glb",
+   "/models/centurion-lod1-5977b3c7d536.glb",
+   "/models/centurion-lod2-cf9ad4ad35ed.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -1986,14 +1986,14 @@
    600
   ],
   "files": [
-   "/models/abrahan-lod0-72e6183c9451.glb",
-   "/models/abrahan-lod1-cd185bc77b1d.glb",
-   "/models/abrahan-lod2-ee3e625b72f0.glb"
+   "/models/abrahan-lod0-3e68a9cc5895.glb",
+   "/models/abrahan-lod1-3180eceb0f2e.glb",
+   "/models/abrahan-lod2-dd44f06ad13b.glb"
   ],
   "ktx2": [
-   "/models/abrahan-lod0-9c5c7928d151.glb",
-   "/models/abrahan-lod1-9f49a838f13f.glb",
-   "/models/abrahan-lod2-04ed6b770cf8.glb"
+   "/models/abrahan-lod0-39b09f61c0d9.glb",
+   "/models/abrahan-lod1-26bcfd50aaec.glb",
+   "/models/abrahan-lod2-a8bbbd5e4ca2.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -2144,14 +2144,14 @@
    600
   ],
   "files": [
-   "/models/sara-lod0-f9ddc02663ac.glb",
-   "/models/sara-lod1-16fcc7631150.glb",
-   "/models/sara-lod2-0037f3862a16.glb"
+   "/models/sara-lod0-ca051c24d1da.glb",
+   "/models/sara-lod1-66916e754488.glb",
+   "/models/sara-lod2-9c436c4af56a.glb"
   ],
   "ktx2": [
-   "/models/sara-lod0-c91c004a4ec1.glb",
-   "/models/sara-lod1-e78e84b84cbd.glb",
-   "/models/sara-lod2-35c411dc6b08.glb"
+   "/models/sara-lod0-28fa3da4b865.glb",
+   "/models/sara-lod1-e94f7542933a.glb",
+   "/models/sara-lod2-44346b534273.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -2302,14 +2302,14 @@
    600
   ],
   "files": [
-   "/models/jacob-lod0-f2a5b707b6ac.glb",
-   "/models/jacob-lod1-0280489e1c8e.glb",
-   "/models/jacob-lod2-ea2f7c7bb9ed.glb"
+   "/models/jacob-lod0-83ce2cb8046e.glb",
+   "/models/jacob-lod1-e5c586d26de4.glb",
+   "/models/jacob-lod2-682f37245c60.glb"
   ],
   "ktx2": [
-   "/models/jacob-lod0-7d8f40874434.glb",
-   "/models/jacob-lod1-530ed61d24cd.glb",
-   "/models/jacob-lod2-8e23d0423fae.glb"
+   "/models/jacob-lod0-abd9bb526dd7.glb",
+   "/models/jacob-lod1-172d5dcd2ffa.glb",
+   "/models/jacob-lod2-d40137c8154d.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -2460,14 +2460,14 @@
    600
   ],
   "files": [
-   "/models/jose-lod0-f9f8a5fa2c8c.glb",
-   "/models/jose-lod1-0ae9c8503bcf.glb",
-   "/models/jose-lod2-9a4c6f4dad65.glb"
+   "/models/jose-lod0-a6873e40a4ee.glb",
+   "/models/jose-lod1-8d2ebbcf8e89.glb",
+   "/models/jose-lod2-8f46183d228e.glb"
   ],
   "ktx2": [
-   "/models/jose-lod0-6dd2e91b9356.glb",
-   "/models/jose-lod1-f6ce69d3efdf.glb",
-   "/models/jose-lod2-d4139a11c5dd.glb"
+   "/models/jose-lod0-495b5ff44875.glb",
+   "/models/jose-lod1-1cbe70e01297.glb",
+   "/models/jose-lod2-9b5955152f14.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -2618,14 +2618,14 @@
    600
   ],
   "files": [
-   "/models/moises-lod0-ffc2b3e62f6a.glb",
-   "/models/moises-lod1-c34296cfba06.glb",
-   "/models/moises-lod2-3eb07dd9588a.glb"
+   "/models/moises-lod0-9de8a44ecf8b.glb",
+   "/models/moises-lod1-494af7bd0f50.glb",
+   "/models/moises-lod2-6f38e8f3a5ed.glb"
   ],
   "ktx2": [
-   "/models/moises-lod0-5eda4605a771.glb",
-   "/models/moises-lod1-ca7c432ac201.glb",
-   "/models/moises-lod2-2696ff940acc.glb"
+   "/models/moises-lod0-4213d2c9b1b6.glb",
+   "/models/moises-lod1-1f2c81669323.glb",
+   "/models/moises-lod2-d636358d74e2.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -2776,14 +2776,14 @@
    600
   ],
   "files": [
-   "/models/aaron-lod0-38b61792253e.glb",
-   "/models/aaron-lod1-2e6afd04b032.glb",
-   "/models/aaron-lod2-9edc0d9ab45a.glb"
+   "/models/aaron-lod0-5736e69755da.glb",
+   "/models/aaron-lod1-533f18fd975f.glb",
+   "/models/aaron-lod2-2f770dd9edf8.glb"
   ],
   "ktx2": [
-   "/models/aaron-lod0-e3955437c41e.glb",
-   "/models/aaron-lod1-4e5cdb8196d8.glb",
-   "/models/aaron-lod2-1e11a7e23cd0.glb"
+   "/models/aaron-lod0-226edda1e1cc.glb",
+   "/models/aaron-lod1-63aae4031dce.glb",
+   "/models/aaron-lod2-c92a91112de2.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -2934,14 +2934,14 @@
    600
   ],
   "files": [
-   "/models/josue-lod0-c6db0ed19e13.glb",
-   "/models/josue-lod1-b5526c38d0b5.glb",
-   "/models/josue-lod2-fe41e63e799e.glb"
+   "/models/josue-lod0-9d588662c331.glb",
+   "/models/josue-lod1-702e39f5f756.glb",
+   "/models/josue-lod2-32abb391c44c.glb"
   ],
   "ktx2": [
-   "/models/josue-lod0-c6056a1320a4.glb",
-   "/models/josue-lod1-b8ec27dcb17f.glb",
-   "/models/josue-lod2-e5a56b3a4ba5.glb"
+   "/models/josue-lod0-1c434c8edae5.glb",
+   "/models/josue-lod1-7290d7221242.glb",
+   "/models/josue-lod2-932a60abbd8e.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -3092,14 +3092,14 @@
    600
   ],
   "files": [
-   "/models/jesus-lod0-94121fc9a37c.glb",
-   "/models/jesus-lod1-8a71e7bd21bb.glb",
-   "/models/jesus-lod2-ecbdba63039c.glb"
+   "/models/jesus-lod0-1cdb28b4120a.glb",
+   "/models/jesus-lod1-a88dea65f4ed.glb",
+   "/models/jesus-lod2-196363d3219f.glb"
   ],
   "ktx2": [
-   "/models/jesus-lod0-148d60c103bd.glb",
-   "/models/jesus-lod1-e110bab67804.glb",
-   "/models/jesus-lod2-cd3fcb7e3156.glb"
+   "/models/jesus-lod0-c42f439b3c65.glb",
+   "/models/jesus-lod1-d3d8212c251e.glb",
+   "/models/jesus-lod2-38465d1f731d.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -3250,14 +3250,14 @@
    599
   ],
   "files": [
-   "/models/pedro-lod0-c3adcead341c.glb",
-   "/models/pedro-lod1-65a81b11a3c7.glb",
-   "/models/pedro-lod2-c3d80005bca8.glb"
+   "/models/pedro-lod0-e2e13c94e344.glb",
+   "/models/pedro-lod1-d87a49394907.glb",
+   "/models/pedro-lod2-c843cd8e455f.glb"
   ],
   "ktx2": [
-   "/models/pedro-lod0-120c93e8c9ec.glb",
-   "/models/pedro-lod1-c065fad09b8c.glb",
-   "/models/pedro-lod2-9f831f3c35c8.glb"
+   "/models/pedro-lod0-33f49c194456.glb",
+   "/models/pedro-lod1-de2b4e6e1115.glb",
+   "/models/pedro-lod2-590bb055dcaa.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -3408,14 +3408,14 @@
    600
   ],
   "files": [
-   "/models/pablo-lod0-80b8089e0df3.glb",
-   "/models/pablo-lod1-3f6a659c575b.glb",
-   "/models/pablo-lod2-794bea58087d.glb"
+   "/models/pablo-lod0-439ce9cb1463.glb",
+   "/models/pablo-lod1-155da83863dd.glb",
+   "/models/pablo-lod2-9216c0eee186.glb"
   ],
   "ktx2": [
-   "/models/pablo-lod0-1296990aadcb.glb",
-   "/models/pablo-lod1-bc70c927d90f.glb",
-   "/models/pablo-lod2-4e580e4df18b.glb"
+   "/models/pablo-lod0-23c32553120d.glb",
+   "/models/pablo-lod1-bc236cf9e9b8.glb",
+   "/models/pablo-lod2-2f5c9ea1d9f9.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -3566,14 +3566,14 @@
    599
   ],
   "files": [
-   "/models/bernabe-lod0-8bfba255c0f5.glb",
-   "/models/bernabe-lod1-e4e6871f3595.glb",
-   "/models/bernabe-lod2-c46aa4a66a50.glb"
+   "/models/bernabe-lod0-4180578c4113.glb",
+   "/models/bernabe-lod1-9944febafe24.glb",
+   "/models/bernabe-lod2-ce09c8dd934c.glb"
   ],
   "ktx2": [
-   "/models/bernabe-lod0-bf6aeb642fd9.glb",
-   "/models/bernabe-lod1-41688ee21937.glb",
-   "/models/bernabe-lod2-8f76d4bfe101.glb"
+   "/models/bernabe-lod0-db8d06d92dee.glb",
+   "/models/bernabe-lod1-0a94d332c79c.glb",
+   "/models/bernabe-lod2-02541504816a.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -3724,14 +3724,14 @@
    600
   ],
   "files": [
-   "/models/juan-bautista-lod0-69b6926a1b49.glb",
-   "/models/juan-bautista-lod1-282437f8ff22.glb",
-   "/models/juan-bautista-lod2-77a3cb061f4f.glb"
+   "/models/juan-bautista-lod0-7b8e2f0a6a86.glb",
+   "/models/juan-bautista-lod1-0945dd218b6f.glb",
+   "/models/juan-bautista-lod2-3717eb1b1856.glb"
   ],
   "ktx2": [
-   "/models/juan-bautista-lod0-81d24d47b273.glb",
-   "/models/juan-bautista-lod1-c51dd61cbb44.glb",
-   "/models/juan-bautista-lod2-6ab77ea99883.glb"
+   "/models/juan-bautista-lod0-59338e400974.glb",
+   "/models/juan-bautista-lod1-24a5e3593499.glb",
+   "/models/juan-bautista-lod2-a867263bccb0.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -4011,14 +4011,14 @@
    600
   ],
   "files": [
-   "/models/israelite-fisherman-lod0-77fead2a3497.glb",
-   "/models/israelite-fisherman-lod1-885ee207153e.glb",
-   "/models/israelite-fisherman-lod2-7b9b79270203.glb"
+   "/models/israelite-fisherman-lod0-e8f996930e0b.glb",
+   "/models/israelite-fisherman-lod1-49093e10d845.glb",
+   "/models/israelite-fisherman-lod2-975ed867326f.glb"
   ],
   "ktx2": [
-   "/models/israelite-fisherman-lod0-d2c1fe2ee17c.glb",
-   "/models/israelite-fisherman-lod1-171661ba0653.glb",
-   "/models/israelite-fisherman-lod2-31c1a24c6a92.glb"
+   "/models/israelite-fisherman-lod0-763184b9ba92.glb",
+   "/models/israelite-fisherman-lod1-24474186d30d.glb",
+   "/models/israelite-fisherman-lod2-a7656c8a2413.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -4212,14 +4212,14 @@
    600
   ],
   "files": [
-   "/models/levite-priest-lod0-eca1d781e0ec.glb",
-   "/models/levite-priest-lod1-e8d86e1b1ea6.glb",
-   "/models/levite-priest-lod2-1d7fea8025c8.glb"
+   "/models/levite-priest-lod0-597b1bc392d1.glb",
+   "/models/levite-priest-lod1-6f231eb65614.glb",
+   "/models/levite-priest-lod2-72b4670727c1.glb"
   ],
   "ktx2": [
-   "/models/levite-priest-lod0-5af93679ca3d.glb",
-   "/models/levite-priest-lod1-bc64d0bda9d4.glb",
-   "/models/levite-priest-lod2-d65ef50f50ab.glb"
+   "/models/levite-priest-lod0-59377f6532e4.glb",
+   "/models/levite-priest-lod1-a7103481597e.glb",
+   "/models/levite-priest-lod2-d569b2742c2f.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -4370,14 +4370,14 @@
    600
   ],
   "files": [
-   "/models/pharisee-lod0-57512cc0d64a.glb",
-   "/models/pharisee-lod1-fe95a960a7da.glb",
-   "/models/pharisee-lod2-d44e7e54b4f0.glb"
+   "/models/pharisee-lod0-38622c059ab4.glb",
+   "/models/pharisee-lod1-b74648ff785a.glb",
+   "/models/pharisee-lod2-b179675ec229.glb"
   ],
   "ktx2": [
-   "/models/pharisee-lod0-afbcfeedb62a.glb",
-   "/models/pharisee-lod1-5daf00209de5.glb",
-   "/models/pharisee-lod2-87cdc0d8e4c5.glb"
+   "/models/pharisee-lod0-55bf7882e82a.glb",
+   "/models/pharisee-lod1-45ace7dc9284.glb",
+   "/models/pharisee-lod2-b19e906cb283.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -4528,14 +4528,14 @@
    600
   ],
   "files": [
-   "/models/merchant-lod0-ba8afff32192.glb",
-   "/models/merchant-lod1-b9ce3543b7b2.glb",
-   "/models/merchant-lod2-78bdedeaa00c.glb"
+   "/models/merchant-lod0-3d43acabe88f.glb",
+   "/models/merchant-lod1-f634d1ddfcae.glb",
+   "/models/merchant-lod2-dadfa329cb09.glb"
   ],
   "ktx2": [
-   "/models/merchant-lod0-b875a5e1d4b9.glb",
-   "/models/merchant-lod1-fb5c40b71f76.glb",
-   "/models/merchant-lod2-1cc56f5d6be6.glb"
+   "/models/merchant-lod0-aa76111dff7c.glb",
+   "/models/merchant-lod1-d49b86642eef.glb",
+   "/models/merchant-lod2-cddbc0eed86f.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -4686,14 +4686,14 @@
    600
   ],
   "files": [
-   "/models/roman-citizen-lod0-907cdb42dfef.glb",
-   "/models/roman-citizen-lod1-dcc16f9717bb.glb",
-   "/models/roman-citizen-lod2-d8e67c5b5ea5.glb"
+   "/models/roman-citizen-lod0-aff437029b6b.glb",
+   "/models/roman-citizen-lod1-c6990b052957.glb",
+   "/models/roman-citizen-lod2-7012db925afc.glb"
   ],
   "ktx2": [
-   "/models/roman-citizen-lod0-46f1a45752ee.glb",
-   "/models/roman-citizen-lod1-4136a56acc9f.glb",
-   "/models/roman-citizen-lod2-5605fb921ec4.glb"
+   "/models/roman-citizen-lod0-1fea9c1d8276.glb",
+   "/models/roman-citizen-lod1-9f6f647a92c8.glb",
+   "/models/roman-citizen-lod2-805a3bd806f8.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -4844,14 +4844,14 @@
    600
   ],
   "files": [
-   "/models/roman-woman-lod0-1dc94921f50e.glb",
-   "/models/roman-woman-lod1-5a9093da5b80.glb",
-   "/models/roman-woman-lod2-8aa75839c4a1.glb"
+   "/models/roman-woman-lod0-5d6aed7fdece.glb",
+   "/models/roman-woman-lod1-361440140845.glb",
+   "/models/roman-woman-lod2-df66f23b0b3e.glb"
   ],
   "ktx2": [
-   "/models/roman-woman-lod0-c90a6c20287a.glb",
-   "/models/roman-woman-lod1-20ae64a1d049.glb",
-   "/models/roman-woman-lod2-5d3fb7212974.glb"
+   "/models/roman-woman-lod0-ac971e155d88.glb",
+   "/models/roman-woman-lod1-6cd18277a9f9.glb",
+   "/models/roman-woman-lod2-e5e6af4cf04d.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -5002,14 +5002,14 @@
    600
   ],
   "files": [
-   "/models/greek-man-lod0-8ba9f3a80a13.glb",
-   "/models/greek-man-lod1-c2d87f77dad3.glb",
-   "/models/greek-man-lod2-cb9d334e2454.glb"
+   "/models/greek-man-lod0-190d8d25e296.glb",
+   "/models/greek-man-lod1-ea6247ebb51d.glb",
+   "/models/greek-man-lod2-4b002af9d457.glb"
   ],
   "ktx2": [
-   "/models/greek-man-lod0-649036fad3d2.glb",
-   "/models/greek-man-lod1-9c2c20358b19.glb",
-   "/models/greek-man-lod2-8badd384f726.glb"
+   "/models/greek-man-lod0-a965c7080949.glb",
+   "/models/greek-man-lod1-64237d0bbcc8.glb",
+   "/models/greek-man-lod2-99cdc55a9c77.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -5160,14 +5160,14 @@
    598
   ],
   "files": [
-   "/models/egyptian-man-lod0-bfd8cc06bd4f.glb",
-   "/models/egyptian-man-lod1-25acaf6549c7.glb",
-   "/models/egyptian-man-lod2-15fbea4919cf.glb"
+   "/models/egyptian-man-lod0-54fae670d060.glb",
+   "/models/egyptian-man-lod1-ec0c2046858d.glb",
+   "/models/egyptian-man-lod2-2c662ac58338.glb"
   ],
   "ktx2": [
-   "/models/egyptian-man-lod0-7497d582e865.glb",
-   "/models/egyptian-man-lod1-bae797df18aa.glb",
-   "/models/egyptian-man-lod2-b9098d1175d1.glb"
+   "/models/egyptian-man-lod0-b09c0427405e.glb",
+   "/models/egyptian-man-lod1-19c3fdda2439.glb",
+   "/models/egyptian-man-lod2-41700855f28e.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -5318,14 +5318,14 @@
    600
   ],
   "files": [
-   "/models/egyptian-woman-lod0-32488b36ffef.glb",
-   "/models/egyptian-woman-lod1-1c91b70eb9ce.glb",
-   "/models/egyptian-woman-lod2-e144b10a2eae.glb"
+   "/models/egyptian-woman-lod0-e697332f8eca.glb",
+   "/models/egyptian-woman-lod1-0fa938d1880f.glb",
+   "/models/egyptian-woman-lod2-1d9ebcf9fa07.glb"
   ],
   "ktx2": [
-   "/models/egyptian-woman-lod0-77b6f32a3076.glb",
-   "/models/egyptian-woman-lod1-5755a6d0772c.glb",
-   "/models/egyptian-woman-lod2-ccd3f2c7e165.glb"
+   "/models/egyptian-woman-lod0-67500f5e3e2c.glb",
+   "/models/egyptian-woman-lod1-4260ff5af927.glb",
+   "/models/egyptian-woman-lod2-2ebef7a9d612.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -5476,14 +5476,14 @@
    599
   ],
   "files": [
-   "/models/noe-lod0-2204d463f408.glb",
-   "/models/noe-lod1-229a7b6afa20.glb",
-   "/models/noe-lod2-20257c5e4466.glb"
+   "/models/noe-lod0-5468b8effba1.glb",
+   "/models/noe-lod1-94114668f81b.glb",
+   "/models/noe-lod2-7f1d1e5a2311.glb"
   ],
   "ktx2": [
-   "/models/noe-lod0-a68530fe6d9e.glb",
-   "/models/noe-lod1-68179d350002.glb",
-   "/models/noe-lod2-c3606db8b689.glb"
+   "/models/noe-lod0-40826dd074df.glb",
+   "/models/noe-lod1-a5c5eb84a762.glb",
+   "/models/noe-lod2-b4a5dc32e721.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -5634,14 +5634,14 @@
    600
   ],
   "files": [
-   "/models/lot-lod0-29ac31710bb3.glb",
-   "/models/lot-lod1-ed701f165a67.glb",
-   "/models/lot-lod2-fda377cde783.glb"
+   "/models/lot-lod0-e400eab4132e.glb",
+   "/models/lot-lod1-4eefacf783a3.glb",
+   "/models/lot-lod2-5b8e80dee6b8.glb"
   ],
   "ktx2": [
-   "/models/lot-lod0-7f941adbaf37.glb",
-   "/models/lot-lod1-5b872a6ff2fe.glb",
-   "/models/lot-lod2-8195c1fb6bbf.glb"
+   "/models/lot-lod0-980f979e8251.glb",
+   "/models/lot-lod1-789b3e86e96d.glb",
+   "/models/lot-lod2-54fdbf94da9f.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -5792,14 +5792,14 @@
    600
   ],
   "files": [
-   "/models/isaac-lod0-7ff514a4926e.glb",
-   "/models/isaac-lod1-8a96944f9d97.glb",
-   "/models/isaac-lod2-f9fde8b68f3e.glb"
+   "/models/isaac-lod0-8c99265ce34c.glb",
+   "/models/isaac-lod1-350a645f5e01.glb",
+   "/models/isaac-lod2-45169c9cda71.glb"
   ],
   "ktx2": [
-   "/models/isaac-lod0-f4c4142d941a.glb",
-   "/models/isaac-lod1-41d4efa4498f.glb",
-   "/models/isaac-lod2-bcce336b6b61.glb"
+   "/models/isaac-lod0-cad9c4c33c60.glb",
+   "/models/isaac-lod1-5f9c8fdbf64f.glb",
+   "/models/isaac-lod2-ff0a8f99a847.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -5950,14 +5950,14 @@
    600
   ],
   "files": [
-   "/models/rebeca-lod0-982f54879f71.glb",
-   "/models/rebeca-lod1-0738b4b779f6.glb",
-   "/models/rebeca-lod2-3ab7b02b7096.glb"
+   "/models/rebeca-lod0-14c9d052d00c.glb",
+   "/models/rebeca-lod1-4cf38135980d.glb",
+   "/models/rebeca-lod2-eca275a21ee7.glb"
   ],
   "ktx2": [
-   "/models/rebeca-lod0-d2103cd7db7b.glb",
-   "/models/rebeca-lod1-dd177d16bc56.glb",
-   "/models/rebeca-lod2-655688a19645.glb"
+   "/models/rebeca-lod0-276ef145fedf.glb",
+   "/models/rebeca-lod1-a9cf53716961.glb",
+   "/models/rebeca-lod2-fe8744150ad9.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -6108,14 +6108,14 @@
    600
   ],
   "files": [
-   "/models/raquel-lod0-3a1857344e2a.glb",
-   "/models/raquel-lod1-f7eafe4322bd.glb",
-   "/models/raquel-lod2-94ded3ccbf0a.glb"
+   "/models/raquel-lod0-1b92e8a3f026.glb",
+   "/models/raquel-lod1-d26c4a316244.glb",
+   "/models/raquel-lod2-d449179b4988.glb"
   ],
   "ktx2": [
-   "/models/raquel-lod0-1f1f7a51d48a.glb",
-   "/models/raquel-lod1-580ee120517f.glb",
-   "/models/raquel-lod2-5ffefc4ac9f3.glb"
+   "/models/raquel-lod0-bf8276b90f8d.glb",
+   "/models/raquel-lod1-54de63eeb453.glb",
+   "/models/raquel-lod2-d07f2789b0df.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -6266,14 +6266,14 @@
    600
   ],
   "files": [
-   "/models/esau-lod0-1997246c23f6.glb",
-   "/models/esau-lod1-0c301f90ac8f.glb",
-   "/models/esau-lod2-bce311c4963e.glb"
+   "/models/esau-lod0-97a6524911d2.glb",
+   "/models/esau-lod1-f6525879dd3f.glb",
+   "/models/esau-lod2-7ec502e58047.glb"
   ],
   "ktx2": [
-   "/models/esau-lod0-34f413f1e00f.glb",
-   "/models/esau-lod1-fb3b65436ea7.glb",
-   "/models/esau-lod2-4d57795f404a.glb"
+   "/models/esau-lod0-810d6cac3940.glb",
+   "/models/esau-lod1-5377df0bd496.glb",
+   "/models/esau-lod2-f39a20a53c19.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -6424,14 +6424,14 @@
    600
   ],
   "files": [
-   "/models/miriam-lod0-30ab44cf587d.glb",
-   "/models/miriam-lod1-9bb995d4e701.glb",
-   "/models/miriam-lod2-c6188c551275.glb"
+   "/models/miriam-lod0-ff78f1416a3b.glb",
+   "/models/miriam-lod1-9223045f20ed.glb",
+   "/models/miriam-lod2-3edc77fff4d0.glb"
   ],
   "ktx2": [
-   "/models/miriam-lod0-38073e2eb163.glb",
-   "/models/miriam-lod1-94eeb08c2279.glb",
-   "/models/miriam-lod2-d548195f6b17.glb"
+   "/models/miriam-lod0-775f5093a369.glb",
+   "/models/miriam-lod1-24ec746c6f1d.glb",
+   "/models/miriam-lod2-11f501801b81.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -6582,14 +6582,14 @@
    600
   ],
   "files": [
-   "/models/rahab-lod0-c24439c5c4b8.glb",
-   "/models/rahab-lod1-f434afc294a5.glb",
-   "/models/rahab-lod2-91b6090f693c.glb"
+   "/models/rahab-lod0-907feb344ee2.glb",
+   "/models/rahab-lod1-5965aead3a8e.glb",
+   "/models/rahab-lod2-39f4cbc9ccae.glb"
   ],
   "ktx2": [
-   "/models/rahab-lod0-94278c24ca91.glb",
-   "/models/rahab-lod1-5ed690903600.glb",
-   "/models/rahab-lod2-f0bd0c07321b.glb"
+   "/models/rahab-lod0-24447890f989.glb",
+   "/models/rahab-lod1-a56d739cb805.glb",
+   "/models/rahab-lod2-a6f40fc0e7c9.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -6740,14 +6740,14 @@
    600
   ],
   "files": [
-   "/models/gedeon-lod0-90bf5ba46447.glb",
-   "/models/gedeon-lod1-70f330c503be.glb",
-   "/models/gedeon-lod2-3d7909519cb0.glb"
+   "/models/gedeon-lod0-05ba0da4f15b.glb",
+   "/models/gedeon-lod1-e7a00c4dbd49.glb",
+   "/models/gedeon-lod2-28d7a5ed226f.glb"
   ],
   "ktx2": [
-   "/models/gedeon-lod0-8a317a8d4073.glb",
-   "/models/gedeon-lod1-fd8ce650af3b.glb",
-   "/models/gedeon-lod2-5f79dfecc40f.glb"
+   "/models/gedeon-lod0-4d9c834ec8b3.glb",
+   "/models/gedeon-lod1-b11f55c718b8.glb",
+   "/models/gedeon-lod2-bab0ed03a79d.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -7498,14 +7498,14 @@
    600
   ],
   "files": [
-   "/models/samuel-lod0-e640702fcc89.glb",
-   "/models/samuel-lod1-4efb1db585f2.glb",
-   "/models/samuel-lod2-71ae8b7c7d12.glb"
+   "/models/samuel-lod0-1fbfffa42b84.glb",
+   "/models/samuel-lod1-c54d867d6b27.glb",
+   "/models/samuel-lod2-62624d41d1f0.glb"
   ],
   "ktx2": [
-   "/models/samuel-lod0-fd3c9f89a219.glb",
-   "/models/samuel-lod1-84b4e7636ea5.glb",
-   "/models/samuel-lod2-32df68385e2b.glb"
+   "/models/samuel-lod0-bdf9f23fa7a1.glb",
+   "/models/samuel-lod1-dad306e4fd38.glb",
+   "/models/samuel-lod2-7e742c8e5151.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -7656,14 +7656,14 @@
    600
   ],
   "files": [
-   "/models/david-lod0-831dfa1bdfa2.glb",
-   "/models/david-lod1-2b877155fa8f.glb",
-   "/models/david-lod2-9f202072d43b.glb"
+   "/models/david-lod0-ee8eb0dd2656.glb",
+   "/models/david-lod1-1c9e457bd5df.glb",
+   "/models/david-lod2-b63c74bad002.glb"
   ],
   "ktx2": [
-   "/models/david-lod0-fde7bbbb248a.glb",
-   "/models/david-lod1-6f43879d0f1f.glb",
-   "/models/david-lod2-2671e95ee1ca.glb"
+   "/models/david-lod0-f30976a4e721.glb",
+   "/models/david-lod1-62c23071efe3.glb",
+   "/models/david-lod2-7cf70aa323bd.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -7766,14 +7766,14 @@
    600
   ],
   "files": [
-   "/models/salomon-lod0-7f2c5c5214e2.glb",
-   "/models/salomon-lod1-f5181304f0fa.glb",
-   "/models/salomon-lod2-16ecb099f37e.glb"
+   "/models/salomon-lod0-b9238528ee34.glb",
+   "/models/salomon-lod1-27cdcde9e472.glb",
+   "/models/salomon-lod2-da3d6574a6b2.glb"
   ],
   "ktx2": [
-   "/models/salomon-lod0-ca950024f752.glb",
-   "/models/salomon-lod1-07e52dbebd7f.glb",
-   "/models/salomon-lod2-c56c36a0c60a.glb"
+   "/models/salomon-lod0-e7557961db61.glb",
+   "/models/salomon-lod1-1c19c1f52a4c.glb",
+   "/models/salomon-lod2-50a270d3c00b.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -7924,14 +7924,14 @@
    600
   ],
   "files": [
-   "/models/elias-lod0-64606fe995f6.glb",
-   "/models/elias-lod1-42873b51fb8e.glb",
-   "/models/elias-lod2-b47f533d6ec9.glb"
+   "/models/elias-lod0-4082af613f27.glb",
+   "/models/elias-lod1-53bc56892fd5.glb",
+   "/models/elias-lod2-fc2f13a8c03a.glb"
   ],
   "ktx2": [
-   "/models/elias-lod0-c158e83dca0f.glb",
-   "/models/elias-lod1-c031061d8645.glb",
-   "/models/elias-lod2-aa35b25b0055.glb"
+   "/models/elias-lod0-967eea006550.glb",
+   "/models/elias-lod1-7c73abfdc0f2.glb",
+   "/models/elias-lod2-e41a7ed34907.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -8545,14 +8545,14 @@
    600
   ],
   "files": [
-   "/models/maria-lod0-e6eef2e8c5a3.glb",
-   "/models/maria-lod1-c765d90bc2d0.glb",
-   "/models/maria-lod2-ea56eeebea6b.glb"
+   "/models/maria-lod0-b8407f16481d.glb",
+   "/models/maria-lod1-1708ab4da935.glb",
+   "/models/maria-lod2-bc92af6aa433.glb"
   ],
   "ktx2": [
-   "/models/maria-lod0-0bf2cf42e4d6.glb",
-   "/models/maria-lod1-1b345697748c.glb",
-   "/models/maria-lod2-c5ac3991d03c.glb"
+   "/models/maria-lod0-a3f46f08bc4a.glb",
+   "/models/maria-lod1-4672d0e7b3d6.glb",
+   "/models/maria-lod2-fef40e580e08.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -8703,14 +8703,14 @@
    600
   ],
   "files": [
-   "/models/jose-carpintero-lod0-abac78d3cd7d.glb",
-   "/models/jose-carpintero-lod1-8fb60b87e3fe.glb",
-   "/models/jose-carpintero-lod2-4650b06dd546.glb"
+   "/models/jose-carpintero-lod0-f59a3ee37f87.glb",
+   "/models/jose-carpintero-lod1-9c22c58a1ae0.glb",
+   "/models/jose-carpintero-lod2-c12ff237c9fb.glb"
   ],
   "ktx2": [
-   "/models/jose-carpintero-lod0-c445628bc805.glb",
-   "/models/jose-carpintero-lod1-68d6562d8205.glb",
-   "/models/jose-carpintero-lod2-fb7ca829c692.glb"
+   "/models/jose-carpintero-lod0-afe9507f2075.glb",
+   "/models/jose-carpintero-lod1-7acf3aac9073.glb",
+   "/models/jose-carpintero-lod2-4e44bbc9d333.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -8861,14 +8861,14 @@
    600
   ],
   "files": [
-   "/models/daniel-lod0-c2f0c0a752cc.glb",
-   "/models/daniel-lod1-6fc8385e8675.glb",
-   "/models/daniel-lod2-89298bb681a4.glb"
+   "/models/daniel-lod0-f88ae6ce6297.glb",
+   "/models/daniel-lod1-fefe010811e9.glb",
+   "/models/daniel-lod2-9933d71d9441.glb"
   ],
   "ktx2": [
-   "/models/daniel-lod0-932088958338.glb",
-   "/models/daniel-lod1-97abbe500476.glb",
-   "/models/daniel-lod2-ea515d3dacfc.glb"
+   "/models/daniel-lod0-778c6cf26f99.glb",
+   "/models/daniel-lod1-c55da81a6ee5.glb",
+   "/models/daniel-lod2-1ae268841242.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -9019,14 +9019,14 @@
    600
   ],
   "files": [
-   "/models/ester-lod0-25dcb35a0815.glb",
-   "/models/ester-lod1-cbadde2e86ba.glb",
-   "/models/ester-lod2-ceaecf06b5e9.glb"
+   "/models/ester-lod0-99a738439478.glb",
+   "/models/ester-lod1-66d3bd4b2ba5.glb",
+   "/models/ester-lod2-a964a0c0dcef.glb"
   ],
   "ktx2": [
-   "/models/ester-lod0-a46d963c69ee.glb",
-   "/models/ester-lod1-adab1426eca0.glb",
-   "/models/ester-lod2-673ecf6a7339.glb"
+   "/models/ester-lod0-0eff0cdf256b.glb",
+   "/models/ester-lod1-2598808295cb.glb",
+   "/models/ester-lod2-0d653a4d2816.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -9177,14 +9177,14 @@
    600
   ],
   "files": [
-   "/models/juan-apostol-lod0-dc82b8258f74.glb",
-   "/models/juan-apostol-lod1-68ebda5e6da5.glb",
-   "/models/juan-apostol-lod2-e2b6b8de2594.glb"
+   "/models/juan-apostol-lod0-f1d9d9dacaee.glb",
+   "/models/juan-apostol-lod1-34e6d1c6d4e5.glb",
+   "/models/juan-apostol-lod2-cb6dc2becdfc.glb"
   ],
   "ktx2": [
-   "/models/juan-apostol-lod0-eddf31f358e8.glb",
-   "/models/juan-apostol-lod1-2c4f37991e7b.glb",
-   "/models/juan-apostol-lod2-532baec9d473.glb"
+   "/models/juan-apostol-lod0-3490cba4baf3.glb",
+   "/models/juan-apostol-lod1-664bf2a6f255.glb",
+   "/models/juan-apostol-lod2-177e732d1be2.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -9359,14 +9359,14 @@
    600
   ],
   "files": [
-   "/models/timoteo-lod0-905a2e9972c4.glb",
-   "/models/timoteo-lod1-b82fc8c42ae7.glb",
-   "/models/timoteo-lod2-800608b8d8e4.glb"
+   "/models/timoteo-lod0-f3f0f73d5b4e.glb",
+   "/models/timoteo-lod1-1970f95a47e5.glb",
+   "/models/timoteo-lod2-3ba296ad5eba.glb"
   ],
   "ktx2": [
-   "/models/timoteo-lod0-144747b57d7e.glb",
-   "/models/timoteo-lod1-b5b28481db10.glb",
-   "/models/timoteo-lod2-d08e030868a2.glb"
+   "/models/timoteo-lod0-debe1876e0dd.glb",
+   "/models/timoteo-lod1-a9e4548dca41.glb",
+   "/models/timoteo-lod2-8b93564b4550.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -9517,14 +9517,14 @@
    599
   ],
   "files": [
-   "/models/lucas-lod0-3892c3767630.glb",
-   "/models/lucas-lod1-eb9ec27d5810.glb",
-   "/models/lucas-lod2-2347c931d068.glb"
+   "/models/lucas-lod0-8d1d99845859.glb",
+   "/models/lucas-lod1-2903c82eb281.glb",
+   "/models/lucas-lod2-84d74871adb4.glb"
   ],
   "ktx2": [
-   "/models/lucas-lod0-f2c6f61ae9db.glb",
-   "/models/lucas-lod1-d9699707bd57.glb",
-   "/models/lucas-lod2-809853ed02f1.glb"
+   "/models/lucas-lod0-3bf09dff801d.glb",
+   "/models/lucas-lod1-d4539bcb6c29.glb",
+   "/models/lucas-lod2-deef9310a62b.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -9675,14 +9675,14 @@
    600
   ],
   "files": [
-   "/models/nehemias-lod0-8c7cdae4d301.glb",
-   "/models/nehemias-lod1-4bf5efc7a0f7.glb",
-   "/models/nehemias-lod2-61389e729029.glb"
+   "/models/nehemias-lod0-fa1e16652223.glb",
+   "/models/nehemias-lod1-21b95514a9dd.glb",
+   "/models/nehemias-lod2-06f7062e614f.glb"
   ],
   "ktx2": [
-   "/models/nehemias-lod0-833ef96cde0e.glb",
-   "/models/nehemias-lod1-41e5e954fcbc.glb",
-   "/models/nehemias-lod2-4453fa96b61b.glb"
+   "/models/nehemias-lod0-3839cd8e19c6.glb",
+   "/models/nehemias-lod1-f6ff24571e05.glb",
+   "/models/nehemias-lod2-c3be8349ab24.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -9833,14 +9833,14 @@
    600
   ],
   "files": [
-   "/models/jonas-lod0-16995ce3c8d5.glb",
-   "/models/jonas-lod1-41f1e7255f3f.glb",
-   "/models/jonas-lod2-420c211e08b6.glb"
+   "/models/jonas-lod0-e6f4bdec5162.glb",
+   "/models/jonas-lod1-b6aa4e05ac8b.glb",
+   "/models/jonas-lod2-50783f4520f3.glb"
   ],
   "ktx2": [
-   "/models/jonas-lod0-ea313ea9b990.glb",
-   "/models/jonas-lod1-4d892f764b43.glb",
-   "/models/jonas-lod2-83d4bb3af804.glb"
+   "/models/jonas-lod0-675ab4df3467.glb",
+   "/models/jonas-lod1-9baba1f22919.glb",
+   "/models/jonas-lod2-a9145bfece81.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -9991,14 +9991,14 @@
    600
   ],
   "files": [
-   "/models/faraon-lod0-d210f37ecfe8.glb",
-   "/models/faraon-lod1-2e2f35a7349d.glb",
-   "/models/faraon-lod2-6edb705e2d75.glb"
+   "/models/faraon-lod0-c0adba176268.glb",
+   "/models/faraon-lod1-ab813bd09bb0.glb",
+   "/models/faraon-lod2-3524230056b1.glb"
   ],
   "ktx2": [
-   "/models/faraon-lod0-ca88967427a8.glb",
-   "/models/faraon-lod1-cd2a7472eff5.glb",
-   "/models/faraon-lod2-d0f7d850c551.glb"
+   "/models/faraon-lod0-987d9fee4c44.glb",
+   "/models/faraon-lod1-701535bae5a0.glb",
+   "/models/faraon-lod2-43aae33189a3.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -10101,14 +10101,14 @@
    600
   ],
   "files": [
-   "/models/nabucodonosor-lod0-f11345a9e3e1.glb",
-   "/models/nabucodonosor-lod1-b12adab9173b.glb",
-   "/models/nabucodonosor-lod2-fcf4dacfa177.glb"
+   "/models/nabucodonosor-lod0-01efcbee161a.glb",
+   "/models/nabucodonosor-lod1-1c9668750560.glb",
+   "/models/nabucodonosor-lod2-1a174ee8783e.glb"
   ],
   "ktx2": [
-   "/models/nabucodonosor-lod0-07be10ef7ec9.glb",
-   "/models/nabucodonosor-lod1-a5846ed20c65.glb",
-   "/models/nabucodonosor-lod2-62483a7fa945.glb"
+   "/models/nabucodonosor-lod0-0ffff0396e27.glb",
+   "/models/nabucodonosor-lod1-6b21d877c522.glb",
+   "/models/nabucodonosor-lod2-3a9cd2e230c8.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -10259,14 +10259,14 @@
    600
   ],
   "files": [
-   "/models/adan-lod0-e10d2f1efe08.glb",
-   "/models/adan-lod1-fc54c8847bec.glb",
-   "/models/adan-lod2-e8edafbca1e5.glb"
+   "/models/adan-lod0-8965793a0cec.glb",
+   "/models/adan-lod1-a3e2443ce223.glb",
+   "/models/adan-lod2-66bd43a46bca.glb"
   ],
   "ktx2": [
-   "/models/adan-lod0-d7d7cec04da6.glb",
-   "/models/adan-lod1-b4607c9ccab7.glb",
-   "/models/adan-lod2-4d4a3db13226.glb"
+   "/models/adan-lod0-5cc6dcf1f647.glb",
+   "/models/adan-lod1-908b40a0dd58.glb",
+   "/models/adan-lod2-7eb85cd7eb19.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -10369,14 +10369,14 @@
    600
   ],
   "files": [
-   "/models/eva-lod0-1d764c3a2702.glb",
-   "/models/eva-lod1-0e99188d31b0.glb",
-   "/models/eva-lod2-0f52f4565b28.glb"
+   "/models/eva-lod0-9704a1fa87ed.glb",
+   "/models/eva-lod1-11496aa17046.glb",
+   "/models/eva-lod2-3847f322f292.glb"
   ],
   "ktx2": [
-   "/models/eva-lod0-1b39bace6993.glb",
-   "/models/eva-lod1-62d299cd8d3e.glb",
-   "/models/eva-lod2-9135a5de0461.glb"
+   "/models/eva-lod0-a7ca6145f880.glb",
+   "/models/eva-lod1-bea0b1d153fa.glb",
+   "/models/eva-lod2-ab9d4d7db1de.glb"
   ],
   "anim": {
    "family": "mixamo",
