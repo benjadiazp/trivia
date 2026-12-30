@@ -54,7 +54,7 @@ import { currentWeather, weatherUniforms } from "../weather";
 import { lifeTime } from "../life";
 import type { Graphics } from "../graphics";
 import type { Lens } from "../cinema";
-import type { N } from "./common";
+import { drawnScale, type N } from "./common";
 import { whenAsked } from "./asyncPipelines";
 
 /** The settings this file reads (graphics.ts). */
@@ -441,6 +441,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     const want = !built?.upscale ? 1 : settings.renderScale > 0 ? THREE.MathUtils.clamp(settings.renderScale, MIN_RENDER_SCALE, 1) : autoScale;
     if (want === passScale) return;
     passScale = want;
+    drawnScale.value = want;
     scenePass.setResolutionScale(want);
     velocity.setResolutionScale(want);
     built?.aoBase?.setResolutionScale(want);

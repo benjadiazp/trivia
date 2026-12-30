@@ -96,7 +96,7 @@ import { weatherGround } from "./weather";
 import { wadiWater } from "./wadis";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
-import { cloudDensity, hash, noise, parting, reliefOn, shadeStrength, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
+import { cloudDensity, drawnScale, hash, noise, parting, reliefOn, shadeStrength, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGroundFactor, giGroundPixel } from "./gi"; // [gi hook, row 48]
 import { OASIS_BEND } from "../campOasis";
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
@@ -514,7 +514,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const kind: N = tileTexture(opts.kind, "kind");
     const color: N = photo.toVar();
     // Everything with derivatives first: WGSL takes them only outside branches.
-    const px = max(length(fwidth(groundN)), 1e-5);
+    // (In the canvas's pixels, whatever the picture's scale: `drawnScale`.)
+    const px = max(length(fwidth(groundN)).mul(drawnScale), 1e-5);
     const nrm0: N = normalize(cross(dFdx(local) as N, dFdy(local) as N));
     const nrm: N = select(nrm0.y.lessThan(0), nrm0.negate(), nrm0);
     // Hardware wrapping keeps the UVs continuous across each repeat.
