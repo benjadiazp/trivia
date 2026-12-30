@@ -421,6 +421,73 @@ const areopago = () =>
   ]);
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, seed = 0) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, seed);
 /**
+ * A stone quay run out from the shore, 13.5 x 29 m, its top at y = 0: slabs
+ * over a dark core, squared courses down its sides into the water, mooring
+ * stones, and the gangway up to the ship that lies across its end. (Jope's port
+ * had works; what they were like in Jonás' day is not known: illustration.)
+ */
+const QUAY = { x: [-8, 5.5], z: [7, 36] };
+function quay() {
+  const [x0, x1] = QUAY.x;
+  const [z0, z1] = QUAY.z;
+  const rnd = (i: number) => (((Math.sin(i * 127.1) * 43758.5453) % 1) + 1) % 1;
+  const tones = ["#c3b494", "#b3a382", "#cbbd9e", "#a89877"];
+  const parts = [box(x1 - x0 - 0.16, 3, z1 - z0 - 0.16, (x0 + x1) / 2, -1.55, (z0 + z1) / 2, "#5d5341")];
+  let n = 0;
+  for (let z = z0; z < z1 - 0.05; z += 1) {
+    // Each row's joints off its neighbour's.
+    for (let x = x0 - (Math.round(z - z0) % 2) * 0.8; x < x1 - 0.05; x += 1.6) {
+      const [a, b] = [Math.max(x, x0), Math.min(x + 1.6, x1)];
+      n++;
+      parts.push(box(b - a - 0.035, 0.2, 0.965, (a + b) / 2, -0.1 - 0.018 * rnd(n), z + 0.5, tones[Math.floor(rnd(n + 40) * 4)], n));
+    }
+  }
+  const course = (along: (s: number) => [number, number], length: number, turned: boolean) => {
+    for (let row = 0; row < 5; row++)
+      for (let s = -(row % 2) * 0.7; s < length - 0.05; s += 1.4) {
+        const [a, b] = [Math.max(s, 0), Math.min(s + 1.4, length)];
+        n++;
+        const [x, z] = along((a + b) / 2);
+        // Wet and weedy at the waterline and under it.
+        const hex = row > 1 ? "#5f6148" : row > 0 ? "#8d8064" : tones[Math.floor(rnd(n) * 4)];
+        const [w, d] = [b - a - 0.03, 0.4 + 0.05 * rnd(n + 9)];
+        parts.push(box(turned ? d : w, 0.52, turned ? w : d, x, -0.49 - row * 0.55, z, hex, n));
+      }
+  };
+  course((s) => [x0, z0 + s], z1 - z0, true);
+  course((s) => [x1, z0 + s], z1 - z0, true);
+  course((s) => [x0 + s, z1], x1 - x0, false);
+  for (const [x, z] of [[x0 + 0.7, 16], [x0 + 0.7, 27], [x1 - 0.7, 17], [x1 - 0.7, 28], [-5.5, z1 - 0.7], [3.6, z1 - 0.7]]) parts.push(tinted(new THREE.CylinderGeometry(0.17, 0.23, 0.75, 10).translate(x, 0.3, z), "#8f8267", x));
+  // Two planks side by side with cleats, up to her rail.
+  const [rise, run] = [1.25, 4.3];
+  const slope = Math.atan2(rise, run);
+  const up = (g: THREE.BufferGeometry) => g.rotateX(-slope).translate(-1.2, rise / 2 + 0.05, z1 - 0.7 + run / 2);
+  for (const x of [-0.24, 0.24]) parts.push(tinted(up(new THREE.BoxGeometry(0.44, 0.07, Math.hypot(rise, run)).translate(x, 0, 0)), "#7b5c3d", x));
+  for (let i = 0; i < 8; i++) parts.push(tinted(up(new THREE.BoxGeometry(0.9, 0.05, 0.07).translate(0, 0.06, (i - 3.5) * 0.55)), "#5f452c", i));
+  return mergeGeometries(parts);
+}
+/** The sand people have trodden from the houses down to the quay, laid on the ground as it lies (DRAPED), fading into the grass. */
+function strand() {
+  const [w, d] = [54, 62];
+  const g = new THREE.PlaneGeometry(w, d, w, d).rotateX(-Math.PI / 2).translate(-1, 0, -6);
+  g.deleteAttribute("uv");
+  const p = g.getAttribute("position");
+  const out = new Float32Array(p.count * 4);
+  const [sand, dark] = [new THREE.Color("#c2ab80"), new THREE.Color("#9c8560")];
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const [x, z] = [p.getX(i), p.getZ(i)];
+    const n = rough(x * 0.35, 0, z * 0.35, 1, 4);
+    // Broad along the water, narrower up among the houses.
+    const half = 11 + 13 * THREE.MathUtils.smoothstep(z, -22, 8);
+    const k = Math.min((half - Math.abs(x + 1)) / 7, (z + 36) / 8, (26 - z) / 5) + 0.45 * n;
+    c.copy(sand).lerp(dark, THREE.MathUtils.clamp(0.35 + 0.45 * rough(x * 0.9, 2, z * 0.9, 1, 3), 0, 1));
+    out.set([c.r, c.g, c.b, 0.94 * THREE.MathUtils.smoothstep(k, 0, 1)], i * 4);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(out, 4));
+  return g;
+}
+/**
  * The court of a Roman house, open toward us (z = -6.4): plastered walls with
  * their lower band red, a tiled porch on posts round three sides, a door and
  * high windows, and its paving, whose top is y = 0. "Una casa alquilada" (Hechos
@@ -539,6 +606,8 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altarWood": altarWood,
   "+ramHorns": ramHorns,
   "+areopago": areopago,
+  "+quay": quay,
+  "+strand": strand,
   "+romanCourt": romanCourt,
 };
 

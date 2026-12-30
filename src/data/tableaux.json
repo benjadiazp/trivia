@@ -520,10 +520,10 @@
       ]
     },
     "jope": {
-      "at": [32.05305, 34.7455], "facing": 270, "bare": 34,
+      "at": [32.05305, 34.7455], "facing": 270, "bare": 34, "decks": [[-8, 7, 5.5, 36, -0.25]],
       "cast": [
         {"model": "jonas", "x": 2, "z": -26, "face": 0, "clip": "look", "to": [0.6, 24], "t": [1, 36]},
-        {"model": "merchant-ship", "x": 13, "z": 72, "face": 60, "afloat": true},
+        {"model": "merchant-ship", "x": 3, "z": 43, "face": 90, "afloat": true},
         {"model": "fishing-boat", "x": 10, "z": 20, "face": 30},
         {"model": "fishing-boat", "x": -13, "z": 14, "face": 335},
         {"model": "net-rack", "x": 14, "z": 8, "face": 100},
@@ -537,7 +537,7 @@
         {"model": "israelite-fisherman", "x": 12.5, "z": 9.5, "face": 60, "clip": "work"},
         {"model": "+reef", "x": 0, "z": 118, "face": 0, "level": true, "up": -1.6},
         {"model": "porter", "x": 3, "z": -20, "face": 0, "clip": "carry", "to": [2.4, 18], "t": [0, 30]},
-        {"model": "sailor", "x": 5.5, "z": 17, "face": 67, "clip": "work"},
+        {"model": "sailor", "x": 7.6, "z": 17.4, "face": 67, "clip": "work"},
         {"model": "israelite-woman", "x": -9, "z": -2, "face": 134, "clip": "idle"},
         {"model": "israelite-man", "x": -10, "z": -1, "face": 201, "clip": "idle"},
         {"model": "merchant", "x": 9.5, "z": 1, "face": 268, "clip": "idle"},
@@ -554,7 +554,12 @@
         {"model": "house-isr-m0", "x": 9, "z": -42, "face": 5},
         {"model": "house-isr-m2", "x": -12, "z": -44, "face": 0},
         {"model": "house-isr-m3", "x": -33, "z": -20, "face": 30},
-        {"model": "house-isr-m0", "x": 32, "z": -19, "face": 330}
+        {"model": "house-isr-m0", "x": 32, "z": -19, "face": 330},
+        {"model": "+quay", "x": 0, "z": 0, "face": 0, "level": true, "up": -0.25},
+        {"model": "+strand", "x": 0, "z": 0, "face": 0},
+        {"model": "jars", "x": -6.4, "z": 24, "face": 40},
+        {"model": "jars", "x": 3.9, "z": 30, "face": 120},
+        {"model": "sailor", "x": -2.6, "z": 33.4, "face": 160, "clip": "idle"}
       ]
     },
     "cesarea-filipo": {
