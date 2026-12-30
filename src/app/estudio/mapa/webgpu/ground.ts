@@ -719,6 +719,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // Across a town's street, 0 at its edge and 1 in its middle.
     const inLane: N = float(0).toVar();
     const nearness: N = float(0).toVar();
+    // Beside a way, the metre or so that feet and hooves also tread (the soft edge of its mask).
+    const trod: N = float(0).toVar();
     const LANE_STONES = 1.6;
     If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
       const dU = inBox(ground, road.detailBox);
@@ -745,6 +747,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const far = smoothstep(0.02, 0.2, px);
       // The regions' fat line fades out near the camera (the ring shows there).
       const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
+      trod.assign(smoothstep(0.01, 0.3, max(max(rm.r, rm.g), smV.x)).mul(nearness));
       const main = smoothstep(0.15, 0.6, rm.r).mul(far.mul(0.5).oneMinus()).mul(handOff);
       const pavedK = smoothstep(0.5, 0.9, rm.b.div(max(rm.r, 0.004)));
       const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus()).mul(handOff);
@@ -865,12 +868,20 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const fd = float(1).sub(smoothstep(0.00008, 0.0004, px)).mul(select(groundView.equal(1), float(0), float(1)));
       // Each picture's PBR set (detailPbr): albedo grain, height and normal;
       // the second size is turned, so its normals are turned back.
+      // One picture covers 3 m, and as laid its lattice showed on open ground
+      // from a man's height: the same stones every three paces. So it is laid
+      // bent (by the 10 and 30 m noise: no row stays straight), the small and
+      // the large size take turns, and stones gather in some spots and leave
+      // others swept: `stony`.
+      const stony: N = smoothstep(0.28, 0.72, n10.mul(0.5).add(n3.mul(0.5))).toVar();
+      const bent: N = groundUV.add(vec2(n10, n30.mul(1.8)).mul(0.8)).toVar();
+      const small: N = mix(float(0.3), float(0.66), fract(n10.mul(2.7).add(n30.mul(1.9))).sub(0.5).abs().mul(2)).toVar();
       const gd = (layer: number) => {
-        const a: N = (texture(detailMap, groundUV) as N).depth(layer).grad(dx, dy);
+        const a: N = (texture(detailMap, bent) as N).depth(layer).grad(dx, dy);
         const b: N = (texture(detailMap, turned) as N).depth(layer).grad(tx, ty);
         const nb: N = b.zw.mul(2).sub(1);
-        const n = a.zw.mul(2).sub(1).add(vec2(nb.x.mul(0.8).sub(nb.y.mul(0.6)), nb.x.mul(0.6).add(nb.y.mul(0.8)))).mul(0.5);
-        const t: N = a.xy.add(b.xy).mul(0.5);
+        const n = mix(vec2(nb.x.mul(0.8).sub(nb.y.mul(0.6)), nb.x.mul(0.6).add(nb.y.mul(0.8))), a.zw.mul(2).sub(1), small);
+        const t: N = mix(b.xy, a.xy, small);
         return { x: pow(t.x.mul(2), soilTune.z).mul(0.5), y: t.y, n };
       };
       // Read only where it lies: where a picture's ground has no weight, and
@@ -889,7 +900,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // Height blending: where two grounds meet, the higher one's stones and
       // tufts stand over the other's (only while the pictures show).
       const over = (w: N, hi: N, lo: N): N => mix(w, smoothstep(0.15, 0.85, w.add(hi.sub(lo).mul(0.8))), fd.mul(step(0.001, w)));
-      const soil = soil0.mul(mix(1, pow(tSoil.x.mul(2), 1.5).mul(smoothstep(0.6, 0.8, tSoil.y).mul(0.25).add(1)), fd));
+      // Its tone goes from place to place (30 and 140 m: `ragged`), and is greyer where the stones gather.
+      const place = smoothstep(-0.28, 0.28, ragged);
+      const toned = soil0.mul(mix(vec3(0.84, 0.8, 0.77), vec3(1.14, 1.15, 1.17), place)).mul(mix(vec3(1.03, 1, 0.96), vec3(0.98, 1.02, 1.08), stony));
+      const soil = toned.mul(mix(1, pow(tSoil.x.mul(2), mix(0.8, 1.7, stony)).mul(smoothstep(0.6, 0.8, tSoil.y).mul(0.25).add(1)), fd));
       const gravel = gravel0.mul(mix(1, tSoil.x.mul(2.1), fd));
       const grass = grass0.mul(mix(1, pow(tLitter.x.mul(2), 1.5), fd));
       const scrub = scrub0.mul(mix(1, tLitter.x.mul(2.2), fd));
@@ -935,8 +949,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // alive throughout the shrub layers costs time on the GPU.
       If(sandW.greaterThan(0), () => {
         const tSand = gdWhere(bool(true), 2);
-        const sandC = sand0.mul(mix(1, pow(tSand.x.mul(2), 1.3), fd));
-        layer(sandW, sandC, tSand, 0.88);
+        // The wind ripples it in fields, with smooth sand between: one even
+        // corduroy to the horizon was the plainest repeat of all.
+        const blown = smoothstep(0.32, 0.68, n30.mul(0.6).add(n10.mul(0.4))).toVar();
+        const sandC = sand0.mul(mix(vec3(0.95, 0.93, 0.9), vec3(1.05, 1.06, 1.08), ragged.add(0.5))).mul(mix(1, pow(tSand.x.mul(2), blown.mul(1.1).add(0.2)), fd));
+        layer(sandW, sandC, { y: mix(0.5, tSand.y, blown.mul(0.8).add(0.2)), n: tSand.n.mul(blown.mul(0.85).add(0.12)) }, 0.88);
       });
       If(rock.greaterThan(0), () => {
         const tRock = gdWhere(bool(true), 1);
@@ -944,7 +961,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         layer(rock, stone, tRock, 0.7);
       });
       const troddenC = mix(vec3(0.34, 0.27, 0.19), vec3(0.42, 0.34, 0.24), n10).mul(mix(1, tSoil.x.mul(1.2).add(tLitter.x.mul(0.6)).add(0.1), fd)).toVar();
-      layer(trampled.mul(patchN.mul(0.45).add(0.08)).mul(rock.oneMinus()), troddenC, tSoil, 0.92);
+      layer(max(trampled.mul(patchN.mul(0.45).add(0.08)), trod.mul(n3.mul(0.5).add(0.3))).mul(rock.oneMinus()), troddenC, tSoil, 0.92);
       // The ways, over what they cross. Wheel ruts a little off each side of
       // a road's middle (two bands of the across profile), a crown between
       // them, loose stones at its edges; paved ways of flags, with a kerb.
@@ -1026,7 +1043,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // any distance the close-up reaches. Strong (1.5): the two sizes are
       // averaged, which halves it, and below 1 the stones read as pale discs
       // painted on the ground rather than lying on it.
-      const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(1.5).mul(soilTune.x))).sub(vec3(rutTilt.x, 0, rutTilt.y)));
+      const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(stony.mul(0.8).add(0.95)).mul(soilTune.x))).sub(vec3(rutTilt.x, 0, rutTilt.y)));
       const lit = clamp(dot(n, u.sunDirection), 0, 1).mul(sun);
       const ao = mix(1, mix(float(1).sub(soilTune.y.mul(0.3)), 1.05, h), fd);
       const view = normalize(cameraPosition.sub(world));
