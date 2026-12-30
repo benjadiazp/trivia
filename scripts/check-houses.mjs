@@ -112,6 +112,7 @@ const { createTales, STERN } = await map("tales.ts");
 const { createGabaon } = await map("gabaon.ts");
 const { createBabylon } = await map("babylon.ts");
 const { createStages } = await map("stages.ts");
+const { createActs } = await map("acts.ts");
 const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("storyTimes.ts");
 /**
  * Of the scenes on the water, whoever a boat carries (`ride`) must stand in
@@ -152,10 +153,10 @@ const overboard = (part, t, list, unit, aboard) => {
  * passes. `aboard`: how many were looked at in the boats, and who was not on the planks.
  */
 const played = (e, scale, g) => {
-  const ctx = { scene: new Scene(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {} };
-  const made = { tale: createTales, gabaon: createGabaon, babylon: createBabylon, stage: createStages }[e.type](ctx);
+  const ctx = { scene: new Scene(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {}, fallWalls() {}, requestRender() {} };
+  const made = { tale: createTales, gabaon: createGabaon, babylon: createBabylon, stage: createStages, act: createActs }[e.type](ctx);
   const part = e.scene ?? e.phase ?? e.stage;
-  const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type][part];
+  const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type]?.[part] ?? e.seconds;
   const out = new Map();
   const aboard = { looks: 0, wet: new Map() };
   const unit = scale * METER;
@@ -308,7 +309,9 @@ if (failed) console.error(`\nSome town${ALL ? "" : " on a grid"} has over ${MAX}
 const scenes = [];
 for (const j of json("journeys").journeys ?? json("journeys"))
   j.steps.forEach((s, i) => {
-    const staged = ["tableau", "stage", "tale", "gabaon", "babylon"];
+    const staged = ["tableau", "stage", "tale", "gabaon", "babylon", "act"];
+    // (The towns drawn may be those of another year: Jerusalén before its fall.)
+    const year = s.scene?.standing ?? s.year ?? s.around;
     // Filmed at life size without a stage: who stands at its place, and an altar with words on it.
     if (s.scene?.shots && s.scene.scale === 1 && s.scene.travel === "none" && !s.scene.effects?.some((e) => staged.includes(e.type))) {
       const p = places.find((q) => q.id === s.place);
@@ -316,6 +319,10 @@ for (const j of json("journeys").journeys ?? json("journeys"))
       for (const e of s.scene.effects ?? []) if (e.type === "inscription") scenes.push({ name: `${j.id} step ${i}`, year: s.year ?? s.around, t: e, spots: [["the altar", 0, 0]] });
     }
     for (const e of s.scene?.effects ?? []) {
+      if (e.type === "act") {
+        scenes.push({ name: `${j.id} step ${i}, ${e.scene}`, year, t: {}, play: (g) => played({ ...e, seconds: s.scene.seconds }, 1, g) });
+        continue;
+      }
       if (e.type === "tale" || e.type === "gabaon" || e.type === "babylon" || (e.type === "stage" && e.scene !== "baptism")) {
         scenes.push({ name: `${j.id} step ${i}, ${e.scene ?? e.phase ?? e.stage}`, year: s.year ?? s.around, t: {}, play: (g) => played(e, s.scene.scale ?? 1, g) });
         continue;
