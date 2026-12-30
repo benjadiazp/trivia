@@ -20,7 +20,7 @@ export type Doorway = { h: Home; top: number; out: number; color: string };
  * Its steps, and where one steps off them (none off a landing: a block of
  * stone before the door, where no steps fit); `as`: how they were laid.
  */
-export type Flight = { steps: Instance; foot?: Foot; as: "first" | "mirrored" | "steeper" | "narrow" | "straight" | "landing" };
+export type Flight = { steps: Instance; /** The lower steps before a landing. */ lower?: Instance[]; foot?: Foot; as: "first" | "mirrored" | "steeper" | "narrow" | "straight" | "landing" };
 
 /** Lower than this (m) a door needs no steps. */
 const LEAST = 0.8;
@@ -37,6 +37,9 @@ const LONGEST = 5 * METER;
 const HIGHEST = 3 * METER;
 /** The landing before a door without room for steps, and the least it may be. */
 const SLABS = [[1.4 * METER, 0.9 * METER], [1.2 * METER, 0.6 * METER]];
+/** Each step of stone laid before a landing: how deep, and how high at most. */
+const TREAD = 0.42 * METER;
+const RISER = 0.5 * METER;
 /** A house's box is a little wider than its walls (eaves): this far into one is still clear. */
 const TOUCH = 0.1 * METER;
 /** From the low end to where a path begins. */
@@ -192,10 +195,28 @@ export function* doorSteps(o: {
       // (It may stand on a neighbour's lower terrace or against a wall, not in a house.)
       if (hits(b, me, TOUCH, firstHouse) || o.inWall(b) || o.inStreet(b) || o.taken(b)) continue;
       laid = f;
+      // Steps of stone down before it or to one side, as many as there is room
+      // for: alone, up to 2.5 m high, it read as a pillar, and nobody could climb it.
+      for (const side of [0, 1, -1]) {
+        const lower: Instance[] = [];
+        for (let k = 0; k < 4; k++) {
+          const out = TREAD * (k + 0.5);
+          const [x, z] = side ? at(side * (w / 2 + out), edgeOf + d / 2) : at(0, edgeOf + d + out);
+          const [sw, sd] = side ? [TREAD, d] : [w, TREAD];
+          const g = sampleFootprint(ground, x, z, a.yaw, sw / 2, sd / 2, 3);
+          const high = top - RISER * (k + 1);
+          if (high < g.max + 0.12 * METER) break;
+          const s: Instance = { part: "bank", x, z, y: g.min - 0.1 * METER, w: sw, h: high - g.min + 0.1 * METER, d: sd, yaw: a.yaw, color, kind: KIND.terrace };
+          const t = boxOf({ steps: s, as: "landing" });
+          if (hits(t, me, TOUCH) || o.inWall(t) || o.inStreet(t) || o.taken(t)) break;
+          lower.push(s);
+        }
+        if (lower.length > (f.lower?.length ?? 0)) f.lower = lower;
+      }
       break;
     }
-    if (laid) {
-      const b = boxOf(laid);
+    for (const k of laid ? [laid.steps, ...(laid.lower ?? [])] : []) {
+      const b = boxOf({ steps: k, as: "landing" });
       boxes.push(b);
       list.points.push([b.x, b.z]);
       grid.add(0, boxes.length - 1);
