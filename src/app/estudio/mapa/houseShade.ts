@@ -19,6 +19,8 @@ const FAR = 0.06;
 /** A roof's rail, stairs' head and awnings are in its size, and are not all of it. */
 const ROOF = 0.82;
 const WALLS = 0.94;
+/** Milliseconds a frame for a new picture. */
+const BUDGET = 3;
 
 const texture = (size: number) => {
   const t = new THREE.DataTexture(new Uint16Array(size * size * 4), size, size, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -64,6 +66,11 @@ const ofModel = (m: ModelInstance): Box => {
  * `sun`: toward it. The ground a thing stands on is not in its own shade.
  */
 export function castAway(o: { tops: Float32Array; covers: Float32Array; size: number; metres: number; sun: { x: number; y: number; z: number }; high: Float32Array; share: Float32Array }) {
+  for (const _ of castSteps(o));
+}
+
+/** The same, handing back after every few rows. */
+function* castSteps(o: Parameters<typeof castAway>[0]) {
   const { tops, covers, size, high, share } = o;
   high.fill(0);
   share.fill(0);
@@ -77,6 +84,7 @@ export function castAway(o: { tops: Float32Array; covers: Float32Array; size: nu
   const drop = (o.sun.y / flat) * o.metres * Math.hypot(1, slip);
   const [stride, across] = alongX ? [1, size] : [size, 1];
   for (let n = 1; n < size; n++) {
+    if (n % 32 === 0) yield;
     const a = toSun > 0 ? size - 1 - n : n;
     const from = (a + toSun) * stride;
     for (let b = 0; b < size; b++) {
@@ -122,9 +130,11 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
   const sunThen = new THREE.Vector3();
   let key = "";
   let at = -Infinity;
-  const stats = { ms: 0, castMs: 0, boxes: 0, metres: 0 };
-  const draw = (cx: number, cz: number, side: number) => {
-    const t0 = performance.now();
+  /** What `tops` holds: where, and the height of its nought. Shown once its shade is cast. */
+  const drawn = { x0: 0, z0: 0, side: 1, base: 0 };
+  const stats = { ms: 0, frames: 0, boxes: 0, metres: 0 };
+  /** Draws what stands round here on `tops`. False: nothing does. */
+  function* draw(cx: number, cz: number, side: number) {
     const x0 = cx - side / 2;
     const z0 = cz - side / 2;
     const texel = side / SIZE;
@@ -137,16 +147,20 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
       base = Math.min(base, foot);
     };
     const { built, down } = towns();
-    for (const b of built) {
+    // (A copy: the towns may change between two frames, and it is drawn again then.)
+    for (const b of [...built]) {
       if (Math.hypot(b.center[0] - cx, b.center[1] - cz) > side + 0.3) continue;
       for (const m of b.models) if (m.visible !== false && CASTS.test(m.model)) add(ofModel(m), m.position.y);
       // The rooms built on to them and between them (townRooms.ts, townInsulae.ts: a kind's fraction is its door).
       for (const k of b.blocks) if (ROOMS.has(Math.floor(k.kind ?? 0))) add({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2, top: k.y + k.h }, k.y);
       if (!down.has(b.id)) for (const p of b.wall?.pieces ?? []) add({ x: p.x, z: p.z, yaw: p.yaw, hw: (p.w * METER) / 2, hd: (p.d * METER) / 2, top: p.y + p.h * METER * WALLS }, p.y);
+      yield;
     }
     tops.fill(0);
     covers.fill(0);
+    let n = 0;
     for (const b of boxes) {
+      if (++n % 500 === 0) yield;
       const c = Math.cos(b.yaw);
       const s = Math.sin(b.yaw);
       const ex = Math.abs(c) * b.hw + Math.abs(s) * b.hd + texel;
@@ -167,19 +181,16 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
         }
       }
     }
-    houseShade.map.value = map;
-    houseShade.box.value.set(x0, z0, side, 1);
-    houseShade.base.value = boxes.length ? base : 0;
-    Object.assign(stats, { ms: performance.now() - t0, boxes: boxes.length, metres: side / METER });
+    Object.assign(drawn, { x0, z0, side, base: boxes.length ? base : 0 });
+    Object.assign(stats, { boxes: boxes.length, metres: side / METER });
     return boxes.length > 0;
-  };
-  const cast = (sun: THREE.Vector3) => {
-    const t0 = performance.now();
-    sunThen.copy(sun);
-    castAway({ tops, covers, size: SIZE, metres: houseShade.box.value.z / SIZE / METER, sun, high, share });
+  }
+  function* cast() {
+    yield* castSteps({ tops, covers, size: SIZE, metres: drawn.side / SIZE / METER, sun: sunThen, high, share });
     const half = THREE.DataUtils.toHalfFloat;
     data.fill(0);
     for (let o = 0; o < tops.length; o++) {
+      if (o % (SIZE * 32) === 0) yield;
       if (share[o]) {
         data[o * 4] = half(high[o] * share[o]);
         data[o * 4 + 1] = half(share[o]);
@@ -187,9 +198,20 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
       if (covers[o]) data[o * 4 + 2] = half(covers[o]);
     }
     map.needsUpdate = true;
-    stats.castMs = performance.now() - t0;
-  };
+    houseShade.map.value = map;
+    houseShade.box.value.set(drawn.x0, drawn.z0, drawn.side, 1);
+    houseShade.base.value = drawn.base;
+  }
   let any = false;
+  /** Whether the picture on the card is one to show. */
+  let shows = false;
+  /** The picture being made, a few milliseconds a frame: whole, it took 20 ms over Jerusalén, a frame missed each time the view moved on. The last one shows meanwhile. */
+  let work: Generator<void, void> | null = null;
+  function* make(where: [number, number, number] | null) {
+    if (where) any = yield* draw(...where);
+    if (any) yield* cast();
+    shows = any;
+  }
   return {
     /** Each frame. `version`: grows as the towns or the ground under them change. `sun`: toward it. True when another frame is wanted: the picture was drawn again, or is about to be. */
     update(target: THREE.Vector3, distance: number, version: string, sun: THREE.Vector3, now: number) {
@@ -207,14 +229,23 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
       const moved = next !== key;
       // (A degree: a house's shade ends some 15 cm off.)
       const stale = moved || (any && sunThen.dot(sun) < 0.99985);
-      if (stale && now - at > 250) {
+      if (!work && stale && now - at > 250) {
         key = next;
         at = now;
-        if (moved) any = draw(cx, cz, side);
-        if (any) cast(sun);
+        sunThen.copy(sun);
+        Object.assign(stats, { ms: 0, frames: 0 });
+        work = make(moved ? [cx, cz, side] : null);
       }
-      houseShade.box.value.w = any ? shown : 0;
-      return stale;
+      if (work) {
+        const t0 = performance.now();
+        let done = false;
+        while (!done && performance.now() - t0 < BUDGET) done = !!work.next().done;
+        stats.ms += performance.now() - t0;
+        stats.frames++;
+        if (done) work = null;
+      }
+      houseShade.box.value.w = shows ? shown : 0;
+      return stale || !!work;
     },
     /** ?depurar: how long the last picture took, what is in it, its side. */
     stats,
