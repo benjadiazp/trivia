@@ -28,7 +28,8 @@ function PerformanceReading({ getScene }: Props) {
 
 function needsReload(next: Graphics, built: MapScene["graphicsBuilt"]) {
   return (
-    (next.shadows > 0 && next.shadows !== built.shadows) ||
+    // Off too: the shade drawn without shadow maps is made as the page loads.
+    next.shadows !== built.shadows ||
     (next.stats && !built.stats) ||
     // The light of the land, when the page was built without it (the phones' default).
     ((next.skyLight || next.bounce) && built.gi === false) ||

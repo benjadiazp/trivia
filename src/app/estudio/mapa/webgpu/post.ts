@@ -392,16 +392,25 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     aoNode = s.ao > 0 ? makeAO(s.ao) : null;
     if (aoNode) {
       nodes.push(aoNode);
-      // A small blur over the AO's own noise: four bilinear taps a texel and
-      // a half of the AO map apart.
+      // The AO's noise repeats every 5 × 5 texels of its map: the plain mean of
+      // as many, wherever it is read, leaves none of it (four taps left a
+      // weave on smooth sand). Three bilinear taps a side: `f` is how far the
+      // pixel is past a texel's middle.
       const aoMap: N = aoNode.getTextureNode();
-      const texel: N = vec2(1.5).div(aoNode._resolution);
-      const occlusion: N = aoMap
-        .sample(screenUV.add(texel.mul(vec2(-1, -1))))
-        .r.add(aoMap.sample(screenUV.add(texel.mul(vec2(1, -1)))).r)
-        .add(aoMap.sample(screenUV.add(texel.mul(vec2(-1, 1)))).r)
-        .add(aoMap.sample(screenUV.add(texel.mul(vec2(1, 1)))).r)
-        .mul(0.25);
+      const res: N = aoNode._resolution;
+      const occlusion: N = Fn(() => {
+        const p: N = screenUV.mul(res).sub(0.5);
+        const f: N = p.fract().toVar();
+        const at: N = p.floor().add(0.5).toVar();
+        const taps: [N, N][] = [
+          [at.sub(2).add(vec2(1).div(f.oneMinus().add(1))), f.oneMinus().add(1)],
+          [at.add(0.5), vec2(2)],
+          [at.add(2).add(f.div(f.add(1))), f.add(1)],
+        ];
+        const sum: N = float(0).toVar();
+        for (const [x, wx] of taps) for (const [y, wy] of taps) sum.addAssign(aoMap.sample(vec2(x.x, y.y).div(res)).r.mul(wx.x).mul(wy.y));
+        return sum.div(25);
+      })();
       base = rtt(vec4(color.rgb.mul(mix(1, occlusion, aoStrength)), color.a), null, null, { type: THREE.HalfFloatType, resolutionScale: passScale, depthBuffer: false });
       nodes.push(base);
     }

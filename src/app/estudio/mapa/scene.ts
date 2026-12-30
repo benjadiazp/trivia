@@ -1869,7 +1869,7 @@ function assembleScene(
   const api: MapScene = {
     pictured: picturedPromise,
     performanceLabel: prof.performanceLabel,
-    graphicsBuilt: { shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu.GI_BUILT /* [gi hook, row 48] */, probes: !!gpu.PROBES_BUILT, reflections: !!gpu.REFLECT_BUILT },
+    graphicsBuilt: { shadows: graphics.shadows, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu.GI_BUILT /* [gi hook, row 48] */, probes: !!gpu.PROBES_BUILT, reflections: !!gpu.REFLECT_BUILT },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).
       if (shadows) shadows.enabled = g.shadows > 0;

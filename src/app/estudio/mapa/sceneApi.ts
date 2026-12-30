@@ -81,7 +81,7 @@ export type MapScene = {
   releaseCamera: () => void;
   /**
    * The graphics settings (graphics.ts) as this scene was built: the
-   * renderer it runs on, the shadow quality its materials were made with,
+   * renderer it runs on, the shadow quality asked for (none, on a device short of textures),
    * whether the AO pass and the profiler exist. A setting past these needs
    * a reload; the rest is applied live by `setGraphics`.
    */

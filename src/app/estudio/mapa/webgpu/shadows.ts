@@ -11,7 +11,8 @@
 // camera moves. The far cascades are drawn again every other frame, by
 // turns.
 //
-// `?sombras=0|1|2`: off (the default, for now); three 1024 maps; three 2048 maps.
+// `?sombras=0|1|2`: off (the phones' default); three 1024 maps (the default,
+// graphics.ts); three 2048 maps.
 // With them comes screen-space AO near the ground (ao.ts). Off, the map
 // keeps the baked occlusion and the contact shadows.
 //
@@ -83,8 +84,9 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   cam.layers.enable(1);
 
   // The ends of the cascades (world units), by the camera's distance to
-  // what it looks at, in steps: 1.5×, 4× and 10× that distance, at least a
-  // street's 50 m, 200 m and 500 m, at most 10 km.
+  // what it looks at, in steps: 1.5×, 4× and 10× that distance, at least
+  // 24 m, 100 m and 500 m (at 50 m and 200 m a person's shadow, seen from
+  // 8 m, was soft and stood off the feet), at most 10 km.
   let ends = [0, 0, 0];
   const csm = new CSMShadowNode(light, {
     cascades: CASCADES,
@@ -152,7 +154,7 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
     aspect = camera.aspect;
     fov = camera.fov;
     const d = 2 ** (s / 4);
-    ends = [Math.max(50 * METER, 1.5 * d), Math.max(200 * METER, 4 * d), Math.min(1, Math.max(500 * METER, 10 * d))];
+    ends = [Math.max(24 * METER, 1.5 * d), Math.max(100 * METER, 4 * d), Math.min(1, Math.max(500 * METER, 10 * d))];
     csm.maxFar = ends[2];
     // Not before the first frame built it (it needs the camera from there).
     if (csm.camera) {
