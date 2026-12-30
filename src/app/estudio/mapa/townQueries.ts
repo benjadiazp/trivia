@@ -204,20 +204,9 @@ function thingsIn(b: Built): Things {
     const hd = (size[2] * m.scale * (m.stretch?.[2] ?? 1) * METER) / 2;
     if (!GATE.test(m.model)) return add(is, x, z, m.yaw, hw, hd);
     // The Ishtar gate's arch is 3.2 m of its 22: its sides are wider than a
-    // town gate's. At Babilonia the wall's own gate and the main street pass
-    // 9 m beside its middle, through where one side stands: that side is left
-    // out, as the whole model was before it stopped anybody.
-    if (m.model === "ishtar-gate") {
-      const reach = (MODELS["city-gate"].meters[0] * METER) / 2;
-      for (const side of [-1, 1]) {
-        const sx = x + Math.cos(m.yaw) * side * 0.58 * hw;
-        const sz = z - Math.sin(m.yaw) * side * 0.58 * hw;
-        const closes = b.wallModels.some(({ inst }) => inst.model === "city-gate" && Math.hypot(inst.position.x - sx, inst.position.z - sz) < 0.42 * hw + reach);
-        if (!closes) add(is, sx, sz, m.yaw, hw * 0.42, hd);
-      }
-      return;
-    }
-    for (const side of [-0.7, 0.7]) add(is, x + Math.cos(m.yaw) * side * hw, z - Math.sin(m.yaw) * side * hw, m.yaw, hw * 0.3, hd);
+    // town gate's.
+    const thick = m.model === "ishtar-gate" ? 0.42 : 0.3;
+    for (const side of [thick - 1, 1 - thick]) add(is, x + Math.cos(m.yaw) * side * hw, z - Math.sin(m.yaw) * side * hw, m.yaw, hw * thick, hd);
   };
   // A house is told by its middle: what the town lists of it is only that (and a camp's tents are among them).
   const spot = (x: number, z: number) => x * 4194304 + z;

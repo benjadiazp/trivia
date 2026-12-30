@@ -199,7 +199,7 @@ type LaneOptions = {
   ground: (x: number, z: number) => number;
   random: () => number;
   box: { minX: number; maxX: number; minZ: number; maxZ: number };
-  alley: (from: XZ, onStreet: (x: number, z: number) => boolean) => XZ[] | null;
+  alley: (from: XZ, onStreet: (x: number, z: number) => boolean, nearest: (r: number) => XZ | null) => XZ[] | null;
   /** Streets at most: enough for the town's hectares, or its far quarters are left without any (and so without houses). */
   max: number;
   /** How much wider than usual the lanes lie apart (1: close, as in a town). */
@@ -311,7 +311,14 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
         const pz = z + (random() - 0.5) * cell * 0.6;
         if (streets.length >= max || !o.open(px, pz)) continue;
         if (grid.any(px, pz, FAR_FROM_ALL * spread * METER)) continue;
-        const path = o.alley([px, pz], (ax, az) => grid.any(ax, az, 4 * METER));
+        const nearest = (r: number) => {
+          let to: XZ | null = null;
+          grid.near(px, pz, r, (s, i, d) => {
+            if (d < r) [r, to] = [d, streets[s].points[i]];
+          });
+          return to;
+        };
+        const path = o.alley([px, pz], (ax, az) => grid.any(ax, az, 4 * METER), nearest);
         if (!path || path.length < 2) continue;
         const s = streets.length;
         streets.push({ points: path, width: 2.5 * METER });
@@ -617,6 +624,8 @@ type RowOptions = {
   lane: number;
   width: number;
   bend: (u: number, v: number) => number;
+  /** Whether a lane bends nearly as the one beside it does: the row behind then follows the lane it opens on. */
+  together?: boolean;
   streets: Street[];
   /** The points of those streets. */
   near: ReturnType<typeof pointGrid>;
@@ -649,12 +658,13 @@ export function* rowHousesSteps(o: RowOptions): Generator<unknown, RowHouse[], u
     for (const scale of [Math.max(SMALLEST, Math.min(drawn, deep / whole.d)), SMALLEST]) {
       const at = u + (whole.w * scale) / 2;
       const off = o.width / 2 + set + (whole.d * scale) / 2;
-      const vv = v + o.bend(at, v) + (back ? lane - off : off);
+      const own = back && o.together ? v + lane : v;
+      const vv = v + o.bend(at, own) + (back ? lane - off : off);
       const x = cx + ux * at - uz * vv;
       const z = cz + uz * at + ux * vv;
       if (!o.open(x, z)) return "street";
       // The door to its lane, square to it where it bends.
-      const slope = Math.atan((o.bend(at + e, v) - o.bend(at - e, v)) / (2 * e));
+      const slope = Math.atan((o.bend(at + e, own) - o.bend(at - e, own)) / (2 * e));
       const face = back ? 1 : -1;
       const { hw, hd, scale: k } = o.size(kind, scale, x, z);
       const b: RowHouse = { kind, scale: k, x, z, yaw: Math.atan2(-uz * face, ux * face) - slope + turn, hw, hd };
