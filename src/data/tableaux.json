@@ -1379,7 +1379,7 @@
     "malta": {
       "at": [35.96604, 14.41777], "facing": 50, "bare": 14, "looks": [[1, 9, 0]],
       "cast": [
-        {"model": "pablo", "x": -0.95, "z": -0.35, "face": 65, "clip": "carry"},
+        {"model": "pablo", "x": -0.95, "z": -0.35, "face": 65, "clip": "carry", "holds": "+firewood"},
         {"model": "townsman", "x": 1.35, "z": 0.4, "face": 260, "clip": "idle"},
         {"model": "townswoman", "x": 1, "z": 1.35, "face": 225, "clip": "idle"},
         {"model": "lucas", "x": -1.7, "z": 0.7, "face": 100, "clip": "idle"},
