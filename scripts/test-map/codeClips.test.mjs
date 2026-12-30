@@ -57,6 +57,38 @@ test("whoever sits on the ground sits on it: not over it, nor cut by it", async 
   for (const model of sitting) {
     // (A cloak's end may lie in it.)
     const low = Math.min(...(await skinned(model, "sit-ground", 0)).filter((p) => /Hips|Leg|Foot/.test(p.bone)).map((p) => p.at.y));
-    assert.ok(low < 0.01 && low > -0.13, `${model}: its lowest point is at ${low.toFixed(3)} m`);
+    assert.ok(low < 0.03 && low > -0.08, `${model}: its lowest point is at ${low.toFixed(3)} m`);
+  }
+});
+
+/** Where a bone of someone in a scene is: right, ahead and up of the scene's middle, metres. */
+async function boneAt(c, bone, t) {
+  const rig = (await read(MODELS[baseOf(c.model)].files[0])).getRoot().listScenes()[0].getExtras().mixamoRig;
+  const p = new Vector3().setFromMatrixPosition(retargeter(rig, set).pose(c.clip, t)[rig.names.findIndex((n) => boneKey(n) === bone)]);
+  const [a, x, z] = [(c.face * Math.PI) / 180, ...(c.to ?? [c.x, c.z])];
+  // (A model's left is +x; a scene's right is.)
+  return new Vector3(x - p.x * Math.cos(a) + p.z * Math.sin(a), p.y, z + p.x * Math.sin(a) + p.z * Math.cos(a));
+}
+
+test("Aarón and Hur have their hands on Moisés's forearms, both held up", async () => {
+  const [moises, aaron, hur] = ["moises", "aaron-antes", "hur"].map((m) => tableaux.amalec.cast.find((c) => c.model === m));
+  for (const [who, side] of [[aaron, "Left"], [hur, "Right"]]) {
+    const [elbow, wrist] = [await boneAt(moises, `${side}ForeArm`, 0), await boneAt(moises, `${side}Hand`, 0)];
+    assert.ok(wrist.y > elbow.y + 0.15 && elbow.y > 0.9, `${side}: his hand is down`);
+    const middle = elbow.add(wrist).divideScalar(2);
+    const near = Math.min(...(await Promise.all(["LeftHand", "RightHand"].map((h) => boneAt(who, h, 0)))).map((h) => h.distanceTo(middle)));
+    assert.ok(near < 0.2, `${who.model}: his nearest hand is ${near.toFixed(2)} m away`);
+  }
+});
+
+test("José's and Jacob's hands reach behind each other", async () => {
+  const pair = ["jacob", "jose-gobernante"].map((m) => tableaux.gosen.cast.find((c) => c.model === m));
+  assert.equal(pair[0].begin, pair[1].begin);
+  for (const [a, b] of [pair, [...pair].reverse()]) {
+    const chest = await boneAt(b, "Spine1", 2);
+    for (const side of ["Left", "Right"]) {
+      const hand = await boneAt(a, `${side}Hand`, 2);
+      assert.ok(Math.hypot(hand.x - chest.x, hand.z - chest.z) < 0.35, `${a.model}: his ${side} hand is far from the other's back`);
+    }
   }
 });

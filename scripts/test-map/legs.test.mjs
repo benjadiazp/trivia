@@ -90,7 +90,8 @@ for (const model of Object.keys(BARE))
       const seen = [...it.g.index.array];
       assert.ok(seen.length < faces && seen.length > faces * 0.85, `${seen.length} of ${faces}`);
       for (let t = 0; t < seen.length; t += 3) assert.ok(!legs.has(seen[t]) || seen.slice(t, t + 3).some((i) => points[i].y <= BARE[model]));
-      // (As made, up to half a metre. Sitting bends the hips, under the clothes.)
+      // (As made, up to half a metre. Sitting bends the hips, under the clothes;
+      // on the ground the most is of Josué and the centurion, who never sit so.)
       for (const [clip, d] of Object.entries(most)) assert.ok(d < (clip === "sit-ground" ? 0.26 : clip === "sit" ? 0.2 : 0.16), `${clip}: an edge grows ${d} m`);
     }),
   );

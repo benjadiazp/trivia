@@ -1,5 +1,7 @@
 // Poses the shared motions (mixamo.ts) lack, made in code when they load
-// (animation.ts), after `hold-walk`: sitting on the ground.
+// (animation.ts), after `hold-walk`: sitting on the ground, both arms held up
+// and those who hold them (Éxodo 17:12), an embrace (Génesis 46:29) and an
+// angry crowd (Lucas 4:28, 29).
 //
 // Each says where a few bones point, from the T-pose: a limb along `to`, with
 // its front (the kneecap; for an arm, the thumb) toward `front`. The rest of
@@ -12,8 +14,8 @@ import { poserOf, type ClipSet, type Track } from "./mixamo";
 
 type V = [number, number, number];
 type Turns = Record<string, Quaternion>;
-/** `body`: the clip the rest of the body is from; `walk`: that clip's own time goes on under it (else held at its start). */
-type Made = { body: string; walk?: boolean; seconds: number; frames: number; hips?: V; at: (phase: number) => Turns };
+/** `body`: the clip the rest of the body is from; `goes`: that clip's own time goes on under it (else held at its start); `ease`: how much of it (0 to 1) goes in getting there from that clip, for one played once. */
+type Made = { body: string; goes?: boolean; ease?: number; seconds: number; frames: number; hips?: V; at: (phase: number) => Turns };
 
 const DEG = Math.PI / 180;
 const basis = (to: V, front: V) => {
@@ -31,9 +33,15 @@ const bent = (pitch: number, yaw = 0, roll = 0) =>
   new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw * DEG).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch * DEG)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll * DEG));
 /** The same for both sides, given for the left. */
 const both = (f: (side: "Left" | "Right", m: 1 | -1) => Turns): Turns => ({ ...f("Left", 1), ...f("Right", -1) });
+const smooth = (x: number) => (x < 1 ? x * x * (3 - 2 * x) : 1);
 const wave = (phase: number, turns = 1, late = 0) => Math.sin((phase * turns + late) * Math.PI * 2);
 
 export const SIT_GROUND = "sit-ground";
+export const ARMS_UP = "arms-up";
+export const HOLD_UP = "hold-up";
+export const EMBRACE = "embrace";
+export const ANGRY = "angry";
+export const ANGRY_WALK = "angry-walk";
 
 const MADE: Record<string, Made> = {
   // Legs crossed: the knees out and near the ground, the shins folded under
@@ -42,7 +50,7 @@ const MADE: Record<string, Made> = {
     body: "sit",
     seconds: 4,
     frames: 60,
-    hips: [0, -0.74, 0],
+    hips: [0, -0.695, 0],
     at: (p) => {
       const breath = wave(p) * 0.8;
       return {
@@ -63,6 +71,101 @@ const MADE: Record<string, Made> = {
       };
     },
   },
+  // Seated (a seat's height), both arms up and out, the elbows bent: tired.
+  [ARMS_UP]: {
+    body: "sit",
+    seconds: 4,
+    frames: 60,
+    at: (p) => {
+      const tired = wave(p) * 0.02;
+      return {
+        Neck: bent(-4),
+        Head: bent(-4),
+        ...both((side, m) => ({
+          [`${side}Arm`]: arm(side, [0.8 * m, (side === "Right" ? 0.95 : 0.42) + tired, 0.2], [0, 0.4, 0.9]),
+          [`${side}ForeArm`]: arm(side, [0.2 * m, 0.96, 0.1], [-0.9 * m, 0.1, 0.3]),
+          [`${side}Hand`]: arm(side, [0.1 * m, 0.98, 0.12], [-0.9 * m, 0.1, 0.3]),
+        })),
+      };
+    },
+  },
+  // Standing, both hands ahead at the height of a seated man's raised forearm.
+  [HOLD_UP]: {
+    body: "idle",
+    seconds: 4,
+    frames: 60,
+    at: (p) => {
+      const tired = wave(p) * 0.02;
+      return both((side, m) => ({
+        [`${side}Arm`]: arm(side, [0.25 * m, -0.7, 0.7], [-0.5 * m, 0.7, 0.5]),
+        [`${side}ForeArm`]: arm(side, [-0.3 * m, 0.16 + tired, 0.95], [-0.4 * m, 0.8, -0.4]),
+        [`${side}Hand`]: arm(side, [-0.35 * m, 0.2, 0.92], [-0.4 * m, 0.8, -0.3]),
+      }));
+    },
+  },
+  // Played once: the right arm goes over the other's shoulder and the left
+  // under his arm, the heads side by side. Two who face each other fit.
+  [EMBRACE]: {
+    body: "idle",
+    ease: 0.7,
+    seconds: 2,
+    frames: 60,
+    at: () => ({
+      Spine: bent(5, 0, 3),
+      Spine1: bent(9, 0, 6),
+      Spine2: bent(12, 0, 8),
+      Neck: bent(14, 0, 12),
+      Head: bent(16, 10, 12),
+      RightArm: arm("Right", [-0.42, 0.16, 0.9], [0.3, 0.9, 0]),
+      RightForeArm: arm("Right", [0.5, -0.3, 0.8], [0.2, 0.9, 0.2]),
+      RightHand: arm("Right", [0.85, -0.45, 0.2], [0.3, 0.9, 0]),
+      LeftArm: arm("Left", [0.5, -0.55, 0.65], [-0.2, 0.8, 0.4]),
+      LeftForeArm: arm("Left", [-0.5, 0.05, 0.86], [0, 1, 0]),
+      LeftHand: arm("Left", [-0.92, 0.1, 0.35], [0, 1, 0]),
+    }),
+  },
+  // Shouting, the right arm shaken overhead, the left thrust out at him.
+  [ANGRY]: {
+    body: "idle",
+    seconds: 1.8,
+    frames: 54,
+    at: (p) => {
+      const shake = wave(p, 3);
+      const sway = wave(p);
+      return {
+        Spine: bent(4 + sway * 2),
+        Spine1: bent(7 + sway * 2, 6),
+        Spine2: bent(9 + sway * 3, 12),
+        Neck: bent(3, 4),
+        Head: bent(1 + shake * 2, 0),
+        RightArm: arm("Right", [-0.62, 0.52 + shake * 0.05, 0.5], [0.4, 0.5, 0.6]),
+        RightForeArm: arm("Right", [0.12, 0.86 - shake * 0.12, 0.35 + shake * 0.32], [0.9, 0, 0.1]),
+        LeftArm: arm("Left", [0.35, -0.25 + sway * 0.1, 0.8], [-0.3, 0.9, 0.2]),
+        LeftForeArm: arm("Left", [-0.05, 0.12 + sway * 0.1, 0.98], [-0.4, 0.9, 0]),
+      };
+    },
+  },
+  // The same crowd driving him on: both arms ahead, pushing in turn.
+  [ANGRY_WALK]: {
+    body: "walk",
+    goes: true,
+    seconds: 1.0333,
+    frames: 31,
+    at: (p) => ({
+      Spine1: bent(8),
+      Spine2: bent(12),
+      Neck: bent(4),
+      Head: bent(0),
+      ...both((side, m) => {
+        const push = wave(p) * m;
+        return {
+          [`${side}Arm`]: arm(side, [0.32 * m, -0.35 + push * 0.22, 0.75], [-0.4 * m, 0.9, 0.2]),
+          [`${side}ForeArm`]: arm(side, [-0.12 * m, 0.4 - push * 0.2, 0.9], [-0.7 * m, 0.7, -0.2]),
+          [`${side}Hand`]: arm(side, [0, 0.85, 0.5], [-0.9 * m, 0.1, 0]),
+        };
+      }),
+    }),
+  },
 };
 export const CODE_CLIPS = Object.keys(MADE);
 
@@ -71,8 +174,8 @@ const rowsOf = (clips: Record<string, { start: number; frames: number }>) => Obj
 for (const { anim } of Object.values(MODELS as unknown as Record<string, { anim?: AnimData }>)) {
   if (anim?.family !== "mixamo" || !anim.clips[HOLD_WALK]) continue;
   let start = anim.clips[HOLD_WALK].start + anim.clips[HOLD_WALK].frames;
-  for (const [name, { seconds, frames, walk, body }] of Object.entries(MADE)) {
-    anim.clips[name] = { start, frames, seconds, stride: walk ? anim.clips[body].stride : 0 };
+  for (const [name, { seconds, frames, goes, body }] of Object.entries(MADE)) {
+    anim.clips[name] = { start, frames, seconds, stride: goes ? anim.clips[body].stride : 0 };
     start += frames;
   }
 }
@@ -84,12 +187,12 @@ export function withCodeClips(set: ClipSet): ClipSet {
   const layout = { ...set.layout };
   const tracks = { ...set.tracks };
   let start = rowsOf(set.layout);
-  for (const [name, { body, walk, seconds, frames, hips: moved, at }] of Object.entries(MADE)) {
+  for (const [name, { body, goes, ease, seconds, frames, hips: moved, at }] of Object.entries(MADE)) {
     layout[name] = { start, frames, seconds, from: 0 };
     start += frames;
     const times = Array.from({ length: frames + 1 }, (_, k) => (k * seconds) / frames);
     const turns: Record<string, number[]> = {};
-    for (const t of times) for (const [bone, q] of Object.entries(pose(body, walk ? t : 0, at(t / seconds)))) (turns[bone] ??= []).push(...q.toArray());
+    for (const t of times) for (const [bone, q] of Object.entries(pose(body, goes ? t : 0, at(t / seconds), ease ? smooth(t / seconds / ease) : 1))) (turns[bone] ??= []).push(...q.toArray());
     const { from } = set.layout[body];
     const place = moved
       ? { bone: hipsBone, path: "translation" as const, times: [0], values: hips(...moved) }

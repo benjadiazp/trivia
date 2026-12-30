@@ -12,7 +12,7 @@ test("whoever sits in a story's scene has a seat (on the ground: `sit-ground`)",
     if (LEDGE.has(id)) continue;
     const seats = cast.filter((c) => c.model === "+bench" || c.model === "+seat");
     for (const c of cast)
-      if (c.clip === "sit" && !c.up && !seats.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 0.35)) bad.push(`${id}: ${c.model} at ${c.x}, ${c.z}`);
+      if ((c.clip === "sit" || c.clip === "arms-up") && !c.up && !seats.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 0.35)) bad.push(`${id}: ${c.model} at ${c.x}, ${c.z}`);
   }
   assert.deepEqual(bad, []);
 });
