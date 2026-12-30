@@ -214,7 +214,19 @@ trivia's options C and D are cut off by the foot of the screen
 
 ## Sound
 
-The clips are silent. To let it check the narration against the text: the
+**It hears (tried 2026-12-30).** `scripts/review/hear.mjs --out <dir> clip.mp3 ...`
+plays the app's recordings into a WebM (it opens no MP3) and asks what is
+heard, told no names; 90 s of sound at most an ask, some 170,000 tokens in,
+nine tenths of them cached. First try, blind: three sounds known to be right
+(a flock, falling walls, the feast) came back right, though the walls also as
+hail; two narrations word for word, numbers included («ciento veinte mil»).
+It found that the new wading sounded like a quiet stream and the ship aground
+like a small wave; both were recorded again, three takes each, and chosen by
+its answers. It reported a faint click under one word («nunca», the hail on
+Egypt) twice over: a lead, not looked into.
+
+What is below was written before that, about the sound of screen recordings,
+which still have none. To let it check the narration against the text: the
 recorder's page is muted on purpose (`scripts/bench-map/chrome.mjs` silences every
 audio context and media element) and the capture asks for no audio. It would
 take capturing the tab's own sound (`audio: true` in the same call; it goes to

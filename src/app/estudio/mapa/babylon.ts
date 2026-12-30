@@ -1092,8 +1092,12 @@ export function createBabylon(ctx: BabylonContext) {
     if (stage === "feast") cue("feast", 0.3, t, 0.45);
     if (stage === "feast" || stage === "writing") if (rate(6)) ctx.emit("fire", hallAt(2 + (Math.random() - 0.5) * 1.2, HD - 1.5, 3.05).clone(), 1, 0.05, 0.015);
     if (stage === "wade" || stage === "taken") {
-      if (stage === "wade") cue("wading", 1, t, 0.5);
-      else cue("march", 0.2, t, 0.45);
+      if (stage === "wade") {
+        // The water alone sounds like a rowing boat: the men's gear and steps under it.
+        cue("wading", 1, t, 0.5);
+        cue("march", 1, t, 0.25);
+        cue("march", 8.5, t, 0.25);
+      } else cue("march", 0.2, t, 0.45);
       // Torches here and there along the column.
       for (let i = 0; i < army.length; i += 8) if (rate(5)) ctx.emit("fire", army[i].position.clone().setY(army[i].position.y + 2.1 * METER), 1, 0.1, 0.03);
     }
