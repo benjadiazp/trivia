@@ -1173,9 +1173,12 @@ export function createTales(g: TaleContext) {
             const reach = OARS.reach * (1 - 2 * back);
             put(oarTip, seat + reach, OARS.out * hand, BOAT_DRAFT);
             // From the water there as it is drawn: from the hull's own, a blade
-            // hung in the air over a trough. (No farther than an arm can dip it.)
+            // hung in the air over a trough. But only so far: the rower's arms
+            // (rowing.ts) don't know of the waves, and an oar that followed
+            // each one down left its handle 30 cm out of his hands.
             const here = level + (drawnSea.heightAt?.(oarTip.x, oarTip.z) ?? 0) * METER;
-            oarTip.y = Math.min(oarTip.y + 0.7 * unit, Math.max(oarTip.y - 0.9 * unit, here)) + (-0.2 + 0.65 * lift) * unit;
+            const give = 0.32 * unit;
+            oarTip.y += give * Math.tanh((here - oarTip.y) / give) + (-0.2 + 0.65 * lift) * unit;
             // Over the rail, and its handle a little way in.
             put(oarX, seat, RAIL_OUT * hand, RAIL_UP);
             oarHand.copy(oarX).sub(oarTip);
