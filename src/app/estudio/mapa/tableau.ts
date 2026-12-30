@@ -593,9 +593,10 @@ function cloudPuff() {
 const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef", "+areopago"]);
 /** Where the hands hold something, ahead of the body and up (metres): standing (the clip `carry`), and lower as they walk (holdWalk.ts). */
 const HANDS = { stand: [0.36, 1.08], walk: [0.34, 0.94] };
-/** What people sit on and other low things, and their width and depth (metres), for the soft shadow under them. */
-/** What is laid on the ground as it lies, a hand over it, soft at its edges. */
+/** What is laid on the ground as it lies, soft at its edges: so far over it (metres), and whoever walks on it as much; nearer, the ground as drawn came through in great straight-edged pieces. */
 const DRAPED = new Set(["+strand"]);
+const LAID = 0.1;
+/** What people sit on and other low things, and their width and depth (metres), for the soft shadow under them. */
 const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6] };
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
@@ -667,7 +668,7 @@ export function createTableaux(ctx: Context) {
   const stand = ground;
   const rock = ctx.rock?.() ?? cloth;
   const falling = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, emissive: "#8fb0b8", emissiveIntensity: 0.25 });
-  const trodden = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false });
+  const trodden = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // Each made the first time a step needs it.
   const props = new Map<string, THREE.Mesh>();
   // `nth`: a scene may set out several of one (the seats at Puteoli).
@@ -692,7 +693,7 @@ export function createTableaux(ctx: Context) {
     for (let i = 0; i < p.count; i += 97) sum += y(p.getX(i), p.getZ(i)) / METER;
     if (Math.abs(sum - (m.userData.ground ?? NaN)) < 0.02) return;
     m.userData.ground = sum;
-    for (let i = 0; i < p.count; i++) p.setY(i, (y(p.getX(i), p.getZ(i)) - m.position.y) / METER + 0.05);
+    for (let i = 0; i < p.count; i++) p.setY(i, (y(p.getX(i), p.getZ(i)) - m.position.y) / METER + LAID);
     p.needsUpdate = true;
     m.geometry.computeVertexNormals();
     m.geometry.computeBoundingSphere();
@@ -899,10 +900,12 @@ export function createTableaux(ctx: Context) {
       const list = listOf(id);
       const { on: stand, built } = footing(t, f);
       const middle = stand(...f.xz(0, 0));
+      const laid = t.cast.some((c) => DRAPED.has(c.model));
       /** The height of what one of the cast stands on. */
       const under = (c: Cast, x: number, z: number, p: { x: number; z: number }) => {
+        const sand = laid && !DRAPED.has(c.model) ? LAID * METER : 0;
         const deck = c.level ? undefined : t.decks?.find(([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1);
-        return (c.level ? middle : deck ? Math.max(stand(x, z), middle + deck[4] * METER) : stand(x, z)) + (c.up ?? 0) * METER;
+        return (c.level ? middle : deck ? Math.max(stand(x, z) + sand, middle + deck[4] * METER) : stand(x, z) + sand) + (c.up ?? 0) * METER;
       };
       group.visible = true;
       for (const m of props.values()) m.visible = false;
