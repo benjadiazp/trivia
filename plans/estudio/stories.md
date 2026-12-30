@@ -1829,9 +1829,9 @@ Three accounts of `plans/research/stories/`, eleven new steps, none recorded.
   plea, led out by the hand, the fire, the smoke. Lot at the gate and the
   crowd at his door are left out.
 - **How it is made.** `signs.ts`, the effect `{ type: "sign", scene }`, goes
-  over a step's tableau and measures in its metres. Fire, smoke, lightning
-  and the storm seen from Gosén are pictures that face the camera, three
-  draws in all, laid out again each frame from the step's second alone, so
+  over a step's tableau and measures in its metres. Fire, smoke, lightning,
+  the drops and the storm seen from Gosén are pictures that face the camera,
+  four draws at most, laid out again each frame from the step's second alone, so
   a step that is paused shows them too. The barley, the flax and the wheat
   are three instanced draws. `scripts/test-map/signs.test.mjs` checks it.
 - **Poses** (codeClips.ts): `raise-staff`, `spread-hands`, and hand in hand
@@ -1842,6 +1842,15 @@ Three accounts of `plans/research/stories/`, eleven new steps, none recorded.
   of the ones around, it sees the lowest over the south basin, by the relief), where in the
   plain the other fires burn, the size of the hail, the hours of the day where
   the text gives none, and Saúl's look (a townsman, taller: he has no model).
+- **A far view beside people** aims at something near, at the far thing's
+  tilt: aimed at Sodoma itself, 4 km off, the map drew the ground and the
+  people by the camera as if they were as far.
+- `look.mjs` calls `sodoma` 3 "late": it waits for story people on screen, and
+  that step ends with none.
+- **Left:** Samuel's robe shows white holes in some moments of his standing
+  and talking clips; a mantle still stretches like a wing from raised arms;
+  the oxen and servants of the hail are small in their shot; nobody is seen
+  running for shelter. Not benchmarked.
 
 ### Three new stories, December 30
 
