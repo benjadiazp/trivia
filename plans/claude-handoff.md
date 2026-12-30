@@ -1,6 +1,29 @@
 # Claude Code handoff · Trivia y Rosco and Mapa bíblico
 
-**Checkpoint 2026-12-29 · Start here**
+**Checkpoint 2026-12-30, morning · Start here**
+
+Everything described below as local and uncommitted is now committed on
+local `main`, with a night of further work on top: over 160 commits past
+`origin/main` (`7452f25c`), **not pushed and not deployed**. Only `bun.lock`
+is untracked, and unrelated. All checks passed at `c9805175` and again after
+a power cut that morning. The work was done by agents in worktrees and
+merged one branch at a time; every branch of that night is merged.
+
+- What was done, by topic: the entries of December 30 in
+  [stories](estudio/stories.md), [towns](estudio/towns-and-buildings.md),
+  [light](estudio/rendering-light.md), [ground](estudio/terrain-and-ground.md),
+  [water](estudio/water.md), [people](estudio/people-and-crowds.md) and
+  [performance](estudio/performance.md).
+- What is left: [open map work](estudio/open-map-work.md).
+- Pictures for the owner: `bench/results/*-1230/` (ignored by git).
+- Waiting for the owner: push and deploy; recording 23 narration lines
+  (about 4,368 credits by the dry run); whether shadow maps go on by
+  default (performance.md, "The night's build against the evening's");
+  the review of the new stories' dates and staging choices.
+
+The rest of this file is the handoff of December 29, kept as it was.
+
+**Checkpoint 2026-12-29**
 
 The owner's main concern is that the map looks less convincing than its
 rendering cost suggests. The strongest evidence is a focus error in a
