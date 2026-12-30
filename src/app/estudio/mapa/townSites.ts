@@ -186,8 +186,9 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
   // while zooming only the relief changes, a dozen times a second at worst,
   // and reading it again for every copy took ~1.1 s of a 16 s zoom, up to
   // 25 ms of it in one frame. Read again (a batch a step) once new tiles or
-  // pads changed it.
-  const footings = new WeakMap<Built, { pads: string; y: Float64Array }>();
+  // pads changed it. `tiles`: those it was read from (tilesKey), empty when
+  // they changed meanwhile.
+  const footings = new WeakMap<Built, { pads: string; tiles: string; y: Float64Array }>();
   /** The pads that level the ground a town stands on, its own and its neighbours', to tell whether they changed. */
   const padsUnder = (b: Built, pads: Pad[]) => {
     const r = extentOf(b);
@@ -206,11 +207,14 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
   function* regroundOne(b: Built, pads: Pad[], relief: number, ground: (x: number, z: number) => number): Generator<unknown, () => (() => void) | null | undefined, undefined> {
     const at = epoch;
     const box = grounded.get(b)?.box;
-    const stands = box ? tilesKey(box, false) : "";
+    const tiles = box ? tilesKey(box, false) : "";
     const under = padsUnder(b, pads);
     let full = footings.get(b);
-    if (!full || full.pads !== under) {
-      full = { pads: under, y: new Float64Array(b.models.length + b.blocks.length) };
+    // (New tiles are drawn a moment before `update` hears of them: a town stood
+    // on its old heights in between, and set down as standing on the new
+    // tiles, was passed over by that update and stayed up to 86 m off.)
+    if (!full || full.pads !== under || full.tiles !== tiles) {
+      full = { pads: under, tiles, y: new Float64Array(b.models.length + b.blocks.length) };
       let n = 0;
       for (const { position } of b.models) {
         full.y[n] = ground(position.x, position.z);
@@ -220,11 +224,12 @@ export function createTownSites(ctx: TownSiteContext, crowdCap: number, note: (m
         full.y[n] = ground(p.x, p.z);
         if (++n % 64 === 0) yield "reground";
       }
+      if (box && tilesKey(box, false) !== tiles) full.tiles = "";
       // Kept only if the ground stayed as it was meanwhile.
       if (epoch === at) footings.set(b, full);
     }
     late.delete(b);
-    const { y } = full;
+    const { y, tiles: stands } = full;
     // (Drawn from a copy of their own, made after this: nothing moves yet.)
     b.blocks.forEach((k, i) => (k.y = y[b.models.length + i] * relief + b.blockOff[i]));
     if (b.wall) yield "reground";
