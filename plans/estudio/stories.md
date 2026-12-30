@@ -1868,6 +1868,9 @@ the time), and the fish without eye or mouth (greatFish.ts has both).
 - **`elias` 2**: nothing grows round the altar on the Carmelo, in the third
   year of the drought (`taleGround`, tales.ts). It is bare in every other
   year too, 52 m round, as the other stages are.
+  With the grass gone, both altars' stones showed as twelve-sided blocks, the
+  lower ones hanging over the slope: each is a worn stone on its own ground
+  now, and the tops are level under the wood.
 - **`jesus` 10**: a name tag comes down with whoever bends over (`bodyOf`,
   gaze.ts). **`jonas` 1**: the camera stands where the stay does not cross him.
 - The stacks of jars of the town kit looked like brick towers in the shots by
