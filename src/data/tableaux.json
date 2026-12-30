@@ -575,7 +575,7 @@
       ]
     },
     "roma": {
-      "at": [41.89282, 12.482631], "facing": 330, "bare": 0, "inTown": 20, "looks": [[1, 13, 0]],
+      "at": [41.89282, 12.482631], "facing": 330, "bare": 0, "inTown": 20, "looks": [[1, 13, 0]], "decks": [[-7.4, -7, 7.4, 7.2, 0.14]],
       "cast": [
         {"model": "pablo", "x": 0, "z": 2.4, "face": 185, "clip": "idle"},
         {"model": "soldier-rome", "x": 0.95, "z": 3.75, "face": 190, "clip": "idle"},
@@ -583,7 +583,7 @@
         {"model": "roman-citizen", "x": 2.33, "z": 1.29, "face": -69, "clip": "sit"},
         {"model": "greek-woman", "x": 1.86, "z": 0.38, "face": -48, "clip": "sit"},
         {"model": "israelite-fisherman", "x": 0.99, "z": -0.15, "face": -13, "clip": "sit"},
-        {"model": "merchant", "x": 0.0, "z": -0.55, "face": 6, "clip": "sit"},
+        {"model": "merchant", "x": 0, "z": -0.55, "face": 6, "clip": "sit"},
         {"model": "greek-man", "x": -1.03, "z": -0.24, "face": 29, "clip": "sit"},
         {"model": "roman-woman", "x": -1.99, "z": 0.26, "face": 44, "clip": "sit"},
         {"model": "roman-citizen", "x": -2.5, "z": 1.22, "face": 57, "clip": "sit"},
@@ -597,7 +597,9 @@
         {"model": "+bench", "x": 0, "z": -0.55, "face": 6},
         {"model": "+bench", "x": -1.03, "z": -0.24, "face": 29},
         {"model": "+bench", "x": -1.99, "z": 0.26, "face": 44},
-        {"model": "+bench", "x": -2.5, "z": 1.22, "face": 57}
+        {"model": "+bench", "x": -2.5, "z": 1.22, "face": 57},
+        {"model": "+romanCourt", "x": 0, "z": 0, "face": 0, "level": true, "up": 0.14},
+        {"model": "jars", "x": -6.2, "z": 5.9, "face": 40}
       ]
     },
     "huida": {

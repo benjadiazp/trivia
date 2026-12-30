@@ -420,6 +420,60 @@ const areopago = () =>
     outcrop([[-7, -0.1, 6.6, 4.6, 2.9, 3.6], [-3.4, 0, 8, 4.8, 2.4, 3.4], [0.8, -0.2, 8.4, 5, 2.1, 3.2], [4.8, 0.1, 7.8, 4.6, 2.9, 3.4], [8.2, -0.1, 6.6, 4.4, 2.5, 3.6]], () => 22, ["#c6bda9", "#776c5d"]),
   ]);
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, seed = 0) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, seed);
+/**
+ * The court of a Roman house, open toward us (z = -6.4): plastered walls with
+ * their lower band red, a tiled porch on posts round three sides, a door and
+ * high windows, and its paving, whose top is y = 0. "Una casa alquilada" (Hechos
+ * 28:30, 31) is all the text says: illustration.
+ */
+function romanCourt() {
+  const [half, front, back] = [7.4, -6.4, 7.2];
+  const [cream, red, wood, dark] = ["#e0d3b6", "#8e3b2c", "#6b4a30", "#2a2019"];
+  const parts: THREE.BufferGeometry[] = [];
+  const wall = (x0: number, x1: number, z0: number, z1: number) => {
+    const [w, d, x, z] = [Math.abs(x1 - x0), Math.abs(z1 - z0), (x0 + x1) / 2, (z0 + z1) / 2];
+    parts.push(box(w, 3.4, d, x, 2.55, z, cream), box(w + 0.03, 1.5, d + 0.03, x, 0.12, z, red), box(w + 0.05, 0.07, d + 0.05, x, 0.9, z, "#d8b45e"), box(w + 0.22, 0.16, d + 0.22, x, 4.32, z, "#b4573a"));
+  };
+  wall(-half - 0.4, half + 0.4, back, back + 0.4);
+  for (const s of [-1, 1]) {
+    wall(s * half, s * (half + 0.4), front, back);
+    wall(s * 5.1, s * (half + 0.4), front - 0.4, front);
+  }
+  // Paving in two tones of stone.
+  const rnd = (i: number) => (((Math.sin(i * 91.7) * 43758.5453) % 1) + 1) % 1;
+  parts.push(box(2 * half, 0.5, back - front + 0.6, 0, -0.29, (front + back) / 2 - 0.3, "#6f6656"));
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 15; j++) parts.push(box(0.9, 0.06, 0.88, -half + 0.47 + i * 0.924, -0.03, front - 0.1 + j * 0.91 + 0.45, ["#b9ad95", "#a89c85", "#c4b9a2"][Math.floor(rnd(i * 17 + j) * 3)], i + j));
+  // The porch: posts on stone feet, a beam, and tiles falling toward the court.
+  const [inX, inZ] = [5.2, 4.9];
+  const posts = [...[-5.2, -2.6, 0, 2.6, 5.2].map((x) => [x, inZ]), ...[-1, 1].flatMap((s) => [2.1, -0.7, -3.5, -6.1].map((z) => [s * inX, z]))];
+  for (const [x, z] of posts) parts.push(tinted(new THREE.CylinderGeometry(0.13, 0.16, 2.75, 14).translate(x, 1.42, z), "#ddd0b4", x), tinted(new THREE.CylinderGeometry(0.165, 0.175, 0.95, 14).translate(x, 0.5, z), red, z), box(0.46, 0.14, 0.46, x, 0.05, z, "#c4b9a2"), box(0.4, 0.12, 0.4, x, 2.82, z, "#ddd0b4"));
+  parts.push(box(2 * inX + 0.3, 0.2, 0.24, 0, 2.97, inZ, wood), ...[-1, 1].map((s) => box(0.24, 0.2, inZ - front, s * inX, 2.97, (inZ + front) / 2, wood)));
+  const tiles = (long: number, deep: number) => {
+    const g = new THREE.PlaneGeometry(long, deep, Math.round(long / 0.3) * 4, 14);
+    const p = g.getAttribute("position");
+    for (let v = 0; v < p.count; v++) {
+      const [x, y] = [p.getX(v), p.getY(v)];
+      // Rows of cover tiles, each course lapping the one below.
+      const lap = (((y + deep / 2) / 0.36) % 1 + 1) % 1;
+      p.setXYZ(v, x, y, 0.055 * Math.max(0, Math.cos((x / 0.3) * Math.PI * 2)) + 0.03 * (1 - lap));
+    }
+    g.computeVertexNormals();
+    return tinted(g, "#b8613f");
+  };
+  const fall = 1.05;
+  const shed = (long: number, place: (g: THREE.BufferGeometry) => THREE.BufferGeometry) => {
+    const deep = Math.hypot(2.6, fall);
+    const tilt = -Math.PI / 2 + Math.atan2(fall, 2.6);
+    parts.push(place(tiles(long, deep).rotateX(tilt)), place(tinted(new THREE.BoxGeometry(long, deep, 0.06).translate(0, 0, -0.06).rotateX(tilt), dark)));
+  };
+  // (Its low edge toward the court: +y of the sheet is ahead, up at the wall.)
+  shed(2 * half, (g) => g.scale(1, 1, 1).rotateY(Math.PI).translate(0, 3.6, back - 1.25));
+  for (const s of [-1, 1]) shed(back - front, (g) => g.rotateY(s > 0 ? -Math.PI / 2 : Math.PI / 2).translate(s * (half - 1.25), 3.6, (front + back) / 2));
+  // The door to the rooms, and two more ways in under the porch.
+  for (const [x, w] of [[0, 1.5], [-4, 1.1], [4, 1.1]]) parts.push(box(w + 0.3, 2.35, 0.1, x, 1.17, back - 0.03, wood), box(w, 2.2, 0.12, x, 1.1, back - 0.05, x ? dark : "#7d5736"), ...(x ? [] : [box(0.05, 2.1, 0.14, 0, 1.08, back - 0.06, dark)]));
+  return mergeGeometries(parts);
+}
 /** How many puffs the bright cloud is made of (a draw each). */
 const PUFFS = 28;
 /** A torn puff of cloud, lit from above, clear at its edges. */
@@ -485,6 +539,7 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altarWood": altarWood,
   "+ramHorns": ramHorns,
   "+areopago": areopago,
+  "+romanCourt": romanCourt,
 };
 
 export function createTableaux(ctx: Context) {
