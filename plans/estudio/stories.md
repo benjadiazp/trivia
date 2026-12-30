@@ -1880,5 +1880,8 @@ the time), and the fish without eye or mouth (greatFish.ts has both).
   things laid on the ground as it lies (`DRAPED`, tableau.ts).
 - Each new thing is one mesh and one draw (two for a rope, three for the
   dove). Not benchmarked.
+- Left, small: the wood on the Carmelo's altars is a plain brown block; a
+  field's straight edge shows beside the sand as Sidón opens (`wild` would
+  cure it) and a faint straight change of tone in the sand at Bellos Puertos.
 - Left: a lioness for the Flood (the mane is part of the lion's mesh and its
   picture, so it needs a model).
