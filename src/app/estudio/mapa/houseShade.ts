@@ -7,6 +7,7 @@
 // (webgpu/ground.ts) reads it once: looking toward the sun from every pixel
 // took a fifth of a street's frame.
 import * as THREE from "three";
+import { KIND } from "./cities";
 import { METER } from "./units";
 import { MODELS, type ModelInstance } from "./models";
 import type { Built } from "./townData";
@@ -139,6 +140,8 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
     for (const b of built) {
       if (Math.hypot(b.center[0] - cx, b.center[1] - cz) > side + 0.3) continue;
       for (const m of b.models) if (m.visible !== false && CASTS.test(m.model)) add(ofModel(m), m.position.y);
+      // The rooms built on to them (townRooms.ts).
+      for (const k of b.blocks) if (k.kind === KIND.room || k.kind === KIND.shed) add({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2, top: k.y + k.h }, k.y);
       if (!down.has(b.id)) for (const p of b.wall?.pieces ?? []) add({ x: p.x, z: p.z, yaw: p.yaw, hw: (p.w * METER) / 2, hd: (p.d * METER) / 2, top: p.y + p.h * METER * WALLS }, p.y);
     }
     tops.fill(0);
