@@ -149,6 +149,18 @@
     ]
   },
   {
+    "id": "samuel",
+    "title": "Samuel y los truenos",
+    "color": "#65a30d",
+    "people": ["samuel", "saul"],
+    "travel": "none",
+    "steps": [
+      { "place": "guilgal", "around": -1117, "note": "Poco después de que Saúl empezara a reinar en 1117 a.E.C. (Perspicacia, «Saúl»); la Biblia no da la fecha exacta.", "title": "Israel confirma a su rey", "text": "Después de vencer a los ammonitas, el pueblo confirma a Saúl como rey en Guilgal. Samuel, ya viejo y con canas, pregunta si alguna vez le quitó algo a alguien. Todos responden que no.", "people": ["samuel", "saul"], "refs": ["1 Samuel 11:14, 15", "1 Samuel 12:1-5"], "scene": {"travel": "none", "seconds": 14, "scale": 1, "effects": [{"type": "tableau", "id": "samuel-asamblea"}, {"type": "sign", "scene": "assembly"}], "shots": [{"kind": "establish", "at": 0, "subject": "@stage", "relative": true, "distance": [34, 27], "height": [12, 8], "angle": [205, 192], "aim": 1.5, "fov": 44, "ease": "out"}, {"kind": "dolly", "at": 4.8, "subject": "@stage", "relative": true, "distance": [4.8, 3.9], "height": [1.7, 1.6], "angle": [28, 22], "aim": 1.45, "fov": 44, "blend": 0}, {"kind": "orbit", "at": 9.4, "subject": "@stage", "relative": true, "distance": [8.5, 9.5], "height": [2.2, 2.6], "angle": [150, 172], "aim": 1.5, "fov": 50, "blend": 0}]} },
+      { "place": "guilgal", "around": -1117, "note": "Poco después de que Saúl empezara a reinar en 1117 a.E.C. (Perspicacia, «Saúl»); la Biblia no da la fecha exacta.", "title": "Truenos en plena cosecha", "text": "Es la cosecha del trigo, cuando casi nunca llueve. Samuel le ruega a Jehová, y ese mismo día truena y llueve. El pueblo reconoce que hizo mal al pedir un rey.", "people": ["samuel", "saul"], "refs": ["1 Samuel 12:16-19"], "scene": {"travel": "none", "seconds": 15, "scale": 1, "effects": [{"type": "tableau", "id": "samuel-truenos"}, {"type": "sign", "scene": "harvestThunder"}], "music": [{"cue": "storm", "at": 4}], "shots": [{"kind": "dolly", "at": 0, "subject": "@stage", "relative": true, "distance": [4.8, 3.9], "height": [1, 0.9], "angle": [338, 344], "aim": 1.7, "fov": 50}, {"kind": "establish", "at": 5.2, "subject": "@stage", "relative": true, "distance": [30, 33], "height": [7, 8], "angle": [196, 190], "aim": 5, "fov": 52, "blend": 0}, {"kind": "ground", "at": 9.8, "subject": "@stage", "relative": true, "distance": [2.6, 3.6], "height": [1.6, 1.9], "angle": [62, 70], "look": [31.866523, 35.460422], "aim": 1, "fov": 50, "blend": 0}]} },
+      { "place": "guilgal", "around": -1117, "note": "Poco después de que Saúl empezara a reinar en 1117 a.E.C. (Perspicacia, «Saúl»); la Biblia no da la fecha exacta.", "title": "Jehová no los abandonará", "text": "Samuel les dice que no tengan miedo y que sirvan a Jehová con todo el corazón. Jehová no abandonará a su pueblo, y Samuel no dejará de orar por ellos.", "people": ["samuel", "saul"], "refs": ["1 Samuel 12:20-25"], "scene": {"travel": "none", "seconds": 13, "scale": 1, "effects": [{"type": "tableau", "id": "samuel-anima"}, {"type": "sign", "scene": "rainEnds"}], "shots": [{"kind": "dolly", "at": 0, "subject": "@stage", "relative": true, "distance": [5.4, 4.4], "height": [1.7, 1.6], "angle": [334, 342], "aim": 1.45, "fov": 46}, {"kind": "crane", "at": 6, "subject": "@stage", "relative": true, "distance": [9, 34], "height": [2.6, 13], "angle": [176, 196], "aim": 1.6, "fov": 48, "blend": 0, "ease": "inOut"}]} }
+    ]
+  },
+  {
     "id": "jesus",
     "title": "Jesús",
     "color": "#0ea5e9",
