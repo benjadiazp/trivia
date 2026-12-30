@@ -12,6 +12,7 @@
 // all this does there.
 import * as THREE from "three/webgpu";
 import { Fn, If, Loop, abs, bool, countTrailingZeros, uint, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, renderGroup, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { houseShade, noHouses } from "../houseShade";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 import { minimumCloudSample } from "../life";
 
@@ -95,7 +96,7 @@ import { weatherGround } from "./weather";
 import { wadiWater } from "./wadis";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
-import { cloudDensity, hash, noise, parting, reliefOn, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
+import { cloudDensity, hash, noise, parting, reliefOn, shadeStrength, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGroundFactor, giGroundPixel } from "./gi"; // [gi hook, row 48]
 import { OASIS_BEND } from "../campOasis";
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
@@ -280,6 +281,32 @@ const ringBlend = (a: N, b: N, c: N, d: N, f: N): N => {
   const of = (k: string): N => mix(mix(a[k], b[k], f.x), mix(c[k], d[k], f.x), f.y);
   return { ways: of("ways"), across: of("across"), streets: of("streets") };
 };
+const housesNow = {
+  map: () => houseShade.map.value ?? noHouses,
+  box: shared(houseShade.box, new THREE.Vector4()),
+  base: shared(houseShade.base, 0),
+};
+/**
+ * The houses' shade on the ground at a point (x: the share of the key light
+ * left, y: of the sky's), out of their picture (houseShade.ts): whether the
+ * shade over it reaches this high, and how closed in the place is (a blurred
+ * copy of what stands there).
+ */
+const housesShade = Fn(([ground, y, px]: N[]): N => {
+  const left: N = vec2(1).toVar();
+  const at: N = ground.sub(housesNow.box.xy).div(housesNow.box.z).toVar();
+  const rim: N = min(min(at.x, at.x.oneMinus()), min(at.y, at.y.oneMinus())).toVar();
+  const k: N = housesNow.box.w.mul(smoothstep(0, 0.12, rim)).mul(smoothstep(0.0001, 0.0002, px).oneMinus()).toVar();
+  If(k.greaterThan(0.01), () => {
+    const read = (level: number): N => ((texture(noHouses, at) as N).level(float(level)) as N).onRenderUpdate(housesNow.map);
+    const over: N = read(0).toVar();
+    const high: N = y.sub(housesNow.base).div(METER);
+    const hidden: N = smoothstep(-0.1, 0.5, over.r.div(max(over.g, 0.02)).sub(high)).mul(smoothstep(0.25, 0.75, over.g));
+    const closed: N = smoothstep(0.1, 0.85, read(2.6).b);
+    left.assign(vec2(hidden.mul(k).mul(shadeStrength).mul(0.85).oneMinus(), closed.mul(k).mul(0.42).oneMinus()));
+  });
+  return left;
+});
 /**
  * Draws the roads' mask (roads.ts): each
  * stretch a quad whose texels get the coverage of a soft line, packed with
@@ -1043,13 +1070,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // any distance the close-up reaches. Strong (1.5): the two sizes are
       // averaged, which halves it, and below 1 the stones read as pale discs
       // painted on the ground rather than lying on it.
+      const houses: N = (opts.shadow ? vec2(1) : housesShade(ground, world.y, px)).toVar();
       const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(stony.mul(0.8).add(0.95)).mul(soilTune.x))).sub(vec3(rutTilt.x, 0, rutTilt.y)));
-      const lit = clamp(dot(n, u.sunDirection), 0, 1).mul(sun);
+      const lit = clamp(dot(n, u.sunDirection), 0, 1).mul(sun).mul(houses.x);
       const ao = mix(1, mix(float(1).sub(soilTune.y.mul(0.3)), 1.05, h), fd);
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
-      color.assign(mix(color, g.mul(vec3(lit.mul(0.9 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
+      color.assign(mix(color, g.mul(vec3(lit.mul(0.9 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.45).mul(houses.y))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
     });
 
     // The fields round the towns (farmland.ts's mask): parcels of

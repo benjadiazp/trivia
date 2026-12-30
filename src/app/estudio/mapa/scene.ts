@@ -17,7 +17,7 @@ import { EXAGGERATION, METER, NEAR_RELIEF } from "./units";
 import { createStoryPrefetch } from "./storyPrefetch";
 import type { Place } from "./atlas.mjs";
 import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
-import { cloudClimate, createSky } from "./sky";
+import { cloudClimate, createSky, skyUniforms } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { createWadis } from "./wadis";
 import { currentWeather, setWeatherYear, subscribeWeather } from "./weather";
@@ -47,6 +47,7 @@ import { createTerritories } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { isLiving } from "./countryside"; // [people hook]
+import { createHouseShade } from "./houseShade";
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
 import { SKY, inRift as inRiftAt } from "./terrain";
 import { createCinema } from "./cinema";
@@ -969,6 +970,9 @@ function assembleScene(
     gridZones: gpu.gridZones,
     requestRender: () => requestRender(),
   });
+  // The houses' shade on the streets, where no shadow maps are drawn.
+  const houseShade = shadows ? null : createHouseShade(() => towns.casting());
+  if (houseShade) own(houseShade);
   let currentYear = NaN;
   let waysOf = 0;
   let symbolsOf = 0;
@@ -1354,6 +1358,7 @@ function assembleScene(
       requestRender();
     }
     updateTownSoil(controls.target);
+    if (houseShade?.update(controls.target, distance, `${towns.version()},${groundEpoch}`, skyUniforms.sunDirection.value, now)) requestRender();
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
@@ -1873,6 +1878,7 @@ function assembleScene(
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
+      houseShade: houseShade?.stats,
       ao: post?.ao,
       post,
       ecology, farmland, vegetation, fieldUniforms, project: terrain.project,

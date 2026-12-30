@@ -756,6 +756,8 @@ export function createTowns(ctx: TownContext) {
     version: () => builtVersion,
     /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
     paintable: () => paintableOf(built),
+    /** What lays shade on the ground (houseShade.ts). */
+    casting: () => ({ built, down: fallen }),
     /** Brings a town's walls down: seconds since they gave way, or null standing. True when copies were hidden or shown. */
     fall(id: string, since: number | null) {
       flushWalls(id);
