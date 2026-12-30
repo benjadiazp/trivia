@@ -31,7 +31,7 @@ short: details go in the topic files.
 | 2 | Each city its own look | mostly done (stone, palettes, temple mount); left: the mount gates' ground heights `G` | [full row](estudio/roadmap-full.md), [towns](estudio/towns-and-buildings.md) |
 | 3 | People behave by city | done | |
 | 4 | First-person walk | done (walk.ts) | |
-| 5 | Affordable shadows | built (cascades, GTAO, contact shadows); off by default, over the 3 ms budget: cut cascade draws, then decide | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
+| 5 | Affordable shadows | built (cascades, GTAO, contact shadows); off by default, over the 3 ms budget. With them off, houses, walls and the temple lay their own shade since 2026-12-30 (houseShade.ts, sunShade.ts); left: houses shade no houses, trees and stalls cast none | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 6 | Occlusion culling | partly (hills, Hi-Z done); to do: hill test for whole towns, fields, plant groups | [performance](estudio/performance.md) |
 | 7 | Forests from afar | done; next: a bigger far budget | [plants](estudio/countryside-and-plants.md) |
 | 8 | Houses vary | done; Meshy houses of other styles waited on credits | [towns](estudio/towns-and-buildings.md) |
@@ -58,16 +58,16 @@ short: details go in the topic files.
 | 29 | The countryside at work | first version (the hamlets' ovens smoke, 2026-12-23); next: work clips (Meshy), smiths, tanners, quarries, farmsteads | [countryside](estudio/countryside-and-plants.md) |
 | 30 | WebGPU | WebGPU only. Terrain tiles now share grid data and use direct lookups. | [WebGPU](estudio/rendering-webgpu.md) |
 | 31 | Sky per hour | done | [light](estudio/rendering-light.md) |
-| 32 | Realistic water | done (waves run with the wind, wakes with raised waves and foam, 2026-12-23); next: spray in storms, the wake's V seen from afar | [water](estudio/water.md) |
+| 32 | Realistic water | done (waves run with the wind, wakes with raised waves and foam, 2026-12-23); next: the wake's V seen from afar | [water](estudio/water.md) |
 | 33 | Gabaón story | done; left: an unarmed model for the kings (Meshy) | [stories](estudio/stories.md) |
 | 34 | Walls on terrain | done | |
-| 35 | Cinematic cameras | done (December 29: [the lens follows the subject](estudio/post-processing.md#the-lens-follows-the-subject-december-29); nine more moments staged on 2026-12-23, nine more and ten restaged on 2026-12-24, then Pablo's ship steps and Jonás over the rail in wave 11); next: the lake storm's sleeping Jesús, a wreck and a viper for Malta (need models), Amalec's raised hands (needs a clip), people still late on a loaded PC (María and José at ~10 s) | [stories](estudio/stories.md) |
+| 35 | Cinematic cameras | done (December 29: [the lens follows the subject](estudio/post-processing.md#the-lens-follows-the-subject-december-29); nine more moments staged on 2026-12-23, nine more and ten restaged on 2026-12-24, then Pablo's ship steps and Jonás over the rail in wave 11); next: the lake storm's sleeping Jesús, Amalec's raised hands (needs a clip). New stories on 2026-12-30: Pablo's shipwreck, Jerusalén 607, Babel, the hail on Egypt, Samuel's thunder, Sodoma and Jonás 4, their narration unrecorded, people still late on a loaded PC (María and José at ~10 s) | [stories](estudio/stories.md) |
 | 36 | What is what (tags, cards) | done; next: rim glow, tags for workplaces; owner reviews the cards | [UI](estudio/ui.md) |
 | 37 | Music | first version; the owner listens | [stories](estudio/stories.md) |
 | 38 | Creation | Narrated, with flowing lava. Settled views now rest with animation off. Dinosaur rigs still need assets. | [stories](estudio/stories.md) |
 | 39 | Israel's camp | Elim, the march and the layout worker are in. Distant tent runs are grouped in the worker. Check a physical phone. | [full row](estudio/roadmap-full.md) |
 | 40 | PBR textures | done | [light](estudio/rendering-light.md) |
-| 41 | Towns without a plan | done | [towns](estudio/towns-and-buildings.md) |
+| 41 | Towns without a plan | done; walled towns of the land filled with rooms wall to wall (townInsulae.ts, 2026-12-30); next: people and things in the lanes, Nínive and Babilonia as dense | [towns](estudio/towns-and-buildings.md) |
 | 42 | Trees and crops | done; next: oak, terebinth, juniper, poplar, reed models (Meshy); quiet-machine measure | [plants](estudio/countryside-and-plants.md) |
 | 43 | Bakes, shadows and AO | bakes and AO done; shadows off by default (as row 5) | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 44 | Fall of Babilonia | first version (narration recorded 2026-12-23); left: sounds, people models, cards | [stories](estudio/stories.md) |

@@ -2503,3 +2503,38 @@ Measured and left alone:
 
 Not measured: the owner's size (2560x1440 at 1.5) and paired frame times
 against the build before; the machine was too busy for either.
+
+## The night's build against the evening's, December 30
+
+`main` at c9805175 (everything merged that night: denser towns, the shade
+without shadow maps, the new stories) against the build of December 29,
+20:09, in pairs, twice each, at 2560x1440@1.5 with frames uncapped and the
+sharpness automatic. The PC was busy in most runs, so small differences say
+nothing, and the scale of the picture differs between the two in most views.
+
+| View | Mean ms, before | After less before, pair by pair | p95, median of the pairs |
+|---|---|---|---|
+| `jerusalen-1km` | 10.8 | -1.8, +0.4 | -5.6 |
+| `jerusalen-calle` (temple's paving) | 9.6 | -2.4, -2.4 | -2.2 |
+| `raba-calle` | 9.0 | +1.2, +0.4 (drawn sharper: 98 and 86 % against 73 and 77 %) | +1.4 |
+| `jerusalen-1000-patios` | 11.5 | -0.3, -1.4 (the second at 77 % against 100 %) | -1.1 |
+| `babilonia-539` | 9.7 | -0.2, +0.2 | -6.2 |
+| `galilea` | 10.5 | +2.4, -1.3 | +0.3 |
+| `historia` | 6.7 | 0, 0 | -0.8 |
+
+GPU memory: 190 to 302 MB less in every pair; the cause was not looked for.
+
+**The shadow maps' price now** (`--ablate sombras=1`, two runs, same size):
+the story step 6.9 → 11.0 ms (p95 8.4 → 15.5) at full sharpness;
+`jerusalen-1km` 10.1 → 10.9 and `raba-calle` 10.4 → 10.9 ms, but there the
+automatic sharpness paid the rest (55-71 % against 74-75 %, 76-82 % against
+99-100 %). Default still off: the owner decides.
+
+**The houses' shade** was made whole in one frame at first (20 ms over
+Jerusalén 30: frames of 33 to 37 ms each time the view moved on). In slices
+of 3 ms a frame (`houseShade.ts` `BUDGET`) those frames take some 16 ms, 24
+at worst in one pass of 420 frames.
+
+`towns.offGround()`, `slotsCheck()` and `pollCheck()`: all nought on fresh
+tabs of c9805175 at Jerusalén, Rabá, Belén and Hesbón at 30, and Rabá and
+Hesbón at -1000.
