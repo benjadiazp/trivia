@@ -743,6 +743,8 @@ export function createTableaux(ctx: Context) {
         }
         o.position.set(x, under(c, x, z), z);
         o.ride = c.up || c.level || t.floor ? true : undefined;
+        // `sit` is a chair's height: on the ground they are let down, legs and all.
+        o.sunk = c.clip === "sit" && c.up && c.up < 0 ? -c.up * METER : undefined;
         const plays = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] && s >= (c.begin ?? 0);
         o.clip = !plays ? undefined : c.hold !== undefined ? { name: c.clip!, start: s - c.hold, once: true } : c.begin !== undefined ? { name: c.clip!, start: c.begin, once: true } : { name: c.clip!, start: -n * 1.7 };
       }

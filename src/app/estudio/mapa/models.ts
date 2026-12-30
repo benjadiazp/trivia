@@ -97,6 +97,8 @@ export type ModelInstance = {
    * never counts it as walking (it stands in its idle loop instead).
    */
   ride?: boolean;
+  /** Let down this far into the ground to sit on it (world units): its contact shadow stays on top. */
+  sunk?: number;
   /** Leaning with the ground under it (a cart on a slope): forward and sideways, in radians. */
   tilt?: [number, number];
   /**

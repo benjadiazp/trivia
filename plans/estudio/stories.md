@@ -1746,5 +1746,21 @@ are `isaac` (townsman), `pharisee`, `bernabe`, `nehemias` and `lucas`.
 
 Still seen: Jesús at 12 has a beard, because `jesus-nino` is Juan's model
 recoloured; small tears in the Pharisee's lap and the townsman's mantle.
-Other scenes where `sit` has nothing under it: `sicar`, `cinco-mil` (on
-grass), `cana`, `kerit`, `roma` and `galeed`.
+
+### The other scenes with people sitting on nothing, December 29
+
+- `roma`: a bench each. `kerit` and `galeed`: a rock each (`+seat`).
+- `cinco-mil` and `cana`: people sit on the ground, let down 40 cm
+  (`"up": -0.4`), so the shins are under it. Marcos 6:39 has the crowd recline
+  on the grass. In long robes it passes for sitting on the heels; close up,
+  bare knees show cut by the ground. The story's shots stay further off. A
+  floor-sitting clip would be better.
+- Their contact shadow went down with them: `sunk` (models.ts) keeps it on
+  the ground.
+- `cana`: six of the seven guests were models without the clip `sit`, so
+  they stood. They are now `townsman`, `townswoman`, `potter` and `porter`.
+- The plants are cleared as far as the guests sit: `bare` 9 to 13 in
+  `cana`, 42 to 46 in `cinco-mil`.
+- `sicar` needed nothing: Jesús sits on the ledge of the well's model.
+- `scripts/test-map/seats.test.mjs` fails if anybody sits on nothing again.
+- Seen at 8 s of each step and close up. Not benchmarked.

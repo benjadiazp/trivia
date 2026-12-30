@@ -34,3 +34,15 @@ test("a story's seats get a soft patch too, beside the people's and gone with th
   contact.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test("someone let down to sit on the ground keeps the patch on the ground", () => {
+  const contact = createContactShadows(new THREE.Scene());
+  const sitting = person(1, { sunk: 0.4 * METER });
+  sitting.position.y = -0.4 * METER;
+  contact.set([sitting]);
+  contact.update(new THREE.Vector3());
+  const m = new THREE.Matrix4();
+  contact.mesh.getMatrixAt(0, m);
+  assert.ok(Math.abs(new THREE.Vector3().setFromMatrixPosition(m).y - 0.02 * METER) < 1e-9);
+  contact.dispose();
+});
