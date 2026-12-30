@@ -84,7 +84,7 @@ export function upperRoom(house: ModelInstance, stone: string): { block: Instanc
 const WINGED = [0.45, 0.9];
 /** A room's height from its floor to its parapet's top (m), and the most of its base over the ground. */
 const ROOM_HIGH = 3;
-const WING_BASE = 2.6;
+const WING_BASE = 1.9;
 /** Kept free before every door (m). */
 const BEFORE = 1.8;
 /** The houses whose outside stair goes up on their right: a wing there would close it. */

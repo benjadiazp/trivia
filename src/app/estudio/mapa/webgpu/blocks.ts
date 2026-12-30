@@ -238,7 +238,9 @@ export function blockNodeMaterial(stone = false) {
       const wx = across.sub(select(n.z.greaterThan(0.5), select(own1.lessThan(0.5), wide.mul(0.28), wide.mul(-0.28)), own2.sub(0.5).mul(wide.mul(0.4))));
       const has = flat.not().and(wide.greaterThan(METER * 2.2)).and(n.z.lessThan(0.5).or(wide.greaterThan(METER * 3.4)));
       // (In a frame of dressed stone, as the houses' windows: bare holes, it read as a box.)
-      const hole = max(abs(wx).sub(METER * 0.3), abs(up.sub(METER * 1.6)).sub(METER * 0.4));
+      // (On a steep plot, of a lower storey too, to one side of the upper ones.)
+      const low = s.y.greaterThan(METER * 4.6).and(p.y.lessThan(roof.sub(METER * 2.5)));
+      const hole = max(abs(select(low, wx.add(wide.mul(0.12)), wx)).sub(METER * 0.3), abs(select(low, up.add(METER * 2.75), up).sub(METER * 1.6)).sub(METER * 0.4));
       const pane = has.and(hole.lessThan(0));
       const frame = has.and(hole.lessThan(METER * 0.16)).and(doorway.not());
       const beam = length(vec2(fract(across.div(METER * 0.75)).sub(0.5).mul(METER * 0.75), up.sub(METER * 2.3)));
