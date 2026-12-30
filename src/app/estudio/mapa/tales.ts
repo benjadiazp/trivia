@@ -45,7 +45,7 @@
 // Illustration, not from the Bible: the numbers of people, where they stand,
 // the altars' and the boats' look, the routes, the exact seconds.
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PROSTRATE } from "./prostrate";
 import { METER } from "./units";
 import { setCelestialOverride, setStoryFill } from "./sky";
@@ -309,12 +309,36 @@ export function createTales(g: TaleContext) {
   const seaAt = (x: number, z: number) => (drawnSea.heightAt?.(x, z) ?? 0) * METER;
 
   // --- Props built here (stock materials: drawn on both renderers) ---------------
-  const stoneMaterial = new THREE.MeshLambertMaterial({ color: "#a39578", flatShading: true });
+  const stoneMaterial = new THREE.MeshLambertMaterial({ color: "#a39578" });
   const woodMaterial = new THREE.MeshLambertMaterial({ color: "#6b4a2c" });
   // The oars: weathered, as the boat's own planks are.
   const oarMaterial = new THREE.MeshLambertMaterial({ color: "#8c8071" });
   const waterMaterial = new THREE.MeshLambertMaterial({ color: "#5f8fa6", transparent: true, opacity: 0.85, emissive: "#14323f" });
-  const stoneGeometry = new THREE.DodecahedronGeometry(1, 0);
+  // An unhewn field stone, 1 m from its middle to its sides.
+  const stoneGeometry = (() => {
+    const round = new THREE.IcosahedronGeometry(1, 3);
+    round.deleteAttribute("uv");
+    round.deleteAttribute("normal");
+    const g = mergeVertices(round, 1e-3);
+    const p = g.getAttribute("position");
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      // Squarer than a ball, its faces uneven.
+      const square = 1 / Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z));
+      v.multiplyScalar(mix(1, square, 0.45) * (0.9 + 0.07 * Math.sin(v.x * 3.1 + v.y * 2.3 + 0.7) + 0.05 * Math.sin(v.z * 4.7 - v.y * 3.9)));
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    return g;
+  })();
+  /** Stands a stone on its own ground with its top at `top`: on a slope, all at one height, the lower ones hung in the air. */
+  const setStone = (s: THREE.Mesh, x: number, z: number, top: number, wide: number, turn: number, unit: number) => {
+    const foot = Math.min(stand(x, z), top - 0.5 * unit) - 0.15 * unit;
+    s.position.set(x, (top + foot) / 2, z);
+    s.scale.set(wide * unit, (top - foot) / 2, wide * 0.85 * unit);
+    s.rotation.set(0, turn, 0);
+  };
   // Jehová's altar: 12 stones (1 Reyes 18:31), wood on top, a trench round it.
   const altarStones = Array.from({ length: 12 }, () => new THREE.Mesh(stoneGeometry, stoneMaterial));
   const altarWood = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial);
@@ -1267,12 +1291,13 @@ export function createTales(g: TaleContext) {
       // all of it consumed by the fire (18:38).
       const gone = smooth(12, 13.6, t);
       altarStones.forEach((s, i) => {
-        const a = (i / 12) * Math.PI * 2;
         const k = smooth(6 + i * 0.22, 6.3 + i * 0.22, t) * (1 - gone);
         s.visible = k > 0.01;
-        s.position.set(ax + Math.cos(a) * 1.3 * unit, gy + 0.45 * unit, az + Math.sin(a) * 1.3 * unit);
-        s.scale.setScalar(0.55 * unit * k);
-        s.rotation.set(i, i * 2, 0);
+        // Nine round about and three in the middle, under the wood.
+        const out = i < 9 ? 0.95 : 0.35;
+        const turn = i < 9 ? (i / 9) * Math.PI * 2 : ((i - 9) / 3) * Math.PI * 2;
+        setStone(s, ax + Math.cos(turn) * out * unit, az + Math.sin(turn) * out * unit, gy + (0.94 + 0.06 * Math.sin(i * 5)) * unit, 0.46, i * 2.1, unit);
+        s.scale.multiplyScalar(k);
       });
       altarWood.visible = t > 8.8 && gone < 1;
       altarWood.position.set(ax, gy + (1 + 0.25) * unit, az);
@@ -1289,9 +1314,9 @@ export function createTales(g: TaleContext) {
       baalStones.forEach((s, i) => {
         const a = (i / 9) * Math.PI * 2;
         s.visible = true;
-        s.position.set(bx + Math.cos(a) * 1.2 * unit * (i % 3 ? 1 : 0.3), by + (0.4 + (i % 3 ? 0 : 0.6)) * unit, az + Math.sin(a) * 1.2 * unit * (i % 3 ? 1 : 0.3));
-        s.scale.setScalar(0.6 * unit);
-        s.rotation.set(i * 3, i, 0);
+        // The three in the middle a little higher, the wood on them.
+        const out = i % 3 ? 0.95 : 0.35;
+        setStone(s, bx + Math.cos(a) * out * unit, az + Math.sin(a) * out * unit, by + (i % 3 ? 0.85 + 0.1 * Math.sin(i * 7) : 1.1) * unit, 0.52, i * 1.7, unit);
       });
       baalWood.visible = true;
       baalWood.position.set(bx, by + 1.35 * unit, az);
