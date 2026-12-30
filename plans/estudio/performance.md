@@ -2454,6 +2454,10 @@ builds (`MAP_PROFILE=1`), 1470x745 at ratio 1.
   Chrome's shader cache warm). They are asked for asynchronously now, the
   passes left empty meanwhile, which nothing reads. `--first-minute`, one run
   of each build: no frame over 50 ms from the fifth second on, cold or warm.
+  The effects run on until each has its pipelines, so one that failed is asked
+  for again. A storm and entering Cine afterwards made none in a frame
+  (`--hitch storm,cine`; the storm's longest frame 17 ms, Cine's 83 with 17
+  over 50 on a processor 72-95 % busy: no better than before).
   The first five seconds are as before (seven frames over 100 ms, up to 423,
   mostly the driver's compiles behind «Preparando»).
 - **A town could stand on old heights.** `offGround` showed 66 models of a
@@ -2475,8 +2479,10 @@ builds (`MAP_PROFILE=1`), 1470x745 at ratio 1.
   nearer (`LEAFY_LEVELS`). «La mujer samaritana»: 3.0 to 1.7 M triangles of
   models in the step, 3.6 to 2.6, 1.6 to 0.8 and 4.2 to 3.2 M in three free
   views. Seen from the same cameras at 9 and 15 h the two levels' tones are
-  within 0-15 % (the low sun at 15 h the worst). The far cards, baked from the
-  old level, are a little paler still.
+  within 0-15 % (the low sun at 15 h the worst). This can be seen: from 300 to
+  900 m the orchards read darker and the rows of vines fuller than before, and
+  the pale trees among dark ones are gone. The far cards are still baked from
+  the old, paler level; no band shows where they begin (Sicar, 9 and 15 h).
 - **Stand-in textures.** `check:mapa` refuses one whose filter differs from
   the real texture's (`standIns.test.mjs`).
 
@@ -2494,3 +2500,6 @@ Measured and left alone:
 - *Out-of-view work until idle.* In the first minute only the stop above is
   longer than 50 ms after the first five seconds; towns far off and the far
   ecology are in none.
+
+Not measured: the owner's size (2560x1440 at 1.5) and paired frame times
+against the build before; the machine was too busy for either.
