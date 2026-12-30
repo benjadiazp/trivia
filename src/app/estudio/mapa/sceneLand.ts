@@ -20,6 +20,7 @@ import { inRift as inRiftAt, riverTest } from "./terrain";
 import { METER } from "./models";
 import { stageGround } from "./stages";
 import { tableauGround } from "./tableau";
+import { taleGround } from "./tales";
 import { floodGround } from "./floodSpots";
 import type { buildTerrainOff } from "./terrainPaint";
 import type { GroundLookup } from "./sceneGround";
@@ -236,8 +237,8 @@ export function createSceneLand(deps: SceneLandDeps) {
    */
   const underWater = (x: number, z: number) => underLake(x, z) || inWater(x, z);
   // The bare spots the staged accounts are told on (stages.ts, tableau.ts).
-  const [staged, setOut, byArk] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project)];
-  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z);
+  const [staged, setOut, byArk, told] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project), taleGround(terrain.project)];
+  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z) || told(x, z);
   const vegetation = createVegetation({
     ecology,
     farmland,

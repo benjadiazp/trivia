@@ -206,6 +206,11 @@ const hash = (i: number, s: number) => {
 // south-east ridge (Perspicacia names no spot), a summit with a view of the
 // sea, Jezreel ~26 km away in a straight line (the road "at least 30 km").
 const ALTAR: LatLon = [32.67, 35.087];
+/** The Carmelo's crowd and prophets stand on bare ground: it had not rained for three years and a half (1 Reyes 18:1; Lucas 4:25), and tall grass came up round them. */
+export function taleGround(project: (lat: number, lon: number) => [number, number]) {
+  const [ax, az] = project(...ALTAR);
+  return (x: number, z: number) => Math.hypot(x - (ax - 14 * METER), z - az) < 52 * METER;
+}
 const SUMMIT: LatLon = [32.676, 35.072];
 const SEA_CLOUD: LatLon = [32.71, 34.86];
 // It ends before Jezreel's first houses («hasta llegar a Jezreel», 18:46): to
