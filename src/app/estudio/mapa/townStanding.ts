@@ -88,6 +88,26 @@ export function hashOf(x: number, z: number, salt = 0) {
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
+/** How wide a quarter of a town is, from the middle of one to the next. */
+const QUARTER = 55 * METER;
+/**
+ * A number from 0 to 1 that changes slowly over a town, for what a whole
+ * quarter shares (how old its plaster is, how closely it is built): with each
+ * house drawn by itself, every quarter had the same mixture and a town read as
+ * one pattern.
+ */
+export function quarterOf(x: number, z: number, salt = 0) {
+  const i = Math.floor(x / QUARTER);
+  const j = Math.floor(z / QUARTER);
+  const u = x / QUARTER - i;
+  const v = z / QUARTER - j;
+  const su = u * u * (3 - 2 * u);
+  const sv = v * v * (3 - 2 * v);
+  const at = (a: number, b: number) => hashOf(a * 1e-3, b * 1e-3, salt);
+  const n = (at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv;
+  // (Between four numbers the middle comes up most: spread out again.)
+  return Math.max(0, Math.min(1, (n - 0.5) * 1.5 + 0.5));
+}
 // What a household leaves on its roof and in its yard, on the flat open
 // spots measured on each house model (scripts/models/house-roofs.mjs):
 // clothes drying, flax laid out (Josué 2:6), figs on a mat, a shelter of
@@ -117,7 +137,8 @@ const roomFor = (e: Extra) => {
   }));
 };
 let rooms: Map<Extra, number> | undefined;
-export function houseExtras(house: ModelInstance): ModelInstance[] {
+/** `bare`: a spot with something built on it already (townRooms.ts). */
+export function houseExtras(house: ModelInstance, bare = -1): ModelInstance[] {
   const spots = (HOUSE_SPOTS as Record<string, number[][]>)[house.model];
   if (!VARY || !spots || !house.varied) return [];
   const [sx, sy, sz] = house.stretch ?? [1, 1, 1];
@@ -128,9 +149,10 @@ export function houseExtras(house: ModelInstance): ModelInstance[] {
   const out: ModelInstance[] = [];
   const used = new Set<Extra>();
   // The spots in an order of the house's own, at most three things.
-  const order = spots.map((sp, i) => ({ sp, key: hashOf(hx, hz, 10 + i) })).sort((a, b) => a.key - b.key);
-  for (const [n, { sp }] of order.entries()) {
+  const order = spots.map((sp, i) => ({ sp, i, key: hashOf(hx, hz, 10 + i) })).sort((a, b) => a.key - b.key);
+  for (const [n, { sp, i }] of order.entries()) {
     if (out.length >= 3) break;
+    if (i === bare) continue;
     const [x, z, y, r] = sp;
     const roof = y > 1;
     // Half the spots stay bare. Decide before looking up everything
@@ -187,7 +209,10 @@ export function gapBetween(a: Box, b: Box) {
 // townStone, as its walls), else by the house's style (row 2).
 const LAND_FOOTING: Partial<Record<TownStone, string>> = { basalt: "#57524c", coast: "#a3957a", marble: "#cfc6b3", ashlar: "#c4baa5" };
 export const footingColor = (model: string, land: TownStone | null = null) =>
-  land && LAND_FOOTING[land] && !model.startsWith("house-egy") && !model.startsWith("house-mes")
+  // (The land's own houses in a Greek or Roman town stand on field stone, as anywhere else.)
+  land === "ashlar" && model.startsWith("house-jud")
+    ? "#c4ab8b"
+    : land && LAND_FOOTING[land] && !model.startsWith("house-egy") && !model.startsWith("house-mes")
     ? LAND_FOOTING[land]!
     : model.startsWith("house-bas")
     ? "#57524c" // Galilee's basalt

@@ -1839,6 +1839,9 @@ shots' subjects in `shots.mjs`. `check:mapa` reads the scenes from there;
   destruida» keeps its recorded words, and the single event is `toldBy` it.
   - `scene.standing` in a step: the towns are drawn as in that year. The city
     of 608 stands until it has burned.
+  - The city of that siege keeps a lane open behind the breach
+    (`stageSpots.mjs` BREACH_LANE, a clearing with a year): when the towns'
+    lanes began to wind, its soldiers walked into houses.
   - A wall can fall in one place only (`fallWalls` with a breach).
   - The era `destruida` was bare ground. It has `"fate": "burned"`
     (`plans/research/jerusalem.json`): wall stumps and burnt houses, closer

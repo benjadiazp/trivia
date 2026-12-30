@@ -37,8 +37,8 @@ export type BuildContext = {
   waterAt: (x: number, z: number) => boolean;
   /** People in one town at most (memory.ts BUDGET.crowd: the page's, a worker can't tell). */
   crowdCap: number;
-  /** Ground a town keeps open for the accounts staged in it: middle and metres round it (stageSpots.mjs clearingsOf). */
-  clearings: [lat: number, lon: number, metres: number][];
+  /** Ground a town keeps open for the accounts staged in it: middle and metres round it (stageSpots.mjs clearingsOf); with a year, only the town of that time. */
+  clearings: [lat: number, lon: number, metres: number, year?: number][];
 };
 
 /** Each stretch of wall goes in its own moment, so the ring crumbles around: seconds after the start. */

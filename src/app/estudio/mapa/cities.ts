@@ -44,8 +44,10 @@ const seeded = (text: string) => {
 // footing: the stone base under a building on a slope (towns.ts), in
 // courses of real size whatever its height; steps: the flight up to its door.
 // cellar: a base tall enough to be a storey dug into the hill, with small
-// windows; yard: the walls of a yard between two houses (townYards.ts).
-export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8, steps: 9, cellar: 10, yard: 11, terrace: 12 } as const;
+// windows; yard: the walls of a yard between two houses (townYards.ts); room and
+// shed: a room built on to a house, plastered or of bare field stone, with a
+// parapet round its flat roof (townRooms.ts).
+export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8, steps: 9, cellar: 10, yard: 11, terrace: 12, room: 13, shed: 14 } as const;
 export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number; /** Its outline in its own frame (metres, x z pairs), when it is no box: the temple mount. */ shape?: number[] } };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
@@ -98,16 +100,39 @@ export function onLand(cx: number, cz: number, radius: number, waterAt?: (x: num
 
 // One shape per part, 1 unit in size, standing on the ground.
 /** The shapes the real-size towns are made of (townBuild.ts, townYards.ts). */
+/** How wide the rim of a "yard" shape's top is (of its side), and the height that marks the floor inside it: no other shape has a corner there. */
+const RIM = 0.05;
+export const SUNK = 0.9;
 const TOWN_SHAPES = ["box", "steps", "yard", "bank"];
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
-  // The same without the underside, which nobody sees (townYards.ts; thousands).
+  // The same without the underside, which nobody sees (townYards.ts; thousands),
+  // its top a rim round a floor at `SUNK`: the material sets that floor down
+  // behind a parapet for a room, and level with the rim for all else
+  // (webgpu/blocks.ts). One shape for both: another would be draws of its own.
   yard: () => {
-    const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    // (three writes the sides in the order +x, -x, +y, -y, +z, -z, six corners each.)
-    const at = Array.from(g.index!.array);
-    g.setIndex([...at.slice(0, 18), ...at.slice(24)]);
-    g.clearGroups();
+    const at: number[] = [];
+    const index: number[] = [];
+    const quad = (...corners: number[][]) => {
+      const n = at.length / 3;
+      for (const p of corners) at.push(...p);
+      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    };
+    const i = 0.5 - RIM;
+    // Each side's two ends, going round so that every face looks out.
+    for (const [ax, az, bx, bz] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) {
+      const [oa, ob] = [[ax * 0.5, az * 0.5], [bx * 0.5, bz * 0.5]];
+      const [ia, ib] = [[ax * i, az * i], [bx * i, bz * i]];
+      quad([oa[0], 0, oa[1]], [ob[0], 0, ob[1]], [ob[0], 1, ob[1]], [oa[0], 1, oa[1]]);
+      quad([oa[0], 1, oa[1]], [ob[0], 1, ob[1]], [ib[0], 1, ib[1]], [ia[0], 1, ia[1]]);
+      quad([ia[0], 1, ia[1]], [ib[0], 1, ib[1]], [ib[0], SUNK, ib[1]], [ia[0], SUNK, ia[1]]);
+    }
+    quad([-i, SUNK, i], [i, SUNK, i], [i, SUNK, -i], [-i, SUNK, -i]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
     return g;
   },
   // A terrace's wall (townYards.ts bankSteps): leaning a little into the hill,

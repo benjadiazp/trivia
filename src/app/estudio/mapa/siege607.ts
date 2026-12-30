@@ -16,12 +16,13 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Act } from "./acts";
 import { castOf, clamp01, frameAt, loops, manyOf, mix, painted, rnd, smooth, toward, walks } from "./actKit";
 import type { Subject } from "./cinema";
+import { BREACH } from "./stageSpots.mjs";
 import type { StoryContext } from "./story";
 import { TOWNS } from "./townData";
 import { METER } from "./units";
 
-/** The breach, in the north wall, where a street of the map's city starts: everything is laid out in metres from it, looking south into the city (x west, z south). */
-const BREACH: [number, number] = [31.78037, 35.23467];
+// Everything is laid out in metres from the breach, in the north wall, looking south into the city (x west, z south).
+// Its town keeps a way open behind it (stageSpots.mjs).
 const OPEN = 26; // metres across, about
 const TEMPLE: [number, number] = [31.77802, 35.2353];
 const PALACE: [number, number] = [31.7759, 35.2367];
