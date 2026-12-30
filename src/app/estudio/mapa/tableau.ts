@@ -280,6 +280,24 @@ function stoneJars() {
     return [tinted(new THREE.LatheGeometry(line, 20).translate(...at), i % 2 ? "#e2d9c2" : "#d5cab0", i), tinted(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 18).translate(at[0], 0.72, at[2]), "#5c0f1c")];
   }));
 }
+/** Two-handled jars of wine or oil set down on a quay or by an inn: their points in the sand, leaning on one another, two of them lying. (The town kit's stack of jars looked like a brick tower this near.) */
+function amphorae() {
+  const line = [[0.001, 0], [0.03, 0.01], [0.04, 0.07], [0.1, 0.18], [0.165, 0.34], [0.185, 0.5], [0.16, 0.6], [0.075, 0.68], [0.058, 0.74], [0.06, 0.82], [0.082, 0.84], [0.082, 0.87], [0.055, 0.87], [0.05, 0.78]].map(([x, y]) => new THREE.Vector2(x, y));
+  const jar = (hex: string, n: number) =>
+    mergeGeometries([
+      tinted(new THREE.LatheGeometry(line, 16), hex, n),
+      ...[-1, 1].map((s) => tinted(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.06, 0.8], [0.13, 0.81], [0.155, 0.74], [0.13, 0.62]].map(([x, y]) => new THREE.Vector3(s * x, y, 0))), 8, 0.016, 5), hex, n)),
+    ]);
+  const clay = ["#b06f48", "#a5633f", "#bd8058", "#99593a", "#c39267"];
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const [row, k] = [Math.floor(i / 3), i % 3];
+    const lean = 0.1 + 0.05 * Math.sin(i * 3.7);
+    parts.push(jar(clay[(i * 2) % 5], i).rotateY(i * 1.3).rotateX(-lean).rotateZ(0.07 * Math.sin(i * 5.1)).translate((k - 1) * 0.4 + (row % 2) * 0.18, -0.07, row * 0.36 - 0.3));
+  }
+  for (const [x, z, turn, n] of [[0.15, -0.85, 1.3, 1], [-0.75, -0.6, 0.5, 3]]) parts.push(jar(clay[n], n).rotateX(Math.PI / 2).rotateY(turn).translate(x, 0.17, z));
+  return mergeGeometries(parts);
+}
 /** Twelve baskets of what was left over (Marcos 6:43). */
 function baskets() {
   const parts: THREE.BufferGeometry[] = [];
@@ -587,6 +605,7 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+fire": sticks,
   "+stoneJars": stoneJars,
   "+baskets": baskets,
+  "+amphorae": amphorae,
   "+ravens": ravens,
   "+twelveStones": twelveStones,
   "+fiveLoaves": fiveLoaves,

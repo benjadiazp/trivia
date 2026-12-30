@@ -368,7 +368,7 @@
         {"model": "terebinth-2", "x": 8.2, "z": 3.6, "face": 80},
         {"model": "oak-1", "x": -13, "z": 17, "face": 10},
         {"model": "oak-0", "x": 4, "z": 17, "face": 200},
-        {"model": "jars", "x": 3.7, "z": 2.6, "face": 20},
+        {"model": "+amphorae", "x": 3.7, "z": 2.6, "face": 20},
         {"model": "camel", "x": -10, "z": 2.5, "face": 80},
         {"model": "camel", "x": -12.2, "z": 4, "face": 110},
         {"model": "donkey", "x": 11.5, "z": 2, "face": 250},
@@ -466,7 +466,7 @@
         {"model": "townswoman", "x": 0.85, "z": 0.1, "face": 265, "clip": "carry"},
         {"model": "israelite-child", "x": 1.7, "z": 0.55, "face": 255, "clip": "look"},
         {"model": "+flourAndOil", "x": 0, "z": 0.5, "face": 0},
-        {"model": "jars", "x": 2.9, "z": 1.6, "face": 20},
+        {"model": "+amphorae", "x": 2.9, "z": 1.6, "face": 20},
         {"model": "bread-oven", "x": 3.9, "z": 0.6, "face": 200},
         {"model": "hand-mill", "x": 1.7, "z": 1.9, "face": 30}
       ]
@@ -522,8 +522,8 @@
         {"model": "house-mes-m1", "x": -11.6, "z": 14.4, "face": 170},
         {"model": "house-mes-m3", "x": 16.2, "z": 4.6, "face": 268},
         {"model": "house-mes-m1", "x": -14.6, "z": 3, "face": 92},
-        {"model": "jars", "x": 5.6, "z": 11, "face": 30},
-        {"model": "jars", "x": -7, "z": 9.4, "face": 200}
+        {"model": "+amphorae", "x": 5.6, "z": 11, "face": 30},
+        {"model": "+amphorae", "x": -7, "z": 9.4, "face": 200}
       ]
     },
     "jope": {
@@ -534,8 +534,8 @@
         {"model": "fishing-boat", "x": 10, "z": 20, "face": 30},
         {"model": "fishing-boat", "x": -13, "z": 14, "face": 335},
         {"model": "net-rack", "x": 14, "z": 8, "face": 100},
-        {"model": "jars", "x": -6, "z": 3, "face": 10},
-        {"model": "jars", "x": -7.4, "z": 4.6, "face": 80},
+        {"model": "+amphorae", "x": -6, "z": 3, "face": 10},
+        {"model": "+amphorae", "x": -7.4, "z": 4.6, "face": 80},
         {"model": "porter", "x": -4, "z": -8, "face": 0, "clip": "carry", "to": [-4, 20], "t": [0, 24]},
         {"model": "porter", "x": -5.6, "z": -12, "face": 0, "clip": "carry", "to": [-5.2, 16], "t": [0, 24]},
         {"model": "sailor", "x": 7, "z": 12, "face": 260, "clip": "work"},
@@ -552,7 +552,7 @@
         {"model": "israelite-fisherman", "x": -14.6, "z": 11, "face": 42, "clip": "work"},
         {"model": "israelite-man", "x": 7, "z": -14, "face": 109, "clip": "idle", "to": [8, 6], "t": [0, 18]},
         {"model": "donkey", "x": -8.5, "z": -6, "face": 176},
-        {"model": "jars", "x": 10.4, "z": 2.2, "face": 243},
+        {"model": "+amphorae", "x": 10.4, "z": 2.2, "face": 243},
         {"model": "house-isr-m0", "x": -13, "z": -20, "face": 10},
         {"model": "house-isr-m1", "x": -2, "z": -31, "face": 0},
         {"model": "house-isr-m2", "x": 12, "z": -22, "face": 350},
@@ -564,8 +564,8 @@
         {"model": "house-isr-m0", "x": 32, "z": -19, "face": 330},
         {"model": "+quay", "x": 0, "z": 0, "face": 0, "level": true, "up": -0.25},
         {"model": "+strand", "x": 0, "z": 0, "face": 0},
-        {"model": "jars", "x": -6.4, "z": 24, "face": 40},
-        {"model": "jars", "x": 3.9, "z": 30, "face": 120},
+        {"model": "+amphorae", "x": -6.4, "z": 24, "face": 40},
+        {"model": "+amphorae", "x": 3.9, "z": 30, "face": 120},
         {"model": "sailor", "x": -2.6, "z": 33.4, "face": 160, "clip": "idle"}
       ]
     },
@@ -611,7 +611,7 @@
         {"model": "+bench", "x": -1.99, "z": 0.26, "face": 44},
         {"model": "+bench", "x": -2.5, "z": 1.22, "face": 57},
         {"model": "+romanCourt", "x": 0, "z": 0, "face": 0, "level": true, "up": 0.14},
-        {"model": "jars", "x": -6.2, "z": 5.9, "face": 40}
+        {"model": "+amphorae", "x": -6.2, "z": 5.9, "face": 40}
       ]
     },
     "huida": {
@@ -1193,8 +1193,8 @@
         {"model": "israelite-man", "x": -2.4, "z": 18.4, "face": 180, "clip": "idle", "to": [-2.52, 3.7], "t": [0, 9.700000000000001]},
         {"model": "market-awning", "x": 8.5, "z": 7, "face": 270},
         {"model": "market-awning", "x": 7.8, "z": 12, "face": 270},
-        {"model": "jars", "x": 6.4, "z": 4.6, "face": 20},
-        {"model": "jars", "x": 6.2, "z": 9.6, "face": 90},
+        {"model": "+amphorae", "x": 6.4, "z": 4.6, "face": 20},
+        {"model": "+amphorae", "x": 6.2, "z": 9.6, "face": 90},
         {"model": "donkey", "x": 7, "z": 1.4, "face": 300},
         {"model": "merchant", "x": 6, "z": 6.5, "face": 250, "clip": "idle"}
       ]
@@ -1217,8 +1217,8 @@
         {"model": "house-cla-m0", "x": 11.5, "z": 11, "face": 250},
         {"model": "house-cla-m1", "x": -13, "z": 15, "face": 90},
         {"model": "donkey", "x": 6.2, "z": 3.4, "face": 200},
-        {"model": "jars", "x": 7, "z": 5.6, "face": 20},
-        {"model": "jars", "x": 6.8, "z": -0.6, "face": 120}
+        {"model": "+amphorae", "x": 7, "z": 5.6, "face": 20},
+        {"model": "+amphorae", "x": 6.8, "z": -0.6, "face": 120}
       ]
     },
     "sucot": {
@@ -1322,7 +1322,7 @@
         {"model": "tent", "x": 12, "z": 11, "face": 205},
         {"model": "oak-0", "x": -6, "z": 6.5, "face": 40},
         {"model": "oak-1", "x": 9, "z": 16, "face": 200},
-        {"model": "jars", "x": 3.4, "z": 2.8, "face": 20},
+        {"model": "+amphorae", "x": 3.4, "z": 2.8, "face": 20},
         {"model": "goat", "x": -7.06, "z": 1, "face": 0},
         {"model": "sheep", "x": -9.2, "z": 2.1, "face": 137},
         {"model": "sheep", "x": -7.82, "z": -1.1, "face": 274},
@@ -1350,8 +1350,8 @@
         {"model": "fishing-boat", "x": 6, "z": 17, "face": 20},
         {"model": "sailor", "x": 4, "z": 13.5, "face": 60, "clip": "pull"},
         {"model": "porter", "x": -5.5, "z": 9, "face": 200, "clip": "carry"},
-        {"model": "jars", "x": -7, "z": 6, "face": 20},
-        {"model": "jars", "x": -8, "z": 7.4, "face": 80},
+        {"model": "+amphorae", "x": -7, "z": 6, "face": 20},
+        {"model": "+amphorae", "x": -8, "z": 7.4, "face": 80},
         {"model": "merchant-ship", "x": 14, "z": 125, "face": 60, "afloat": true}
       ]
     },
@@ -1369,8 +1369,8 @@
         {"model": "centurion", "x": 4.4, "z": 5.2, "face": 215, "clip": "idle"},
         {"model": "soldier-rome", "x": 5.4, "z": 4.6, "face": 230, "clip": "idle"},
         {"model": "fishing-boat", "x": -7, "z": 13, "face": 30},
-        {"model": "jars", "x": 6.6, "z": -1, "face": 20},
-        {"model": "jars", "x": 7.2, "z": 0.4, "face": 90},
+        {"model": "+amphorae", "x": 6.6, "z": -1, "face": 20},
+        {"model": "+amphorae", "x": 7.2, "z": 0.4, "face": 90},
         {"model": "merchant-ship", "x": -14, "z": 88, "face": 60, "afloat": true},
         {"model": "+strand", "x": 0, "z": 0, "face": 0}
       ]
@@ -1386,7 +1386,7 @@
         {"model": "aristarco", "x": -2, "z": 0.9, "face": 85, "clip": "idle"},
         {"model": "soldier-rome", "x": 3.6, "z": 2.2, "face": 250, "clip": "idle"},
         {"model": "sailor", "x": 0.2, "z": 2.6, "face": 190, "clip": "idle"},
-        {"model": "jars", "x": -5, "z": 3, "face": 20},
+        {"model": "+amphorae", "x": -5, "z": 3, "face": 20},
         {"model": "fishing-boat", "x": 6, "z": 9, "face": 40},
         {"model": "merchant-ship", "x": -10, "z": 82, "face": 60, "afloat": true},
         {"model": "+strand", "x": 0, "z": 0, "face": 0}
@@ -1434,8 +1434,8 @@
         {"model": "soldier-rome", "x": -5.2, "z": -0.4, "face": 80, "clip": "idle"},
         {"model": "house-cla-m1", "x": 3, "z": 11, "face": 180},
         {"model": "house-cla-m0", "x": -10, "z": 9, "face": 150},
-        {"model": "jars", "x": 3.9, "z": 2.4, "face": 20},
-        {"model": "jars", "x": 4.2, "z": 3.6, "face": 100},
+        {"model": "+amphorae", "x": 3.9, "z": 2.4, "face": 20},
+        {"model": "+amphorae", "x": 4.2, "z": 3.6, "face": 100},
         {"model": "olive-tree", "x": 8, "z": 5, "face": 40},
         {"model": "donkey", "x": 7, "z": -1, "face": 250}
       ]
