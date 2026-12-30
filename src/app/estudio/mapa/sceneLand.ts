@@ -19,7 +19,7 @@ import { GALILEE_HILLS, HILLS_MOIST, galileeHills } from "./plantScatter";
 import { inRift as inRiftAt, riverTest } from "./terrain";
 import { METER } from "./models";
 import { stageGround } from "./stages";
-import { tableauGround } from "./tableau";
+import { tableauGround, wildGround } from "./tableau";
 import { taleGround } from "./tales";
 import { floodGround } from "./floodSpots";
 import type { buildTerrainOff } from "./terrainPaint";
@@ -144,13 +144,14 @@ export function createSceneLand(deps: SceneLandDeps) {
     waterMaterial: (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<typeof gpu.mirrorWaterMaterial>[0]) as unknown as THREE.Material,
   });
   own(babylonRiver);
+  const wild = wildGround(terrain.project);
   const farmland = createFarmland({
     ecology,
     fineAt,
     underWater: (x, z) => underWater(x, z),
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
+    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z) || wild(x, z),
     wayDistance: (x, z) => countryside.wayDistance(x, z),
     onStage: (x, z) => onStage(x, z),
     project: terrain.project,

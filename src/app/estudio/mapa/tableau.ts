@@ -27,7 +27,10 @@
 // in the town, on open ground or a court of its own. A ship is `afloat`; with
 // `aground` [how much its bow and its left side rise, metres a metre; how deep
 // its keel lies] it is stuck fast. `sail`: how much of it is gathered up
-// (models.ts).
+// (models.ts). `decks` (of the tableau) [x0, z0, x1, z1, up]: floors made here
+// (a quay, a paved court), `up` metres over the ground of the middle, and whoever
+// comes onto one stands on it. `wild` (of the tableau): no field is laid out
+// within so many metres, whose rows are painted on the ground.
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
@@ -44,7 +47,7 @@ import { floatShip } from "./water";
 
 /** `holds`: a prop in the hands of someone whose clip is `carry`. */
 type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
-type Tableau = { at: [number, number]; facing: number; bare: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
+type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
 export const CLEARINGS = clearingsOf(TABLEAUX);
@@ -76,6 +79,11 @@ function frameOf({ at, facing }: Tableau, project: Context["project"]) {
   const b = THREE.MathUtils.degToRad(facing);
   const [sx, sz] = [Math.sin(b), -Math.cos(b)];
   return { xz: (x: number, z: number): [number, number] => [ox + (sx * z - sz * x) * METER, oz + (sz * z + sx * x) * METER], yaw: (heading: number) => Math.PI - b - heading };
+}
+/** Whether a point is on ground no field may reach (sceneLand.ts). */
+export function wildGround(project: Context["project"]) {
+  const spots = Object.values(TABLEAUX).flatMap((t) => (t.wild ? [{ at: project(...t.at), r: t.wild * METER }] : []));
+  return (x: number, z: number) => spots.some((c) => Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 /** Whether a point is where a tableau's people stand: nothing grows there, in any year (sceneLand.ts). */
 export function tableauGround(project: Context["project"]) {
@@ -365,6 +373,47 @@ function bench() {
     wood(0.42, 0.07, 0.035, 0, 0.3, 0.05, "#8f6b45", 3),
   ]);
 }
+/** The wood he split for the offering and laid on his son to carry (Génesis 22:3, 6): a bundle tied twice, across the arms, its middle where the hands hold it. */
+const firewood = () => mergeGeometries([
+  ...Array.from({ length: 11 }, (_, i) => {
+    const [a, r] = [i * 2.4, 0.034 * Math.sqrt(i)];
+    return tinted(new THREE.CylinderGeometry(0.03, 0.036, 0.72 + 0.12 * Math.sin(i * 5.1), 6, 3).rotateZ(Math.PI / 2 + 0.05 * Math.sin(i * 3)).translate(0.03 * Math.sin(i * 4), 0.05 + Math.sin(a) * r, 0.05 + Math.cos(a) * r), i % 3 ? "#7a5a3c" : "#a58156", i);
+  }),
+  ...[-0.2, 0.2].map((x) => tinted(new THREE.TorusGeometry(0.145, 0.012, 5, 16).rotateY(Math.PI / 2).translate(x, 0.05, 0.05), "#c9b083")),
+]);
+/** The same wood set out on the altar (Génesis 22:9), one row over the other. */
+const altarWood = () => mergeGeometries(Array.from({ length: 13 }, (_, i) => {
+  const [low, k] = i < 6 ? [true, i - 2.5] : [false, i - 9];
+  const g = new THREE.CylinderGeometry(0.036, 0.045, low ? 1.25 : 0.95, 7, 3).rotateX(Math.PI / 2);
+  if (low) g.rotateY(Math.PI / 2);
+  return tinted(g.rotateY(0.09 * Math.sin(i * 7)).translate(low ? 0 : k * 0.16, low ? 0.84 : 0.92, low ? k * 0.15 : 0), i % 3 ? "#7a5a3c" : "#a58156", i);
+}));
+/** A ram's horns on the sheep (which has none), curled back, down and forward again: in its own metres, its head toward +z. */
+function ramHorns() {
+  const horn = (side: number) => {
+    const at = (t: number) => {
+      const a = 1.9 - t * 7.2;
+      const r = 0.15 * (1 - 0.45 * t);
+      return new THREE.Vector3(0.045 + side * (0.05 + 0.13 * t ** 0.8), 0.93 + Math.sin(a) * r, 0.36 + Math.cos(a) * r);
+    };
+    const rows = 40;
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => at(i / 15))), rows, 0.045, 8);
+    const p = g.getAttribute("position");
+    const path = g.parameters.path;
+    const c = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.floor(i / 9) / rows;
+      path.getPointAt(t, c);
+      // To a point, and ringed.
+      const k = (1 - 0.86 * t) * (0.93 + 0.07 * Math.cos(t * 90));
+      p.setXYZ(i, c.x + (p.getX(i) - c.x) * k, c.y + (p.getY(i) - c.y) * k, c.z + (p.getZ(i) - c.z) * k);
+    }
+    g.computeVertexNormals();
+    return tinted(g, "#a08a63", side);
+  };
+  return mergeGeometries([horn(1), horn(-1)]);
+}
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, seed = 0) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, seed);
 /** How many puffs the bright cloud is made of (a draw each). */
 const PUFFS = 28;
 /** A torn puff of cloud, lit from above, clear at its edges. */
@@ -396,11 +445,13 @@ function cloudPuff() {
   return map;
 }
 /** Of weathered limestone (webgpu/materials.ts), not flat colour. */
-const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef"]);
+const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef", "+areopago"]);
 /** Where the hands hold something, ahead of the body and up (metres): standing (the clip `carry`), and lower as they walk (holdWalk.ts). */
 const HANDS = { stand: [0.36, 1.08], walk: [0.34, 0.94] };
-/** What people sit on, and its width and depth (metres), for the soft shadow under it. */
-const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55] };
+/** What people sit on and other low things, and their width and depth (metres), for the soft shadow under them. */
+/** What is laid on the ground as it lies, a hand over it, soft at its edges. */
+const DRAPED = new Set(["+strand"]);
+const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6] };
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
   "+bier": () => bier(true),
@@ -424,6 +475,9 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+cairn": cairn,
   "+pillar": pillarStone,
   "+reef": reef,
+  "+firewood": firewood,
+  "+altarWood": altarWood,
+  "+ramHorns": ramHorns,
 };
 
 export function createTableaux(ctx: Context) {
@@ -463,6 +517,7 @@ export function createTableaux(ctx: Context) {
   const stand = ground;
   const rock = ctx.rock?.() ?? cloth;
   const falling = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, emissive: "#8fb0b8", emissiveIntensity: 0.25 });
+  const trodden = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false });
   // Each made the first time a step needs it.
   const props = new Map<string, THREE.Mesh>();
   // `nth`: a scene may set out several of one (the seats at Puteoli).
@@ -470,13 +525,27 @@ export function createTableaux(ctx: Context) {
     const key = nth ? `${name}#${nth}` : name;
     let m = props.get(key);
     if (!m) {
-      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : cloth);
+      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : DRAPED.has(name) ? trodden : cloth);
       m.scale.setScalar(METER);
-      m.castShadow = m.receiveShadow = true;
+      m.receiveShadow = true;
+      m.castShadow = !DRAPED.has(name);
       group.add(m);
       props.set(key, m);
     }
     return m;
+  };
+  /** Its points on the ground under them (again when a finer tile comes in). */
+  const drape = (m: THREE.Mesh, c: Cast, f: ReturnType<typeof frameOf>) => {
+    const y = (x: number, z: number) => ground(...f.xz(c.x + x, c.z + z));
+    const p = m.geometry.getAttribute("position");
+    let sum = 0;
+    for (let i = 0; i < p.count; i += 97) sum += y(p.getX(i), p.getZ(i)) / METER;
+    if (Math.abs(sum - (m.userData.ground ?? NaN)) < 0.02) return;
+    m.userData.ground = sum;
+    for (let i = 0; i < p.count; i++) p.setY(i, (y(p.getX(i), p.getZ(i)) - m.position.y) / METER + 0.05);
+    p.needsUpdate = true;
+    m.geometry.computeVertexNormals();
+    m.geometry.computeBoundingSphere();
   };
   // A brook: its water, the gravel it runs on and the stones in it and along
   // it, laid on the ground as drawn there (again when a finer tile comes in).
@@ -681,7 +750,10 @@ export function createTableaux(ctx: Context) {
       const { on: stand, built } = footing(t, f);
       const middle = stand(...f.xz(0, 0));
       /** The height of what one of the cast stands on. */
-      const under = (c: Cast, x: number, z: number) => (c.level ? middle : stand(x, z)) + (c.up ?? 0) * METER;
+      const under = (c: Cast, x: number, z: number, p: { x: number; z: number }) => {
+        const deck = c.level ? undefined : t.decks?.find(([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1);
+        return (c.level ? middle : deck ? Math.max(stand(x, z), middle + deck[4] * METER) : stand(x, z)) + (c.up ?? 0) * METER;
+      };
       group.visible = true;
       for (const m of props.values()) m.visible = false;
       if (glow) glow.visible = false;
@@ -725,10 +797,11 @@ export function createTableaux(ctx: Context) {
           // (With the people: they wait for the court they stand on.)
           if (!here || !built) continue;
           const prop = propOf(c.model, nth);
-          prop.position.set(x, under(c, x, z), z);
+          prop.position.set(x, under(c, x, z, p), z);
           prop.rotation.y = f.yaw(p.heading);
           prop.scale.setScalar((c.scale ?? 1) * METER);
           prop.visible = true;
+          if (DRAPED.has(c.model)) drape(prop, c, f);
           if (SEATS[c.model]) {
             const [w, d] = SEATS[c.model];
             seats.push({ position: prop.position, yaw: prop.rotation.y, width: w * prop.scale.x, depth: d * prop.scale.x });
@@ -753,8 +826,8 @@ export function createTableaux(ctx: Context) {
           }
           continue;
         }
-        o.position.set(x, under(c, x, z), z);
-        o.ride = c.up || c.level || t.floor ? true : undefined;
+        o.position.set(x, under(c, x, z, p), z);
+        o.ride = c.up || c.level || t.floor || t.decks ? true : undefined;
         if (c.holds && o.visible) {
           const nth = used.get(c.holds) ?? 0;
           used.set(c.holds, nth + 1);
@@ -808,6 +881,7 @@ export function createTableaux(ctx: Context) {
       for (const m of props.values()) m.geometry.dispose();
       cloth.dispose();
       falling.dispose();
+      trodden.dispose();
       for (const m of brook ? [brook.water, brook.bed, brook.stones] : []) m.geometry.dispose();
       brook?.look.water.dispose();
       brook?.look.bed.dispose();
