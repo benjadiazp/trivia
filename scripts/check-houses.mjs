@@ -262,7 +262,7 @@ const yearOf = (year) => {
     const kind = { ...p, ...townKind(p.id) };
     if (p.kind !== "city" && kind.open !== "camp") return null;
     const from = kind.years?.[0] ?? p.from;
-    const until = kind.years?.[1] ?? p.until;
+    const until = kind.years?.[1] ?? p.stoodUntil ?? p.until;
     const planned = TOWNS.find((t) => t.id === p.id)?.eras.find((e) => year >= e.from && year < e.until);
     if (!planned && ((from != null && year < from) || (until != null && year >= until) || RUINED[p.id]?.some((r) => year >= r.from && year < r.until))) return null;
     return planned ?? generatedEra({ id: p.id, lat: p.lat, lon: p.lon, from, until, size: 1, israel: kind.israel, open: kind.open }, year, ctx).era;

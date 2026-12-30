@@ -15,7 +15,7 @@ import { createSceneNavigation, pointOnGround } from "./sceneNavigation";
 import { createSceneRoutes } from "./sceneRoutes";
 import { EXAGGERATION, METER, NEAR_RELIEF } from "./units";
 import { createStoryPrefetch } from "./storyPrefetch";
-import type { Place } from "./atlas.mjs";
+import { goneFrom, type Place } from "./atlas.mjs";
 import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
@@ -576,7 +576,7 @@ function assembleScene(
         lat: p.lat,
         lon: p.lon,
         from: p.years?.[0] ?? p.from ?? undefined,
-        until: p.years?.[1] ?? p.until ?? undefined,
+        until: p.years?.[1] ?? goneFrom(p) ?? undefined,
         size: sizeOf(p.id, 0),
         israel: p.israel,
         open: p.open,
