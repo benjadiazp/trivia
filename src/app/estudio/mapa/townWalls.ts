@@ -9,7 +9,7 @@ import type { Built } from "./townBuild";
 export type TownWallsDeps = {
   group: THREE.Group;
   /** The walls' node material (webgpu/materials.ts), a new one each call. */
-  wall: () => { material: THREE.Material; since: { value: number }; near: { value: THREE.Vector3 } };
+  wall: () => { material: THREE.Material; since: { value: number } };
   shadows?: boolean;
   /** The towns standing now. */
   built: () => Built[];
@@ -25,7 +25,7 @@ export function createTownWalls(deps: TownWallsDeps) {
   const { group, fallen, breaches } = deps;
   // The walls (cityWalls.ts): one mesh for each town, built in metres around
   // its middle and placed there.
-  const makeWall = (): { material: THREE.Material; since: { value: number }; near: { value: THREE.Vector3 } } => deps.wall();
+  const makeWall = (): { material: THREE.Material; since: { value: number } } => deps.wall();
   const wallMaterial = makeWall();
   // A town whose walls are falling gets a material of its own (the same
   // shader), with its own time since they gave way.
@@ -46,6 +46,8 @@ export function createTownWalls(deps: TownWallsDeps) {
     for (const twin of standIn.children) twin.frustumCulled = false;
   }
   group.add(standIn);
+  /** Longer than any piece of a wall (metres): how far past a breach one that falls may reach. */
+  const PIECE = 25;
   // Merlons and doors are drawn only this close to the town's edge (world units).
   const WALL_DETAIL = 1500 * METER;
   const wallMesh = (b: Built) => {
@@ -133,6 +135,32 @@ export function createTownWalls(deps: TownWallsDeps) {
     }
     wallDetail();
   };
+  /** The breach each wall's geometry holds now. */
+  const opened = new WeakMap<THREE.BufferGeometry, { x: number; z: number; r: number }>();
+  /**
+   * Only the pieces whose middle is in the breach give way, whole, as their
+   * stones fall (towns.ts `breakables`): the rest never do. Asked of each
+   * corner alone, a stretch with one end in it was drawn out into a blade.
+   * A piece is known by when it falls; two far apart may share that moment.
+   */
+  const openBreach = (b: Built, breach?: { x: number; z: number; r: number }) => {
+    const g = b.wall?.geometry;
+    const was = g && opened.get(g);
+    if (!g || (was?.x === breach?.x && was?.z === breach?.z && was?.r === breach?.r)) return;
+    const at = g.getAttribute("aDelay") as THREE.BufferAttribute;
+    const now = at.array as Float32Array;
+    const whole = (g.userData.delays ??= now.slice()) as Float32Array;
+    now.set(whole);
+    if (breach) {
+      const falls = new Set(b.wall!.pieces.filter((p) => Math.hypot(p.x - breach.x, p.z - breach.z) < breach.r * METER).map((p) => Math.fround(p.delay)));
+      const [x, , z] = b.wall!.origin;
+      const [bx, bz] = [(breach.x - x) / METER, (breach.z - z) / METER];
+      const p = g.getAttribute("position").array;
+      for (let v = 0; v < now.length; v++) if (!falls.has(whole[v]) || Math.hypot(p[v * 3] - bx, p[v * 3 + 2] - bz) > breach.r + PIECE) now[v] = 1e6;
+      opened.set(g, breach);
+    } else opened.delete(g);
+    at.needsUpdate = true;
+  };
   /** True when a gate's model came or went. */
   const applyFall = (built = deps.built()) => {
     let changed = false;
@@ -145,11 +173,9 @@ export function createTownWalls(deps: TownWallsDeps) {
           let f = fallMaterials.get(b.id);
           if (!f) fallMaterials.set(b.id, (f = makeWall()));
           f.since.value = since;
-          const breach = breaches.get(b.id);
-          if (breach) f.near.value.set((breach.x - b.wall!.origin[0]) / METER, (breach.z - b.wall!.origin[2]) / METER, breach.r);
-          else f.near.value.set(0, 0, 1e6);
           m.material = f.material;
         }
+        openBreach(b, since == null ? undefined : breaches.get(b.id));
       }
       // The gate models, gone once their blocks take over (debris.ts draws
       // them falling). Rahab's house stood (Josué 6:22, 23).

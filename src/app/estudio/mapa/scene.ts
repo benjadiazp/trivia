@@ -518,7 +518,7 @@ function assembleScene(
     scene,
     work,
     gpu: {
-      wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number }; near: { value: THREE.Vector3 } },
+      wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number } },
       monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
     },
     shadows: !!shadows,

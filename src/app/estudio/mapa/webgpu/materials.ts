@@ -130,9 +130,9 @@ const FOOT_SOIL: N = vec3(0.5, 0.42, 0.34);
  * matrix is not at hand here); on models built in metres they are precise.
  * `instanced`: copies with their own colour (InstancedMesh.setColorAt), read
  * with the vertex colour to tell the materials apart. `dressed`: stone is
- * ashlar (masonry.ts).
+ * ashlar (masonry.ts). `darkest`: the most baked occlusion a face may show (0-1).
  */
-export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: boolean; dressed?: boolean } = {}) {
+export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: boolean; dressed?: boolean; darkest?: N } = {}) {
   const dressed = opts.dressed === true;
   const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
   startMasonryMaps();
@@ -182,7 +182,8 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   const gy = dy.mul(0.98).mul(scale);
   const texA: N = mapA.sample(f).grad(gx, gy);
   // Occlusion per vertex (vertexAO.ts `aAO`), 0 where the geometry has none.
-  const occ: N = Fn((builder: N) => (builder.hasGeometryAttribute("aAO") ? attribute("aAO", "float") : float(0)))();
+  const baked: N = Fn((builder: N) => (builder.hasGeometryAttribute("aAO") ? attribute("aAO", "float") : float(0)))();
+  const occ: N = opts.darkest ? min(baked, opts.darkest) : baked;
   // A great building's walls toward their foot (townMonuments.ts `aFoot`,
   // the height over the ground there, 1 where the shade has fallen to a third): less sky and more dark earth in view, and
   // the soil the rain throws up. Without it the temple mount kept one pale
@@ -285,16 +286,14 @@ export function rockNodeMaterial() {
  */
 export function wallNodeMaterial() {
   const since = { value: -1 };
-  // A breach alone: only what stands within `z` metres of (x, y) along the ground comes down.
-  const near = { value: new THREE.Vector3(0, 0, 1e6) };
-  const material = masonryNodeMaterial(1);
   const s: N = uniform(-1).onObjectUpdate(() => since.value);
+  // The end of a piece stood against the next one, baked black: seen, once that one is down.
+  const material = masonryNodeMaterial(1, { darkest: select(s.greaterThanEqual(0), float(0.35), float(1)) });
   const delay: N = attribute("aDelay", "float");
   const stub: N = attribute("aStub", "float");
-  const spot: N = uniform(new THREE.Vector3()).onObjectUpdate(() => near.value);
   const p: N = positionLocal;
-  material.positionNode = select(s.greaterThanEqual(delay.add(0.05)).and(length(p.xz.sub(spot.xy)).lessThan(spot.z)), vec3(p.x, min(p.y, stub), p.z), p);
-  return { material, since, near };
+  material.positionNode = select(s.greaterThanEqual(delay.add(0.05)), vec3(p.x, min(p.y, stub), p.z), p);
+  return { material, since };
 }
 
 
