@@ -16,6 +16,8 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resampl
 import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallKeepOut, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } from "./townPlan";
 import { cityRiver, cityWaterside } from "./cityRiver";
+import { inSea, precinctPart } from "./cityWorks";
+import { riversideOf } from "./riversides";
 import { AVENUE_GATE, AVENUE_PIECE, COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { overgrown, ruinSteps, stoodBefore } from "./townRuins";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, localHousesFor, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
@@ -24,7 +26,7 @@ import { pathSteps, trimmed } from "./townStreets";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK, SLAB } from "./townStanding";
 import { agedColor, roomLook, upperRoom, wingSteps } from "./townRooms";
 import { boxesNear, folkSteps } from "./townFolk";
-import { givenUp, insulaSteps } from "./townInsulae";
+import { givenUp, insulaSteps, inVillage } from "./townInsulae";
 import { COURT_THICK, bankSteps, homeBox, streetsIn, yardSteps, type Based, type Foot, type Fronted, type Home } from "./townYards";
 import { doorSteps, type Doorway } from "./townDoors";
 import { housesInReach } from "./townWalkers";
@@ -63,7 +65,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // the ground's data there is too coarse to know it (cityRiver.ts).
   const river = era.river ? cityRiver(era.river, era.walls, outerCtx.project) : null;
   const waterside = era.waterside ? cityWaterside(era.waterside, era.walls, era.gates, outerCtx.project) : null;
-  const wet = river ?? waterside;
+  const wet = river ?? waterside ?? riversideOf(townId, outerCtx.project);
   const ctx: BuildContext = wet ? { ...outerCtx, waterAt: (x, z) => outerCtx.waterAt(x, z) || wet.wetAt(x, z) } : outerCtx;
   // A city in ruins whose plan is known: laid first as it stood, to break it where it was (townRuins.ts).
   const stood = stoodBefore(townId, era);
@@ -280,7 +282,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   for (const b of [...era.buildings].sort((a, c) => c.w * c.d - a.w * a.d)) {
     // Some tens of metres across at least: the ground's mesh has a vertex every 30 m.
     // (By the short side: a long narrow wall or stair follows the hill.)
-    if (!exists(b) || b.platform || b.ruin || b.road || Math.min(b.w, b.d) < 20) continue;
+    // (Nor for what stands in the sea: the shore beside it was dug down to the seabed.)
+    if (!exists(b) || b.platform || b.ruin || b.road || inSea(b.id) || Math.min(b.w, b.d) < 20) continue;
     const [x, z] = ctx.project(b.lat, b.lon);
     if (onPlatform(x, z) || onPad(x, z)) continue;
     const yaw = yawOfBearing(b.yaw);
@@ -469,7 +472,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const level = (COURT_LEVEL[b.id] ?? 0) * METER;
     const footprint: Span = (level && esplanade) || sampleFootprint(ground, x, z, yaw, hw, hd, samplesFor(hw, hd));
     if (level) esplanade = footprint;
-    const { min: low, max: high } = footprint;
+    const { min: low } = footprint;
+    // (A mole stands on the sea's floor and is so high over the sea; its first metres lie on the shore.)
+    const high = inSea(b.id) ? Math.max(0, low) : footprint.max;
     const h = (b.flat ? 0.6 : b.ruin ? Math.min(b.h, 3) : b.h) * METER + (high - low);
     if (b.flat) {
       // Courts, stairs and paved ways follow the ground: cut along their
@@ -479,17 +484,28 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       // stand on.
       const long = b.d >= b.w;
       const L = (long ? b.d : b.w) * METER;
-      const n = Math.max(1, Math.min(Math.ceil((high - low) / (0.3 * METER)), Math.floor(L / (1.2 * METER)), 160));
+      // (The ziggurat's precinct in 33 at least: its paved ways are some of them.)
+      const n = Math.max(b.id === "recinto-etemenanki" ? 33 : 1, Math.min(Math.ceil((high - low) / (0.3 * METER)), Math.floor(L / (1.2 * METER)), 160));
       const sw = long ? b.w * METER : L / n;
       const sd = long ? L / n : b.d * METER;
-      for (let i = 0; i < n; i++) {
+      const paved = b.id === "recinto-etemenanki" || b.id === "via-procesional";
+      const slices = Array.from({ length: n }, (_, i) => {
         const t = -L / 2 + ((i + 0.5) * L) / n;
         const [lx, lz] = long ? [0, t] : [t, 0];
-        const sx = x + lx * Math.cos(yaw) + lz * Math.sin(yaw);
-        const sz = z - lx * Math.sin(yaw) + lz * Math.cos(yaw);
-        const f = sampleFootprint(ground, sx, sz, yaw, sw / 2, sd / 2, 3);
+        return { t, sx: x + lx * Math.cos(yaw) + lz * Math.sin(yaw), sz: z - lx * Math.sin(yaw) + lz * Math.cos(yaw) };
+      });
+      const under = ({ sx, sz }: { sx: number; sz: number }) => sampleFootprint(ground, sx, sz, yaw, sw / 2, sd / 2, 3);
+      // Babilonia's paving is measured before any of it is laid: a slice took
+      // the edge of the last one for ground and lay a kerb higher, and so on
+      // in a saw's teeth.
+      const measured = paved ? slices.map(under) : null;
+      for (const [i, slice] of slices.entries()) {
+        const { t, sx, sz } = slice;
+        const f = measured ? measured[i] : under(slice);
         const top = f.max + 0.15 * METER;
-        blocks.push({ part: "box", x: sx, z: sz, y: f.min - 0.5 * METER, w: sw, h: top - f.min + 0.5 * METER, d: sd, yaw, color: "#d9d1c0", kind: KIND.plain, monument: { id: b.id, height: 0.15, slope: 0 } });
+        // Drawn from its foot, half a metre down, Babilonia's paving was never seen: it lay under the ground.
+        const foot = paved ? top - 0.15 * METER : f.min - 0.5 * METER;
+        blocks.push({ part: "box", x: sx, z: sz, y: foot, w: sw, h: top - foot, d: sd, yaw, color: "#d9d1c0", kind: KIND.plain, monument: { id: b.id, height: b.id === "recinto-etemenanki" ? precinctPart(t / METER) : 0.15, slope: 0 } });
         platforms.push({ x: sx, z: sz, w: sw, d: sd, yaw, top });
       }
       // The ziggurat's precinct has one wall round it all (its paving is cut
@@ -713,7 +729,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // A town that grew (the generated ones, Salem, Jebús): lanes branching
     // off the main streets, alleys into the corners (townPlan.ts).
     if (organic) {
-      const spread = wet ? 2 : polyArea > 4e5 * METER ** 2 ? 1.5 : 1;
+      const spread = river || waterside ? 2 : polyArea > 4e5 * METER ** 2 ? 1.5 : 1;
       // The market right inside the gate: every alley, led on to the market,
       // ran straight to it, a fan of them (Mahanaim). There they join the
       // nearest lane instead, the way in branching as it goes on.
@@ -915,7 +931,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         keep: ha <= 10 ? 0.95 : ha <= 20 ? 0.85 : ha <= 40 ? 0.65 : ha <= 70 ? 0.5 : 0.3,
       });
       yield "9";
-      const plots = placed.map((h) => ({ kind: h.kind, x: h.x, z: h.z, yaw: h.yaw, scale: h.scale * fitOf(h.kind) })).filter((h) => !inFront(h.x, h.z) && !inWall(h.kind, h.x, h.z, h.yaw, h.scale));
+      const drawn = placed.map((h) => ({ kind: h.kind, x: h.x, z: h.z, yaw: h.yaw, scale: h.scale * fitOf(h.kind) }));
+      const plots = (era.open === "village" ? drawn.map(inVillage) : drawn).filter((h) => !inFront(h.x, h.z) && !inWall(h.kind, h.x, h.z, h.yaw, h.scale));
       yield* standSteps(plots, (x, z) => nearWall(x, z, Math.max(6, half + 3) * METER) || onBuilding(x, z, 3 * METER) || Math.hypot(x - mx, z - mz) <= plaza);
       // The shared courtyards: a wall of field stone to the street with its
       // way in, and the families' oven and hand mill inside.
@@ -1526,7 +1543,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // Two flocks of sheep and goats on the land outside, each round its shepherd.
     const radius = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz)));
     for (let f = 0; f < 2; f++) {
-      const a = random() * Math.PI * 2;
+      // (Round from where they were drawn to the first dry land: some stood in the sea or a river.)
+      const drawn = random() * Math.PI * 2;
+      const ashore = (q: number) => {
+        const [x, z] = [cx + Math.cos(q) * radius * 1.9, cz + Math.sin(q) * radius * 1.9];
+        return [[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]].every(([u, w]) => !ctx.waterAt(x + u * METER, z + w * METER));
+      };
+      const a = Array.from({ length: 24 }, (_, i) => drawn + (i * Math.PI) / 12).find(ashore) ?? drawn;
       const fx = cx + Math.cos(a) * radius * 1.9;
       const fz = cz + Math.sin(a) * radius * 1.9;
       walkers.push({ inst: model(dressOf(look.style, year, false).shepherd, fx, fz, a), heading: a, speed: 0.4 * METER, poly: null, home: [fx, fz], range: 25 * METER, wait: 0 });

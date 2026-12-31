@@ -23,6 +23,7 @@ import * as THREE from "three";
 import townData from "@/data/towns.json";
 import { Builder } from "./buildings";
 import { vertexOcclusionSteps } from "./vertexAO";
+import { cityWork, precinctFloor, precinctRooms, WAY } from "./cityWorks";
 
 // What the great buildings of a land were built of (cityProfiles.ts gives the
 // houses the same): Mesopotamia's of fired brick laid in bitumen
@@ -266,9 +267,9 @@ function templeCourt(b: Builder, W: number, D: number, h: number, women: boolean
 
 /** A paved way or court laid in slices over a slope: paving with a kerb each side, no walls. */
 function pavedWay(b: Builder, W: number, D: number) {
-  b.box(-W / 2, 0, -D / 2, W / 2, 0.15, D / 2, PAVING, 0.03);
+  b.box(-W / 2, -0.6, -D / 2, W / 2, 0.15, D / 2, WAY, 0.03);
   if (D < W) return;
-  for (const s of [-1, 1]) b.box(Math.min(s * (W / 2 - 0.8), (s * W) / 2), 0, -D / 2, Math.max(s * (W / 2 - 0.8), (s * W) / 2), 0.4, D / 2, STONE, 0.03);
+  for (const s of [-1, 1]) b.box(Math.min(s * (W / 2 - 0.8), (s * W) / 2), -0.6, -D / 2, Math.max(s * (W / 2 - 0.8), (s * W) / 2), 0.4, D / 2, STONE, 0.03);
 }
 
 /** The great streets with porticoes (sites.json `road`). */
@@ -1146,15 +1147,22 @@ export function* monumentGeometrySteps(id: string, W: number, D: number, H: numb
   if (level) courtBase(b, W, D, lift, id === "patio-mujeres");
   else if (base > 0.3 && !(id === "monte-templo" && shape)) b.box(-W / 2, 0, -D / 2, W / 2, base, D / 2, STONE, 0.04);
   const on = top;
-  if (id === "monte-templo") templeMount(on, W, D, H, shape, base > 0.3 ? base : 0);
+  // The works of cities without a plan have a file of their own.
+  const work = cityWork(id);
+  if (work) work(on, W, D, H);
+  else if (id === "monte-templo") templeMount(on, W, D, H, shape, base > 0.3 ? base : 0);
   else if (id === "portico-real") stoa(on, W, D, H, 4);
   else if (id.startsWith("portico-salomon") || id.startsWith("porticos")) stoa(on, W, D, H, 2);
   else if (id === "portico-columnas") stoa(on, W, D, H, 2);
   else if (id === "soreg") soreg(on, W, D);
   else if (id === "patio-mujeres" || id === "patios-israel-sacerdotes") templeCourt(on, W, D, H, id === "patio-mujeres");
-  else if (id === "via-procesional" || id === "recinto-etemenanki") pavedWay(on, W, D);
+  else if (id === "recinto-etemenanki") precinctFloor(on, W, D, H);
+  else if (id === "via-procesional") pavedWay(on, W, D);
   else if (AVENUES.has(id)) avenue(on, W, D, H);
-  else if (id === "cerca-etemenanki") precinctWall(on, W, D);
+  else if (id === "cerca-etemenanki") {
+    precinctWall(on, W, D);
+    precinctRooms(on, W, D);
+  }
   else if (id === "palacio-babilonia" || id === "palacio-verano") brickPalace(on, W, D, H, 3);
   else if (id === "esagila") brickPalace(on, W, D, H, 2, true);
   else if (id === "palacio-senaquerib") courtsPalace(on, W, D, H, SENAQUERIB);

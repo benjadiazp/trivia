@@ -969,6 +969,58 @@
       ],
       "priority": 7
     },
+    "zigurat-ur": {
+      "tag": "Zigurat de Ur",
+      "what": "Torre escalonada",
+      "summary": "El templo de Nannar, el dios de la luna, al que adoraba la gente de Ur. La torre medía unos 61 metros de largo, 46 de ancho y 21 de alto. Abrahán salió de esta ciudad y más tarde se dijo que su padre, Taré, había servido a otros dioses.",
+      "refs": [
+        "Génesis 11:31",
+        "Josué 24:2"
+      ],
+      "sources": [
+        "Perspicacia «Ur»"
+      ],
+      "priority": 8
+    },
+    "puerto-cesarea": {
+      "tag": "Puerto de Cesarea",
+      "what": "Puerto",
+      "summary": "Herodes el Grande hizo este puerto donde la costa no daba refugio a los barcos. Un rompeolas de unos 60 metros de ancho entraba en el mar, con la entrada por el norte. De aquí salió Pablo preso hacia Roma. Hasta dónde llegaba el rompeolas y sus edificios son una ilustración.",
+      "refs": [
+        "Hechos 9:30",
+        "Hechos 18:22",
+        "Hechos 27:1, 2"
+      ],
+      "sources": [
+        "Ayuda «Cesarea»",
+        "Perspicacia «Cesarea»"
+      ],
+      "stood": "Desde c. 10 a.E.C.",
+      "stoodSource": "Perspicacia «Cesarea» (la ciudad de Herodes, fines del siglo I a.E.C.)",
+      "priority": 7
+    },
+    "foro-roma": {
+      "tag": "Foro de Roma",
+      "what": "Plaza pública",
+      "summary": "En los valles entre las colinas de Roma, que antes eran pantanos, se construyeron foros y circos. Aquí estaban las plazas y los templos de la ciudad. La forma y el tamaño que se ven son una ilustración.",
+      "refs": [
+        "Hechos 28:16"
+      ],
+      "sources": [
+        "Perspicacia «Roma»"
+      ],
+      "priority": 6
+    },
+    "circo-maximo": {
+      "tag": "Circo Máximo",
+      "what": "Circo para carreras",
+      "summary": "Aquí cabían más de 150.000 personas y la entrada era gratis. Venían sobre todo a ver carreras de carros. La gente decía que a los pobres de Roma les bastaba con pan y circo.",
+      "refs": [],
+      "sources": [
+        "Perspicacia «Roma»"
+      ],
+      "priority": 7
+    },
     "teatro-cesarea": {
       "tag": "Teatro de Cesarea",
       "what": "Teatro",

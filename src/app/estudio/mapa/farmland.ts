@@ -372,12 +372,23 @@ export function createFarmland(ctx: FarmlandContext) {
     // a path between); some cells are tilled, the rest left to pasture and
     // the wild. Larger cells on the plains.
     const LAT = (flatland ? 85 : 62) * METER;
+    // The land the great rivers watered, in Egypt and Babilonia: long plots
+    // side by side, each with an end to the ditch that brings its water
+    // (Perspicacia «Agricultura»: canals and ditches; how long and wide, and
+    // which way, are ours). As a patchwork there they lay about on the sand
+    // like loose tiles.
+    const watered = egypt || (mesopotamia && tlat < 34);
+    const [WIDE, LONG] = watered ? [44 * METER, 180 * METER] : [LAT, LAT];
+    const turn = watered ? 0.32 : 0;
+    const [tc, ts] = [Math.cos(turn), Math.sin(turn)];
     const far = t.r + reach;
     const gap = 3 * METER;
-    const i0 = Math.floor((t.x - far) / LAT) - 1;
-    const i1 = Math.floor((t.x + far) / LAT) + 1;
-    const j0 = Math.floor((t.z - far) / LAT) - 1;
-    const j1 = Math.floor((t.z + far) / LAT) + 1;
+    // (The lattice's own way round, turned with its plots.)
+    const [tu, tv] = [t.x * tc + t.z * ts, t.z * tc - t.x * ts];
+    const i0 = Math.floor((tu - far) / WIDE) - 1;
+    const i1 = Math.floor((tu + far) / WIDE) + 1;
+    const j0 = Math.floor((tv - far) / LONG) - 1;
+    const j1 = Math.floor((tv + far) / LONG) + 1;
     const W = i1 - i0 + 1;
     const lattice = new Float64Array(W * (j1 - j0 + 1) * 2);
     let since = performance.now();
@@ -388,6 +399,14 @@ export function createFarmland(ctx: FarmlandContext) {
       }
       for (let j = j0; j <= j1; j++) {
         const o = ((j - j0) * W + (i - i0)) * 2;
+        if (watered) {
+          // Two strips and more end on one line, a little askew.
+          const u = (i + 0.42 + 0.16 * hash2(i, j, 11)) * WIDE;
+          const v = (j + 0.485 + 0.03 * hash2(i >> 2, j, 12)) * LONG;
+          lattice[o] = u * tc - v * ts;
+          lattice[o + 1] = u * ts + v * tc;
+          continue;
+        }
         lattice[o] = (i + 0.1 + 0.8 * hash2(i, j, 11)) * LAT;
         lattice[o + 1] = (j + 0.1 + 0.8 * hash2(i, j, 12)) * LAT;
       }
@@ -406,7 +425,7 @@ export function createFarmland(ctx: FarmlandContext) {
         if (d > far || (d < t.r * 1.02 && !t.fieldsWithin)) continue;
         // The towns' own fields come first (a hamlet's are cut from the same lattice).
         if (hamlet && among.some((o) => !o.razed && Math.hypot(x - o.x, z - o.z) < o.r + reachOf(o) + LAT)) continue;
-        seeds.push({ i, j, x, z, d, p: hash2(i, j, tseed & 0xffff) });
+        seeds.push({ i, j, x, z, d, p: watered ? 0.85 * hash2(Math.floor(i / 7), j >> 1, tseed & 0xffff) + 0.15 * hash2(i, j, tseed & 0xffff) : hash2(i, j, tseed & 0xffff) });
       }
     }
     seeds.sort((a, b) => a.d - b.d);
@@ -534,7 +553,8 @@ export function createFarmland(ctx: FarmlandContext) {
       if (s.p > cover * 1.25 + 1e-9) continue;
       const f = eco.sample(s.x, s.z);
       if (f.water > 0.25 || f.slope > 0.5 || f.h > 1700) continue;
-      const arable = (1 - smooth(0.25, 0.7, f.sand) * (1 - f.wet)) * (1 - smooth(0.3, 0.5, f.slope));
+      // (Watered, the dry silt bears too.)
+      const arable = (watered ? 1 : 1 - smooth(0.25, 0.7, f.sand) * (1 - f.wet)) * (1 - smooth(0.3, 0.5, f.slope));
       if (s.p > cover * arable * 1.25) continue;
       const lat = f.lat;
       const lon = f.lon;
@@ -543,7 +563,8 @@ export function createFarmland(ctx: FarmlandContext) {
       // Along the contour on a slope; on flat land, roughly toward the town
       // (the strips each family had), turned a little.
       let angle: number;
-      if (terraced) angle = Math.atan2(f.gx, -f.gz);
+      if (watered) angle = turn + Math.PI / 2;
+      else if (terraced) angle = Math.atan2(f.gx, -f.gz);
       else angle = Math.atan2(s.z - t.z, s.x - t.x) + (rnd(1) - 0.5) * 0.6 + (rnd(2) < 0.5 ? Math.PI / 2 : 0);
       // What grows.
       const olivet = near(lat, lon, 31.7785, 35.2445, 1.3); // the Mount of Olives (Lucas 22:39)
@@ -553,6 +574,8 @@ export function createFarmland(ctx: FarmlandContext) {
       let kind: Crop;
       if (olivet) kind = k < 0.7 ? CROP.olive : k < 0.85 ? CROP.vine : CROP.barley;
       else if (oasis) kind = k < 0.5 ? CROP.orchard : k < 0.75 ? CROP.barley : k < 0.85 ? CROP.garden : CROP.wheat;
+      // (Few orchards: there are many plots, and their palms are most of what a far view costs.)
+      else if (watered) kind = close && k < 0.3 ? CROP.garden : k < 0.4 ? CROP.barley : k < 0.7 ? CROP.wheat : k < 0.75 ? CROP.flax : k < 0.8 ? CROP.orchard : k < 0.92 ? CROP.fallow : CROP.ploughed;
       else if (flatland) kind = close && k < 0.3 ? CROP.garden : k < 0.35 ? CROP.barley : k < 0.62 ? CROP.wheat : k < 0.76 ? CROP.flax : k < 0.84 ? CROP.orchard : k < 0.93 ? CROP.fallow : CROP.ploughed;
       else if (terraced) kind = k < 0.3 ? CROP.olive : k < 0.46 ? CROP.vine : k < 0.7 ? CROP.barley : k < 0.84 ? CROP.wheat : k < 0.94 ? CROP.fallow : CROP.ploughed;
       else if (close && k < 0.35) kind = CROP.garden;

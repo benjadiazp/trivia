@@ -40,6 +40,7 @@ import { METER } from "./units";
 import { moonAt, setCelestialOverride, setStoryFill } from "./sky";
 import { bendingCourse, createCanalWorks } from "./cyrusCanal";
 import { cityRiver, nearestOnLine, type CityRiverPlan } from "./cityRiver";
+import { wander } from "./riversides";
 import type { ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
@@ -322,7 +323,24 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     }
     parts.push(cur);
     cityOf.push(!!curCity);
-    const banks = mergeGeometries(parts.map((p, i) => ribbon(p, bankProfile(cityOf[i]), g, gap)));
+    // The earth levees run in and out as a river's do: ruled lines, they read
+    // as a strip laid on the map. Straight still by the quays and at the canal's mouth.
+    const loosened = (bank: THREE.BufferGeometry) => {
+      const at = bank.getAttribute("position");
+      const tint = bank.getAttribute("color");
+      for (let i = 0; i < at.count; i++) {
+        const [x, z] = [at.getX(i), at.getZ(i)];
+        const k = smooth(300 * METER, 700 * METER, nearestOnLine(walls, x, z).d) * smooth(150 * METER, 400 * METER, Math.hypot(x - mx, z - mz));
+        at.setX(i, x + k * 9 * METER * wander(x, z, 1.7));
+        at.setZ(i, z + k * 9 * METER * wander(x, z, 5.2));
+        const light = 1 + k * 0.16 * wander(x, z, 8.8);
+        tint.setXYZ(i, tint.getX(i) * light, tint.getY(i) * light, tint.getZ(i) * light);
+      }
+      bank.computeVertexNormals();
+      return bank;
+    };
+    const walls = ring.concat([ring[0]]);
+    const banks = mergeGeometries(parts.map((p, i) => (cityOf[i] ? ribbon(p, bankProfile(true), g, gap) : loosened(ribbon(p, bankProfile(false), g, gap)))));
     // Above the canal's mouth the river keeps its level; below it, it falls.
     let cut = 0;
     line.forEach(([x, z], i) => {

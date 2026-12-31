@@ -220,3 +220,15 @@ waits for the owner. The list must not be filled again with polish.
   copies of `house-jud-m2` and `m0`. Two guesses were wrong and are not in the
   code: the cards' small mip levels, and the cards' shade. Given to the agent on
   the house models.
+- **2026-12-31, late.** Towns' sites and houses merged, not deployed: Cesarea along
+  its shore with Herodes' harbour, Roma's Tíber, forum and Circo Máximo, Ur's
+  ziggurat, river and canal, Babilonia's precinct paved, Belén an open village in
+  -2, long plots in Egypt and Babilonia, names over their towns, most imported
+  houses replaced by those made in code, and the dark roofs lifted (Jerusalén from
+  2.7 km: 166 dark roofs to 41). The look caught one fault: Abrahán's family
+  stood waist-deep in wheat outside Ur; cured (`tableau.ts` `UNSOWN`). All checks
+  at 0; 22 story steps in those lands looked at, the rest as they were or better.
+  Left: Tiro's island city, roads that meet Ur's and Roma's rivers with no
+  bridge, pale angular patches in the sea off Tiro and Cesarea (the water's
+  shader), a few upper rooms with no house under them (Cesarea 2, Damasco 1).
+  Belén and Nazaret from afar draw more than before: time them with the rest.
