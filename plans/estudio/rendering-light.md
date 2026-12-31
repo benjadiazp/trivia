@@ -788,3 +788,14 @@ for directly, with no map and no extra pass:
 Left out: houses and people are not shaded by the houses beside them, only the
 ground is; the mount lays no shade on the Kidron's slope or the streets under it
 (the ground does not ask `sunShade.ts`); trees, stalls and awnings lay none.
+
+## Far hills, streets and the low sun, December 31, 2026
+
+**Far hills too bright on one side: cured already** (e23909aa, December 30:
+the lift judges the photo without its painted relief, terrain-and-ground.md).
+Looked at again from 40 m over the Mar de Galilea at 9:00 and 15:00, the build
+before that commit against today's, each with the lift and without it
+(`groundView(6)`): on the dark hills behind Genesaret the old lift was 1.24
+times today's in the middle of the range, 1.1 at least and 1.9 on the darkest
+tenth; near ground is the same. Pictures: `bench/results/luz-1231/item1-colinas-lejanas.jpg`
+(before, now, now without the lift). Nothing was changed; only the list's row was stale.
