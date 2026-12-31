@@ -196,3 +196,22 @@ waits for the owner. The list must not be filled again with polish.
   Jerusalén and Belén 30 E.C. with nothing off its ground. Over their share of
   draws: `creacion` 8 and 9, for the near camera; to be timed with the rest.
   Seen: the townswoman's mantle has a dark blot on its back (her model).
+- **2026-12-31, night.** Second half of the story faults merged, not deployed:
+  `pablo-roma` 6 (at sea the camera rides over the moving crests, in every
+  scene), `elias` 0, 4, 5, `gabaon` 3, 5, `babilonia-539` 1, `pablo-3` 6–8, and
+  the cloaks of Abrahán, Moisés and Samuel. All checks at 0; 13 steps looked at
+  in the merged build with shadow maps, `exodo` 8 too; Babilonia -539 and
+  Maquedá with nothing off its ground.
+- **2026-12-31, night.** Fresh eyes on 20 towns: 20 faults. The worst is ours and
+  is live since 59a3bac3: past 2.5 km the shapes `yard`, `court` and `tiled`
+  were not drawn. They were only yards once; since the towns were built denser
+  they are most of the houses, so a town was bare ground with dots. Being cured
+  in `towns.ts` (`setFocus`). The rest went to three agents: great buildings;
+  streets and people; sites, waters and house models.
+  **For the owner:** in `gabaon` 2 and 4 some Amorites fall while they flee, as
+  the story was first planned; left as it is unless the owner wants otherwise.
+- **2026-12-31, night.** Towns whole from afar: the houses drawn as far as the
+  towns' blocks reach (30 km). Antioquía from 2.7 km goes from bare ground to a
+  city of red roofs; Babilonia shows its streets. **Owed:** its time at 4K from
+  2.7, 6 and 12 km over Babilonia and Jerusalén. Seen: past about 2 km some
+  houses turn nearly black among the rest (being measured, by model).
