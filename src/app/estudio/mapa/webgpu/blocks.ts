@@ -9,6 +9,7 @@ import { MASONRY_ATLAS, MASONRY_INDEX, masonryMaps, onMasonryMaps, startMasonryM
 import { METER } from "../units";
 import { FLOOR, KIND, PITCH, SUNK } from "../cities";
 import { withGi } from "./gi";
+import { streetSky } from "./streetShade";
 import type { N } from "./common";
 
 /**
@@ -381,5 +382,6 @@ export function blockNodeMaterial(stone = false) {
     });
     return vec4(c, 1);
   })();
-  return withGi(m);
+  m.userData.inStreet = "house";
+  return withGi(m, undefined, streetSky("house"));
 }

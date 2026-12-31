@@ -1203,8 +1203,8 @@ by it (`siteTowns`, landmarks.ts).
 - **Nínive's wall**: 11 m thick, 14 m high, towers every 19 m. La Atalaya
   15/8/1976: 12 km round, probably 30 m high, up to 45 m thick in places, 15
   great gates. The town is drawn as a generated one of 100 ha, 3.5 km round,
-  and the gate's model is 13 m high. Owed: a researched plan with the real
-  circuit, its gates and the moat (Perspicacia «Senaquerib»), as Babilonia's.
+  and the gate's model is 13 m high. Since December 31 it is only Jonás's
+  town's: the real circuit stands from Senaquerib on (twenty-first round).
 - **Samaria, the kings' palace** (until 740). 90 × 180 m, what seem to be its
   foundations, given to the time of Omrí, Acab and Jehú (Perspicacia
   «Arqueología»). Illustration: its spot near the top, its height and shape;
@@ -1551,4 +1551,59 @@ Draws and thousands of triangles in the picture, 1200x675, before → after (no 
 From 40 m Roma's high ground shows far more than it did: a tenement of five floors filled the picture before. The other draws more are kinds
 of model that came into the view: no new mesh was added.
 
-Seen in the console during `jerusalen-607`, on the build before this round too: "computeBoundingSphere(): Computed radius is NaN". Not looked into.
+Seen in the console during `jerusalen-607`, on the build before this round too: "computeBoundingSphere(): Computed radius is NaN". Cured in the next round.
+
+## Nínive's great circuit and its ruins, twenty-first round (December 31)
+
+The sources and what is ours, row by row: [ninive.md](../research/ninive.md). The plan is `plans/research/ninive.json`, written by `ninive/build.mjs`,
+and `scripts/build-towns.mjs` puts it in `towns.json` with Jerusalén's, Jericó's and Babilonia's.
+
+**From 732 to 632 a.E.C.** (`ninive-senaquerib`): 12.1 km of wall 30 m high round 778 ha, fifteen gates, a moat, the Tigris along the west.
+
+- **Sourced**: the 12 km, the probable 30 m, "up to 45 m thick in places" and the fifteen gates (La Atalaya 15/8/1976), hundreds of towers (15/11/2007), twice Cálah's
+  area and the Tigris (Perspicacia «Nínive»), the moat, gardens and parks, and the palace of 450 × 210 m (Perspicacia «Senaquerib»).
+- **Ours**: the outline, which is the line of the wall's remains in OpenStreetMap (no publication gives the shape; its length and area agree with those they give);
+  where the gates stand (its marks, less one of two 120 m apart); 732, the year his reign is known, for want of one for the wall; 15 m of thickness, a tower every
+  40 m; the moat's 24 m and the earth left at each gate to cross it; the river's course and its 170 m.
+- **Houses on 367 of the 778 ha**, by the river and round the two mounds; the rest of the inside is fields and orchards, the countryside's own (`Era.built`, `fieldsWithin`).
+  The gardens are sourced; how many and where is ours, and what holds the cost to Babilonia's.
+- **The Josr is not drawn**: no publication read names it. Nor the palaces of Asurbanipal and Esar-hadón: no sizes.
+- **Drawn by** `nineveh.ts` (river and moat), `cityWaterside` in `cityRiver.ts` (where they are, for the streets, the fields and the plants), `wallSpec` (the wall; its gates' model at 1.9 times its size).
+- **The palace** moved 370 m east with the plan: its old place is on the line of the real wall.
+
+**Jonás's town (844) is untouched**: the same models and blocks, one by one (a digest of them all), and each step of `jonas` looks as before. His booth would be inside the
+great wall. That the great wall is later than Jonás is ours too: the sources tell of Senaquerib's works and don't say what he found standing.
+
+**After 632** (Nahúm 2:6-10; 3:7, 15; Sofonías 2:13-15; Perspicacia «Nínive»): until 400 the city lies burned where it stood, as Jerusalén's (`townRuins.ts`), its wall in banks 4 to 8 m
+high, its moat dry, nobody there. From 400, when Jenofonte went by and didn't hear its name (La Atalaya 1960), only the wall as a long bank of earth up to 6 m high, with stones at its foot: one mesh and 343 heaps,
+so the first century pays nothing for it. The years are ours. The ground under both is no longer today's grey Mosul (`soiledOf`).
+
+Draws and thousands of triangles, 1200x675 (no benchmark):
+
+| View | Nínive before | Nínive now | Babilonia -539 |
+|---|---|---|---|
+| -700, from 6 km | 36; 477 | 37; 846 | 41; 1,195 |
+| -700, from 2.5 km | 76; 1,449 | 67; 1,914 | 75; 2,856 |
+| -700, from 1 km | 83; 1,878 | 81; 2,794 | 91; 3,810 |
+| -700, the market from 300 m | | 133; 2,535 | 138; 2,782 |
+| -700, the market from 100 m | | 150; 2,492 | 137; 2,648 |
+| -700, the market from 25 m | | 142; 2,229 | 147; 3,213 |
+| -700, 430 m east of the market, from 100 m | | 128; 2,022 | 146; 2,793 |
+| -700, the same from 25 m | | 125; 1,840 | 106; 2,559 |
+| -600, from 2.5 km | 31; 320 | 33; 1,254 | |
+| -600, from 1 km | 34; 312 | 35; 1,286 | |
+| -600, the market from 300 m | 44; 53 | 51; 1,026 | |
+| 30 E.C., from 2.5 km | | 23; 313 | |
+
+Always fewer triangles than Babilonia, and no more draws but in two near views (13 and 19 more): from there a draw is a kind of model in the picture, and who
+walks by changes it by some ten from one visit to the next.
+
+**The highways** go round outside the moat and in over a causeway (`Built.round`); led round the houses only, they went through wall and moat.
+
+**Weak**: from 2.5 km the houses are dark specks on earth (Babilonia's too) and the ruins hardly show; the bank of 30 E.C. is a plain yellowish strip near by; a highway
+still meets the Tigris with no ford or bridge; only Babilonia's river has its own level for the mirror; the gates' model at 1.9 times has stones as large as a man.
+
+Laying it out takes 2.8 s in Node on a busy PC, as Babilonia (2.8): in the worker.
+
+**The NaN in `jerusalen-607`**: the siege bank's ring (`siege607.ts`) ended on the point it began with, so its last stretch had no direction and 15 of its corners were NaN: a gap of
+5 m in the bank and an error in the console. The repeated point is dropped.

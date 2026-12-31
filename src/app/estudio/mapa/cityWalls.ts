@@ -38,6 +38,8 @@ type XZ = [number, number];
 // generated towns) are modelling choices within those, noted below.
 
 export type WallSpec = {
+  /** How much larger than life the gate's model stands in it (1). */
+  gateScale?: number;
   /** Thickness and height over the ground (m). */
   thick: number;
   height: number;
@@ -127,9 +129,14 @@ export function wallSpec(o: { town: string; era: string; style: Style; basalt: b
   // Samaria of the kings: massive double walls, in places a bulwark almost 10 m
   // wide, of splendid masonry (Perspicacia «Arqueología»): drawn as one wall.
   if (o.town === "samaria" && o.era.startsWith("auto-kingdom")) return { ...BASE, thick: 8, height: 12, stone: LIMESTONE, upper: LIMESTONE, towerEvery: 32, towerW: 9, course: 0.6 };
+  // Nínive's great circuit (Senaquerib's): the same sources' sizes at its real
+  // length. 15 m thick is ours, for "up to 45 in places"; a tower every 40 m
+  // makes the hundreds. Its gates' model stands as much higher as the wall does.
+  if (o.town === "ninive" && /^ninive-/.test(o.era))
+    return { ...BASE, thick: 15, height: 30, stone: RUBBLE, upper: "#a77b4e", baseH: 7, towerEvery: 40, towerW: 13, towerOut: 5, towerUp: 5, parapet: 1, parapetH: 1.4, merlonH: 1.4, merlonW: 1.8, merlonEvery: 3.6, gateScale: 1.9 };
   // Nínive's were a boast: probably 30 m high, in places up to 45 m thick (La
   // Atalaya 15/8/1976 págs. 508-510), with hundreds of towers (15/11/2007 págs. 8-11).
-  // The town is drawn a seventh of its size, 3.5 km round and not 12, so its wall
+  // Jonás's town is drawn a seventh of that, 3.5 km round and not 12, so its wall
   // is thicker and has closer towers than its neighbours', at the height the
   // gate's model goes with.
   if (o.town === "ninive" && o.style === "mesopotamia")

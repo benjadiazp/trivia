@@ -47,6 +47,7 @@ import { METER } from "../units";
 import { noise, reliefOn, type N } from "./common";
 import { dewed, weatherNodes, weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
+import { streetSky, type InStreet } from "./streetShade";
 
 /** How deep the masonry's stones stand out, read from its picture (metres per unit of brightness). */
 const MASONRY_COURSE_DEPTH = 0.08;
@@ -91,9 +92,10 @@ export function likeNodeMaterial(src: THREE.MeshStandardMaterial, made: THREE.No
  * webgpu/models.ts). `roofs`: a house, whose snow lies by the lie of its
  * faces as well as by its normal picture (weatherOnSurface).
  * `plant`: a tree or a shrub. Houses and plants take the dew, people and
- * beasts don't.
+ * beasts don't. `inStreet`: a house or a person in a town, who get less of the
+ * sky in its lanes (streetShade.ts; not where a card is baked).
  */
-export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (rgb: N) => N, roofs = false, plant = false) {
+export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (rgb: N) => N, roofs = false, plant = false, inStreet?: InStreet) {
   const m = withValues(src);
   // The weather: wet surfaces darker and glossier, snow on what faces up
   // (webgpu/weather.ts). The map's own colour and alpha are kept.
@@ -114,8 +116,9 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (
   const damp: N = faceUp ? smoothstep(plant ? 0 : 0.5, 0.9, faceUp) : null;
   m.colorNode = vec4(mix((damp ? dewed(rgb, damp) : rgb).mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), lies), base.a);
   m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.max(damp ? damp.mul(weatherNodes.dew).mul(0.6) : 0).mul(0.5)));
+  m.userData.inStreet = inStreet;
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and the probes.
-  return withGi(m);
+  return withGi(m, undefined, inStreet && streetSky(inStreet));
 }
 
 /** How much of the sky's light a great building's wall loses at its foot, and what the soil makes of the stone's colour there. */
@@ -131,8 +134,9 @@ const FOOT_SOIL: N = vec3(0.5, 0.42, 0.34);
  * `instanced`: copies with their own colour (InstancedMesh.setColorAt), read
  * with the vertex colour to tell the materials apart. `dressed`: stone is
  * ashlar (masonry.ts). `darkest`: the most baked occlusion a face may show (0-1).
+ * `inStreet`: as standardNodeMaterial's.
  */
-export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: boolean; dressed?: boolean; darkest?: N } = {}) {
+export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: boolean; dressed?: boolean; darkest?: N; inStreet?: InStreet } = {}) {
   const dressed = opts.dressed === true;
   const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
   startMasonryMaps();
@@ -256,8 +260,9 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   m.userData.reflect = true;
   // (Only near walls and buildings: a far one is a pixel high there.)
   m.userData.built = true;
+  m.userData.inStreet = opts.inStreet;
   // [gi hook, row 48] The light of the land, with the masonry's own occlusion.
-  return withGi(m, m.aoNode);
+  return withGi(m, m.aoNode, opts.inStreet && streetSky(opts.inStreet));
 }
 
 

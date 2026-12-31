@@ -72,7 +72,7 @@ The rules, points and look of each game stay as they are.
 - [x] Éfeso's colonnaded street to its harbour (on the grid since the second round).
 - [x] Roma's quarter of the rich on its hills.
 - [x] Damasco's calle Recta.
-- [ ] Nínive's circuit with its gates and moat, if the sources give enough.
+- [x] Nínive's circuit with its gates and moat, if the sources give enough.
 - [x] The packed ruins of Jerusalén after 607.
 
 ### 5. Smoothness
@@ -164,3 +164,10 @@ waits for the owner. The list must not be filled again with polish.
   cut off), `pablo-3` 6-8 (islands cut in two colours). `babilonia-539` 6 shows
   no Darío: it needs a model, so it waits. Pictures of all, until the PC
   cleans up: the session's scratchpad, `viewer/`. Also at work: Nínive, light.
+- **2026-12-31, midday.** Nínive merged, not deployed: from Senaquerib (732) the
+  12 km circuit, 15 gates, moat and Tigris, its fields inside; burned where it
+  stood after 632; a bank of earth from 400. Jonás's town is as it was. The year
+  732 and the outline (OpenStreetMap's line of the remains) are ours:
+  `plans/research/ninive.md`. The siege bank of `jerusalen-607` had NaN corners:
+  cured. Started: the second half of the story faults. Still at work: the first
+  half, and light.

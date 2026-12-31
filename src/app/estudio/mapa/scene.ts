@@ -491,7 +491,7 @@ function assembleScene(
   const { drawWarm, warmNewDraws } = createDrawWarm({
     controls,
     // [story hitch] And Babilonia's river, built when the view first comes near it.
-    parents: () => [models.group, towns.group, towns.blockGroup, routeGroup, babylonRiver.group],
+    parents: () => [models.group, towns.group, towns.blockGroup, routeGroup, babylonRiver.group, ninevehWater.group],
     reflections,
     warm,
     requestRender: () => requestRender(),
@@ -608,7 +608,7 @@ function assembleScene(
     towns,
     campContains: (x, z) => campContains(x, z),
   });
-  const { landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover } = land;
+  const { landAt, ecology, babylonRiver, ninevehWater, farmland, countryside, terraceWalls, vegetation, flora, grass, cover } = land;
   riverSurface = babylonRiver.surfaceAt; // [reflections hook, row 48]
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
   const vfx = createVfx(scene, gpu.vfxNodeMaterial);
@@ -970,9 +970,9 @@ function assembleScene(
     gridZones: gpu.gridZones,
     requestRender: () => requestRender(),
   });
-  // The houses' shade on the streets, where no shadow maps are drawn.
-  const houseShade = shadows ? null : createHouseShade(() => towns.casting());
-  if (houseShade) own(houseShade);
+  // The houses' shade in the streets: what they take of the sky's light, and of the sun's where no shadow maps are drawn.
+  const houseShade = createHouseShade(() => towns.casting(), !shadows);
+  own(houseShade);
   let currentYear = NaN;
   // The towns of another year than the step's own (journeys.json `scene.standing`), until the year moves on or the story ends.
   let standing: { year: number; of?: number } | null = null;
@@ -1027,7 +1027,7 @@ function assembleScene(
     ecology.refine();
     yield;
     yield* vegetation.regroundSteps();
-    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver, countryside /* [countryside hook, row 29] */]) {
+    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver, ninevehWater, countryside /* [countryside hook, row 29] */]) {
       layer?.reground();
       yield;
     }
@@ -1315,6 +1315,7 @@ function assembleScene(
     // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
     if (wakes.update(camera.position, controls.target, lifeOn && !nobody && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance, () => towns.eraShown("babilonia"));
+    ninevehWater.update(controls.target, distance, () => towns.eraShown("ninive"));
     prof.begin("travel");
     if (lifeOn && !nobody && travel.update(controls.target, distance, performance.now() / 1000)) looseChanged = true;
     prof.end("travel");
@@ -1369,7 +1370,7 @@ function assembleScene(
       requestRender();
     }
     updateTownSoil(controls.target);
-    if (houseShade?.update(controls.target, distance, `${towns.version()},${groundEpoch}`, skyUniforms.sunDirection.value, now)) requestRender();
+    if (houseShade.update(controls.target, distance, `${towns.version()},${groundEpoch}`, skyUniforms.sunDirection.value, now)) requestRender();
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
@@ -1899,7 +1900,7 @@ function assembleScene(
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
-      houseShade: houseShade?.stats,
+      houseShade: houseShade.stats,
       ao: post?.ao,
       post,
       ecology, farmland, vegetation, fieldUniforms, project: terrain.project,
@@ -1992,6 +1993,7 @@ function assembleScene(
       roads.setYear(year);
       towns.setYear(townsYear());
       babylonRiver.setYear(year);
+      ninevehWater.setYear(year);
       camp.setYear(year);
       travel.setYear(year);
       // The fall of Babilonia's hall, when its journey opens (it sets the year).

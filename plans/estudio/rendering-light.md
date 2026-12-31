@@ -785,6 +785,78 @@ for directly, with no map and no extra pass:
   among the columns one saw the sky through the roof. `ceiling` in `monuments.ts`
   (drawn as wood: a guess, no source found yet).
 
-Left out: houses and people are not shaded by the houses beside them, only the
-ground is; the mount lays no shade on the Kidron's slope or the streets under it
+Left out: houses and people were not shaded by the houses beside them, only the
+ground was (done on December 31, below); the mount lays no shade on the Kidron's slope or the streets under it
 (the ground does not ask `sunShade.ts`); trees, stalls and awnings lay none.
+
+## Far hills, streets and the low sun, December 31, 2026
+
+**Far hills too bright on one side: cured already** (e23909aa, December 30:
+the lift judges the photo without its painted relief, terrain-and-ground.md).
+Looked at again from 40 m over the Mar de Galilea at 9:00 and 15:00, the build
+before that commit against today's, each with the lift and without it
+(`groundView(6)`): on the dark hills behind Genesaret the old lift was 1.24
+times today's in the middle of the range, 1.1 at least and 1.9 on the darkest
+tenth; near ground is the same. Pictures: `bench/results/luz-1231/item1-colinas-lejanas.jpg`
+(before, now, now without the lift). Nothing was changed; only the list's row was stale.
+
+**Houses and people in the shade of the houses beside them.** What the shadow
+maps (the default on computers) gave, looked at in seven towns:
+
+- In the land of Israel's fine tiles they do it well: walls, people and ground
+  lose the sun where a house stands in its way.
+- **Everywhere else the ground had no shadow at all**: Damasco, Babilonia,
+  Nínive and Roma stood in streets as light as a square, while their walls and
+  roofs were shaded. The wide maps' ground is drawn in batches, whose vertices
+  carried a normal of nought (terrainBatch.ts, there only to quiet a warning);
+  three makes the normal one long before it moves the point it looks up along
+  it, and nought by nought is no number, so every lookup answered "lit". The
+  normals point straight up now, as three supposes for the tiles, which have none.
+- A wall in a lane was as light at its foot as under its eaves: the maps take
+  only the sun. `webgpu/streetShade.ts` (`streetSky`) leaves it 0.4 of the sky's
+  light at the foot of a closed lane, all of it at the height of the roofs,
+  asked 3.5 m in front of the wall (nearer, the wall's own house counted, and
+  one alone in a field darkened). It reads houseShade.ts's picture once, blurred
+  to 3.5 m a texel. With the maps on that picture is made too now, of 256 x 256
+  texels and without the sun's shade: 4 to 8 ms of processor when the view has
+  moved on, spread over 2 or 3 frames.
+
+Without the maps (phones, or `sombras=0`) houses and people take the sun's shade
+from the same picture the ground does (`streetSun`, through `sunShade.ts`): the
+shade of a house climbs the wall across the street from where it ends on the
+ground. The houses ask only for this, not for the great buildings' shapes.
+
+Not done: the far cards and stand-ins (no varying to spare, and a few pixels);
+trees, stalls and awnings lay no shade without the maps; the mount lays none on
+the streets under it there. Pictures: `bench/results/luz-1231/item2-calles.jpg`
+(maps on) and `item2-calles-sin-mapas.jpg`, before and after.
+
+**The sun near the horizon.** Seen at Jerusalén, the Mar de Galilea and Monte
+Sinaí from 17.6 to 18.7 h. Until 17.8 the light was right. The two worst
+faults came after:
+
+- **The sky was black at sunset over a land still half lit in orange.** The
+  sky's formula puts its sun out at the horizon. Its light is held now at what
+  it is with the sun 6° up (`SKY_LEAST_SUN`, in both copies of the formula) and
+  fades with the twilight (`dusk`: from the sunset until the sun is 10° down,
+  18.7 h): bright in the west first, then blue, then the stars. The clouds take
+  the sky's own light once the sun is off them (in grey they were specks on it).
+- **The sun never set on the ground.** Its strength was a fixed number in the
+  shader, so at 18.2 h the streets shone between dark houses until the moon
+  took over. `u.sunK` goes down with the models' sun and comes back with the
+  moon's light. The sky's share (`skyK`) no longer rises as the sun sets, the
+  gold stays only while there is sun, and the models' blurred sky is made again
+  at each tenth of the twilight (the walls kept the sunset until late).
+
+By day (15 h) nothing changes, and little until 17.8 h. Left alone: the
+softness of a shadow, which is the same at noon and at dusk (1.8 texels of its
+map). Pictures: `bench/results/luz-1231/item3-sol-bajo.jpg`, before and after.
+
+**What the three cost at 4K** (`--display 2560x1440@1.5`, the machine shared and
+busy). The GPU's passes at Jerusalén's street, one reading a build: 10.55 ms
+before and after, the main pass 6.13 and 6.17. The bench's pairs (after less
+before, mean frame): street +1.0, +1.1, +7.7; 1 km +1.1, +5.5, -1.5; Babilonia's
+houses 0, +0.2, +0.7; sunset -2.2, +0.1. The street's millisecond is not in the
+GPU's passes; whether it is the processor's or the order (the new build always
+ran first) is not known: time it again with the order turned round. Outside the
+fine tiles the ground now pays for the shadows it takes (Babilonia).
