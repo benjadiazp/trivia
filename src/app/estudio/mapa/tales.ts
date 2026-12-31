@@ -63,6 +63,9 @@ import { MOUTH, createGreatFish, fishAt } from "./greatFish";
 import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, ROPES, cables, hauls, ladderGeometry, layCables, layHauls, onShore, ropeOut, VOYAGE_SCENES, WAIST, deckAt, isDrawn, isVoyage, man, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
 import { ROW, ROWER, strokeAt } from "./rowing";
 import { logPile } from "./logs";
+import { steppedClip } from "./animation";
+import { RUN } from "./codeClips";
+import { cloudAt, createHandCloud } from "./handCloud";
 import { OARS, rowing, underWay } from "./wakes";
 
 type LatLon = [number, number];
@@ -217,13 +220,37 @@ const ALTAR: LatLon = [32.67, 35.087];
 /** The Carmelo's crowd and prophets stand on bare ground: it had not rained for three years and a half (1 Reyes 18:1; Lucas 4:25), and tall grass came up round them. */
 export function taleGround(project: (lat: number, lon: number) => [number, number]) {
   const [ax, az] = project(...ALTAR);
-  return (x: number, z: number) => Math.hypot(x - (ax - 14 * METER), z - az) < 52 * METER;
+  const [sx, sz] = project(...SUMMIT);
+  // The road Elías and the chariot run on, where they are filmed.
+  const way = new Way(RUN_WAY, project);
+  const road = RUN_PLACES.map(([from, place], i) => {
+    const [a, b] = [-30, (RUN_PLACES[i + 1]?.[0] ?? TALE_LENGTH.run) * RUN_SPEED + 25].map((m) => way.at(way.length * place + (m + (m < 0 ? Math.max(0, from) * RUN_SPEED : 0)) * METER));
+    return { a, dx: b.x - a.x, dz: b.z - a.z, q: (b.x - a.x) ** 2 + (b.z - a.z) ** 2 };
+  });
+  const onRoad = (x: number, z: number) =>
+    road.some(({ a, dx, dz, q }) => {
+      const k = clamp01(((x - a.x) * dx + (z - a.z) * dz) / q);
+      return Math.hypot(x - a.x - dx * k, z - a.z - dz * k) < 3.4 * METER;
+    });
+  return (x: number, z: number) => Math.hypot(x - (ax - 14 * METER), z - az) < 52 * METER || Math.hypot(x - (sx - 8 * METER), z - sz) < 46 * METER || onRoad(x, z);
 }
-const SUMMIT: LatLon = [32.676, 35.072];
-const SEA_CLOUD: LatLon = [32.71, 34.86];
+// «La cima del Carmelo» (18:42): a top of the ridge (484 m) with nothing between
+// it and the sea; from the one nearer the altar a hill hid it.
+const SUMMIT: LatLon = [32.709, 35.026];
+const SEA_CLOUD: LatLon = [32.742, 34.827];
+/** How far from Elías his servant stands to look at the sea, metres. */
+const LOOKOUT = 13;
 // It ends before Jezreel's first houses («hasta llegar a Jezreel», 18:46): to
 // its middle, both ended inside them, and they are drawn six times life size.
 const RUN_WAY: LatLon[] = [[32.666, 35.093], [32.655, 35.115], [32.637, 35.15], [32.612, 35.205], [32.588, 35.26], [32.567, 35.305], [32.5583, 35.326]];
+/**
+ * From which second, how far along that way (0-1), and how far behind Elías
+ * the chariot is (metres to its middle). The last is 2.8 km from Jezreel: at
+ * 0.7 km the town cost a million triangles more, hardly seen.
+ */
+const RUN_PLACES: [number, number, number][] = [[-1, 0.12, 11], [4.4, 0.38, 9.5], [8.8, 0.66, 10], [12.2, 0.9, 13]];
+/** Metres a second: 4 minutes the kilometre. */
+const RUN_SPEED = 4.2;
 // The ship some 20 km out from Jope, on the way west to Tarsis (Jonás 1:3).
 const SHIP: LatLon = [32.075, 34.56];
 // The Mar de Galilea: from near Capernaúm toward the other shore, the
@@ -360,7 +387,9 @@ export function createTales(g: TaleContext) {
   const altarFire = createAltarFire(g.camera);
   // Cargo thrown from the ship (Jonás 1:5).
   const cargo = Array.from({ length: 6 }, () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial));
-  // The small cloud from the sea (1 Reyes 18:44): soft puffs facing the camera.
+  // The small cloud from the sea (1 Reyes 18:44).
+  const handCloud = createHandCloud(g.camera);
+  // The cloud that hid Jesús (Hechos 1:9): soft puffs facing the camera.
   const puffMaterial = new THREE.SpriteMaterial({ map: softPuff(), color: "#f4f1ea", transparent: true, depthWrite: false, fog: true });
   const puffs = Array.from({ length: 14 }, (_, i) => ({ sprite: new THREE.Sprite(puffMaterial), dx: (hash(i, 1) - 0.5) * 2, dy: hash(i, 2), dz: (hash(i, 3) - 0.5) * 1.4, s: 0.6 + hash(i, 4) * 0.6 }));
   // Each tribe's banner on the march: a pole and a plain cloth in two of the
@@ -406,8 +435,8 @@ export function createTales(g: TaleContext) {
   const pennantMaterial = new THREE.MeshLambertMaterial({ color: "#a5402c", side: THREE.DoubleSide });
   const pennant = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 1), pennantMaterial);
   pennant.frustumCulled = false;
-  group.add(greatFish.group, ladder, pennant, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
-  const props = [stern, bilge, greatFish.group, ladder, pennant, ...ropeMeshes, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
+  group.add(greatFish.group, ladder, pennant, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), handCloud.mesh, ...bannerMeshes);
+  const props = [stern, bilge, greatFish.group, ladder, pennant, ...ropeMeshes, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), handCloud.mesh, ...bannerMeshes];
 
   const ways = {
     run: new Way(RUN_WAY, g.project),
@@ -441,7 +470,7 @@ export function createTales(g: TaleContext) {
         list = [inst("elias"), ...many(N.baal, ["israelite-man"]), ...many(N.crowd, TOWNS)];
         break;
       case "cloud":
-        list = [inst("elias"), inst("israelite-man")];
+        list = [inst("elias"), inst("israelite-fisherman")];
         break;
       case "run":
         list = [inst("elias"), inst("chariot-egypt")];
@@ -564,20 +593,27 @@ export function createTales(g: TaleContext) {
       const el = list[n++];
       put(el, sx, sz, -Math.PI / 2, scale);
       el.clip = t < 11 && has(el, "kneel") ? { name: "kneel", start: 0 } : undefined;
-      // His servant goes up to look at the sea and comes back: seven times (18:43).
-      const trip = Math.min(7, t / 1.2);
-      const out = trip >= 7 ? 1 : Math.sin((trip % 1) * Math.PI);
-      const back = trip < 7 && trip % 1 > 0.5;
-      put(list[n++], sx - (3 + 22 * out) * unit, sz + 2 * unit, back ? Math.PI / 2 : -Math.PI / 2, scale);
+      // His servant goes up to look at the sea, seven times (18:43): shown
+      // once on his way there and once looking; the note counts the times.
+      const helper = list[n++];
+      const anim = MODELS[helper.model]?.anim;
+      const gone = LOOKOUT * smooth(0, 1, clamp01((t - 0.3) / 5.4));
+      put(helper, sx - (2.2 + gone) * unit, sz + (2.6 + 0.12 * gone) * unit, -Math.PI / 2 - 0.1 * (1 - gone / LOOKOUT), scale);
+      if (anim?.clips.walk && gone > 0.05 && gone < LOOKOUT - 0.05) helper.clip = steppedClip(anim, "walk", gone, t, t);
+      else if (t > 9 && t < 13 && has(helper, "point")) helper.clip = { name: "point", start: 9 };
+      else if (gone > 1 && has(helper, "look")) helper.clip = { name: "look", start: 0 };
     } else if (scene === "run") {
-      const L = ways.run.length;
-      // The chariot leaves first; Elías catches it and runs just ahead of it
-      // all the way to Jezreel (kept close, so both are in the frame).
-      const elias = L * smooth(0.3, 14.6, t);
-      const chariot = Math.max(0, elias + 12 * unit * (1 - smooth(2, 5, t)) - 14 * unit * smooth(2, 5, t) - 20 * unit * smooth(14.2, 15.6, t));
-      const e = ways.run.at(Math.min(L, elias));
-      put(list[n++], e.x, e.z, e.yaw, scale);
-      const c = ways.run.at(Math.min(L, chariot));
+      // Elías runs ahead of the chariot all the way to Jezreel (18:46). As
+      // fast as a man runs; at each cut of the camera (journeys.json) they are
+      // farther along the way.
+      const [, place, ahead] = RUN_PLACES.findLast(([from]) => t >= from)!;
+      const lead = ways.run.length * place + t * RUN_SPEED * METER;
+      const el = list[n++];
+      const e = ways.run.at(lead);
+      put(el, e.x, e.z, e.yaw, scale);
+      const anim = MODELS[el.model]?.anim;
+      if (anim?.clips[RUN]) el.clip = steppedClip(anim, RUN, t * RUN_SPEED, t, t);
+      const c = ways.run.at(lead - ahead * unit);
       put(list[n++], c.x, c.z, c.yaw, scale);
     } else if (scene === "jonahStorm") {
       const [x, z] = at(SHIP);
@@ -1057,7 +1093,7 @@ export function createTales(g: TaleContext) {
       case "cloud": {
         // From the sea (west), so the wind blows toward the east (x).
         const grey = smooth(10.5, 15, t);
-        return { mode: "clear", cover: -0.3 + 1 * grey, overcast: grey, haze: 0.4 * (1 - grey), rain: smooth(14.2, 16, t), storm: 0.5 * k, wind: mix(3, 15, grey), windDir: 0 };
+        return { mode: "clear", cover: -0.3 + 1 * grey, overcast: grey, haze: 0.12 * (1 - grey), rain: smooth(14.2, 16, t), storm: 0.5 * k, wind: mix(3, 15, grey), windDir: 0 };
       }
       case "run":
         return { mode: "rain", cover: 0.7, overcast: 1, rain: 0.85, storm: 0.3, wind: 11, windDir: 0.3 };
@@ -1090,7 +1126,8 @@ export function createTales(g: TaleContext) {
         // The test from morning to the evening grain offering (18:26, 29, 36).
         return 15;
       case "cloud":
-        return Math.round(mix(16.8, 17.6, t / TALE_LENGTH.cloud) * 4) / 4;
+        // (After the evening offering, 18:36; early enough for the sun to stand over the picture, not in it.)
+        return Math.round(mix(16, 17.5, t / TALE_LENGTH.cloud) * 4) / 4;
       case "run":
         return 17.75;
       case "jonahStorm":
@@ -1358,27 +1395,7 @@ export function createTales(g: TaleContext) {
       seated = true;
       g.seats?.([...(t > 6.6 && gone < 0.5 ? [{ position: new THREE.Vector3(ax, gy, az), yaw: 0, width: 2.3 * unit, depth: 1.6 * unit }] : []), { position: new THREE.Vector3(bx, by, az), yaw: 0, width: 2.5 * unit, depth: 2.5 * unit }]);
     } else if (scene === "cloud") {
-      // A cloud as small as a hand over the sea (18:44), growing and coming in.
-      const [cx, cz] = at(SEA_CLOUD);
-      const [sx, sz] = at(SUMMIT);
-      const born = smooth(8.2, 9.2, t);
-      const grow = smooth(9, 15, t);
-      const come = smooth(10, 17, t);
-      const x = mix(cx, sx, come * 0.85);
-      const z = mix(cz, sz, come * 0.85);
-      // "As small as a man's hand" from 20 km is still a few hundred metres across.
-      const size = mix(350, 2600, grow * grow) * METER;
-      const y = stand(sx, sz) + mix(700, 900, grow) * METER;
-      // Seen from the Carmelo it rises against the low sun over the sea:
-      // backlit, so a grey darker than the glare round it (white was lost in
-      // it), going to the rain's slate as it grows.
-      puffMaterial.color.setRGB(mix(0.5, 0.26, grow), mix(0.49, 0.28, grow), mix(0.5, 0.31, grow));
-      puffMaterial.opacity = born * (1 - smooth(16, 18, t) * 0.7);
-      for (const p of puffs) {
-        p.sprite.visible = born > 0.01;
-        p.sprite.position.set(x + p.dx * size, y + p.dy * size * 0.35, z + p.dz * size);
-        p.sprite.scale.setScalar(size * p.s * 1.3);
-      }
+      handCloud.at(t, at(SEA_CLOUD), at(SUMMIT));
     } else if (scene === "ascension") {
       // "Una nube lo ocultó de su vista" (Hechos 1:9): white puffs drawn
       // together round him from both sides, thick by the time he is gone,
@@ -1523,9 +1540,9 @@ export function createTales(g: TaleContext) {
         }
     }
     if (scene === "run") {
-      // Spray off the chariot's wheels on the wet road.
+      // Drops off the chariot's wheels on the wet road (as spray they were white smoke).
       const c = list[1];
-      for (let i = 0; i < rate(14); i++) g.emit("spray", c.position, 1, 1.5 * scale, 0.3 * scale);
+      for (let i = 0; i < rate(24); i++) g.emit("splash", c.position, 1, 0.8 * scale, 0.45 * scale);
     }
     if (scene === "jonahStorm") {
       const k = storm(scene, t);
@@ -1665,6 +1682,8 @@ export function createTales(g: TaleContext) {
       };
       switch (ref) {
         case "@elias":
+          // (On the run his heading is given: worked out from his motion it would turn at each cut.)
+          if (scene === "run") return (t) => ({ pos: out.copy(sample(t)[0].position), yaw: sample(t)[0].yaw });
           return of((t) => sample(t)[0].position);
         case "@altar":
           return () => ({ pos: ground(...at(ALTAR)), yaw: -Math.PI / 2 });
@@ -1680,12 +1699,12 @@ export function createTales(g: TaleContext) {
           return (t) => {
             const [cx, cz] = at(SEA_CLOUD);
             const [sx, sz] = at(SUMMIT);
-            const come = smooth(10, 17, t);
-            return { pos: out.set(mix(cx, sx, come * 0.85), stand(sx, sz) + 750 * METER, mix(cz, sz, come * 0.85)) };
+            const { along, high, wide } = cloudAt(t);
+            return { pos: out.set(mix(cx, sx, along), (high + 0.15 * wide) * METER, mix(cz, sz, along)) };
           };
         }
         case "@chariot":
-          return of((t) => sample(t)[1].position);
+          return (t) => ({ pos: out.copy(sample(t)[1].position), yaw: sample(t)[1].yaw });
         case "@pablo":
           if (isVoyage(scene)) {
             const i = listOf(scene, true).findIndex((o) => o.model === "pablo");
@@ -1755,6 +1774,7 @@ export function createTales(g: TaleContext) {
       oars.dispose();
       greatFish.dispose();
       altarFire.dispose();
+      handCloud.dispose();
       for (const m of [oars.geometry, ...ropeMeshes.map((m) => m.geometry), stern.geometry, bilge.geometry, stoneGeometry, boxGeometry, ladder.geometry, pennant.geometry, altarWood.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
       puffMaterial.map?.dispose();
       for (const m of [plankMaterial, bilgeMaterial, oarMaterial, ropeMaterial, pennantMaterial, stoneMaterial, woodMaterial, altarLogs, baalLogs, puffMaterial, ...clothMaterials.values()]) m.dispose();

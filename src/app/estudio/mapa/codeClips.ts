@@ -16,7 +16,7 @@ import { poserOf, type ClipSet, type Track } from "./mixamo";
 type V = [number, number, number];
 type Turns = Record<string, Quaternion>;
 /** `body`: the clip the rest of the body is from; `goes`: that clip's own time goes on under it (else held at its start); `ease`: how much of it (0 to 1) goes in getting there from that clip, for one played once. */
-type Made = { body: string; goes?: boolean; ease?: number; seconds: number; frames: number; hips?: V; at: (phase: number) => Turns };
+type Made = { body: string; goes?: boolean; ease?: number; seconds: number; frames: number; stride?: number; hips?: V; at: (phase: number) => Turns };
 
 const DEG = Math.PI / 180;
 const basis = (to: V, front: V) => {
@@ -45,10 +45,14 @@ export const ANGRY = "angry";
 export const ANGRY_WALK = "angry-walk";
 export const RAISE_STAFF = "raise-staff";
 export const SPREAD_HANDS = "spread-hands";
+/** Asking with the right hand held out, the other on the staff. */
+export const ASK_HAND = "ask-hand";
 /** Walking hand in hand: who leads one on each side, and who goes at the left or at the right of whom. */
 export const LEAD_WALK = "lead-walk";
 export const LED_LEFT = "led-left";
 export const LED_RIGHT = "led-right";
+/** Running, a long robe gathered up (Elías ahead of Acab's chariot, 1 Reyes 18:46). */
+export const RUN = "run";
 /** Astride a donkey, the reins in both hands: his seat is where that of `sit` is. */
 export const RIDE = "ride";
 /** Seated with a baby in both arms. */
@@ -243,10 +247,63 @@ const MADE: Record<string, Made> = {
       })),
     }),
   },
+  // Played once: only the right hand, before the chest, palm up; Abrahán's
+  // left holds his staff and his cloak lies over that arm.
+  [ASK_HAND]: {
+    body: "idle",
+    ease: 0.7,
+    seconds: 2,
+    frames: 30,
+    at: () => ({
+      Spine2: bent(-3),
+      Neck: bent(-7),
+      Head: bent(-12),
+      RightArm: arm("Right", [-0.32, -0.72, 0.6], [-0.5, 0.6, 0]),
+      RightForeArm: arm("Right", [-0.2, 0.3, 0.93], [-0.4, 0.85, -0.2]),
+      RightHand: arm("Right", [-0.2, 0.22, 0.95], [-0.2, 0.95, -0.2]),
+    }),
+  },
   [LEAD_WALK]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => both((side, m) => handOut(side, m, p)) },
   // (At his left, one gives him the right hand.)
   [LED_LEFT]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Spine2: bent(3), ...handOut("Right", -1, p) }) },
   [LED_RIGHT]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Spine2: bent(3), ...handOut("Left", 1, p) }) },
+  // Two steps of a run: the body leant into it, the elbows bent and swinging
+  // against the legs, each knee driven ahead and its shin folded back after.
+  [RUN]: {
+    body: "walk",
+    seconds: 0.72,
+    frames: 24,
+    stride: 2.7,
+    at: (p) => {
+      const twist = wave(p, 1, 0.05) * 7;
+      return {
+        Hips: bent(8, -twist * 0.6),
+        Spine: bent(10, 0),
+        Spine1: bent(12, twist * 0.6),
+        Spine2: bent(13, twist),
+        Neck: bent(6),
+        Head: bent(1),
+        ...both((side, m) => {
+          const late = m > 0 ? 0 : 0.5;
+          const drive = wave(p, 1, late);
+          const thigh = (12 + 30 * drive) * DEG;
+          const fold = (16 + 62 * Math.max(0, wave(p, 1, late + 0.24)) ** 1.2) * DEG;
+          const shin = thigh - fold;
+          // (A foot's own direction is down through its sole.)
+          const toes = shin * 0.85;
+          const swing = -drive;
+          return {
+            [`${side}UpLeg`]: leg([0.06 * m, -Math.cos(thigh), Math.sin(thigh)], [0, Math.sin(thigh), Math.cos(thigh)]),
+            [`${side}Leg`]: leg([0.03 * m, -Math.cos(shin), Math.sin(shin)], [0, Math.sin(shin), Math.cos(shin)]),
+            [`${side}Foot`]: leg([0.08 * m, -Math.cos(toes), Math.sin(toes)], [0, Math.sin(toes), Math.cos(toes)]),
+            [`${side}Arm`]: arm(side, [0.24 * m, -0.86, 0.42 * swing - 0.08], [-0.3 * m, 0.3, 0.9]),
+            [`${side}ForeArm`]: arm(side, [-0.12 * m, 0.12 + 0.3 * swing, 0.9], [-0.2 * m, 0.95, 0]),
+            [`${side}Hand`]: arm(side, [-0.2 * m, 0.2 + 0.3 * swing, 0.9], [-0.2 * m, 0.95, 0]),
+          };
+        }),
+      };
+    },
+  },
   // The thighs out over its flanks, the shins hanging; he goes with its step.
   [RIDE]: {
     body: "sit",
@@ -305,7 +362,7 @@ for (const { anim } of Object.values(MODELS as unknown as Record<string, { anim?
   if (anim?.family !== "mixamo" || !anim.clips[HOLD_WALK]) continue;
   let start = anim.clips[HOLD_WALK].start + anim.clips[HOLD_WALK].frames;
   for (const [name, { seconds, frames, goes, body }] of Object.entries(MADE)) {
-    anim.clips[name] = { start, frames, seconds, stride: goes ? anim.clips[body].stride : 0 };
+    anim.clips[name] = { start, frames, seconds, stride: MADE[name].stride ?? (goes ? anim.clips[body].stride : 0) };
     start += frames;
   }
 }

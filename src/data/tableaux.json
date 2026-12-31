@@ -430,7 +430,7 @@
     "abrahan-intercede": {
       "at": [31.5286, 35.1222], "facing": 149.7, "bare": 9,
       "cast": [
-        {"model": "abrahan", "x": 0, "z": 0, "face": 0, "clip": "spread-hands", "begin": 4.2, "first": true},
+        {"model": "abrahan", "x": 0, "z": 0, "face": 0, "clip": "ask-hand", "begin": 4.2, "first": true},
         {"model": "townsman", "x": -0.8, "z": 6, "face": 0, "to": [-3.4, 22], "t": [0, 14]},
         {"model": "townsman", "x": 0.4, "z": 6.4, "face": 0, "to": [-2.1, 22.4], "t": [0, 14]},
         {"model": "shrub", "x": 4.5, "z": 3, "face": 0},

@@ -23,6 +23,7 @@ import { METER } from "./models";
 import { stageGround } from "./stages";
 import { tableauGround, wildGround } from "./tableau";
 import { taleGround } from "./tales";
+import { gabaonGround } from "./gabaon";
 import { floodGround } from "./floodSpots";
 import type { buildTerrainOff } from "./terrainPaint";
 import type { GroundLookup } from "./sceneGround";
@@ -243,14 +244,14 @@ export function createSceneLand(deps: SceneLandDeps) {
    * fine one, and what was planted on it was left standing in the lake.
    */
   const underWater = (x: number, z: number) => underLake(x, z) || inWater(x, z);
-  // The bare spots the staged accounts are told on (stages.ts, tableau.ts, tales.ts, acts.ts).
-  const [staged, setOut, byArk, told, inAct] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project), taleGround(terrain.project), actGround(terrain.project)];
-  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z) || told(x, z) || inAct(x, z);
+  // The bare spots the staged accounts are told on (stages.ts, tableau.ts, tales.ts, acts.ts, gabaon.ts).
+  const [staged, setOut, byArk, told, inAct, byCave] = [stageGround(terrain.project), tableauGround(terrain.project), floodGround(terrain.project), taleGround(terrain.project), actGround(terrain.project), gabaonGround(terrain.project)];
+  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z) || byArk(x, z) || told(x, z) || inAct(x, z) || byCave(x, z);
   const vegetation = createVegetation({
     ecology,
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || ninevehWater.keepOut(x, z) || underWater(x, z) || countryside.onYard(x, z) || onStage(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || babylonRiver.atWorks(x, z) || ninevehWater.keepOut(x, z) || underWater(x, z) || countryside.onYard(x, z) || onStage(x, z),
     underWater,
     wayDistance: countryside.wayDistance,
     // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
@@ -261,7 +262,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || ninevehWater.keepOut(x, z) || countryside.onYard(x, z) || onStage(x, z) || underWater(x, z);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || babylonRiver.atWorks(x, z) || ninevehWater.keepOut(x, z) || countryside.onYard(x, z) || onStage(x, z) || underWater(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
   // A hamlet's path is some 3 m narrower than a road.
   const wayDistance = (x: number, z: number) => Math.min(ecology.roadDistance(x, z), countryside.wayDistance(x, z) + 3 * METER);

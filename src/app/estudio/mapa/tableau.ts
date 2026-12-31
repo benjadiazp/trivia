@@ -45,6 +45,7 @@ import { booth, gourd, worm } from "./jonahPlant";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { clearingsOf } from "./stageSpots.mjs";
+import { ravenFood, ravenMaterial, ravens } from "./ravens";
 import type { Seat } from "./contactShadows";
 import { METER } from "./units";
 import type { VfxKind } from "./vfx";
@@ -317,23 +318,6 @@ function baskets() {
   }
   return mergeGeometries(parts);
 }
-/** Four ravens on the ground, one with bread in its beak (1 Reyes 17:6). */
-function ravens() {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const [x, z, turn, bread] of [[0, 0, 0.3, 1], [0.7, 0.35, 1.2, 0], [-0.6, 0.5, -0.9, 0], [0.35, 0.95, 2.4, 0]]) {
-    const bird = [
-      ball([0.1, 0.1, 0.2], [0, 0.2, 0], "#14141a"),
-      ball([0.07, 0.07, 0.085], [0, 0.33, 0.17], "#17171e"),
-      tinted(new THREE.ConeGeometry(0.03, 0.12, 6).rotateX(Math.PI / 2).translate(0, 0.32, 0.29), "#0c0c10"),
-      tinted(new THREE.BoxGeometry(0.1, 0.02, 0.22).rotateX(0.35).translate(0, 0.17, -0.25), "#101016"),
-      ...[-1, 1].map((s) => ball([0.03, 0.08, 0.2], [s * 0.095, 0.21, -0.03], "#1c1c26")),
-      ...[-1, 1].map((s) => tinted(new THREE.CylinderGeometry(0.009, 0.009, 0.13, 5).translate(s * 0.04, 0.06, 0), "#0c0c10")),
-    ];
-    if (bread) bird.push(ball([0.09, 0.03, 0.09], [0, 0.3, 0.37], "#c08a4a"));
-    parts.push(...bird.map((g) => g.rotateY(turn).translate(x, 0, z)));
-  }
-  return mergeGeometries(parts);
-}
 /** Sticks thrown on a fire (Hechos 28:3): its flames are particles (at, below). */
 const sticks = () => mergeGeometries([
   ...Array.from({ length: 16 }, (_, i) => {
@@ -370,8 +354,6 @@ const breadBasket = () => mergeGeometries([
   tinted(new THREE.TorusGeometry(0.2, 0.014, 5, 18).rotateX(Math.PI / 2).translate(0, 0.09, 0), "#7d5a30"),
   ...[0, 1, 2, 3, 4].map((i) => loaf(Math.cos(i * 1.257) * 0.1, 0.1 + (i % 2) * 0.03, Math.sin(i * 1.257) * 0.1, 0.09)),
 ]);
-/** Bread and meat on a flat stone (1 Reyes 17:6). */
-const ravenFood = () => mergeGeometries([ball([0.42, 0.07, 0.3], [0, 0.02, 0], "#a3957e"), loaf(-0.17, 0.11, 0.03), loaf(-0.12, 0.16, -0.02), ball([0.13, 0.045, 0.07], [0.16, 0.11, 0.05], "#7a3326"), ball([0.1, 0.04, 0.06], [0.12, 0.11, -0.11], "#8a3d2c")]);
 /** The widow's big jar of flour, the small one of oil and her little loaf (1 Reyes 17:12, 13). */
 function flourAndOil() {
   const big = [[0.001, 0], [0.13, 0], [0.24, 0.2], [0.25, 0.38], [0.17, 0.52], [0.19, 0.56], [0.15, 0.55], [0.14, 0.5], [0.001, 0.5]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -739,6 +721,7 @@ export function createTableaux(ctx: Context) {
   const stand = ground;
   const rock = ctx.rock?.() ?? cloth;
   let leaves: THREE.Material | null = null;
+  let glossy: THREE.Material | null = null;
   const falling = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, emissive: "#8fb0b8", emissiveIntensity: 0.25 });
   const trodden = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // Each made the first time a step needs it.
@@ -748,7 +731,7 @@ export function createTableaux(ctx: Context) {
     const key = nth ? `${name}#${nth}` : name;
     let m = props.get(key);
     if (!m) {
-      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : DRAPED.has(name) ? trodden : LEAFY.has(name) ? (leaves ??= ctx.leaf?.() ?? cloth) : cloth);
+      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : name === "+ravens" ? (glossy ??= ravenMaterial()) : DRAPED.has(name) ? trodden : LEAFY.has(name) ? (leaves ??= ctx.leaf?.() ?? cloth) : cloth);
       m.scale.setScalar(METER);
       m.receiveShadow = true;
       m.castShadow = !DRAPED.has(name);
@@ -1129,6 +1112,7 @@ export function createTableaux(ctx: Context) {
       glow?.material.dispose();
       if (rock !== cloth) rock.dispose();
       if (leaves !== cloth) leaves?.dispose();
+      glossy?.dispose();
     },
   };
 }

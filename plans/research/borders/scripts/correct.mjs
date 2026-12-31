@@ -30,6 +30,15 @@ const CORRECTIONS = [
     via: [[37.6067, 33.4899], [37.4667, 33.4799], [37.3467, 33.4499], [37.2767, 33.3599], [37.2467, 33.1899]],
     note: 'Límite entre Galacia y el reino de Antíoco corregido para incluir Derbe, que el mapa no marca (Perspicacia «Derbe»: después del 41 E.C. fue la ciudad más oriental de Galacia).',
   },
+  {
+    // The map's red is loose over the Aegean: the tracing ran straight from Icaria to Tracia, through the
+    // middle of Lesbos and Quíos, and half of each island lay outside the empire (seen in Pablo's third
+    // journey, Hechos 20:14, 15). The line goes by the sea instead, west of the islands off Asia.
+    era: 'roma', regions: ['roma-0'],
+    from: [36.1545, 29.8956], to: [40.7978, 25.3876],
+    via: [[35.8, 28.35], [35.75, 27.5], [36.6, 26.75], [37.15, 26.3], [37.45, 25.75], [38.4, 25.35], [39.3, 25.5], [39.65, 24.85], [40.1, 24.85]],
+    note: 'Borde del imperio en el Egeo llevado por el mar, al oeste de las islas frente a Asia (Rodas, Cos, Samos, Quíos, Lesbos): el trazado partía Lesbos y Quíos por la mitad.',
+  },
 ];
 
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];

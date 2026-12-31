@@ -358,6 +358,12 @@ function clearance(p: Pose, env: ShotEnv) {
   let floor = ground + clear;
   const water = env.waterLevel?.(x, z);
   if (water != null) floor = Math.max(floor, water + clear);
+  // And high enough for no crest to stand before what it films: at sea close by.
+  if (water != null && dist < 90 * METER)
+    for (const s of [0.15, 0.3, 0.45, 0.6]) {
+      const wave = env.waterLevel?.(x + (p.look.x - x) * s, z + (p.look.z - z) * s);
+      if (wave) floor = Math.max(floor, Math.min((wave + 0.4 * METER - p.look.y * s) / (1 - s), p.look.y + 14 * METER));
+    }
   // Inside a house or a wall: over its roof.
   if (env.blocked?.(x, z, 1.5 * METER)) floor = Math.max(floor, ground + 14 * METER);
   if (p.position.y < floor) p.position.y = floor;
@@ -427,6 +433,8 @@ export function createCinema(o: CinemaOptions) {
   let saved: { position: THREE.Vector3; target: THREE.Vector3; fov: number } | null = null;
   let back: { from: Pose; to: Pose; start: number; fovOnly: boolean } | null = null;
   let moved = false;
+  /** The second last shown. */
+  let shown = 0;
   const pose = makePose();
   let unit = METER;
   /** Milliseconds spent working out shots (for ?depurar). */
@@ -526,6 +534,7 @@ export function createCinema(o: CinemaOptions) {
     at(t: number) {
       if (!shots || !env) return;
       const t0 = performance.now();
+      shown = t;
       while (nextShot < shots.length && t >= shots[nextShot].start) {
         if (!shots[nextShot].blend) cut++;
         nextShot++;
@@ -548,6 +557,18 @@ export function createCinema(o: CinemaOptions) {
     /** Called once a frame by the map: eases the camera back. Whether it moved. */
     update(now: number) {
       if (shots) {
+        // A step held still is filmed from where its shot stood, but the sea and
+        // the ships on it go on: a storm's crest closed over the camera (Cauda:
+        // nothing but the brown bottom of the sea) or stood before the ship. Over
+        // water its shot is worked out again as they move.
+        if (!moved && env?.waterLevel?.(pose.position.x, pose.position.z) != null) {
+          evaluateShots(shots, shown, env, pose);
+          if (o.camera.position.distanceTo(pose.position) > 1e-7) {
+            applyPose(o.camera, pose);
+            o.target.copy(pose.focus);
+            return true;
+          }
+        }
         const m = moved;
         moved = false;
         return m;

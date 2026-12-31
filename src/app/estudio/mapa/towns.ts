@@ -849,7 +849,9 @@ export function createTowns(ctx: TownContext) {
       // The steps up to the houses' doors, thousands of them, are under a
       // pixel past 2 km.
       blockLayer.show("steps", away < 2000 * METER);
-      for (const part of ["yard", "court", "tiled"]) blockLayer.show(part, away < 2500 * METER);
+      // The houses themselves are of these shapes, not only the yards between
+      // them: hidden past 2.5 km, most of a town was bare ground with dots.
+      for (const part of ["yard", "court", "tiled"]) blockLayer.show(part, away < BLOCKS_REACH);
       // (Built from afar, before the camera came: again as it is seen near by.)
       if (near && !models.pending && (job ? [...job.done.values()].some((b) => isNear(b) && (!b.exact || b.noYards)) : built.some(stale))) rebuild();
       if (near) blocksHere();

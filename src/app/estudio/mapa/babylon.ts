@@ -38,6 +38,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import townData from "@/data/towns.json";
 import { METER } from "./units";
 import { moonAt, setCelestialOverride, setStoryFill } from "./sky";
+import { bendingCourse, createCanalWorks } from "./cyrusCanal";
 import { cityRiver, nearestOnLine, type CityRiverPlan } from "./cityRiver";
 import type { ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
@@ -78,7 +79,10 @@ const HALL: XZ = [-105, 645]; // the throne hall, on the palace's court
 /** Half its inside, east-west and north-south (metres). */
 const HALL_HALF: XZ = [26, 8.5];
 const PALACE_GATE: XZ = [riverX(620) + PLAN.width / 2 + 10, 620]; // the gate onto the quay by the palace
-const CANAL_MOUTH: XZ = [380, 6000];
+// Where the canal leaves the river, and its next point (towns.json).
+const [CANAL_AT, CANAL_ON] = PLAN.canal.map(([lat, lon]): XZ => [(lon - O[1]) * K_LON, (lat - O[0]) * 110940]);
+/** How far along the canal from the river's middle its bank ends (metres). */
+const BANK_END = PLAN.width / 2 + 26;
 // The camps round the city (Daniel 5:30; Perspicacia «Babilonia»: "levantado
 // alrededor de los inexpugnables muros"): west of the new city, north of the
 // outer wall by the river, south of it.
@@ -243,25 +247,32 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     }
     return c;
   };
+  // As drawn: by the city as planned, and bending on out of sight beyond it.
+  const course = bendingCourse(RIVER_LOCAL, CANAL_AT[1]).map((p) => ctx.project(...llOf(...p)));
   const riverGates = ERA.gates.filter((g) => g.name.startsWith("Puerta del río")).map((g) => ctx.project(g.lat, g.lon));
   const camps = CAMPS.map((c) => ({ c: ctx.project(...llOf(...c.at)), hw: (c.w / 2 + 40) * METER, hd: (c.d / 2 + 40) * METER }));
   const center = ctx.project(...O);
   // Where surfaceAt looks for the river (its course, 400 m round).
   const riverBox = {
-    minX: Math.min(...plan.path.map((p) => p[0])) - (plan.half + 400 * METER),
-    maxX: Math.max(...plan.path.map((p) => p[0])) + (plan.half + 400 * METER),
-    minZ: Math.min(...plan.path.map((p) => p[1])) - (plan.half + 400 * METER),
-    maxZ: Math.max(...plan.path.map((p) => p[1])) + (plan.half + 400 * METER),
+    minX: Math.min(...course.map((p) => p[0])) - (plan.half + 400 * METER),
+    maxX: Math.max(...course.map((p) => p[0])) + (plan.half + 400 * METER),
+    minZ: Math.min(...course.map((p) => p[1])) - (plan.half + 400 * METER),
+    maxZ: Math.max(...course.map((p) => p[1])) + (plan.half + 400 * METER),
   };
 
   const earthMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const stockWater = new THREE.MeshStandardMaterial({ color: "#2f5c66", roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9 });
   const waterMat = ctx.waterMaterial?.(stockWater) ?? stockWater;
   const marshMat = new THREE.MeshStandardMaterial({ color: "#3b5a4a", roughness: 0.3, transparent: true, opacity: 0.85 });
-  let meshes: { banks: THREE.Mesh; upstream: THREE.Mesh; water: THREE.Mesh; moatBanks: THREE.Mesh; moatWater: THREE.Mesh; canalBanks: THREE.Mesh; canalWater: THREE.Mesh; marsh: THREE.Mesh; bridge: THREE.Mesh } | null = null;
+  let meshes: { banks: THREE.Mesh; upstream: THREE.Mesh; water: THREE.Mesh; slope: THREE.Mesh; plug: THREE.Mesh; moatBanks: THREE.Mesh; moatWater: THREE.Mesh; canalBanks: THREE.Mesh; canalWater: THREE.Mesh; marsh: THREE.Mesh; bridge: THREE.Mesh } | null = null;
   let year = NaN;
+  /** The river's level the slope below the canal's mouth is laid at. */
+  let slopeLevel = NaN;
+  /** Its length, in the course's points (30 m each at the most). */
+  const SLOPE = 18;
 
   const build = () => {
+    slopeLevel = NaN;
     if (meshes) for (const m of Object.values(meshes)) {
       group.remove(m);
       m.geometry.dispose();
@@ -274,9 +285,11 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     const brick = "#8c5f3e";
     const earth = "#8f7a59";
     const mud = "#4a3b2b";
-    const line = resampleLine(plan.path, 30 * METER);
+    const line = resampleLine(course, 30 * METER);
+    const [mx, mz] = plan.canal[0];
     const gap = (x: number, z: number, o: number) => {
-      if (o > 0) return 1;
+      // Dug through at the canal's mouth (the `plug` below stands there until then).
+      if (o > 0) return Math.abs(z - mz) > 120 * METER ? 1 : 0.02 + 0.98 * smooth(26 * METER, 37 * METER, nearestOnLine(plan.canal, x, z).d);
       let k = 1;
       for (const [gx, gz] of riverGates) k = Math.min(k, 0.12 + 0.88 * smooth(9 * METER, 22 * METER, Math.hypot(gx - x, gz - z)));
       return k;
@@ -311,14 +324,18 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     cityOf.push(!!curCity);
     const banks = mergeGeometries(parts.map((p, i) => ribbon(p, bankProfile(cityOf[i]), g, gap)));
     // Above the canal's mouth the river keeps its level; below it, it falls.
-    const [mx, mz] = plan.canal[0];
     let cut = 0;
     line.forEach(([x, z], i) => {
       if (Math.hypot(x - mx, z - mz) < Math.hypot(line[cut][0] - mx, line[cut][1] - mz)) cut = i;
     });
     const waterProfile: Profile = [{ o: half - 1, y: 0.15, c: "#ffffff" }, { o: -half + 1, y: 0.15, c: "#ffffff" }];
     const upstream = ribbon(line.slice(0, cut + 1), waterProfile, g);
-    const water = ribbon(line.slice(cut), waterProfile, g);
+    // It falls little by little below the mouth, not in a step.
+    const slope = ribbon(line.slice(cut, cut + SLOPE + 1), waterProfile, g);
+    slope.userData.still = Float32Array.from(slope.getAttribute("position").array);
+    const water = ribbon(line.slice(cut + SLOPE), waterProfile, g);
+    // The piece of the west bank the diggers take away.
+    const plug = ribbon(line.slice(cut - 2, cut + 3), bankProfile(false).filter((p) => p.o >= half - 4), g);
     // The moat: a channel with low brick rims round the walls.
     const moatLine = resampleLine(plan.moat, 30 * METER);
     const mw = PLAN.moat.width / 2;
@@ -336,7 +353,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     // The canal Ciro's men dug, and the marsh it filled.
     const canalLine = resampleLine(plan.canal, 30 * METER);
     const cw = PLAN.canalWidth / 2;
-    const canalBanks = ribbon(canalLine, [
+    const canalBanks = ribbon(canalLine.filter(([x, z]) => Math.hypot(x - mx, z - mz) > (half - 6) * METER), [
       { o: cw + 14, y: 0, c: earth },
       { o: cw + 3, y: 2.6, c: "#7d6a4c" },
       { o: cw - 2, y: 0.15, c: mud },
@@ -382,6 +399,8 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       banks: new THREE.Mesh(banks, earthMat),
       upstream: new THREE.Mesh(upstream, waterMat),
       water: new THREE.Mesh(water, waterMat),
+      slope: new THREE.Mesh(slope, waterMat),
+      plug: new THREE.Mesh(plug, earthMat),
       moatBanks: new THREE.Mesh(moatBanks, earthMat),
       moatWater: new THREE.Mesh(moatWater, waterMat),
       canalBanks: new THREE.Mesh(canalBanks, earthMat),
@@ -393,6 +412,17 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
   };
 
   const inEra = () => year >= ERA.from && year < ERA.until;
+  const inMarsh = (x: number, z: number) => {
+    const m = plan.marsh;
+    let inside = false;
+    for (let i = 0, j = m.length - 1; i < m.length; j = i++) {
+      const [xi, zi] = m[i];
+      const [xj, zj] = m[j];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+
   return {
     group,
     setYear(y: number) {
@@ -425,7 +455,18 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       m.moatWater.position.y = riverState.moat * METER;
       m.moatWater.visible = riverState.moat > 0.12;
       const canal = riverState.canal;
-      m.canalBanks.visible = m.canalWater.visible = m.marsh.visible = canal > 0.01;
+      m.canalBanks.visible = canal > 0.01;
+      m.canalWater.visible = m.marsh.visible = canal > 0.06;
+      // Taken away as the water comes through.
+      m.plug.position.y = -3.5 * smooth(0.03, 0.9, canal) * METER - 0.02 * METER;
+      m.plug.visible = canal < 0.9;
+      if (slopeLevel !== riverState.level) {
+        slopeLevel = riverState.level;
+        const at = m.slope.geometry.getAttribute("position");
+        const still = m.slope.geometry.userData.still as Float32Array;
+        for (let i = 0; i < at.count; i++) at.setY(i, still[i * 3 + 1] + lerp(FULL, slopeLevel, smooth(0, SLOPE, i >> 1)) * METER);
+        at.needsUpdate = true;
+      }
       m.canalWater.position.y = canal * METER;
       m.marsh.position.y = canal * 0.3 * METER;
       (m.marsh.material as THREE.MeshStandardMaterial).opacity = 0.85 * clamp01(canal / 0.8);
@@ -439,7 +480,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     surfaceAt(x: number, z: number): number | null {
       if (!group.visible || !meshes) return null;
       if (x < riverBox.minX || x > riverBox.maxX || z < riverBox.minZ || z > riverBox.maxZ) return null;
-      const n = nearestOnLine(plan.path, x, z);
+      const n = nearestOnLine(course, x, z);
       if (n.d > plan.half + 400 * METER) return null;
       return ctx.groundAt(n.x, n.z) + (0.15 + riverState.level) * METER;
     },
@@ -452,20 +493,22 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     inHall(x: number, z: number) {
       return inEra() && Math.abs(x - hallAt[0]) < (HALL_HALF[0] + 4) * METER && Math.abs(z - hallAt[1]) < (HALL_HALF[1] + 4) * METER;
     },
+    /** No shrubs, grass or stones where the canal is dug, in what it floods, nor among the tents that are filmed: they stood in the water. */
+    atWorks(x: number, z: number) {
+      if (!inEra() || Math.abs(x - center[0]) > 1.2 || Math.abs(z - center[1]) > 1.2) return false;
+      if (nearestOnLine(plan.canal, x, z).d < (PLAN.canalWidth / 2 + 24) * METER || inMarsh(x, z)) return true;
+      const [cx, cz] = camps[0].c;
+      return Math.hypot(x - cx, z - cz) < 60 * METER;
+    },
     /** No fields here: the river with its banks, the moat, the canal and marsh, the camps. */
     keepOut(x: number, z: number) {
-      if (!inEra() || Math.abs(x - center[0]) > 1.2 || Math.abs(z - center[1]) > 1.2) return false;
+      if (!inEra() || x < Math.min(riverBox.minX, center[0] - 1.2) || x > Math.max(riverBox.maxX, center[0] + 1.2) || z < riverBox.minZ || z > riverBox.maxZ) return false;
+      if (nearestOnLine(course, x, z).d < plan.half + 30 * METER) return true;
+      if (Math.abs(x - center[0]) > 1.2 || Math.abs(z - center[1]) > 1.2) return false;
       if (plan.inRiver(x, z, 30) || plan.inMoat(x, z)) return true;
       if (nearestOnLine(plan.canal, x, z).d < (PLAN.canalWidth / 2 + 20) * METER) return true;
       for (const c of camps) if (Math.abs(x - c.c[0]) < c.hw && Math.abs(z - c.c[1]) < c.hd) return true;
-      const m = plan.marsh;
-      let inside = false;
-      for (let i = 0, j = m.length - 1; i < m.length; j = i++) {
-        const [xi, zi] = m[i];
-        const [xj, zj] = m[j];
-        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
-      }
-      return inside;
+      return inMarsh(x, z);
     },
     dispose() {
       if (meshes) for (const m of Object.values(meshes)) m.geometry.dispose();
@@ -505,7 +548,7 @@ const MOON_AGE = 15.6;
 // The water by stage: [river depth, moat, canal] at the start and end.
 const LEVELS: Record<BabylonStage, [[number, number, number], [number, number, number]]> = {
   secure: [[FULL, MOAT_FULL, 0], [FULL, MOAT_FULL, 0]],
-  siege: [[FULL, MOAT_FULL, 0], [1.3, 0.3, CANAL_FULL]],
+  siege: [[FULL, MOAT_FULL, 0.02], [1.3, 0.3, CANAL_FULL]],
   feast: [[1.3, 0.3, CANAL_FULL], [1.0, 0.2, CANAL_FULL]],
   writing: [[1.0, 0.2, CANAL_FULL], [0.8, 0.15, CANAL_FULL]],
   wade: [[0.8, 0.15, CANAL_FULL], [WADE, 0.1, CANAL_FULL]],
@@ -513,7 +556,7 @@ const LEVELS: Record<BabylonStage, [[number, number, number], [number, number, n
   dawn: [[WADE, 0.1, CANAL_FULL], [WADE, 0.1, CANAL_FULL]],
 };
 // How the water falls within a stage (seconds).
-const FALL: Record<BabylonStage, [number, number]> = { secure: [0, 1], siege: [5, 18], feast: [0, 16], writing: [0, 24], wade: [0, 6], taken: [0, 1], dawn: [0, 1] };
+const FALL: Record<BabylonStage, [number, number]> = { secure: [0, 1], siege: [9, 19], feast: [0, 16], writing: [0, 24], wade: [0, 6], taken: [0, 1], dawn: [0, 1] };
 
 // The letters on the wall (Daniel 5:25), in the square script the Aramaic
 // of Daniel is written in, unpointed: מנא מנא תקל ופרסין. And as the TNM
@@ -818,8 +861,10 @@ export function createBabylon(ctx: BabylonContext) {
     const long = c.d > c.w;
     const n = 22;
     for (let i = 0; i < n; i++) {
-      const f = (i + 0.5) / n - 0.5;
-      const across = ((i % 3) - 1) * 0.3;
+      const even = (i + 0.5) / n - 0.5;
+      // The first is filmed from close by: its tents stand near one another in its middle.
+      const f = ci ? even : even * (0.24 + 3.04 * even * even);
+      const across = ((i % 3) - 1) * (ci ? 0.3 : 0.1);
       const lx = c.at[0] + (long ? across * c.w : f * c.w);
       const ly = c.at[1] + (long ? f * c.d : across * c.d);
       // Moving copies, though they stay where they are: they are stood on the
@@ -833,20 +878,17 @@ export function createBabylon(ctx: BabylonContext) {
       if (i % 3 === 1) fires.push(world(lx + 12, ly + 6));
       for (let k = 0; k < 2; k++) {
         const m = make("soldier-persia");
-        const [mx, mz] = world(lx + 8 + k * 2, ly + (ci + k) * 1.5);
+        const [mx, mz] = ci ? world(lx + 8 + k * 2, ly + (ci + k) * 1.5) : world(lx - 6.5 - k * 1.7, ly + (k ? 1.2 : -1.5));
         m.position.set(mx, 0, mz);
         m.yaw = ((i * 37 + k * 91) % 628) / 100;
         campMen.push(m);
       }
     }
   }
-  const diggers = Array.from({ length: 24 }, (_, i) => {
-    const m = make("soldier-persia");
-    const [x, z] = world(CANAL_MOUTH[0] - 120 - (i % 12) * 30, CANAL_MOUTH[1] - 60 + (i < 12 ? -42 : 42));
-    m.position.set(x, 0, z);
-    m.yaw = i < 12 ? Math.PI : 0;
-    return m;
-  });
+  // Those who dig the canal, with their tents (cyrusCanal.ts).
+  const works = createCanalWorks({ world, ground: ctx.groundAt, mouth: CANAL_AT, next: CANAL_ON, half: PLAN.canalWidth / 2, from: BANK_END });
+  works.mesh.visible = false;
+  group.add(works.mesh);
   const settle = (list: ModelInstance[]) => list.forEach((m) => (m.position.y = ctx.groundAt(m.position.x, m.position.z)));
 
   // The way of the troops: down the riverbed from north of the wall, then
@@ -943,7 +985,7 @@ export function createBabylon(ctx: BabylonContext) {
     const [f0, f1] = FALL[stage];
     const k = smooth(f0, f1, t);
     // The canal fills first, then the river falls behind it.
-    const kc = stage === "siege" ? smooth(f0 - 3, f1 - 4, t) : k;
+    const kc = stage === "siege" ? smooth(f0 - 0.8, f1 - 4, t) : k;
     setRiverState(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], kc));
   };
 
@@ -967,7 +1009,7 @@ export function createBabylon(ctx: BabylonContext) {
       stage === "secure"
         ? [...guests.slice(0, 8), king]
         : stage === "siege"
-          ? [...camp, ...diggers]
+          ? [...camp, ...works.list]
           : stage === "feast"
             ? [...guests, king, ...camp]
             : stage === "writing"
@@ -984,7 +1026,8 @@ export function createBabylon(ctx: BabylonContext) {
   const place = (stage: BabylonStage, t: number) => {
     settle(tents);
     settle(campMen);
-    settle(diggers);
+    works.mesh.visible = stage === "siege";
+    if (stage === "siege") works.place(t);
     // The guests at the tables, raising the vessels (Daniel 5:3, 4); still
     // and turned to the wall once the writing comes.
     const startled = stage === "feast" ? smooth(FEAST.write, FEAST.write + 1.5, t) : stage === "writing" ? 1 : 0;
@@ -1085,8 +1128,8 @@ export function createBabylon(ctx: BabylonContext) {
     if (stage === "siege") {
       cue("march", 1, t, 0.4);
       // Dust where the canal is cut.
-      const [cx, cz] = world(...CANAL_MOUTH);
-      if (rate(10)) ctx.emit("dust", ground(cx - (Math.random() * 300) * METER, cz).clone(), 1, 20, 0.5);
+      const digger = works.list[Math.floor(Math.random() * 26)];
+      if (rate(5)) ctx.emit("dust", digger.position.clone(), 1, 1.2, 0.02);
     }
     // The merriment is as long as it lasts: silence as the fingers write (Daniel 5:5, 6).
     if (stage === "feast") cue("feast", 0.3, t, 0.45);
@@ -1163,7 +1206,7 @@ export function createBabylon(ctx: BabylonContext) {
         case "@riverbed":
           return fixed(riverX(860), 860, Math.PI);
         case "@diversion":
-          return fixed(CANAL_MOUTH[0] - 300, CANAL_MOUTH[1] - 40);
+          return () => ({ pos: out.copy(works.at), yaw: 0 });
         case "@camp":
           return fixed(CAMPS[0].at[0], CAMPS[0].at[1]);
       }
@@ -1185,6 +1228,7 @@ export function createBabylon(ctx: BabylonContext) {
       for (const m of [shellMesh, innerMesh, windows, flames, writing, hand]) m.geometry.dispose();
       for (const m of laid) m.geometry.dispose();
       for (const m of [outerMat, innerMat, windowMat, flameMat, handMat]) m.dispose();
+      works.dispose();
       letters.dispose();
     },
   };
