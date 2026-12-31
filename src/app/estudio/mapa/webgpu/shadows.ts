@@ -25,7 +25,7 @@
 // shadows. See plans/estudio.md, "Bakes, shadows and AO".
 import * as THREE from "three/webgpu";
 import { CSMShadowNode } from "three/examples/jsm/csm/CSMShadowNode.js";
-import { Fn, float, interleavedGradientNoise, ivec2, renderGroup, screenCoordinate, step as stepNode, textureLoad, uniform, vec2, vec4 } from "three/tsl";
+import { Fn, float, interleavedGradientNoise, ivec2, normalWorld, reference, renderGroup, screenCoordinate, step as stepNode, textureLoad, uniform, vec2, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { BUDGET } from "../memory";
 
@@ -148,9 +148,11 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
       const fromHere: N = uniform(new THREE.Matrix4())
         .setGroup(renderGroup)
         .onRenderUpdate(() => here.makeTranslation(shadowOrigin.value).premultiply(shadow.matrix));
+      // (Off the surface by the cascade's texel, as three does before this: without it the ground shades itself in stripes.)
+      const offset: N = (normalWorld as N).mul((reference("normalBias", "float", shadow) as N).setGroup(renderGroup));
       node.setupShadowCoord = (builder, position) => {
         const own: N = builder.material.userData.shadowFrom;
-        return usual(builder, own ? fromHere.mul(vec4(own, 1)) : position);
+        return usual(builder, own ? fromHere.mul(vec4(own.add(offset), 1)) : position);
       };
     });
   };
