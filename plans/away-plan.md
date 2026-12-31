@@ -47,11 +47,11 @@ no new model, no paid credit and no choice of the owner's.
 
 ### 2. Faults people can see
 
-- [ ] Stories: the Carmelo's fire and trench, the ropes at Cauda, flames
+- [x] Stories: the Carmelo's fire and trench, the ropes at Cauda, flames
   against a bright sky, stacked jars that read as brick towers, Amalec's lines
   that stand rather than fight, rain rings on decks, things gone for a
   moment as they change level of detail.
-- [ ] The faults listed as "to confirm in a playing clip": film them, then cure
+- [x] The faults listed as "to confirm in a playing clip": film them, then cure
   or strike them out.
 - [ ] Towns: the market's awning on Rabá's crossing, a town left on another
   ground than the one drawn (look again), doors missing on the streets of
@@ -59,9 +59,9 @@ no new model, no paid credit and no choice of the owner's.
 
 ### 3. The games, which are what the group plays
 
-- [ ] Countdowns that keep true time when the page stalls (Trivia, Rosco,
+- [x] Countdowns that keep true time when the page stalls (Trivia, Rosco,
   ¿Quién soy?), with tests.
-- [ ] Pause by itself when the page is hidden; the host resumes.
+- [x] Pause by itself when the page is hidden; the host resumes.
 - [ ] An offline update that fails half way must not lose the saved copy.
 - [ ] Go on with an interrupted game after a reload, answers hidden.
 
@@ -124,3 +124,12 @@ waits for the owner. The list must not be filled again with polish.
   ours to stop, so look for it before trusting a number.
 - **2026-12-30, 22:35.** First round of agents: story faults, town faults, the
   games' countdowns.
+- **2026-12-31, night.** Merged and pushed, not deployed: the filmed stories'
+  faults (the Carmelo's fire and trench, flames against the sky, the bush,
+  Cauda's ropes, Amalec's ranks, jars, a hillside the camera cut away; pictures in
+  `bench/results/historias-1231/`) and the games' countdowns and automatic pause
+  (a 2 s stall gave 2 s free in all three games; now none). Left from the
+  stories: the pillar of fire of `exodo` 8 is two hard-edged cylinders. Not
+  tried: the pause on an iPad with a real lock or AirPlay.
+- Started: the offline update and interrupted games; a fresh viewer over every
+  story. The town agent is still at work.
