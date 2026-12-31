@@ -317,7 +317,10 @@ export function courtFlights(id: string, W: number, D: number, base: number) {
 function roofed(b: Builder, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, hex: string, parapet = 0.9, teeth = false) {
   const t = 0.55;
   b.box(x0, y0, z0, x1, y1, z1, hex, 0.03);
-  b.box(x0 + t, y1, z0 + t, x1 - t, y1 + 0.12, z1 - t, ROOF, 0.05);
+  // (A long roof in three lengths: the shade is kept at its corners, and those of a wing between towers darkened it all.)
+  const cuts = (a: number, c: number) => (c - a > 24 ? [a, a + 5, c - 5, c] : [a, c]);
+  const [us, vs] = [cuts(x0 + t, x1 - t), cuts(z0 + t, z1 - t)];
+  for (let i = 0; i + 1 < us.length; i++) for (let k = 0; k + 1 < vs.length; k++) b.box(us[i], y1, vs[k], us[i + 1], y1 + 0.12, vs[k + 1], ROOF, us.length + vs.length > 4 ? 0 : 0.05);
   const sides: [number, number, number, number][] = [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]];
   for (const [a, c, e, f] of sides) {
     b.box(a, y1, c, e, y1 + parapet, f, hex, 0.02);
@@ -505,8 +508,8 @@ function antonia(b: Builder, W: number, D: number, H: number, base: number) {
   const WHITE = "#efe6d2";
   const wing = (x0: number, z0: number, x1: number, z1: number, h: number) => roofed(b, x0, z0, x1, z1, R - 0.1, R + h, ASHLAR, 0.7);
   const [ix, iz] = [X - T, Z - T];
-  wing(-ix, -iz, ix, -iz + 11, 11);
-  wing(-ix + 0.1, iz - 9, ix, iz, 8);
+  wing(W0, -iz, W1, -iz + 11, 11);
+  wing(W0, iz - 9, W1, iz, 8);
   wing(ix - 14, -iz + 11, ix, iz - 9, 12.5);
   wing(2, -iz + 11, 14, iz - 9, 10);
   for (const [x0, x1] of [[-ix, 2], [14, ix - 14]]) {
@@ -517,7 +520,7 @@ function antonia(b: Builder, W: number, D: number, H: number, base: number) {
     // A portico along the south side of each court.
     const n = Math.round((x1 - x0) / 4.4);
     for (let i = 0; i <= n; i++) b.round(x0 + 0.6 + ((x1 - x0 - 1.2) * i) / n, z1 - 3.6, 0.36, R, R + 4.6, WHITE, 8);
-    b.box(x0, R + 4.6, z1 - 4.1, x1, R + 5.3, z1, ROOF, 0.02);
+    for (const [p, q] of [[x0, x0 + 4], [x0 + 4, x1 - 4], [x1 - 4, x1]]) b.box(p, R + 4.6, z1 - 4.1, q, R + 5.3, z1, ROOF, 0);
     ceiling(b, x0, z1 - 4.1, x1, z1, R + 4.6);
   }
   // The way up along the west side, cut in steps, to the gate.
@@ -668,7 +671,7 @@ export const POOL = /^(betzata|siloam|estanque-|manantial-)/;
 /** How far the edge of a pool comes out round its water (metres): Betzata's, as wide as its porticoes. */
 export const poolEdge = (id: string) => (id === "betzata" ? 7 : id.startsWith("manantial") ? 1.4 : 3.2);
 /** Still water, told apart from stone and glaze by its colour in the masonry's material (webgpu/materials.ts). */
-const WATER = "#4c827d";
+const WATER = "#6b908d";
 /**
  * A pool: `W` by `D` with its stone edge. The ground on the map can't be dug (its
  * mesh has a corner every 30 m), so the edge stands over it and the water lies
