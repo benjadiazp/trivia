@@ -1594,6 +1594,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   yield "15";
   // The crowd (crowd.ts): people with somewhere to go, by the city's profile.
   let crowd: Crowd | undefined;
+  /** Those who stay in one place, x and z in turn. */
+  const still: number[] = [];
   if (poly && !era.razed && streets.length) {
     const pois: Poi[] = [];
     const gates = era.open ? [] : era.gates.map((g) => ctx.project(g.lat, g.lon));
@@ -1660,6 +1662,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       for (const f of staying) {
         const cast = castOf(f.id, folk, f.x, f.z);
         const inst = model(f.clip && !MODELS[cast]?.anim?.clips[f.clip] ? f.id : cast, f.x, f.z, f.yaw, f.scale);
+        still.push(f.x, f.z);
         // Each at its own moment of it: side by side they moved as one.
         if (f.clip) inst.clip = { name: f.clip, start: -hashOf(f.x, f.z, 620) * 9 };
       }
@@ -1668,12 +1671,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   yield "16";
   // How high each thing stands over the ground, so a new relief only moves
   // them up or down (no new layout while zooming).
+  // (Once the crowd has its places, below.)
   for (const w of walkers) w.inst.dynamic = true;
-  // Transfer these heights as they are, without a second copy at either end.
-  const modelOff = new Float64Array(models.length);
-  const blockOff = new Float64Array(blocks.length);
-  models.forEach((m, i) => (modelOff[i] = m.position.y - ctx.groundAt(m.position.x, m.position.z)));
-  blocks.forEach((b, i) => (blockOff[i] = b.y - ctx.groundAt(b.x, b.z)));
   // The bridge's deck and the steps up to it (drawn by babylon.ts), so people
   // cross on it and not over the water under it.
   if (river) {
@@ -1687,6 +1686,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // follows the ground when the relief changes).
   const raised: Raised[] = platforms.map((p) => ({ ...p, c: Math.cos(p.yaw), s: Math.sin(p.yaw), over: p.top - ctx.groundAt(p.x, p.z) }));
   const surfaceAt = surfaceOf(raised, ctx.groundAt);
+  crowd?.settle(still, surfaceAt);
+  // Transfer these heights as they are, without a second copy at either end.
+  const modelOff = new Float64Array(models.length);
+  const blockOff = new Float64Array(blocks.length);
+  models.forEach((m, i) => (modelOff[i] = m.position.y - ctx.groundAt(m.position.x, m.position.z)));
+  blocks.forEach((b, i) => (blockOff[i] = b.y - ctx.groundAt(b.x, b.z)));
   return { plazas: [...(plazaR ? [[mx, mz, plazaR] as [number, number, number]] : []), ...clearings], paving, paved, paths, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, // (Of any land: the rooms, courts and people left out are not only the yards of `joined`.)
     noYards: skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, fieldsWithin: !!era.built, round: waterside?.round, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
 }

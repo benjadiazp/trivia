@@ -18,7 +18,7 @@
 //   takes it up when the number changes.
 // - Places in the town's own frame (from its centre): far from the map's
 //   middle (Babilonia, ~90 units out) a float's step is ~8 cm.
-// - Neighbours: every pair of the town's people (crowd.ts's 2 m grid finds
+// - Neighbours: every pair of a group's head and someone of another group (crowd.ts's 2 m grid finds
 //   the same ones within 1.6 m); each person sees the others where they were
 //   last frame (the CPU stepped them in order, each seeing those before it
 //   already moved), so places agree in their statistics, not in lockstep.
@@ -29,7 +29,7 @@ import * as THREE from "three/webgpu";
 import { Break, Fn, If, Loop, atan, cameraPosition, float, hash, instanceIndex, int, positionLocal, select, storage, uint, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { MODELS, type ModelInstance } from "../models";
-import { TRAIL, TRAIL_STEP, type Crowd } from "../crowd";
+import { TRAIL, TRAIL_STEP, WALK, type Crowd } from "../crowd";
 import type { GroundPatch } from "../crowdGround";
 import type { Raised } from "../townBuild";
 
@@ -134,6 +134,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       } else worldData.set([0, 0, 0, 0], o4 + 8);
     });
     const world = new THREE.StorageBufferAttribute(worldData, 4);
+    let wholeWorld = true; // (As `wholeInfo`, below.)
     let heights = new THREE.StorageBufferAttribute(input.patch.heights, 1);
     let patch = input.patch;
 
@@ -142,8 +143,8 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
     const info = new THREE.StorageBufferAttribute(new Float32Array(cap * 8), 4); // [speed, lane, slot, members] [pathStart, pathLen, trip, 0]
     const state = new THREE.StorageBufferAttribute(new Float32Array(cap * 12), 4); // [x, y, z, yaw] [i, t, side, flags] [travelled, trail count, trail head, trip]
     const trail = new THREE.StorageBufferAttribute(new Float32Array(cap * TRAIL * 4), 4); // x, z, yaw
-    const near = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     const mcap = pow2(M);
+    const near = new THREE.StorageBufferAttribute(new Float32Array((cap + mcap) * 4), 4); // Everyone, those who follow after the heads: x, z, whose group
     const members = new THREE.StorageBufferAttribute(new Float32Array(mcap * 4), 4); // [leader, behind (m), side (m), slot]
     const mstate = new THREE.StorageBufferAttribute(new Float32Array(mcap * 4), 4); // [x, y, z, yaw]
     const trip = new Float64Array(N).fill(1);
@@ -220,6 +221,13 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       inf[k * 8 + 5] = path.length;
       inf[k * 8 + 6] = ++trip[k];
       poolHead += path.length;
+      // The place it is going to, found for it just now (crowd.ts findSpot).
+      const end = path[path.length - 1];
+      worldData.set([net.xs[end] - cx, net.zs[end] - cz, net.width[end]], end * 4);
+      if (!wholeWorld) {
+        world.addUpdateRange(end * 4, 4);
+        world.needsUpdate = true;
+      }
       if (!wholeInfo) {
         info.addUpdateRange(k * 8 + 4, 4);
         info.needsUpdate = true;
@@ -266,7 +274,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       const cInfo: N = storage(info, "vec4", cap * 2).toReadOnly();
       const cState: N = storage(state, "vec4", cap * 3);
       const cTrail: N = storage(trail, "vec4", cap * TRAIL);
-      const cNear: N = storage(near, "vec4", cap);
+      const cNear: N = storage(near, "vec4", cap + mcap);
       const cMembers: N = storage(members, "vec4", mcap).toReadOnly();
       const cMstate: N = storage(mstate, "vec4", mcap);
 
@@ -324,9 +332,13 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       const snapshot = Fn(() => {
         If(instanceIndex.lessThan(countU), () => {
           const s: N = cState.element(instanceIndex.mul(3));
-          cNear.element(instanceIndex).assign(vec4(s.x, s.z, 0, 0));
+          cNear.element(instanceIndex).assign(vec4(s.x, s.z, float(instanceIndex), 0));
         });
-      })().compute(Math.max(1, N));
+        If(instanceIndex.lessThan(membersU), () => {
+          const s: N = cMstate.element(instanceIndex);
+          cNear.element(countU.add(instanceIndex)).assign(vec4(s.x, s.z, cMembers.element(instanceIndex).x, 0));
+        });
+      })().compute(Math.max(1, N, M));
 
       const leaders = Fn(() => {
         const k: N = instanceIndex;
@@ -363,9 +375,11 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
                 const slow: N = float(1).toVar();
                 const push: N = float(0).toVar();
                 const me: N = vec2(s0.x, s0.z);
-                Loops({ start: uint(0), end: countU, type: "uint", condition: "<", name: "otherIndex" }, ({ otherIndex: j }: N) => {
-                  If(j.notEqual(k), () => {
-                    const r: N = cNear.element(j).xy.sub(me);
+                Loops({ start: uint(0), end: countU.add(membersU), type: "uint", condition: "<", name: "otherIndex" }, ({ otherIndex: j }: N) => {
+                  const other: N = cNear.element(j).toVar();
+                  // (Its own group is behind it.)
+                  If(uint(other.z).notEqual(k), () => {
+                    const r: N = other.xy.sub(me);
                     const d: N = r.length();
                     If(d.lessThanEqual(1.6 * METER).and(d.greaterThanEqual(1e-9)), () => {
                       const ahead: N = r.dot(f);
@@ -379,7 +393,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
                     });
                   });
                 });
-                const half: N = from.z.div(2).sub(0.4 * METER);
+                const half: N = from.z.div(2).sub(WALK.in).max(from.z.div(2).sub(WALK.wall).min(WALK.least));
                 // As crowd.ts: min, then max (a street narrower than 0.8 m keeps them at its middle's other side, as there).
                 const side: N = s1.z.add(push.mul(0.8 * METER).sub(s1.z.sub(i0.y).mul(0.3)).mul(dtU)).min(half).max(half.negate());
                 s1.z.assign(side);
@@ -405,8 +419,10 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
                 const e: N = b.xy.sub(a.xy);
                 const el: N = e.length().max(1e-9);
                 const u: N = t.div(el).min(1);
-                const x: N = a.x.add(e.x.mul(u)).add(e.y.negate().div(el).mul(side));
-                const z: N = a.y.add(e.y.mul(u)).add(e.x.div(el).mul(side));
+                // From its place to its side of the street, and to its next place (crowd.ts sideShare).
+                const off: N = side.mul(select(i.equal(0), u, float(1))).mul(select(i.equal(last.sub(1)), u.oneMinus(), float(1)));
+                const x: N = a.x.add(e.x.mul(u)).add(e.y.negate().div(el).mul(off));
+                const z: N = a.y.add(e.y.mul(u)).add(e.x.div(el).mul(off));
                 const yaw: N = select(e.length().greaterThan(1e-8), atan(e.x, e.y), s0.w);
                 s0.assign(vec4(x, surface(x, z), z, yaw));
                 s1.x.assign(float(i));
@@ -639,6 +655,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         dirty = false;
         wholeInfo = false;
         wholePool = false;
+        wholeWorld = false;
         return passes;
       },
       placed,
@@ -671,7 +688,9 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         }
         setPatchUniforms();
         input.raised.forEach((_, k) => (worldData[(raisedAt + k * 3) * 4 + 6] = raisedGround[k]));
+        world.clearUpdateRanges();
         world.needsUpdate = true;
+        wholeWorld = true;
         dirty = true;
       },
       /** For ?depurar: the WGSL of the walkers' pass. */
@@ -695,9 +714,8 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         for (const a of [world, heights, info, state, trail, near, members, mstate, pool]) a.dispose();
         stateBack.dispose();
         membersBack?.dispose();
-        // The trail the groups follow was the GPU's: started again if the town is handed over again.
-        p.trailCount.fill(0);
-        p.trailHead.fill(0);
+        // The trail the groups follow was the GPU's: laid again from where they are.
+        crowd.brain.regroup();
       },
     };
   }

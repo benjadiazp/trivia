@@ -603,6 +603,7 @@ export function createCamp(o: CampOptions) {
           dress,
         })
       : null;
+    crowd?.settle([], o.groundAt);
     // Flocks in the folds near by.
     const animals: ModelInstance[] = [];
     for (const p of l.pens) {

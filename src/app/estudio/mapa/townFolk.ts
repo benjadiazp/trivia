@@ -76,6 +76,14 @@ export function* folkSteps(o: {
   const share = Math.min(SHARE, o.most / Math.max(1, (long / (EVERY * M)) * 1.7));
   let people = 0;
   let n = 0;
+  // Where the groups so far stand: at a crossing one street's stood in another's.
+  const rings = new Map<string, [number, number, number][]>();
+  const [cell, key] = [3 * M, (i: number, j: number) => `${i},${j}`];
+  const meets = (x: number, z: number, r: number) => {
+    const [i, j] = [Math.floor(x / cell), Math.floor(z / cell)];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (rings.get(key(i + a, j + b))?.some(([ox, oz, or]) => Math.hypot(ox - x, oz - z) < (r + or) * M)) return true;
+    return false;
+  };
   for (const st of o.streets) {
     if (st.width < NARROW) continue;
     let left = EVERY * M * (0.3 + hashOf(st.points[0][0], st.points[0][1], 600) * 0.6);
@@ -108,7 +116,11 @@ export function* folkSteps(o: {
         const box: Box = { x: ex + ox * 0.3 * M, z: ez + oz * 0.3 * M, yaw: facing, hw: spread * M, hd: 0.42 * M };
         // (On a slope a group along the lane would stand on steps of air.)
         const heights = [-spread, 0, spread].map((t) => o.ground(ex + ux * t * M, ez + uz * t * M));
-        if (Math.max(...heights) - Math.min(...heights) > 0.7 * M || o.taken(box)) continue;
+        if (Math.max(...heights) - Math.min(...heights) > 0.7 * M || o.taken(box) || made.some(({ x, z }) => meets(x, z, 0.35))) continue;
+        for (const { x, z } of made) {
+          const at = key(Math.floor(x / cell), Math.floor(z / cell));
+          rings.set(at, [...(rings.get(at) ?? []), [x, z, 0.35]]);
+        }
         for (const { q, x, z, yaw } of made) {
           folk.push({ id: q.id, x, z, yaw, scale: q.scale, clip: q.clip });
           if (!THINGS.test(q.id)) people++;
