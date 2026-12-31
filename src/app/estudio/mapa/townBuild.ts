@@ -16,7 +16,7 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resampl
 import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallKeepOut, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } from "./townPlan";
 import { cityRiver, cityWaterside } from "./cityRiver";
-import { ACROPOLIS_TOP, ANTONIA_FOOT, AVENUE_GATE, AVENUE_PIECE, COURT_LEVEL, courtFlights, courtStairs, GATED, LEVEL_COURT, mountStairs, poolEdge, wilsonFootprint } from "./monuments";
+import { ACROPOLIS_FOOT, ACROPOLIS_TOP, ANTONIA_FOOT, AVENUE_GATE, AVENUE_PIECE, COURT_LEVEL, courtFlights, courtStairs, GATED, LEVEL_COURT, mountStairs, poolEdge, wilsonFootprint } from "./monuments";
 import { hullOf } from "./roadRoute";
 import { overgrown, ruinSteps, stoodBefore } from "./townRuins";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, localHousesFor, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
@@ -451,7 +451,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const xs = shape.filter((_, i) => i % 2 === 0);
       const zs = shape.filter((_, i) => i % 2 === 1);
       keep(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
-    } else if (b.id === "antonia" && !b.model) keep((-b.w / 2 - ANTONIA_FOOT.W) * METER, (-b.d / 2 - ANTONIA_FOOT.N) * METER, (b.w / 2 + ANTONIA_FOOT.E) * METER, (b.d / 2) * METER);
+    } else if (b.id === "acropolis") keep(...(ACROPOLIS_FOOT.map((v) => v * METER) as [number, number, number, number]));
+    else if (b.id === "antonia" && !b.model) keep((-b.w / 2 - ANTONIA_FOOT.W) * METER, (-b.d / 2 - ANTONIA_FOOT.N) * METER, (b.w / 2 + ANTONIA_FOOT.E) * METER, (b.d / 2) * METER);
     else taken.push({ x, z, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw });
     if (GATED.has(b.id)) {
       // 24 m deep and 28 m wide, and the half of a house more.

@@ -887,6 +887,8 @@ function peripteral(b: Builder, W: number, D: number, nx = 8, nz = 17) {
  * their places are about the real ones. `ACROPOLIS_TOP`: the edge of its top (x, z in metres; +z south, +x east).
  */
 export const ACROPOLIS_TOP = [-62, -30, -40, -52, 0, -58, 45, -55, 90, -48, 122, -22, 124, 8, 104, 38, 60, 52, 10, 54, -35, 46, -64, 28];
+/** How far its foot reaches, for the houses to keep off (x0, z0, x1, z1): its sides spread up to 22 m, and the spur 74. */
+export const ACROPOLIS_FOOT = [-138, -81, 147, 78];
 function acropolis(b: Builder, W: number, H: number, base: number) {
   const hash = (i: number, k: number) => {
     const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
