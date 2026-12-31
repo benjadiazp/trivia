@@ -426,6 +426,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
   const noiseOrigin = shared(groundDetailUniforms.groundNoiseOrigin, new THREE.Vector2());
   const local: N = varying(positionWorld.sub(vec3(noiseOrigin.x, 0, noiseOrigin.y)));
   const groundN: N = local.xz;
+  // And measured from the camera, for what is worked out from its steps from
+  // pixel to pixel: `local` is up to five units from its origin, half a
+  // centimetre in 32 bits, which is a pixel's own size near the viewer. The
+  // slope pointed anywhere there: white specks of rock and of light on the earth.
+  const here: N = varying(positionWorld.sub(opts.shadow ? shadowOrigin : cameraPosition));
 
   // The finer level a mesh leaves its hole for: the material's own, or each tile's.
   const holeOf = (object: THREE.Object3D) => (object.userData.ground as Tile | undefined)?.under ?? NO_HOLE;
@@ -504,10 +509,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // with the distance from the camera (a cascade's texel is about 2.2 /
     // 1024 of its far end). No more: a house 4 m tall must still shade the
     // point under it.
-    // (All of it measured from the camera, shadows.ts shadowOrigin: `local` is
-    // up to five units from its origin, half a centimetre in 32 bits, and near the
-    // viewer the face worked out from its steps pointed anywhere.)
-    const here: N = varying(positionWorld.sub(shadowOrigin));
+    // (All of it measured from the camera: `here`.)
     const face: N = normalize(cross(dFdx(here) as N, dFdy(here) as N));
     const up: N = select(face.y.lessThan(0), face.negate(), face);
     m.userData.shadowFrom = here.add(up.mul(max(0.1 * METER, length(here).mul(0.0025))));
@@ -524,8 +526,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const color: N = photo.toVar();
     // Everything with derivatives first: WGSL takes them only outside branches.
     // (In the canvas's pixels, whatever the picture's scale: `drawnScale`.)
-    const px = max(length(fwidth(groundN)).mul(drawnScale), 1e-5);
-    const nrm0: N = normalize(cross(dFdx(local) as N, dFdy(local) as N));
+    const px = max(length(fwidth(here.xz)).mul(drawnScale), 1e-5);
+    const nrm0: N = normalize(cross(dFdx(here) as N, dFdy(here) as N));
     const nrm: N = select(nrm0.y.lessThan(0), nrm0.negate(), nrm0);
     // Hardware wrapping keeps the UVs continuous across each repeat.
     // The sampler sees both axes at a slant and never reads the next

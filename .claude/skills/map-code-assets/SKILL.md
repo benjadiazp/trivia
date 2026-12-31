@@ -39,6 +39,9 @@ animals, houses, landmarks).
   after), or with `b.turned`, `b.jar` and `b.basket`, which do. What is
   picked at random per copy (a shut window) must reach the pixels as a
   `flat` varying, or its last digits differ and the pattern flickers.
+  Whatever is worked out from steps between pixels (`dFdx`, `fwidth`: a
+  slope, a face) needs a position measured from the camera, or near the
+  viewer it is noise: white specks.
   Night lamps are in `webgpu/lamps.ts` (glow in the material, no light).
   The shader is `masonryNodeMaterial` in
   `webgpu/materials.ts` (the map draws only with WebGPU).
