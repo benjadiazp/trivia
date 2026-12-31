@@ -1445,7 +1445,7 @@ f113f648, two readings 12 s apart: 40 readings, nothing off the ground in either
   (The older «Ayuda» says nearly 800 m; La Atalaya 15/12/2004, some 500 by 11.) **None gives it a date**; the study Bible's picture
   of the theatre (Hechos 19:29) names it too, and dates only the gymnasium, to the end of the first century. So it was built, from
   Pablo's years there on: those years are ours, not a source's.
-- **Ours**: its bearing (west) and exact place, 470 m to stay inside the walls, the height of all of it, how far apart the columns
+- **Ours**: its bearing and exact place, 470 m to stay inside the walls, the height of all of it, how far apart the columns
   stand, the tiled roof, the gates' shape.
 - **What the map lacks round it**: no theatre is drawn at its head, and no harbour at its foot (no water within 1.5 km): it ends at
   its gate, some 20 m short of the town's wall.
@@ -1454,9 +1454,7 @@ f113f648, two readings 12 s apart: 40 readings, nothing off the ground in either
   ground under it; where a lane comes in, the pieces are open behind: 125 of 230 have their shop. All in the great buildings' one mesh.
 - **Seen in our own pictures and cured**: the roofs were a brighter red than the town's; from below there was no roof at all (a slope has
   no underside); the columns stood in the bare earth, with their bases and the paving under it.
-- **Still to be seen**: a thin line between the roof's pieces, from the few centimetres each stands under the last; the street cuts the grid at a
-  slant, so odd corners of bare ground lie behind its walls, and each lane crosses its porticoes over a long stretch: there they have no shops and no paving,
-  columns on the earth (105 pieces of 230). Walkers pass through the columns and the gates' piers: a piece is walked through whole or not at all.
+- **Cured the next day** (twentieth round, below): thin lines between the roof's pieces, and a slant across the grid that left 105 of 230 pieces bare.
 
 Draws and thousands of triangles in the picture, 1200x675, before → after (no benchmark):
 
@@ -1475,3 +1473,76 @@ Draws and thousands of triangles in the picture, 1200x675, before → after (no 
 | Éfeso 55, across it from 60 m | 118 → 112 | 972 → 934 |
 
 The few draws more are most likely kinds of model that came into the view: no new mesh was added.
+
+## Great streets on the grid, Roma's rich and Jerusalén burned, twentieth round (December 31)
+
+**Éfeso's street now runs along the grid.** It cut it at a slant (the round before), and 105 of its 230 pieces stood bare on the earth.
+A `road` in `sites.json` is now turned to the nearer of the town's two directions and laid on the grid's middle line, the one from its
+first gate through its centre (`avenueLine` in `townBuild.ts`): here from the centre to the west gate, 466 m. The lane that ran there, or
+swayed beside it, goes into it; those that cross it pass under pieces with no column in their way. 196 of its 230 pieces have shops, 17 are
+open behind, 15 are a lane's way, 2 are the gates. Houses: 681 (690 with no street, 675 with the slanted one); none moved, and a test says so.
+
+- **The thin lines between the roof's pieces** are closed: each piece leans to its neighbours' height (`tilt`, a shear, so its columns stay upright).
+- **The gates** are one arch as wide as the roadway between two piers, so nobody walks through a pier. Their shape is ours.
+- **People**: nobody was on it when a town appeared, for no house stands near its middle. One walker in four now starts there and
+  comes back to it (`busy` in `crowd.ts`); of the 941 people who walk in Éfeso, 213 are on it when the town appears.
+
+**Damasco's calle Recta** (Hechos 9:11), from 63 a.E.C. on (`calle-recta-damasco`).
+
+- **The sources**: in the Roman age one of the city's great ways, from its eastern gate to the west, some 1.5 km; a roadway of some
+  15 m and, between columns, covered ways for those on foot, 26 m in all (Perspicacia «Recta»). The study note to Hechos 9:11 is more
+  careful: the street *may* have had columns, and is thought to be the main one of a town laid out in a grid.
+- **Its years**: no source gives a year for its building. Rome took Siria in 64-63 a.E.C. (Perspicacia «Damasco»), and it is described as a street of the Roman age:
+  hence -63, which is ours. Nothing read gives it an end, so it has none.
+- **Ours too**: shops behind the columns, the tiled roof, every height. No gates: no source was found for any.
+- **Shorter than it was**: the map's Damasco is some 1,060 m across, so 957 m of it are drawn, from the eastern gate almost to the western wall.
+  427 of its 478 pieces have shops. Houses 468 → 441.
+
+**Roma's rich on its high ground** (`rich` in `townInsulae.ts`), from the city's first year on the map under tiles.
+
+- **The source** (Perspicacia «Roma»): the rich lived in palatial homes on the hills, with many servants; the common people crowded in the valleys in
+  tenements of several floors.
+- **The map's ground has no seven hills there**: one low ridge from west to east, 6 or 7 m high. So the quarter is the highest fifth of the town, along that ridge: large houses of
+  one or two floors round their courts, with walled gardens in most of what they leave. How large, how many gardens and how much of the city are ours.
+- 3,190 → 2,818 blocks under tiles, of them 379 of one or two floors where nearly all had three to six. The modelled houses and the lanes are where they were. Pablo's rented house keeps the
+  tenements round it (50 m).
+- Their fronts are blank but for a door or two, without the tenements' shops: ours.
+
+**Jerusalén from 607 to 455 a.E.C. lies where it stood** (`townRuins.ts`). It was some shells strewn at random on a bare hill.
+
+- **The sources**: the king's house and all the houses of Jerusalén burned, its walls pulled down all round (2 Reyes 25:9, 10). In Nehemías'
+  time the walls in ruins, the gates burned, and a place where his mount could not get by (2:13-17); very many heaps, of burned stones (4:2, 10); a wide city with few
+  people in it, its houses not built again (7:4).
+- **How**: the town of 608 is laid again in full, then broken where it stands: each house a burned shell of its own size, each room its
+  walls broken at every corner to a height of its own, soot on them and ash on its floor (on a slope, the hill's earth has come in over it), terraces and yard walls still there,
+  a few heaps where the palaces were, and the city's wall as low stretches with gaps. The temple's ground, and whatever is staged there, stays clear. The lanes can still be made out as the gaps between.
+- **Weeds**: none for three years, some until the fifteenth, then over most floors. A town is built again only when it passes one of those two years. How fast, and how high the walls were left, are ours.
+- **Cost**: laying it takes as long as laying the whole city, for that is what it does: 1.1-1.4 s in Node on a busy PC, in the worker. The draws are as they were; the triangles from afar, half as many again.
+- **Tried and dropped**: floors level with the uphill edge (each room was a solid block), pale stones, and heaps over the temple's courts. The mounds of the ruin models (`heap` in
+  `buildings.ts`) are now low and uneven in every ruined town: as round domes they were tents of stone.
+- **Not done**: Jerusalén after 70 E.C. is still shells at random; it has no plan of its own after that year.
+
+Draws and thousands of triangles in the picture, 1200x675, before → after (no benchmark):
+
+| View | draws | triangles |
+|---|---|---|
+| Éfeso 55, the street from 420 m | 148 → 148 | 1,508 → 1,495 |
+| Éfeso 55, along the street | 153 → 146 | 1,394 → 1,329 |
+| Éfeso 55, across it from 60 m | 127 → 119 | 977 → 871 |
+| Éfeso 55, the gate | 188 → 158 | 1,296 → 1,134 |
+| Damasco 34, from 700 m | 127 → 129 | 1,752 → 1,704 |
+| Damasco 34, from 250 m | 215 → 207 | 1,936 → 1,873 |
+| Damasco 34, along the street | 258 → 245 | 2,256 → 2,097 |
+| Roma 60, from 1 km | 91 → 91 | 2,062 → 2,149 |
+| Roma 60, the high ground from 300 m | 122 → 125 | 1,308 → 1,536 |
+| Roma 60, from 110 m | 104 → 110 | 788 → 941 |
+| Roma 60, from 40 m | 71 → 137 | 756 → 1,179 |
+| Jerusalén -606, from 900 m | 102 → 99 | 1,654 → 2,558 |
+| Jerusalén -606, from 300 m | 84 → 88 | 1,292 → 2,188 |
+| Jerusalén -606, from 100 m | 68 → 78 | 1,202 → 2,062 |
+| Jerusalén -606, from 25 m | 155 → 165 | 1,543 → 2,417 |
+
+From 40 m Roma's high ground shows far more than it did: a tenement of five floors filled the picture before. The other draws more are kinds
+of model that came into the view: no new mesh was added.
+
+Seen in the console during `jerusalen-607`, on the build before this round too: "computeBoundingSphere(): Computed radius is NaN". Not looked into.

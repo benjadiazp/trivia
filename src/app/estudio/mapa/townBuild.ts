@@ -521,7 +521,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       part: "box",
       x,
       z,
-      y: low - 0.5 * METER,
+      // (What is left of a temple, on its floor over the earth: level with it, half its stones were buried.)
+      y: low - (b.ruin ? 0.2 : 0.5) * METER,
       w: b.w * METER,
       h: h + level,
       d: b.d * METER,

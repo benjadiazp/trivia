@@ -20,12 +20,14 @@ export const stoodBefore = (id: string, era: Era) => (era.fate ? TOWNS.find((t) 
 /** How far the weeds have come over them, 0 to 2: burned lately, some years, many. */
 export const overgrown = (era: Era, year: number) => (year - era.from < 3 ? 0 : year - era.from < 15 ? 1 : 2);
 
-/** The walls of a ruined room over its floor (m): most of them ankle to waist high, a few nearly whole. */
-const LEFT = [0.2, 1.2, 2.3];
+/** The walls of a ruined room over its floor (m): most of them knee to waist high, a few nearly whole. */
+const LEFT = [0.35, 1.5, 2.6];
+/** How far that floor lies under the middle of the hill it stands on (m): the earth has come in on the upper side. Level with the uphill edge, each was a solid block. */
+const SUNKEN = 0.15;
 /** Its stones in the fire's smoke, as the shells' (buildings.ts RUIN). */
-const BURNED = new THREE.Color("#4d443b");
+const BURNED = new THREE.Color("#594e43");
 const smoked = new THREE.Color();
-const blackened = (hex: string, r: number) => `#${smoked.set(hex).lerp(BURNED, 0.55 + 0.3 * r).getHexString()}`;
+const blackened = (hex: string, r: number) => `#${smoked.set(hex).lerp(BURNED, 0.45 + 0.4 * r).getHexString()}`;
 
 export function* ruinSteps(before: Built, o: { ground: (x: number, z: number) => number; /** 0 to 2 (`overgrown`). */ weeds: number; /** What stands or happens there now. */ clear: (x: number, z: number) => boolean }): Generator<string, { models: ModelInstance[]; blocks: Instance[] }, undefined> {
   const models: ModelInstance[] = [];
@@ -49,8 +51,10 @@ export function* ruinSteps(before: Built, o: { ground: (x: number, z: number) =>
     // The great buildings are the plan's own; a tent's or a stall's boxes are gone.
     if (k.monument || kind < KIND.footing - 0.05 || o.clear(k.x, k.z)) continue;
     const what = Math.floor(kind + 0.05);
+    // (Nor a palace's base: bare, it was a stone table among the ruins. Its heaps lie on the hill.)
+    if (what === KIND.footing && Math.min(k.w, k.d) > 18 * M) continue;
     if (what === KIND.footing || what === KIND.cellar || what === KIND.steps || what === KIND.terrace) {
-      blocks.push(k);
+      blocks.push({ ...k, color: blackened(k.color, hashOf(k.x, k.z, 716)) });
       continue;
     }
     const r = hashOf(k.x, k.z, 704);
@@ -63,13 +67,21 @@ export function* ruinSteps(before: Built, o: { ground: (x: number, z: number) =>
     if ((what !== KIND.room && what !== KIND.shed) || k.y - o.ground(k.x, k.z) > 1.2 * M) continue;
     const f = sampleFootprint(o.ground, k.x, k.z, k.yaw, k.w / 2, k.d / 2, 3);
     const left = r < 0.07 ? LEFT[1] + (LEFT[2] - LEFT[1]) * (r / 0.07) : LEFT[0] + (LEFT[1] - LEFT[0]) * ((r - 0.07) / 0.93) ** 1.5;
-    blocks.push({ ...k, part: "yard", color: blackened(k.color, hashOf(k.x, k.z, 711)), h: Math.max(left * M, Math.min(k.h, f.max - k.y + left * M)), kind: KIND.ruin + o.weeds + left / 10 });
+    blocks.push({ ...k, part: "yard", color: blackened(k.color, hashOf(k.x, k.z, 711)), h: Math.max(left * M, Math.min(k.h, f.mean - k.y + left * M)), kind: KIND.ruin + o.weeds + (left + SUNKEN) / 10 });
     // (Fallen in on itself, or out over the next one.)
-    if (hashOf(k.x, k.z, 705) < 0.16) heap(k.x + (hashOf(k.x, k.z, 712) - 0.5) * k.w, k.z + (hashOf(k.x, k.z, 713) - 0.5) * k.d, f.max, 0.6 + hashOf(k.x, k.z, 706) * 0.6);
+    if (hashOf(k.x, k.z, 705) < 0.16) heap(k.x + (hashOf(k.x, k.z, 712) - 0.5) * k.w, k.z + (hashOf(k.x, k.z, 713) - 0.5) * k.d, f.mean - 0.1 * M, 0.6 + hashOf(k.x, k.z, 706) * 0.6);
   }
   // Of the palace and the other great buildings, heaps where they stood.
-  for (const b of before.blocks) {
-    if (!b.monument) continue;
+  // (Not over the temple's courts: open ground, and there they built again.)
+  const great = [
+    ...before.blocks.filter((b) => b.monument && !/patio|templo/.test(b.monument.id)),
+    ...before.models.flatMap((m) => {
+      const size = /^(palacio|casa-|portico)/.test(m.model) && MODELS[m.model]?.meters;
+      const by = (i: 0 | 2) => (size ? size[i] : 0) * m.scale * (m.stretch?.[i] ?? 1) * M;
+      return size ? [{ x: m.position.x, z: m.position.z, yaw: m.yaw, w: by(0), d: by(2) }] : [];
+    }),
+  ];
+  for (const b of great) {
     const step = 7 * M;
     for (let i = -b.w / 2 + step / 2; i < b.w / 2; i += step)
       for (let j = -b.d / 2 + step / 2; j < b.d / 2; j += step) {
@@ -77,7 +89,7 @@ export function* ruinSteps(before: Built, o: { ground: (x: number, z: number) =>
         const x = b.x + u * Math.cos(b.yaw) + w * Math.sin(b.yaw);
         const z = b.z - u * Math.sin(b.yaw) + w * Math.cos(b.yaw);
         if (hashOf(x, z, 707) < 0.5 || o.clear(x, z)) continue;
-        heap(x, z, o.ground(x, z) - 0.1 * M, 1 + hashOf(x, z, 708) * 1.2);
+        heap(x, z, o.ground(x, z) - 0.1 * M, 0.7 + hashOf(x, z, 708) * 0.7);
       }
   }
   return { models, blocks };

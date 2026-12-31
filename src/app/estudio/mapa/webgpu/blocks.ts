@@ -130,7 +130,7 @@ export function blockNodeMaterial(stone = false) {
   const ruin: N = kind.greaterThan(KIND.ruin - 0.05);
   const standing: N = kind.add(0.01).fract().sub(0.01).mul(METER * 10);
   const own0: N = fract(sin(positionGeometry.x.sign().mul(12.9898).add(positionGeometry.z.sign().mul(78.233)).add(size.x.mul(91733)).add(size.z.mul(57721))).mul(43758.5453));
-  const fallen: N = select(ruin.and(positionGeometry.y.greaterThan(0.95)), sqrt(own0).mul(-0.95).mul(standing), float(0));
+  const fallen: N = select(ruin.and(positionGeometry.y.greaterThan(0.95)), own0.mul(-0.85).mul(standing), float(0));
   // The floor inside a "yard" shape's rim: behind a room's parapet, or level with the rim (cities.ts).
   const sunk: N = select(abs(positionGeometry.y.sub(SUNK)).lessThan(0.001), size.y.mul(1 - SUNK).sub(select(ruin, standing, select(kind.greaterThan(14.95), min(size.x, size.z).mul(PITCH), select(kind.greaterThan(12.5), float(PARAPET), float(0))))), fallen);
   const p: N = varying(stone ? positionGeometry.mul(size).add(vec3(0, sunk, 0)) : positionGeometry.mul(size));
