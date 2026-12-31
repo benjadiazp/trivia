@@ -2065,8 +2065,76 @@ Pictures: the main folder's `bench/results/historias-1231/`.
   near the runners to one from afar it stood 35-41 m out with the camera 10 m
   over the ground. It never goes beyond half the camera's height over the
   ground now.
-- Seen and left: the pillar of fire at the Red Sea (`exodo` 8, 4.5 s) is two
-  hard-edged cylinders, as before.
 - Cost: one more draw on the Carmelo and at the bush (some 3,400 and 200
   triangles), none elsewhere; Cauda's ropes 27,500 triangles for 19,200 in the
   same 8 draws. Worked out, not benchmarked.
+
+## Seven scenes a fresh viewer found wanting (2026-12-31)
+
+What each step shows now, what it rests on and what is ours. No recorded text
+nor any step's length changed; no new models: what was missing is made in code.
+
+- **Entra en Jerusalén** (`jesus` 18; `entry.ts`, `donkey.ts`). Jesús rides the
+  colt down the Monte de los Olivos, its mother beside it, cloaks on both
+  animals and on the road, branches in the people's hands and on the ground,
+  people ahead and behind, the city and the temple across the valley.
+  Told: Mateo 21:1-11 (both animals, cloaks, branches, crowds ahead and
+  behind), Lucas 19:29-38, Juan 12:12-15 (palm branches); «Jesús:
+  el camino», cap. 102; Perspicacia, «Olivos, Monte de los», «Palmera». Ours:
+  how many people, where each stands, the line of the road.
+- **Cruzan el mar Rojo** (`exodo` 8; `redSea.ts`). The waters are two walls of
+  water with a rough face, foam at the top and the foot; the people come
+  between them towards the camera with the pillar of fire behind, whose light
+  falls on the sea bed and the walls. The chariots never pass the pillar.
+  Told: Éxodo 14:19-31 (the pillar between the two camps, light for one side;
+  a wall of water at their right and left; the sea closing at dawn); the
+  pillar's light helped them cross and the waters stood like two huge walls
+  («Jehová... "persona varonil de guerra"», wol 1991605). Nobody is shown in
+  the water when it closes. Ours: how high the walls are and how wide the way
+  is (Perspicacia, «Éxodo», says only that the waters opened widely: ours is
+  narrow, so both walls are in sight), the shape of the pillar.
+- **Huyen a Egipto** (`jesus` 1; `flight.ts`, `infant.ts`). María sits sideways
+  on the donkey with the child in her arms; José leads it by the halter.
+  Told: Mateo 2:13-15. That they had a donkey is not said: the publications
+  draw one («Lecciones que aprendo de la Biblia», lección 71).
+- **Muere Moisés** (`exodo` 23; tableau `nebo`). Moisés, alone, walks to the
+  edge of the Nebo and looks over the land, seen from behind and beside. His
+  death is not shown. Told: Deuteronomio 32:48-52; 34:1-7; Perspicacia, «Nebo».
+  `sharp: true` on a shot keeps far and near sharp (cinema.ts).
+- **Nace en Belén** (`jesus` 0; `birth.ts`). From the air at dusk, then near:
+  María and José by the manger with the child wrapped in cloth, by lamplight.
+  Told: Lucas 2:4-7. No star, no astrologers, no shepherds (they come later:
+  Lucas 2:16; Mateo 2:11) and no animals: none is mentioned. The study
+  edition's note on Lucas 2:7 leaves open whether the manger was in the open or
+  under a roof: the poor roof, the stone walls and the place are ours.
+- **Camina sobre el agua** (`jesus` 13) and **La zarza** (`exodo` 1): framed
+  again so that who the step is about stands right of the card. The lake's
+  night is lighter: it was near the Pascua (Juan 6:4), so near a full moon.
+- **Los animales de la tierra** (`creacion` 8) and **Edén** (`creacion` 9;
+  `meadow.ts`, `creation.ts`). Green ground over the map's dry one. Tame and
+  wild animals near the camera and dinosaurs behind them (Génesis 1:24, 25);
+  that they lived at the same time is not said, nor meant. Edén is a garden
+  about 1 km across with glades, animals together and none hunting (Génesis
+  1:30; 2:8, 9, 19, 20) and a river that divides into four (Génesis 2:10-14).
+  Where the garden was, its size and the river's course are ours
+  (Perspicacia, «Edén»: not known). Adán and Eva are names, not figures.
+  A step's `view` takes a `pitch` now.
+- **A view close to the ground could end 25 km up** (`sceneNavigation.ts`
+  `keepToGround`): going straight from the first day to the sixth, the water of
+  the first days lifted the camera at once and what it aims at little by little.
+  They go up together now. The old step had it too: opened straight from the
+  first day it showed the valley from high above.
+- **Cost** (1200x675, shadows on, heaviest second seen; draws / triangles).
+  `jesus` 18: 274 / 8.7 M, for 299 / 8.6 M before (`jesus` 16: 181 / 8.6 M).
+  `jesus` 1: 96 / 1.5 M (94 / 1.8 M). `jesus` 0: 253 / 4.8 M (204 / 4.4 M).
+  `exodo` 8: 112 / 2.2 M (109 / 2.6 M). `exodo` 23: 148 / 4.3 M (107 / 1.9 M;
+  `exodo` 5: 174 / 4.1 M). `creacion` 8: 77 / 2.4 M (33 / 0.8 M) and 9:
+  65 / 1.5 M (36 / 0.6 M) are over that journey's heaviest (66 / 1.1 M): from
+  near, the ground's fine pieces are drawn again for the shadows (1.3 M without
+  them in 8); the meadow is some 40,000 triangles. GPU, single readings: 3.4 ms in 8
+  (4.2 before); in 9 3.7 ms, and once 10.5 on the merged build, not explained.
+  Not benchmarked.
+- **Weak**: the townswoman's mantle has a dark blot on its back (kept out of
+  those who walk away from the camera, `entry.ts`); the walls of water end at
+  the shore in plain slopes; Edén's herds and the sixth day's stand almost
+  still, for the animals have no clips; Edén's are small on the screen; the rivers have flat banks.
