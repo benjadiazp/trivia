@@ -1395,3 +1395,82 @@ street people are in it too:
 The card's time is no worse, and neither are the slowest frames: a first run had Jerusalén's 95th percentile 12 to
 14 ms worse in two pairs of three, but on the quieter PC the same night it was -1.5, -1.7 and +7.5, and Rabá's
 -0.1, +0.3 and +0.1. The first was other programs (another project compiling). (Menfis was measured before its camera was set by hand; its third pair had another view and is left out.)
+
+## Market, doors and Éfeso's street, nineteenth round (December 30)
+
+**The market's awning and stalls.** Rabá's awning stood on the crossing by rule: it was set on the very
+point every main street is led to, and a town on a grid keeps no square there. At 30 it was so in all 52
+towns with their market in the middle, 3.5 to 5.5 m into a street; and of all towns' 1,581 stalls, 580
+stood in a street that crosses theirs, or inside the awning. Now the awning and each stall stand
+beside a street, clear of every other, of the houses and of each other: the awning as near the middle as there is
+room, a stall on the other side of its street, or a little further out, where one side is taken. All 52 have their
+awning, 7 stalls of 1,583 still reach into a street. The crowds' draws are as before in all 147 towns
+(the awning's own draw is still taken). `townBuild.ts`; `far-towns.test.mjs`, which fails on the old code.
+
+**A way in for Mesopotamia's and Egipto's houses.** Half of the new houses showed no door, and of
+the doors there were, many opened into a slot nobody could reach. `passages` in `townInsulae.ts`:
+
+- Once all is built, a house with no way draws the least it can from what stands between it and the
+  lane: that house, store or garden (or the house itself) draws back 1.7 m along one side, and the strip is
+  the passage; the next one in goes on from its end. No house is lost or added, and what is drawn by a
+  house's place (its colour, its upper room, its things) stays as it was. Bare ground joined to a lane counts as a way where a body fits.
+- Its door goes where the way is: the shader puts a door by a number made from the front's width, so the
+  front is made up to 11 cm narrower to say where (`withDoorAt`, `doorOf`). Before, a door could be drawn in the part of the front its neighbour covers.
+- **Tried and dropped**: alleys cut into the blocks before the houses grow. They gave doors to two in three only,
+  and took a third to two fifths of the houses, whose plots they broke up.
+- **What supports it**: Perspicacia «Casa» gives the single door and the court behind it. That passages ran
+  between the houses, how wide and where, is ours.
+
+Walked over the finished town, from the lanes, by a body 56 cm wide, apart from the builder's own count:
+
+| Houses with a door one can walk to | before | after |
+|---|---|---|
+| Babilonia -539 (14,082) | 2,762 (20 %) | 10,997 (78 %) |
+| Menfis -539 (2,726) | 993 (36 %) | 2,446 (90 %) |
+| Ur -539 (1,437) | 501 (35 %) | 1,307 (91 %) |
+| Tebas -539 (2,833) | 834 (29 %) | 2,539 (90 %) |
+
+With a door at all: 40 to 69 % of the houses by town → 96 to 100 %. In Babilonia the check's squares are 54 cm, not 50, and some
+passages it takes for wide enough are not. Blocks: Babilonia 52,766 → 57,097, Menfis -1500 12,373 → 13,478 (garden
+walls along the passages, benches by the doors). Its layout in Node, busy PC: 1.8-2.0 → 2.3 s.
+Roma and the Greek cities were left as they were: their shops are drawn on every front.
+
+**A town left on another ground.** Not seen again: five fresh tabs each of Hesbón and Rabá at 30 and -1000 on
+f113f648, two readings 12 s apart: 40 readings, nothing off the ground in either town, no wrong slot, no stale copy. (Five more of each at 30, one reading, and two of each on this round's build: 0 too.) Row struck.
+
+**Éfeso's street from the theatre to the harbour**, years 50 to 260 (`via-puerto-efeso` in `sites.json`, `avenue` in `monuments.ts`).
+
+- **The source** (Perspicacia «Éfeso»): before the theatre, a broad street paved with marble led to the harbour: nearly 500 m
+  by some 11 m, porticoes some 4.5 m deep along it with shops and other buildings behind, a monumental gate at its beginning and at its end.
+  (The older «Ayuda» says nearly 800 m; La Atalaya 15/12/2004, some 500 by 11.) **None gives it a date**; the study Bible's picture
+  of the theatre (Hechos 19:29) names it too, and dates only the gymnasium, to the end of the first century. So it was built, from
+  Pablo's years there on: those years are ours, not a source's.
+- **Ours**: its bearing (west) and exact place, 470 m to stay inside the walls, the height of all of it, how far apart the columns
+  stand, the tiled roof, the gates' shape.
+- **What the map lacks round it**: no theatre is drawn at its head, and no harbour at its foot (no water within 1.5 km): it ends at
+  its gate, some 20 m short of the town's wall.
+- **How**: `road` in `sites.json` says such a street. Houses keep off it after their draws (30 of Éfeso's 690 gone, the rest where they were); the
+  lanes go on under its porticoes, and it joins their network once the houses stand. The porticoes are in pieces a column wide (4 m), each on the
+  ground under it; where a lane comes in, the pieces are open behind: 125 of 230 have their shop. All in the great buildings' one mesh.
+- **Seen in our own pictures and cured**: the roofs were a brighter red than the town's; from below there was no roof at all (a slope has
+  no underside); the columns stood in the bare earth, with their bases and the paving under it.
+- **Still to be seen**: a thin line between the roof's pieces, from the few centimetres each stands under the last; the street cuts the grid at a
+  slant, so odd corners of bare ground lie behind its walls.
+
+Draws and thousands of triangles in the picture, 1200x675, before → after (no benchmark):
+
+| View | draws | triangles |
+|---|---|---|
+| Rabá 30, the market, from 45 m | 73 → 75 | 1,285 → 1,285 |
+| Rabá 30, from 300 m | 167 → 167 | 2,192 → 2,192 |
+| Babilonia -539, from 40 m | 42 → 46 | 2,188 → 2,240 |
+| Babilonia -539, from 110 m | 62 → 61 | 2,293 → 2,325 |
+| Babilonia -539, from 300 m | 118 → 118 | 2,926 → 2,980 |
+| Menfis -1500, from 110 m | 97 → 97 | 952 → 966 |
+| Menfis -1500, from 300 m | 139 → 139 | 1,913 → 1,926 |
+| Éfeso 55, the street from 420 m | 147 → 145 | 1,814 → 1,775 |
+| Éfeso 55, along the street | 146 → 148 | 1,376 → 1,410 |
+| Éfeso 55, the gate | 180 → 164 | 1,417 → 1,353 |
+| Éfeso 55, across it from 60 m | 118 → 118 | 972 → 941 |
+
+The few draws more are most likely kinds of model that came into the view: no new mesh was added.
