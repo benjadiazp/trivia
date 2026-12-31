@@ -33,12 +33,23 @@ export type Procedural = { kind: string; meters: [number, number, number]; build
 // Stone, plaster, brick and earth drawn on every face (masonry.ts).
 const material = typeof document === "undefined" ? new THREE.MeshStandardMaterial({ vertexColors: true }) : createMasonryMaterial(1);
 
+/** Added to the occlusion (0-1) of a vertex of a plain piece: one more attribute would have to be on every wall too (webgpu/materials.ts reads it). */
+const PLAIN = 2;
+
 /** Collects boxes and other shapes into one geometry with vertex colours. */
 export class Builder {
   pos: number[] = [];
   col: number[] = [];
   /** The solid blocks it is made of, for its occlusion (vertexAO.ts). */
   solids: Solid[] = [];
+  /**
+   * While it is on, what is added is no wall: a jar, cloth, fruit, a basket.
+   * The masonry's shader (webgpu/materials.ts) lays its courses by colour, and
+   * drew bricks on red clay and stones on linen.
+   */
+  plain = false;
+  /** Which vertices were added so (a run: from, to). */
+  private plains: number[] = [];
   private c = new THREE.Color();
   private seed: number;
   constructor(seed: number) {
@@ -49,6 +60,11 @@ export class Builder {
     return this.seed / 2147483647;
   }
   private tri(a: number[], b: number[], c: number[], color: THREE.Color) {
+    if (this.plain) {
+      const at = this.pos.length / 3;
+      if (this.plains.at(-1) === at) this.plains[this.plains.length - 1] = at + 3;
+      else this.plains.push(at, at + 3);
+    }
     this.pos.push(...a, ...b, ...c);
     for (let i = 0; i < 3; i++) this.col.push(color.r, color.g, color.b);
   }
@@ -188,6 +204,37 @@ export class Builder {
       else this.tri(q1, q0, [x, y1, z], c.clone().multiplyScalar(1.08));
     }
   }
+  /**
+   * Something turned or woven round, plain (`plain`): `profile` gives its radius
+   * and height ring by ring from its foot up, each band in its own colour
+   * (the last again above). `mouth`: the colour closing its top, dark for an open jar.
+   */
+  turned(x: number, z: number, y: number, profile: [number, number][], hex: string | string[], sides: number, mouth: string) {
+    const was = this.plain;
+    this.plain = true;
+    const widest = Math.max(...profile.map(([r]) => r)) * 0.7;
+    this.solids.push({ x0: x - widest, y0: y, z0: z - widest, x1: x + widest, y1: y + profile[profile.length - 1][1], z1: z + widest });
+    const tone = 1 + (this.rnd() - 0.5) * 0.1;
+    const at = (i: number, [r, h]: [number, number]) => [x + Math.cos((i / sides) * Math.PI * 2) * r, y + h, z + Math.sin((i / sides) * Math.PI * 2) * r];
+    for (let k = 1; k < profile.length; k++) {
+      const c = this.c.set(typeof hex === "string" ? hex : hex[Math.min(k, hex.length) - 1]).clone().multiplyScalar(tone);
+      for (let i = 0; i < sides; i++) this.quad(at(i + 1, profile[k - 1]), at(i, profile[k - 1]), at(i, profile[k]), at(i + 1, profile[k]), c);
+    }
+    const top = profile[profile.length - 1];
+    const c = this.c.set(mouth).clone();
+    for (let i = 0; i < sides; i++) this.tri(at(i + 1, top), at(i, top), [x, y + top[1], z], c);
+    this.plain = was;
+  }
+  /** A clay jar `h` tall and `r` at its belly: a narrow foot, a shoulder, a neck and a rim (three bands from some way off). */
+  jar(x: number, z: number, y: number, r: number, h: number, hex: string, level = 0) {
+    const far: [number, number][] = [[r * 0.55, 0], [r, h * 0.55], [r * 0.45, h]];
+    const near: [number, number][] = [[r * 0.5, 0], [r * 0.95, h * 0.38], [r, h * 0.6], [r * 0.45, h * 0.88], [r * 0.52, h]];
+    this.turned(x, z, y, level ? far : near, hex, level ? 6 : 9, "#2a1c14");
+  }
+  /** A basket or a sack `r` wide with its fill heaped over the rim. */
+  basket(x: number, z: number, y: number, r: number, h: number, weave: string, fill: string) {
+    this.turned(x, z, y, [[r * 0.82, 0], [r, h], [r * 0.62, h * 1.3]], [weave, fill], 8, fill);
+  }
   /** Fallen stones and earth: a low mound, no two sides alike (as a round dome it was a tent of stone). */
   heap(x: number, z: number, r: number, h: number, hex: string, sides = 9) {
     const c = this.c.set(hex).clone();
@@ -223,6 +270,8 @@ export class Builder {
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
     g.computeVertexNormals();
     withOcclusion(g, this.solids);
+    const ao = g.getAttribute("aAO").array as Float32Array;
+    for (let k = 0; k < this.plains.length; k += 2) for (let i = this.plains[k]; i < this.plains[k + 1]; i++) ao[i] += PLAIN;
     return g;
   }
 }
@@ -472,8 +521,10 @@ function well(level: number) {
     b.box(0.8, 0, -0.08, 0.95, 2.1, 0.08, "#6b5236");
     b.box(-1.0, 2.0, -0.1, 1.0, 2.15, 0.1, "#5a4530");
     if (level === 0) {
+      b.plain = true;
       b.box(-0.02, 1.0, -0.02, 0.02, 2.0, 0.02, "#c9b48a", 0);
       b.round(0, 0, 0.16, 0.85, 1.1, "#4a3a2c", 8);
+      b.plain = false;
       // A water trough beside it for the flocks (Génesis 24:20).
       b.box(1.1, 0, -0.4, 2.6, 0.45, 0.4, "#8f826d");
     }
@@ -486,6 +537,7 @@ function threshingFloor(level: number) {
   // A round floor of beaten earth with a stone edge, a heap of grain.
   b.round(0, 0, 7, 0, 0.12, "#c7b088", level ? 12 : 24);
   if (level < 2) b.ring(0, 0, 7.1, 0.35, 0.4, "#a4957a", level ? 14 : 28);
+  b.plain = true;
   b.round(1.5, -1, 1.4, 0.12, 0.6, "#d9c27a", 10, true);
   if (level === 0) b.round(-2, 2, 0.9, 0.12, 0.4, "#cdb46a", 10, true);
   return part(b);
@@ -525,7 +577,9 @@ function marketStall(v: number, level: number, stone: StallStone = "field") {
       [1.5, 1.1],
     ])
       b.box(x, 0, z, x + 0.1, 2.3, z + 0.1, "#5a4530");
+    b.plain = true;
     b.gable(-1.7, -1.3, 1.7, 1.3, 2.3, 0.35, cloth);
+    b.plain = false;
   }
   if (level === 0) {
     // Goods: baskets of grain and fruit, jars, bolts of cloth, by the stall.
@@ -535,9 +589,9 @@ function marketStall(v: number, level: number, stone: StallStone = "field") {
       ["#3f5f8a", "#a34a6a", "#d9c58c"],
       ["#6f8f3a", "#d9a03a", "#8a3a2a"],
     ][v];
-    for (let i = 0; i < 3; i++) b.round(-0.9 + i * 0.9, 0, 0.32, 0.8, 1.05, goods[i], 8, true);
-    b.round(1.9, 0.6, 0.3, 0, 0.7, "#a3825c", 8);
-    b.round(-1.9, 0.5, 0.26, 0, 0.6, "#b08a60", 8);
+    for (let i = 0; i < 3; i++) b.basket(-0.9 + i * 0.9, 0, 0.8, 0.34, 0.24, "#a88a56", goods[i]);
+    b.jar(1.9, 0.6, 0, 0.27, 0.72, "#a87a54");
+    b.jar(-1.9, 0.5, 0, 0.24, 0.62, "#b08a60");
   }
   return part(b);
 }
@@ -552,6 +606,7 @@ function marketAwning(level: number) {
     [3.9, 2.4],
   ])
     b.box(x, 0, z, x + 0.12, 2.8, z + 0.12, "#5a4530");
+  b.plain = true;
   b.box(-4.2, 2.8, -2.7, 4.2, 2.9, 2.7, level ? "#cdb98a" : "#d7c393");
   return part(b);
 }
@@ -561,6 +616,7 @@ function netRack(level: number) {
   const b = new Builder(7201);
   for (const x of [-2.8, 0, 2.7]) b.box(x, 0, -0.05, x + 0.1, 1.9, 0.05, "#5a4530");
   b.box(-2.8, 1.8, -0.06, 2.8, 1.9, 0.06, "#5a4530");
+  b.plain = true;
   if (level < 2) b.box(-2.7, 0.5, -0.02, 2.7, 1.8, 0.02, "#7d7360", 0.1);
   if (level === 0) for (let x = -2.4; x < 2.5; x += 0.6) b.box(x, 0.5, -0.03, x + 0.04, 1.8, 0.03, "#5e5646", 0);
   return part(b);
@@ -577,11 +633,7 @@ function jars(level: number) {
     [0.3, 0.75, 1.05],
     [-0.6, 0.45, 0.6],
   ];
-  for (const [x, z, h] of spots.slice(0, level === 2 ? 2 : 4)) {
-    b.round(x, z, 0.28, 0, h * 0.75, "#b07a52", level ? 6 : 10);
-    b.round(x, z, 0.2, h * 0.75, h, "#a06e48", level ? 6 : 10);
-    if (level === 0) b.round(x, z, 0.13, h, h + 0.06, "#8a5c3a", 8);
-  }
+  spots.slice(0, level === 2 ? 2 : 4).forEach(([x, z, h], i) => b.jar(x, z, 0, 0.29, h, i % 2 ? "#a06e48" : "#b07a52", level));
   return part(b);
 }
 
@@ -598,9 +650,9 @@ function cart(level: number) {
   b.box(-0.08, 0.6, 1.2, 0.08, 0.72, 3.0, "#6b4e33");
   if (level === 0) {
     // A load of sacks and a jar.
-    b.round(-0.4, -0.5, 0.32, 0.85, 1.3, "#c9b48a", 8);
-    b.round(0.35, 0.3, 0.3, 0.85, 1.25, "#b8a274", 8);
-    b.round(0.1, -0.8, 0.22, 0.85, 1.45, "#b07a52", 8);
+    b.turned(-0.4, -0.5, 0.85, [[0.28, 0], [0.33, 0.26], [0.1, 0.45]], "#c9b48a", 8, "#a08c62");
+    b.turned(0.35, 0.3, 0.85, [[0.26, 0], [0.31, 0.24], [0.1, 0.4]], "#b8a274", 8, "#8f7d56");
+    b.jar(0.1, -0.8, 0.85, 0.22, 0.6, "#b07a52");
   }
   return part(b);
 }
@@ -619,6 +671,7 @@ function olivePress(level: number) {
     b.box(2.2, 0, -0.4, 2.5, 2.2, -0.1, "#6b5236");
     b.box(2.3, 1.4, -0.3, 6.5, 1.6, -0.1, "#5a4530");
     for (const x of [5.4, 6.1]) b.round(x, -0.2, 0.32, 0.3, 0.9, "#9d8f74", 8);
+    b.plain = true;
     b.round(3.2, -0.2, 0.5, 0, 0.5, "#4f3f2c", 10);
   }
   return part(b);
@@ -639,6 +692,7 @@ function loom(level: number) {
   const b = new Builder(7305);
   for (const x of [-0.8, 0.8]) b.box(x, 0, -0.05, x + 0.1, 2.0, 0.05, "#6b5236");
   b.box(-0.85, 1.9, -0.06, 0.95, 2.0, 0.06, "#5a4530");
+  b.plain = true;
   if (level < 2) b.box(-0.7, 0.5, -0.01, 0.8, 1.9, 0.01, "#c9b48a", 0.05);
   if (level === 0) {
     b.box(-0.7, 1.2, -0.012, 0.8, 1.9, 0.012, "#8a3a3a", 0.05); // the woven part
@@ -657,6 +711,7 @@ function booth(level: number) {
     [1.1, 1],
   ])
     b.box(x, 0, z, x + 0.1, 2.2, z + 0.1, "#6b5236");
+  b.plain = true;
   b.box(-1.4, 2.2, -1.2, 1.4, 2.45, 1.3, level ? "#7d8a4a" : "#6f7d40", 0.15);
   if (level === 0) b.box(-1.3, 2.45, -1.1, 1.3, 2.55, 1.2, "#8a9a52", 0.2);
   return part(b);
@@ -667,8 +722,8 @@ function woodpile(level: number) {
   const b = new Builder(7307);
   for (let i = 0; i < (level ? 3 : 6); i++) b.box(-0.8, i * 0.16, -0.3 + (i % 2) * 0.05, 0.8, i * 0.16 + 0.15, 0.3, i % 2 ? "#6b5236" : "#7a5c3c", 0.15);
   if (level === 0) {
-    b.round(1.2, 0, 0.3, 0, 0.4, "#b8a274", 8);
-    b.round(1.3, 0.6, 0.25, 0, 0.35, "#a68f5e", 8);
+    b.turned(1.2, 0, 0, [[0.24, 0], [0.3, 0.4]], "#b8a274", 8, "#5a4a30");
+    b.turned(1.3, 0.6, 0, [[0.2, 0], [0.25, 0.35]], "#a68f5e", 8, "#5a4a30");
   }
   return part(b);
 }
@@ -690,6 +745,7 @@ function laundry(v: number, level: number) {
   b.box(1.17, 0, -0.04, 1.25, 1.8, 0.04, "#6b5236", 0.1);
   b.box(-1.2, 1.72, -0.012, 1.2, 1.745, 0.012, "#8a7a5a", 0);
   const n = level === 2 ? 2 : 4;
+  b.plain = true;
   for (let i = 0; i < n; i++) {
     const x0 = -1.05 + i * (2.1 / n) + 0.04;
     const w = 2.1 / n - 0.12;
@@ -709,6 +765,7 @@ function roofShade(level: number) {
     [1.1, 1],
   ])
     b.box(x, 0, z, x + 0.09, 2.0, z + 0.09, "#6b5236");
+  b.plain = true;
   b.box(-1.35, 2.0, -1.15, 1.35, 2.12, 1.25, "#8a7f58", 0.2);
   if (level === 0) {
     for (let i = 0; i < 5; i++) b.box(-1.4, 2.12, -1.1 + i * 0.52, 1.4, 2.18, -0.95 + i * 0.52, i % 2 ? "#7d7a4e" : "#948a5e", 0.25);
@@ -720,6 +777,7 @@ function roofShade(level: number) {
 /** Stalks of flax laid out in rows to dry on a roof (Josué 2:6). */
 function flax(level: number) {
   const b = new Builder(7330);
+  b.plain = true;
   const rows = level ? 3 : 6;
   for (let i = 0; i < rows; i++) {
     const z = -0.6 + (i * 1.2) / (rows - 1);
@@ -732,6 +790,7 @@ function flax(level: number) {
 /** A reed mat with figs, raisins or grain spread on it to dry, `v` picks which. */
 function mats(v: number, level: number) {
   const b = new Builder(7340 + v);
+  b.plain = true;
   b.box(-0.75, 0, -0.55, 0.75, 0.025, 0.55, "#b59a62", 0.08);
   // Figs, raisins, grain.
   const crop = ["#7a5a3e", "#4a3a2a", "#c8a85a"][v % 3];
@@ -748,10 +807,9 @@ function mats(v: number, level: number) {
 /** The clay oven (tannur) in the yard, where the household's bread was baked. */
 function oven(level: number) {
   const b = new Builder(7350);
-  b.round(0, 0, 0.45, 0, 0.45, "#a2724c", level ? 8 : 14);
-  b.round(0, 0, 0.36, 0.45, 0.78, "#9a6a46", level ? 8 : 14);
+  b.turned(0, 0, 0, [[0.44, 0], [0.45, 0.32], [0.38, 0.6], [0.24, 0.8]], ["#a2724c", "#9e6e49", "#9a6a46"], level ? 8 : 14, "#2a1c14");
   if (level === 0) {
-    b.round(0, 0, 0.22, 0.78, 0.8, "#3a2a20", 12);
+    b.plain = true;
     b.round(0.62, 0.15, 0.2, 0, 0.16, "#8a7a62", 8);
   }
   return part(b);
@@ -762,7 +820,7 @@ function handMill(level: number) {
   const b = new Builder(7360);
   b.box(-0.35, 0, -0.22, 0.35, 0.16, 0.22, "#8a8274", 0.1);
   b.box(-0.12, 0.16, -0.2, 0.12, 0.26, 0.2, "#7a7264", 0.1);
-  if (level === 0) b.round(0.55, 0.2, 0.22, 0, 0.2, "#b59a62", 8);
+  if (level === 0) b.basket(0.55, 0.2, 0, 0.22, 0.16, "#a88a56", "#d0b878");
   return part(b);
 }
 
@@ -774,6 +832,7 @@ function handMill(level: number) {
  */
 function sheaves(level: number) {
   const b = new Builder(7310);
+  b.plain = true;
   const n = level === 2 ? 3 : 6;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
@@ -787,9 +846,11 @@ function sheaves(level: number) {
 
 /** A low heap (charcoal, lime, clay): three lifts, not a cone. */
 function heap(b: Builder, x: number, z: number, r: number, h: number, hex: string, sides = 9) {
+  b.plain = true;
   b.round(x, z, r, -0.2, h * 0.4, hex, sides);
   b.round(x + r * 0.06, z - r * 0.05, r * 0.72, h * 0.4, h * 0.75, hex, sides);
   b.round(x - r * 0.05, z + r * 0.06, r * 0.4, h * 0.75, h, hex, sides);
+  b.plain = false;
 }
 
 /**
@@ -819,22 +880,25 @@ function limeKiln(level: number) {
 function potterYard(level: number) {
   const b = new Builder(7312);
   for (const [x, z] of [[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.2], [1.6, 1.2]]) b.round(x, z, 0.08, 0, 2.2, "#6b5236", 6);
+  b.plain = true;
   b.box(-1.9, 2.2, -1.5, 1.9, 2.35, 1.5, "#b39a68", 0.1);
+  b.plain = false;
   b.round(0, 0, 0.45, 0, 0.55, "#7a5a3a", level ? 8 : 12);
   if (level < 2)
     for (let i = 0; i < 10; i++) {
       const x = 2.6 + (i % 5) * 0.7;
       const z = -1.4 + Math.floor(i / 5) * 1.1;
-      b.round(x, z, 0.25, 0, 0.55, "#b07a52", level ? 6 : 9);
-      if (level === 0) b.round(x, z, 0.16, 0.55, 0.75, "#a06e48", 8);
+      b.jar(x, z, 0, 0.25, 0.75, i % 3 ? "#b07a52" : "#a06e48", level);
     }
   heap(b, -3, 0.9, 1, 0.6, "#8a6a4c");
   // The kiln: a drum, its dome in two steps, the dark vent.
   const s = level ? 8 : 12;
+  b.plain = true;
   b.round(-3.4, -1.3, 0.95, 0, 0.9, "#96704c", s);
   b.round(-3.4, -1.3, 0.8, 0.9, 1.3, "#a07a55", s);
   b.round(-3.4, -1.3, 0.55, 1.3, 1.6, "#8d6747", s);
   b.round(-3.4, -1.3, 0.32, 1.6, 1.66, "#2c231c", s);
+  b.plain = false;
   if (level < 2) b.box(-3.7, 0, -0.45, -3.1, 0.5, -0.32, "#1e1915", 0);
   return part(b);
 }
@@ -858,8 +922,10 @@ function smithy(level: number) {
   // The forge and its coals; the bellows beside it.
   b.box(-2, 0, -1.7, -0.6, 0.75, -0.6, "#6f6254", 0.05);
   b.box(-1.6, 0.75, -1.4, -1, 0.85, -0.9, "#e0702c", 0);
+  b.plain = true;
   b.round(0, -1.35, 0.32, 0.2, 0.5, "#5b3d28", 8, true);
   b.round(0.65, -1.35, 0.32, 0.2, 0.5, "#64452d", 8, true);
+  b.plain = false;
   // The anvil on its block, the trough, the charcoal.
   b.round(0.2, 0.4, 0.3, 0, 0.55, "#6f5437", 8);
   b.box(-0.08, 0.55, 0.22, 0.48, 0.72, 0.58, "#3a3836", 0);
@@ -903,14 +969,16 @@ function tannery(level: number) {
     b.round(x, z, 0.62, 0.95, 0.98, liquor[i], level ? 8 : 12);
   }
   // The hides on their frames.
-  const hide = ["#d9c7a6", "#cdb996", "#e0d2b6"]; // light: darker ones are drawn as wood or brick (masonry.ts)
+  const hide = ["#d9c7a6", "#cdb996", "#e0d2b6"];
   for (let i = 0; i < 3; i++) {
     const x = 2.7 + i * 1.75;
     const z = 1.2 + i * 1.1;
     for (const s of [-0.75, 0.75]) b.box(x + s - 0.04, -0.2, z - 0.04, x + s + 0.04, 2, z + 0.04, "#6b5236", 0.05);
     b.box(x - 0.8, 1.92, z - 0.04, x + 0.8, 2, z + 0.04, "#6b5236", 0.05);
+    b.plain = true;
     b.box(x - 0.55, 0.55, z - 0.02, x + 0.55, 1.75, z + 0.02, hide[i], 0.05);
     if (level === 0) for (const s of [-0.62, 0.42]) b.box(x + s, 0.4, z - 0.018, x + s + 0.2, 0.75, z + 0.018, hide[i], 0.05);
+    b.plain = false;
   }
   if (level === 0) heap(b, -5.9, 0.4, 0.8, 0.6, "#6d4a2c"); // bark
   return part(b);

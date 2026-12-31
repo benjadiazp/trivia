@@ -16,6 +16,10 @@
 // - grey or grey-brown: fieldstone (ashlar when `dressed`);
 // - tops of things: packed earth (or the plaster or wood they are made of).
 //
+// What is no wall at all (a jar, cloth, fruit, a net, sheaves) can't be told
+// by its colour: a jar's red clay is a fired brick's. Such pieces are marked as
+// they are built (buildings.ts Builder.plain) and drawn without courses or joints.
+//
 // Each face takes one material (its colour is the same all over), so the
 // shader reads one tile, not all eight. The relief (normal map) fades out
 // as a texel shrinks below a pixel, so houses don't shimmer from afar; the

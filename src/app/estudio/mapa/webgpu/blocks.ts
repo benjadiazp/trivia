@@ -136,8 +136,12 @@ export function blockNodeMaterial(stone = false) {
   const sunk: N = select(abs(positionGeometry.y.sub(SUNK)).lessThan(0.001), size.y.mul(1 - SUNK).sub(select(ruin, standing, select(kind.greaterThan(14.95), min(size.x, size.z).mul(PITCH), select(kind.greaterThan(12.5), float(PARAPET), float(0))))), fallen);
   const p: N = varying(stone ? positionGeometry.mul(size).add(vec3(0, sunk, 0)) : positionGeometry.mul(size));
   const n: N = varying(normalGeometry);
-  const s: N = varying(size);
-  const k: N = varying(kind);
+  // (Flat, the same number all over a copy: blended between a face's corners, the
+  // last digits of its size differed from pixel to pixel, and what is drawn from
+  // them, as whether a window is shut, came out both ways at once: a speckle.)
+  const ofCopy = (v: N): N => (varying(v) as N).setInterpolation(THREE.InterpolationSamplingType.FLAT);
+  const s: N = ofCopy(size);
+  const k: N = ofCopy(kind);
   // The node material multiplies by the instance colour after: divided out
   // here, so the facade's own colours (doors, hatches) stay as they are.
   const own: N = max(instanceColor, vec3(1e-3));

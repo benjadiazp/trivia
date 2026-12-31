@@ -34,6 +34,7 @@ import {
   pow,
   select,
   smoothstep,
+  step,
   texture,
   uniform,
   varying,
@@ -121,6 +122,8 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (
   return withGi(m, undefined, inStreet && streetSky(inStreet));
 }
 
+/** How far a plain piece's colour (clay, cloth, fruit) wanders from its own tone. */
+const PLAIN_MOTTLE = 0.4;
 /** How much of the sky's light a great building's wall loses at its foot, and what the soil makes of the stone's colour there. */
 const FOOT_SHADE = 0.75;
 const FOOT_SOIL: N = vec3(0.5, 0.42, 0.34);
@@ -138,6 +141,11 @@ const FOOT_SOIL: N = vec3(0.5, 0.42, 0.34);
  */
 export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: boolean; dressed?: boolean; darkest?: N; inStreet?: InStreet } = {}) {
   const dressed = opts.dressed === true;
+  // Occlusion per vertex (vertexAO.ts `aAO`), 0 where the geometry has none;
+  // 2 more on a piece that is no masonry (buildings.ts Builder.plain).
+  const written: N = Fn((builder: N) => (builder.hasGeometryAttribute("aAO") ? attribute("aAO", "float") : float(0)))();
+  const plain: N = step(1.5, written);
+  const baked: N = written.sub(plain.mul(2));
   const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
   startMasonryMaps();
   // The atlas starts neutral; swapping the base node's texture reaches every read of it.
@@ -153,6 +161,8 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
 
   const base: N = opts.instanced ? vertexColor().rgb.mul(instanceColor) : vertexColor().rgb;
   const opening = float(1).sub(smoothstep(0.035, 0.05, dot(base, vec3(0.299, 0.587, 0.114))));
+  /** Without courses, joints or stones: an opening, or a plain piece. */
+  const bare = max(opening, plain);
   const n = normalize(normalGeometry);
   const top = smoothstep(0.6, 0.9, n.y);
   // The material of the face (masonry.ts CLASSIFY), judged on the colour as written (sRGB).
@@ -167,10 +177,11 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   const stone = float(dressed ? I.ashlar : I.fieldstone);
   const brick = select(hue.lessThan(0.45), float(I.firedbrick), float(I.mudbrick));
   const basalt = select(lum.lessThan(0.42).and(sat.lessThan(0.2)), float(I.basalt), stone);
+  // (A plain piece only takes the earth's faint mottling.)
   const kind: N = select(
-    brown.and(lum.lessThan(0.42)),
-    float(I.wood),
-    select(top.greaterThan(0.5).and(plaster.not()), float(I.earth), select(plaster, float(I.plaster), select(sat.greaterThan(0.36), brick, basalt)))
+    plain.greaterThan(0.5),
+    float(I.earth),
+    select(brown.and(lum.lessThan(0.42)), float(I.wood), select(top.greaterThan(0.5).and(plaster.not()), float(I.earth), select(plaster, float(I.plaster), select(sat.greaterThan(0.36), brick, basalt))))
   );
 
   // Laid on each face from its own position: 2 m of wall per tile.
@@ -185,8 +196,6 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   const gx = dx.mul(0.98).mul(scale);
   const gy = dy.mul(0.98).mul(scale);
   const texA: N = mapA.sample(f).grad(gx, gy);
-  // Occlusion per vertex (vertexAO.ts `aAO`), 0 where the geometry has none.
-  const baked: N = Fn((builder: N) => (builder.hasGeometryAttribute("aAO") ? attribute("aAO", "float") : float(0)))();
   const occ: N = opts.darkest ? min(baked, opts.darkest) : baked;
   // A great building's walls toward their foot (townMonuments.ts `aFoot`,
   // the height over the ground there, 1 where the shade has fallen to a third): less sky and more dark earth in view, and
@@ -202,7 +211,7 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const wideCell = vec2(I.earth % cols, Math.floor(I.earth / cols));
     const wide = (mapA.sample(fract(wideUV).mul(0.98).add(0.01).add(wideCell).mul(scale)) as N).grad(dFdx(wideUV).mul(scale), dFdy(wideUV).mul(scale)).r.mul(2);
     const grime = mix(0.72, 1, smoothstep(0, 1.4, P.y));
-    const k = mix(texA.r.mul(2).mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), 1, opening);
+    const k = mix(mix(texA.r.mul(2).mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), texA.r.mul(2).sub(1).mul(PLAIN_MOTTLE).add(1), plain), 1, opening);
     // Part of the occlusion in the colour (masonry.ts MASONRY_AO_ALBEDO).
     const clean = vec3(k.mul(float(1).sub(occ.mul(MASONRY_AO_ALBEDO).mul(opening.oneMinus()))));
     const lit = clean.mul(mix(vec3(1), FOOT_SOIL, soil.mul(opening.oneMinus())));
@@ -217,12 +226,12 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   // The rest of the occlusion per vertex on the sky's light.
   // The joints and hollows darker than the picture alone makes them: on a
   // face out of the sun the occlusion is all that shows its relief.
-  m.aoNode = mix(pow(texA.b, mix(float(1), float(1.8), reliefOn.masonry.min(1))), 1, opening).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3))).mul(float(1).sub(near.mul(FOOT_SHADE)));
+  m.aoNode = mix(pow(texA.b, mix(float(1), float(1.8), reliefOn.masonry.min(1))), 1, bare).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3))).mul(float(1).sub(near.mul(FOOT_SHADE)));
   m.normalNode = Fn(() => {
     const N0: N = normalViewGeometry;
     // Texels per pixel: the relief is gone by the time 8 texels share one.
     const texels = max(length(dx), length(dy)).mul(tile);
-    const strength: N = float(MASONRY_RELIEF).mul(smoothstep(1.5, 8, texels).oneMinus()).mul(opening.oneMinus()).toVar();
+    const strength: N = float(MASONRY_RELIEF).mul(smoothstep(1.5, 8, texels).oneMinus()).mul(bare.oneMinus()).toVar();
     // The cotangent frame of the face's picture (Mikkelsen, "Bump mapping unparametrized surfaces").
     // (Assigned before the branch: derivatives are taken only there.)
     const q0: N = vec3(0).toVar();
@@ -249,7 +258,7 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     // stays steady (no shimmer) and fades only as the stones themselves blur.
     // Its depth is ~4 cm, in view units: the view's size of a metre here.
     const perMeter = length(q0).div(max(length(dFdx(P)), 1e-9));
-    const h = texA.r.mul(perMeter).mul(MASONRY_COURSE_DEPTH).mul(opening.oneMinus()).mul(reliefOn.masonry);
+    const h = texA.r.mul(perMeter).mul(MASONRY_COURSE_DEPTH).mul(bare.oneMinus()).mul(reliefOn.masonry);
     const r1 = cross(q1, fine);
     const r2 = cross(fine, q0);
     const det2 = dot(q0, r1);
