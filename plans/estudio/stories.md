@@ -2195,4 +2195,29 @@ several items to a build, because the queue for the lock was long.
   (`plans/research/borders/scripts/correct.mjs`, then build-territories.mjs).
   Land with no territory is still nearly black and in steps there (Psara,
   Lemnos): it is the satellite photo, 2.5 km a pixel.
-COUNTS
+
+Draws and thousands of triangles (`?depurar`, 1200x675, shadows off), the
+dearest second counted, before and after, against the journey's dearest step
+of those counted before the change:
+
+| Step | Before | After | Its journey's dearest |
+| --- | --- | --- | --- |
+| `pablo-roma` 6 | 67, 621 | 78, 824 | step 0: 186, 1,936 |
+| `elias` 0 | 79, 1,597 | 79, 1,628 | step 2: 185, 2,378 |
+| `elias` 4 | 128, 2,149 | 121, 1,626 | the same |
+| `elias` 5 | 110, 1,937 | 117, 1,678 | the same |
+| `gabaon` 3 | 122, 1,661 | 111, 2,958 | step 0: 211, 3,987 |
+| `gabaon` 5 | 189, 3,797 | 131, 2,945 | the same |
+| `gabaon` 6 | 120, 2,625 | 127, 2,543 | the same |
+| `babilonia-539` 1 | 117, 4,041 | 129, 4,000 | step 0: 104, 4,132 |
+| `sodoma` 1 | 163, 1,975 | 163, 2,077 | step 2: 121, 2,203 |
+| `samuel` 0 | 78, 1,906 | 78, 1,904 | not counted |
+
+`gabaon` 3 costs up to twice what it did (the whole army is in sight), within
+what its journey costs. `exodo` 4 wasn't counted: only Moisés's weights changed.
+
+Looked at still and playing, but for the end of `elias` 5 (from 12.2 s) and the
+three cloaks, seen only still. Weak: the hail is dark, and the men in it walk;
+Elías is small from 9 s on, and Jezreel isn't in sight at the end; the bank
+where Ciro's men dig is smooth and bare; Moisés's robe shows a little at the
+shoulder.

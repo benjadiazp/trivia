@@ -243,8 +243,12 @@ const LOOKOUT = 13;
 // It ends before Jezreel's first houses («hasta llegar a Jezreel», 18:46): to
 // its middle, both ended inside them, and they are drawn six times life size.
 const RUN_WAY: LatLon[] = [[32.666, 35.093], [32.655, 35.115], [32.637, 35.15], [32.612, 35.205], [32.588, 35.26], [32.567, 35.305], [32.5583, 35.326]];
-/** From which second, how far along that way (0-1), and how far behind Elías the chariot is (metres to its middle). */
-const RUN_PLACES: [number, number, number][] = [[-1, 0.12, 11], [4.4, 0.38, 9.5], [8.8, 0.66, 10], [12.2, 0.985, 13]];
+/**
+ * From which second, how far along that way (0-1), and how far behind Elías
+ * the chariot is (metres to its middle). The last is 2.8 km from Jezreel: at
+ * 0.7 km the town cost a million triangles more, hardly seen.
+ */
+const RUN_PLACES: [number, number, number][] = [[-1, 0.12, 11], [4.4, 0.38, 9.5], [8.8, 0.66, 10], [12.2, 0.9, 13]];
 /** Metres a second: 4 minutes the kilometre. */
 const RUN_SPEED = 4.2;
 // The ship some 20 km out from Jope, on the way west to Tarsis (Jonás 1:3).
