@@ -1688,5 +1688,5 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const raised: Raised[] = platforms.map((p) => ({ ...p, c: Math.cos(p.yaw), s: Math.sin(p.yaw), over: p.top - ctx.groundAt(p.x, p.z) }));
   const surfaceAt = surfaceOf(raised, ctx.groundAt);
   return { plazas: [...(plazaR ? [[mx, mz, plazaR] as [number, number, number]] : []), ...clearings], paving, paved, paths, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, // (Of any land: the rooms, courts and people left out are not only the yards of `joined`.)
-    noYards: skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, fieldsWithin: !!era.built, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
+    noYards: skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, fieldsWithin: !!era.built, round: waterside?.round, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
 }

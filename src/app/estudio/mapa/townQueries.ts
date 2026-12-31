@@ -113,7 +113,7 @@ export const paintableOf = (built: Built[]) =>
   built
     .filter((b) => !b.razed && b.poly)
     .map((b) => {
-      const poly = b.poly!;
+      const poly = b.round ?? b.poly!;
       return {
         id: b.id,
         poly,

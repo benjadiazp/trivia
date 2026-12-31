@@ -165,11 +165,12 @@ export function cityWaterside(plan: WatersidePlan, walls: LatLon[], gates: { lat
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [((b[1] - a[1]) / len) * turn, (-(b[0] - a[0]) / len) * turn];
   };
-  const line = ring.map(([x, z], i): XZ => {
+  const beyond = (d: number) => ring.map(([x, z], i): XZ => {
     const [p, q] = [out(i - 1), out(i)];
-    const k = (plan.moat.offset * METER) / Math.max(0.5, 1 + p[0] * q[0] + p[1] * q[1]);
+    const k = (d * METER) / Math.max(0.5, 1 + p[0] * q[0] + p[1] * q[1]);
     return [x + (p[0] + q[0]) * k, z + (p[1] + q[1]) * k];
   });
+  const line = beyond(plan.moat.offset);
   line.push(line[0]);
   // Cut where a gate's way goes over.
   const reach = (plan.moat.offset + 6) * METER;
@@ -219,5 +220,6 @@ export function cityWaterside(plan: WatersidePlan, walls: LatLon[], gates: { lat
   const wetAt = (x: number, z: number) => inMoat(x, z) || inRiver(x, z, 25);
   /** On the wall or at its foot (its towers stand out 13 m from the line). */
   const nearWall = (x: number, z: number) => within(x, z, 18 * METER, 2);
-  return { path, moats, inRiver, inMoat, nearWall, wetAt, wetForStreets: wetAt };
+  // The highways go round outside the moat, not between it and the wall: 35 m from this line (roadRoute.ts).
+  return { path, moats, round: beyond(plan.moat.offset - 3), inRiver, inMoat, nearWall, wetAt, wetForStreets: wetAt };
 }
