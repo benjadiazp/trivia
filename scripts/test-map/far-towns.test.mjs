@@ -11,6 +11,7 @@ const { places } = await map("atlas.mjs");
 const { MODELS } = await map("models.ts");
 const { gapBetween } = await map("townStanding.ts");
 const { METER } = await map("units.ts");
+const { cityWaterside } = await map("cityRiver.ts");
 
 // On level ground: what matters here is what a town says of itself.
 const of = (id) => places.find((p) => p.id === id);
@@ -157,4 +158,32 @@ test("Roma's rich live on its high ground", () => {
   const [top, foot] = [homes.filter((h) => h.up > heights[Math.floor(homes.length * 0.08)]), homes.filter((h) => h.up < heights[Math.floor(homes.length * 0.4)])];
   assert.ok(top.length > 50 && top.every((h) => h.floors <= 2), `up to ${Math.max(...top.map((h) => h.floors))} floors on the hill`);
   assert.ok(foot.filter((h) => h.floors > 2).length > foot.length * 0.8);
+});
+
+// Senaquerib's circuit (plans/research/ninive.md): 12 km of wall and fifteen
+// gates; no house in the moat or the river; Jonás's town, before it, as small as it was.
+test("Nínive's great circuit stands from Senaquerib on, and Jonás never sees it", () => {
+  const eras = TOWNS.find((t) => t.id === "ninive").eras;
+  assert.ok(!eras.some((e) => e.from < -732), "a planned Nínive before Senaquerib");
+  const at = (year) => {
+    const era = eras.find((e) => year >= e.from && year < e.until);
+    const steps = buildEraSteps("ninive", era, year, flat, true, false);
+    let r = steps.next();
+    while (!r.done) r = steps.next();
+    return { era, town: r.value };
+  };
+  const { era, town } = at(-700);
+  const ring = era.walls.map((p) => flat.project(...p));
+  const long = ring.reduce((s, [x, z], i) => s + Math.hypot(ring[(i + 1) % ring.length][0] - x, ring[(i + 1) % ring.length][1] - z), 0) / METER;
+  assert.ok(Math.abs(long - 12000) < 300, `${long} m round`);
+  assert.equal(era.gates.length, 15);
+  assert.equal(town.network.gates, 15);
+  assert.equal(town.network.gatesToMarket, 15);
+  const water = cityWaterside(era.waterside, era.walls, era.gates, flat.project);
+  assert.equal(water.moats.length, 15);
+  for (const [x, z] of town.houses) assert.ok(!water.wetAt(x, z), "a house in the water");
+  const [burned, mounds] = [at(-600).town, at(50).town];
+  assert.equal(burned.houses.length, 0);
+  assert.ok(burned.models.length > 3000);
+  assert.ok(mounds.models.length < 400 && mounds.blocks.length === 0);
 });

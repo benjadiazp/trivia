@@ -113,7 +113,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 // --- Geometry helpers --------------------------------------------------------------
 
 /** A line resampled every `step` world units. */
-function resampleLine(line: XZ[], step: number): XZ[] {
+export function resampleLine(line: XZ[], step: number): XZ[] {
   const out: XZ[] = [line[0]];
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1];
@@ -124,14 +124,14 @@ function resampleLine(line: XZ[], step: number): XZ[] {
   return out;
 }
 
-type Profile = { o: number; y: number; c: string }[];
+export type Profile = { o: number; y: number; c: string }[];
 /**
  * A strip along a line with a cross-section (offsets in metres, positive to
  * the line's left looking along it), each ring at the ground under the
  * line's middle so the water and the bed stay level across. `lift` scales a
  * column's height at its vertex (gaps in the banks).
  */
-function ribbon(line: XZ[], profile: Profile, ground: (x: number, z: number) => number, lift?: (x: number, z: number, o: number) => number) {
+export function ribbon(line: XZ[], profile: Profile, ground: (x: number, z: number) => number, lift?: (x: number, z: number, o: number) => number) {
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];

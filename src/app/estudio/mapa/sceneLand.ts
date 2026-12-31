@@ -6,6 +6,7 @@ import { actGround } from "./acts";
 import * as THREE from "three";
 import type { SceneLifetime } from "./sceneLifetime";
 import { createBabylonRiver } from "./babylon";
+import { createNinevehWater } from "./nineveh";
 import { createVegetation } from "./vegetation";
 import { createEcology, riverShare } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
@@ -137,14 +138,18 @@ export function createSceneLand(deps: SceneLandDeps) {
   // The parcels round the towns of the year (farmland.ts), painted on the ground.
   // The Éufrates through Babilonia, its moat, bridge, and the canal of 539
   // a.E.C. (babylon.ts): the ground there is too coarse to hold them.
+  // [reflections hook, row 48] The city mirrored in the river.
+  const mirrorWater = (stock: THREE.MeshStandardMaterial) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<typeof gpu.mirrorWaterMaterial>[0]) as unknown as THREE.Material;
   const babylonRiver = createBabylonRiver({
     scene,
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    // [reflections hook, row 48] The city mirrored in the river.
-    waterMaterial: (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<typeof gpu.mirrorWaterMaterial>[0]) as unknown as THREE.Material,
+    waterMaterial: mirrorWater,
   });
   own(babylonRiver);
+  // Nínive's river and moat (nineveh.ts).
+  const ninevehWater = createNinevehWater({ scene, project: terrain.project, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), waterMaterial: mirrorWater });
+  own(ninevehWater);
   const wild = wildGround(terrain.project);
   const farmland = createFarmland({
     ecology,
@@ -152,7 +157,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     underWater: (x, z) => underWater(x, z),
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z) || wild(x, z),
+    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z) || ninevehWater.keepOut(x, z) || wild(x, z),
     wayDistance: (x, z) => countryside.wayDistance(x, z),
     onStage: (x, z) => onStage(x, z),
     project: terrain.project,
@@ -245,7 +250,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     ecology,
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underWater(x, z) || countryside.onYard(x, z) || onStage(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || ninevehWater.keepOut(x, z) || underWater(x, z) || countryside.onYard(x, z) || onStage(x, z),
     underWater,
     wayDistance: countryside.wayDistance,
     // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
@@ -256,7 +261,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z) || onStage(x, z) || underWater(x, z);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || ninevehWater.keepOut(x, z) || countryside.onYard(x, z) || onStage(x, z) || underWater(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
   // A hamlet's path is some 3 m narrower than a road.
   const wayDistance = (x: number, z: number) => Math.min(ecology.roadDistance(x, z), countryside.wayDistance(x, z) + 3 * METER);
@@ -347,5 +352,5 @@ export function createSceneLand(deps: SceneLandDeps) {
       });
   }
   own(cover);
-  return { inRiver, landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
+  return { inRiver, landAt, ecology, babylonRiver, ninevehWater, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
 }

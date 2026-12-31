@@ -21,6 +21,8 @@ export type BuiltData = {
   center: [number, number];
   noWall: boolean;
   noYards: boolean;
+  fieldsWithin?: boolean;
+  round?: [number, number][];
   open?: "village" | "camp";
   razed: boolean;
   poly: [number, number][] | null;
@@ -146,6 +148,8 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
       center: b.center,
       noWall: b.noWall,
       noYards: b.noYards,
+      fieldsWithin: b.fieldsWithin,
+      round: b.round,
       open: b.open,
       razed: b.razed,
       poly: b.poly,
@@ -238,6 +242,8 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     randomState: d.randomState,
     noWall: d.noWall,
     noYards: d.noYards,
+    fieldsWithin: d.fieldsWithin,
+    round: d.round,
     taken: d.taken,
     surfaceAt: surfaceOf(d.raised, groundAt),
     pads: d.pads,

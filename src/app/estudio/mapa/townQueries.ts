@@ -96,19 +96,24 @@ export function* countrysideOf(built: Built[]) {
       poly: b.poly,
       open: b.open,
       razed: b.razed,
-      exits: b.exits.map((e) => ({ points: e.points, width: e.width })),
+      fieldsWithin: b.fieldsWithin,
+      // (Where the walls hold fields too, the streets that go through them to the far gates.)
+      exits: [...b.exits, ...(b.fieldsWithin && b.poly ? b.streets.filter((s) => s.points.some(([x, z]) => !inside(x, z, b.poly!))) : [])].map((e) => ({ points: e.points, width: e.width })),
       spots,
     });
   }
   return out;
 }
 
+/** Where the ground is an old town's and not the photograph's modern city (townSoil.ts): the standing ones, and Nínive in ruins, which Mosul covers. */
+export const soiledOf = (built: Built[]) => built.filter((b) => b.poly && (!b.razed || b.fieldsWithin)).map((b) => ({ box: boundsOf(b.poly!) }));
+
 /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
 export const paintableOf = (built: Built[]) =>
   built
     .filter((b) => !b.razed && b.poly)
     .map((b) => {
-      const poly = b.poly!;
+      const poly = b.round ?? b.poly!;
       return {
         id: b.id,
         poly,

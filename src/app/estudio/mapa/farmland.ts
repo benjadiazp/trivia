@@ -128,6 +128,8 @@ export type CountryTown = {
   /** "hamlet": a few houses in the country (hamlets.ts), with a few fields; its key changes with what its fields keep off. */
   open?: "village" | "camp" | "hamlet";
   razed?: boolean;
+  /** Its walls hold open land beyond its houses: its fields begin at the last of them, not a radius away. */
+  fieldsWithin?: boolean;
   /** Its own streets leaving the gates: no fields on them. */
   exits: { points: [number, number][]; width: number }[];
   /** What it set down outside (threshing floor, presses, folds, well): x, z, radius. */
@@ -401,7 +403,7 @@ export function createFarmland(ctx: FarmlandContext) {
         const x = lattice[o];
         const z = lattice[o + 1];
         const d = Math.hypot(x - t.x, z - t.z);
-        if (d > far || d < t.r * 1.02) continue;
+        if (d > far || (d < t.r * 1.02 && !t.fieldsWithin)) continue;
         // The towns' own fields come first (a hamlet's are cut from the same lattice).
         if (hamlet && among.some((o) => !o.razed && Math.hypot(x - o.x, z - o.z) < o.r + reachOf(o) + LAT)) continue;
         seeds.push({ i, j, x, z, d, p: hash2(i, j, tseed & 0xffff) });

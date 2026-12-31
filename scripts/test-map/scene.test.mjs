@@ -175,7 +175,7 @@ test("a later town invalidates an unfinished soil sample before it can write a r
   const land = [new Vector4()];
   const update = createTownSoil({
     work, slots: [new Vector4()], land, gridZones() {}, requestRender() {},
-    towns: { version: () => version, paintable: () => [{ box: [version, 0, version, 0] }] },
+    towns: { version: () => version, soiled: () => [{ box: [version, 0, version, 0] }] },
     groundEpoch: () => 1, ecology: { epoch: () => 0, sample(x) { reads++; return { water: 0, moist: x < 0.5 ? 0.2 : 0.8 }; } },
   });
   const target = { x: 0, z: 0 };

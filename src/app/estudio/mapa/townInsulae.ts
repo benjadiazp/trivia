@@ -97,7 +97,7 @@ const LEFT = { home: 6.2, room: 2.3, garden: 5 };
 /** The least of a house's wall that must be free for a door in it (m). */
 const DOORWAY = 1.2;
 /** The beds of a garden: greens, and turned earth. */
-const GREENS = ["#66713f", "#74783f", "#5a6a3c", "#857d4c", "#7a6244"];
+export const GREENS = ["#66713f", "#74783f", "#5a6a3c", "#857d4c", "#7a6244"];
 /** A room is made this much longer (m) at most to close the slot beside it. */
 const SLOT = 2.2;
 /** A courtyard's sides (m), and the share of the places that become one, in the closest quarter and the openest. */

@@ -13,7 +13,7 @@ import type { Pad } from "./pads";
 import type { networkStats, Street } from "./streets";
 import type { CityWall } from "./cityWalls";
 import { generatedPlan } from "./townPlan";
-import type { CityRiverPlan } from "./cityRiver";
+import type { CityRiverPlan, WatersidePlan } from "./cityRiver";
 
 /** What building a town asks of the map (the ground, the roads, the pads): the main thread's, or the worker's copy. */
 export type BuildContext = {
@@ -85,6 +85,10 @@ export type Era = {
   /** What happened to a city that is no more: its ruins, burned ruins, or nothing but scorched ground. */
   fate?: "ruins" | "burned" | "fire";
   walls: LatLon[];
+  /** The part of it built up, where the walls hold open ground too (Nínive): its fields and gardens are the countryside's (farmland.ts). */
+  built?: LatLon[];
+  /** So long in ruins that only mounds are left. */
+  buried?: boolean;
   inner: { name: string; path: LatLon[]; from?: number }[];
   gates: { name: string; lat: number; lon: number }[];
   wallHouse?: { lat: number; lon: number };
@@ -101,6 +105,8 @@ export type Era = {
   threshing?: LatLon;
   /** A river through the town (Babilonia): no houses, streets or walls on it (cityRiver.ts). */
   river?: CityRiverPlan;
+  /** A river beside the town and the moat round its walls (Nínive; drawn by nineveh.ts). */
+  waterside?: WatersidePlan;
 };
 export const TOWNS = (townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns;
 // Great buildings of the towns not researched in full (sites.json: the
@@ -239,7 +245,7 @@ export function inShape(lx: number, lz: number, shape: number[], pad = 0) {
   }
   return true;
 }
-export type Built = { /** Its open squares (x, z, radius): the market of a town grown by itself, where an account is staged. */ plazas: [number, number, number][]; paving: string; paved: boolean; /** The paths worn from the doors of its steep quarters to the streets (townStreets.ts): only painted. */ paths: Street[]; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: Float64Array<ArrayBuffer>; blockOff: Float64Array<ArrayBuffer>; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; walkHouses: [number, number][]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
+export type Built = { /** Its open squares (x, z, radius): the market of a town grown by itself, where an account is staged. */ plazas: [number, number, number][]; paving: string; paved: boolean; /** The paths worn from the doors of its steep quarters to the streets (townStreets.ts): only painted. */ paths: Street[]; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; /** Built without the yards between its houses, from afar (townYards.ts). */ noYards: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; /** Its walls hold open land beyond its houses (Era.built): fields in there too (farmland.ts). */ fieldsWithin?: boolean; /** What the highways go round, where it is not its outline (Nínive's moat). */ round?: [number, number][]; id: string; modelOff: Float64Array<ArrayBuffer>; blockOff: Float64Array<ArrayBuffer>; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; walkHouses: [number, number][]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
 
 /** Where people stand: the ground, or the top of a platform, court or step they are on. */
 export function surfaceOf(raised: Raised[], groundAt: (x: number, z: number) => number) {
