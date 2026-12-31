@@ -10,7 +10,7 @@ import {
 } from "@heroicons/react/24/solid";
 
 import { Category, GameState, Question as QuestionType } from "@/types";
-import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
+import { Prize as PrizeType, PrizeTier, findPrize, pickPrize } from "@/data/prizes";
 import Question, { questionSeconds } from "./Question";
 import PowerUp from "./PowerUp";
 import Prize from "./Prize";
@@ -21,7 +21,10 @@ import { AudiencePanel, CallPanel } from "./Lifelines";
 import { Points, pointsFor, readingSeconds } from "./scoring";
 import GameSetup, { SetupResult } from "../GameSetup";
 import { celebrateCorrect } from "../celebrate";
+import { Lifeline, TriviaState, TriviaTeam as Team, readTrivia } from "../checkpoint";
+import { storedCheckpoint } from "../checkpointStore";
 import createCountdown from "../countdown";
+import useCheckpoint from "../useCheckpoint";
 import usePauseWhenHidden from "../usePauseWhenHidden";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
 import { addRecord } from "../records";
@@ -56,16 +59,10 @@ const SOLO_QUESTIONS = 15; // the prize ladder: safe levels at 5, 10 and 15
 const TEAM_QUESTIONS = 16; // 8 per team, alternating
 const SAFE_EVERY = 5;
 
-type Lifeline = "hint" | "call" | "audience" | "fifty";
-
-type Team = {
-  name: string;
-  score: number;
-  streak: number;
-  correct: number;
-  answered: number;
-  used: Lifeline[]; // each lifeline can be used once per game (per team)
-};
+// A game cut by a reload or a crash, to go on with (null: nothing usable).
+const readSaved = (questions: QuestionType[]) =>
+  readTrivia(storedCheckpoint("trivia"), Date.now(), { questions, secondsFor: questionSeconds, findPrize });
+type Resume = NonNullable<ReturnType<typeof readSaved>>;
 
 // Random questions from the category, preferring ones not played recently,
 // ordered from easiest to hardest.
@@ -79,7 +76,17 @@ const formatPoints = (n: number) => n.toLocaleString("es");
 export default function Match({ questions }: { questions: QuestionType[] }) {
   const [setup, setSetup] = useState<SetupResult | null>(null);
   const [round, setRound] = useState(0); // new value = new game with new questions
+  const [resume, setResume] = useState<Resume | null>(null);
   const speech = useSpeech("trivia");
+
+  const start = (result: SetupResult, saved: Resume | null) => {
+    // These clicks count as the user gesture browsers need for audio.
+    speech.unlock();
+    unlockSfx();
+    playSfx("start");
+    setResume(saved);
+    setSetup(result);
+  };
 
   if (!setup) {
     return (
@@ -98,13 +105,16 @@ export default function Match({ questions }: { questions: QuestionType[] }) {
             teams: "16 preguntas por turnos. Gana el equipo con más puntos.",
           }}
           categories={CATEGORIES}
-          onStart={(result) => {
-            // These clicks count as the user gesture browsers need for audio.
-            speech.unlock();
-            unlockSfx();
-            playSfx("start");
-            setSetup(result);
+          findSaved={() => {
+            const saved = readSaved(questions);
+            if (!saved) return null;
+            const { setup, index, questions: all } = saved;
+            return {
+              place: `${setup.names.join(" y ")} · ${index < all.length ? `Pregunta ${index + 1} de ${all.length}` : "Falta ver el final"}`,
+              resume: () => start(setup, saved),
+            };
           }}
+          onStart={(result) => start(result, null)}
         />
       </>
     );
@@ -114,13 +124,14 @@ export default function Match({ questions }: { questions: QuestionType[] }) {
     <TriviaGame
       key={round}
       setup={setup}
-      questions={pickQuestions(
-        questions,
-        setup.category,
-        setup.mode === "solo" ? SOLO_QUESTIONS : TEAM_QUESTIONS
-      )}
+      resume={resume}
+      questions={
+        resume?.questions ??
+        pickQuestions(questions, setup.category, setup.mode === "solo" ? SOLO_QUESTIONS : TEAM_QUESTIONS)
+      }
       onPlayAgain={() => {
         playSfx("start");
+        setResume(null);
         setRound((r) => r + 1);
       }}
       onChangeSetup={() => setSetup(null)}
@@ -130,11 +141,13 @@ export default function Match({ questions }: { questions: QuestionType[] }) {
 
 function TriviaGame({
   setup,
+  resume,
   questions: initialQuestions,
   onPlayAgain,
   onChangeSetup,
 }: {
   setup: SetupResult;
+  resume: Resume | null; // comes back paused
   questions: QuestionType[];
   onPlayAgain: () => void;
   onChangeSetup: () => void;
@@ -144,23 +157,30 @@ function TriviaGame({
   const [questions] = useState(initialQuestions);
   // Remembered as soon as the game starts, so the next one picks others.
   useEffect(() => rememberPlayed("trivia", questions.map((q) => q._id)), [questions]);
-  const [index, setIndex] = useState(0);
-  const [current, setCurrent] = useState(questions[0]);
-  const [clock, setClock] = useState(() => createCountdown(questionSeconds(questions[0])));
-  const [gameState, setGameState] = useState<GameState>("playing");
-  const [teams, setTeams] = useState<Team[]>(() =>
-    setup.names.map((name) => ({ name, score: 0, streak: 0, correct: 0, answered: 0, used: [] }))
+  // Every question was answered, but the prize or the winner wasn't seen.
+  const onlyEndLeft = resume?.index === questions.length;
+  const firstIndex = onlyEndLeft ? questions.length - 1 : (resume?.index ?? 0);
+  const [index, setIndex] = useState(firstIndex);
+  const [current, setCurrent] = useState(questions[firstIndex]);
+  const [clock, setClock] = useState(() => createCountdown(resume?.left ?? questionSeconds(questions[firstIndex])));
+  const [gameState, setGameState] = useState<GameState>(onlyEndLeft ? "finished" : resume ? "paused" : "playing");
+  const [teams, setTeams] = useState<Team[]>(
+    () => resume?.teams ?? setup.names.map((name) => ({ name, score: 0, streak: 0, correct: 0, answered: 0, used: [] }))
   );
   const [answeredWrong, setAnsweredWrong] = useState(false);
   const [lastPoints, setLastPoints] = useState<Points | null>(null);
-  const [showHint, setShowHint] = useState(false);
-  const [lifeline, setLifeline] = useState<"call" | "audience" | null>(null);
+  const [showHint, setShowHint] = useState(resume?.hint ?? false);
+  // Set while paused only when the call or the audience was cut by a reload:
+  // it starts again as the game does.
+  const [lifeline, setLifeline] = useState<"call" | "audience" | null>(resume?.lifeline ?? null);
   // Options taken away by 50/50 (indexes); the others keep their letters.
-  const [removed, setRemoved] = useState<number[]>([]);
+  const [removed, setRemoved] = useState<number[]>(resume?.removed ?? []);
   const [urgent, setUrgent] = useState(false);
   // Solo prize ladder: one animal per safe level, chosen at the start.
-  const [prizes] = useState<PrizeType[]>(() => ([1, 2, 3] as PrizeTier[]).map(pickPrize));
-  const [ending, setEnding] = useState<{ prize: PrizeType | null; won: boolean } | null>(null);
+  const [prizes] = useState<PrizeType[]>(() => resume?.prizes ?? ([1, 2, 3] as PrizeTier[]).map(pickPrize));
+  const [ending, setEnding] = useState<{ prize: PrizeType | null; won: boolean } | null>(
+    onlyEndLeft ? { prize: teamsMode ? null : prizes[2], won: true } : null
+  );
   const [recordPosition, setRecordPosition] = useState(-1);
   const readingAllowance = useRef(0);
 
@@ -169,6 +189,8 @@ function TriviaGame({
 
   const turn = teamsMode ? index % teams.length : 0;
   const team = teams[turn];
+  // This question is the one a reload cut.
+  const resumed = resume !== null && index === firstIndex;
   const nextTeam = teams[(turn + 1) % teams.length];
   const isLastQuestion = index === questions.length - 1;
   const correctAnswer = current.answers[current.correctAnswerIndex];
@@ -189,15 +211,21 @@ function TriviaGame({
   // it is first.
   // After 50/50 the same question comes back with two options: the screen
   // shows them, so it isn't read again.
+  // A game that comes back paused reads its question when it goes on.
   const lastReadId = useRef<string | null>(null);
   useEffect(() => {
     if (lastReadId.current === current._id) return;
+    if (gameState !== "playing" && gameState !== "lifeline") return;
     lastReadId.current = current._id;
-    const text = questionToSpeech(current);
-    readingAllowance.current = readingSeconds(text, speech.enabled);
-    speak(teamsMode ? [turnToSpeech(team.name), text] : text);
+    const lines = removed.length ? reducedQuestionToSpeech(current, removed) : [questionToSpeech(current)];
+    const reading = readingSeconds(lines.join(" "), speech.enabled);
+    // A question that comes back is read twice: neither reading may cost
+    // points for speed.
+    const usedBefore = resumed && resume?.left != null ? questionSeconds(current) - resume.left : 0;
+    readingAllowance.current = Math.min(usedBefore, reading) + reading;
+    speak(teamsMode ? [turnToSpeech(team.name), ...lines] : lines);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current]);
+  }, [current, gameState]);
 
   // Stop reading when paused (options hidden) or answered.
   useEffect(() => {
@@ -222,12 +250,15 @@ function TriviaGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState]);
 
-  // A new question starts with no hint, lifeline panel or 50/50.
+  // A new question starts with no hint, lifeline panel or 50/50. (The one that
+  // comes back after a reload keeps its own.)
   useEffect(() => {
+    if (resumed) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowHint(false);
     setLifeline(null);
     setRemoved([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current._id]);
 
   // Download the next question's recording while this one is played, plus
@@ -292,6 +323,29 @@ function TriviaGame({
       );
     }
   };
+
+  // Only the end was left: the result hadn't been saved.
+  useEffect(() => {
+    if (!onlyEndLeft) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- saving it is what tells its place in the table
+    saveRecord();
+    if (!teamsMode) playSfx("fanfare");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useCheckpoint("trivia", (): TriviaState | null => {
+    if (gameState === "finished" || (gameState === "failed" && !teamsMode)) return null;
+    const game = {
+      setup,
+      prizes: prizes.map(({ slug, src }) => ({ slug, src })),
+      questions: questions.map((q) => q._id),
+      teams,
+    };
+    // Answered: the next question is the one to go on with.
+    if (gameState === "correct" || gameState === "failed")
+      return { ...game, index: index + 1, left: null, removed: [], hint: false, lifeline: null };
+    return { ...game, index, left: clock.left(), removed, hint: showHint, lifeline };
+  });
 
   // The end: the prize, or which team won.
   useEffect(() => {
@@ -555,8 +609,8 @@ function TriviaGame({
           </PowerUp>
         </div>
 
-        {lifeline === "call" && <CallPanel onDone={endLifeline} />}
-        {lifeline === "audience" && (
+        {gameState === "lifeline" && lifeline === "call" && <CallPanel onDone={endLifeline} />}
+        {gameState === "lifeline" && lifeline === "audience" && (
           <AudiencePanel options={current.answers} removed={removed} onDone={() => endLifeline()} />
         )}
 
@@ -596,7 +650,7 @@ function TriviaGame({
           onTimeout={timeout}
           onUrgentChange={setUrgent}
           gameState={gameState}
-          setGameState={setGameState}
+          setGameState={(state) => setGameState(state === "playing" && lifeline ? "lifeline" : state)}
         />
 
         {gameState === "correct" && lastPoints && (

@@ -6,6 +6,10 @@ const nextConfig = {
   // clips' byte ranges in worker/index.ts. Test a build with
   // `npm run serve` (wrangler dev on out/): `next start` refuses an export.
   output: "export",
+  // Read by the layout only, which draws it into every page (data-version).
+  // Never in a file for the browser: its name would change with every build,
+  // and the devices that saved the site would download it again.
+  env: { BUILD_VERSION: Date.now().toString(36) },
   // No image server either: the prize photos are already sized WebP.
   images: { unoptimized: true },
   // Source maps for the browser only when asked (MAP_SOURCEMAPS=1 npm run

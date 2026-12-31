@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { HomeIcon } from "@heroicons/react/24/solid";
+import { leaveGame } from "./checkpointStore";
 import { springPop } from "./ui/motion";
 
 const games = [
@@ -28,6 +29,7 @@ export default function GameNav() {
     >
       <Link
         href="/"
+        onNavigate={leaveGame}
         className="h-9 w-9 p-2 rounded-full text-violet-500 hover:bg-violet-50 transition-colors"
         title="Menú"
       >
@@ -40,6 +42,8 @@ export default function GameNav() {
           <Link
             key={game.href}
             href={game.href}
+            // The page already on screen: the game goes on.
+            onNavigate={pathname === game.href ? undefined : leaveGame}
             className={`relative px-4 py-1.5 rounded-full font-display font-bold transition-colors ${
               active ? "text-white" : "text-violet-600 hover:bg-violet-50"
             }`}

@@ -1,9 +1,12 @@
 "use client";
 import { Word } from "@/types";
 import { Definition } from "@/data/definitions";
-import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
+import { Prize as PrizeType, PrizeTier, findPrize, pickPrize } from "@/data/prizes";
 import Prize from "../trivia/Prize";
+import { RoscoState, readRosco } from "../checkpoint";
+import { storedCheckpoint } from "../checkpointStore";
 import createCountdown from "../countdown";
+import useCheckpoint from "../useCheckpoint";
 import useCountdown from "../useCountdown";
 import usePauseWhenHidden from "../usePauseWhenHidden";
 import useKeyboard from "../useKeyboard";
@@ -45,6 +48,14 @@ type RoundResult = {
   secondsLeft: number;
 };
 
+// Where the round on screen is.
+type RoundPlace = { words: Word[]; current: number; left: number };
+
+// A game cut by a reload or a crash, to go on with (null: nothing usable).
+const readSaved = (definitions: Record<string, Definition[]>) =>
+  readRosco(storedCheckpoint("rosco"), Date.now(), { definitions, seconds: TIME_LIMIT, findPrize });
+type Resume = NonNullable<ReturnType<typeof readSaved>>;
+
 const guessedIn = (words: Word[]) => words.filter((w) => w.state === "guessed").length;
 
 // Solo prizes, like the trivia ladder: one animal per level, unlocked by the
@@ -77,8 +88,17 @@ export default function Match({
 }) {
   const [setup, setSetup] = useState<SetupResult | null>(null);
   const [round, setRound] = useState(0);
+  const [resume, setResume] = useState<Resume | null>(null);
   const speech = useSpeech("rosco");
   const letters = Object.keys(definitions).length;
+
+  const start = (result: SetupResult, saved: Resume | null) => {
+    speech.unlock();
+    unlockSfx();
+    playSfx("start");
+    setResume(saved);
+    setSetup(result);
+  };
 
   if (!setup) {
     return (
@@ -96,12 +116,16 @@ export default function Match({
             solo: "Una palabra por cada letra antes de que se acabe el tiempo.",
             teams: "Cada equipo juega su propio rosco, con palabras distintas. Gana el que acierte más.",
           }}
-          onStart={(result) => {
-            speech.unlock();
-            unlockSfx();
-            playSfx("start");
-            setSetup(result);
+          findSaved={() => {
+            const saved = readSaved(definitions);
+            if (!saved) return null;
+            const { setup, player, left } = saved;
+            return {
+              place: `${setup.mode === "teams" ? `Turno de ${setup.names[player]}` : setup.names[0]} · Quedan ${Math.ceil(left)} segundos`,
+              resume: () => start(setup, saved),
+            };
           }}
+          onStart={(result) => start(result, null)}
         />
       </>
     );
@@ -111,9 +135,11 @@ export default function Match({
     <RoscoGame
       key={round}
       setup={setup}
-      wordSets={buildWordSets(definitions, setup.names.length)}
+      resume={resume}
+      wordSets={resume?.wheels ?? buildWordSets(definitions, setup.names.length)}
       onPlayAgain={() => {
         playSfx("start");
+        setResume(null);
         setRound((r) => r + 1);
       }}
       onChangeSetup={() => setSetup(null)}
@@ -123,11 +149,13 @@ export default function Match({
 
 function RoscoGame({
   setup,
+  resume,
   wordSets: initialWordSets,
   onPlayAgain,
   onChangeSetup,
 }: {
   setup: SetupResult;
+  resume: Resume | null; // comes back paused
   wordSets: Word[][];
   onPlayAgain: () => void;
   onChangeSetup: () => void;
@@ -138,11 +166,13 @@ function RoscoGame({
     () => rememberPlayed("rosco", wordSets.flat().map((w) => wordId(w.letter, w.word))),
     [wordSets]
   );
-  const [player, setPlayer] = useState(0);
-  const [results, setResults] = useState<RoundResult[]>([]);
+  const [player, setPlayer] = useState(resume?.player ?? 0);
+  const [results, setResults] = useState<RoundResult[]>(
+    () => resume?.finished.map((round, i) => ({ ...round, name: setup.names[i], words: resume.wheels[i] })) ?? []
+  );
   const [roundActive, setRoundActive] = useState(true);
   const [recordPosition, setRecordPosition] = useState(-1);
-  const [prizes] = useState<PrizeType[]>(() => ([1, 2, 3] as PrizeTier[]).map(pickPrize));
+  const [prizes] = useState<PrizeType[]>(() => resume?.prizes ?? ([1, 2, 3] as PrizeTier[]).map(pickPrize));
   const [showPrize, setShowPrize] = useState(false);
   const speech = useSpeech("rosco");
   const { speak } = speech;
@@ -201,6 +231,21 @@ function RoscoGame({
     if (showPrize && wonPrize) speak(prizeToSpeech(wonPrize.name, true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showPrize]);
+
+  // The checkpoint. `place`: null once the round on screen has ended; the
+  // next player's is then the one to go on with, if there is one.
+  const stateAt = (place: RoundPlace | null): RoscoState | null => {
+    if (!place && allDone) return null;
+    const wheels = wordSets.map((set, i) => results[i]?.words ?? (place && i === player ? place.words : set));
+    return {
+      setup,
+      prizes: prizes.map(({ slug, src }) => ({ slug, src })),
+      wheels: wheels.map((words) => words.map(({ letter, word, state }) => ({ letter, word, state }))),
+      finished: results.map(({ timedOut, secondsLeft }) => ({ timedOut, secondsLeft })),
+      current: place?.current ?? 0,
+      left: place?.left ?? TIME_LIMIT,
+    };
+  };
 
   const startNextPlayer = () => {
     playSfx("start");
@@ -261,6 +306,8 @@ function RoscoGame({
         initialWords={wordSets[player]}
         prizes={teamsMode ? undefined : prizes}
         active={roundActive}
+        resume={resume && player === resume.player ? resume : null}
+        stateAt={stateAt}
         onFinish={finishRound}
       />
       {!roundActive && lastResult && (
@@ -297,6 +344,8 @@ function RoscoRound({
   initialWords,
   prizes,
   active,
+  resume,
+  stateAt,
   onFinish,
 }: {
   name: string;
@@ -304,17 +353,19 @@ function RoscoRound({
   initialWords: Word[];
   prizes?: PrizeType[]; // solo games
   active: boolean;
+  resume: { current: number; left: number } | null; // comes back paused
+  stateAt: (place: RoundPlace | null) => RoscoState | null;
   onFinish: (result: RoundResult) => void;
 }) {
   const [words, setWords] = useState<Word[]>(initialWords);
-  const [currentWordIndex, setCurrentWordIndex] = useState<number>(0);
-  const [currentWord, setCurrentWord] = useState<Word>(initialWords[0]);
-  const [clock] = useState(() => createCountdown(TIME_LIMIT));
+  const [currentWordIndex, setCurrentWordIndex] = useState<number>(resume?.current ?? 0);
+  const [currentWord, setCurrentWord] = useState<Word>(initialWords[resume?.current ?? 0]);
+  const [clock] = useState(() => createCountdown(resume?.left ?? TIME_LIMIT));
   // Increases every time a word is presented, so a word is read again even
   // when it comes back after "Pasar".
   const [turn, setTurn] = useState<number>(0);
   const [playing, setPlaying] = useState(true); // false once the round ends
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(resume !== null);
   const running = playing && !paused;
 
   const finish = (finalWords: Word[], timedOut: boolean) => {
@@ -342,11 +393,16 @@ function RoscoRound({
 
   useTensionMusic(running && active, wholeSeconds <= 30);
 
+  // The first line says whose turn it is; a round that comes back says it, and
+  // its word, when it goes on.
+  const started = useRef(false);
+  const readWord = () => {
+    const line = wordToSpeech(currentWord);
+    speak(!started.current && showName ? [turnToSpeech(name), ...line] : line);
+    started.current = true;
+  };
   useEffect(() => {
-    if (playing) {
-      const line = wordToSpeech(currentWord);
-      speak(turn === 0 && showName ? [turnToSpeech(name), ...line] : line);
-    }
+    if (running) readWord();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
 
@@ -411,7 +467,7 @@ function RoscoRound({
       if (!playing) return;
       if (paused) {
         setPaused(false);
-        speak(wordToSpeech(currentWord));
+        readWord();
       } else pause();
     };
   });
@@ -428,13 +484,16 @@ function RoscoRound({
     return true;
   });
 
+  useCheckpoint("rosco", () => stateAt(playing ? { words, current: currentWordIndex, left: clock.left() } : null));
+
   const guessedCount = guessedIn(words);
 
   // A prize unlocked: a sparkle, and its photo starts downloading.
   const unlocked = prizes ? prizeLevels(words.length).filter((l) => guessedCount >= l).length : 0;
   useEffect(() => {
     if (unlocked === 0 || !prizes) return;
-    playSfx("powerUp");
+    // Not for a prize won before a reload.
+    if (!paused) playSfx("powerUp");
     new window.Image().src = prizes[unlocked - 1].src;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked]);

@@ -62,8 +62,8 @@ no new model, no paid credit and no choice of the owner's.
 - [x] Countdowns that keep true time when the page stalls (Trivia, Rosco,
   ¿Quién soy?), with tests.
 - [x] Pause by itself when the page is hidden; the host resumes.
-- [ ] An offline update that fails half way must not lose the saved copy.
-- [ ] Go on with an interrupted game after a reload, answers hidden.
+- [x] An offline update that fails half way must not lose the saved copy.
+- [x] Go on with an interrupted game after a reload, answers hidden.
 
 The rules, points and look of each game stay as they are.
 

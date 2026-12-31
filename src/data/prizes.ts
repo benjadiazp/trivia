@@ -44,6 +44,13 @@ export type Prize = Animal & { src: string };
 export const photoPath = (slug: string, index: number) =>
   `/prizes/${slug}/${String(index).padStart(2, "0")}.webp`;
 
+// A prize picked earlier, from its animal and photo (a game gone on with).
+export const findPrize = (slug: string, src: string): Prize | undefined => {
+  const animal = animals.find((a) => a.slug === slug);
+  const isPhoto = Array.from({ length: PHOTOS_PER_ANIMAL }, (_, i) => photoPath(slug, i + 1)).includes(src);
+  return animal && isPhoto ? { ...animal, src } : undefined;
+};
+
 export const pickPrize = (tier: PrizeTier): Prize => {
   const candidates = animals.filter((animal) => animal.tier === tier);
   const animal = candidates[Math.floor(Math.random() * candidates.length)];

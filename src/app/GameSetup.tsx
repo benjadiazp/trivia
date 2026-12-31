@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Button from "./ui/Button";
 import { fadeUp, popIn, slam, springPop, stagger } from "./ui/motion";
+import { dropCheckpoint } from "./checkpointStore";
 import { GameName, GameRecord, getRecords } from "./records";
 import { preloadSfx } from "./sfx";
 
@@ -14,6 +15,9 @@ export type SetupResult = {
   names: string[]; // one name (solo) or two team names
   category: string | null; // null = all categories
 };
+
+// A game cut by a reload or a crash: where it was, and how to go on with it.
+export type SavedGame = { place: string; resume: () => void };
 
 const NAMES_KEY = "player-names";
 const DEFAULT_NAMES = { solo: ["Jugador"], teams: ["Equipo 1", "Equipo 2"] };
@@ -75,6 +79,7 @@ export default function GameSetup({
   subtitle,
   modeDescriptions,
   categories,
+  findSaved,
   onStart,
 }: {
   game: GameName;
@@ -82,12 +87,14 @@ export default function GameSetup({
   subtitle: string;
   modeDescriptions: Record<GameMode, string>;
   categories?: string[];
+  findSaved: () => SavedGame | null;
   onStart: (setup: SetupResult) => void;
 }) {
   const [mode, setMode] = useState<GameMode>("solo");
   const [names, setNames] = useState(DEFAULT_NAMES);
   const [category, setCategory] = useState<string | null>(null);
   const [records, setRecords] = useState<GameRecord[]>([]);
+  const [saved, setSaved] = useState<SavedGame | null>(null);
 
   // Saved names and records live in localStorage, read after mount so the
   // server render matches the first client render.
@@ -95,8 +102,10 @@ export default function GameSetup({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setNames(loadNames());
     setRecords(getRecords(game));
+    setSaved(findSaved());
     // Sound effects and music start downloading while players set up.
     preloadSfx();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
 
   const currentNames = names[mode];
@@ -125,6 +134,39 @@ export default function GameSetup({
         {title}
       </motion.h1>
       <motion.p variants={fadeUp} className="text-2xl text-ink-soft font-semibold">{subtitle}</motion.p>
+
+      <AnimatePresence>
+        {saved && (
+          <motion.div
+            key="saved"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={springPop}
+            className="card flex flex-col items-center gap-4 px-8 py-5"
+          >
+            <div>
+              <p className="font-display text-2xl font-extrabold text-violet-600">Hay una partida sin terminar</p>
+              <p className="text-lg text-ink-soft font-semibold">{saved.place}</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-4">
+              <Button variant="primary" size="md" onClick={saved.resume}>
+                Continuar partida
+              </Button>
+              <Button
+                variant="white"
+                size="md"
+                onClick={() => {
+                  dropCheckpoint(game);
+                  setSaved(null);
+                }}
+              >
+                Descartar
+              </Button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <motion.div variants={fadeUp}>
         <Choices

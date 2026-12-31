@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { springPop } from "./ui/motion";
-import type { OfflineGroup, OfflineList } from "./offlineFiles";
+import type { OfflineList } from "./offlineFiles";
+import { OFFLINE_PAGES, type OfflineGroup } from "./offlinePages";
 
 // The service worker (public/sw.js) runs only in production builds: in
 // development it would serve stale code.
@@ -14,7 +15,8 @@ type Status =
   | { kind: "missing"; missing: number; updating: boolean }
   | { kind: "saving"; done: number; total: number }
   | { kind: "saved" }
-  | { kind: "error"; failed?: number };
+  // kept: the copy saved before is still whole.
+  | { kind: "error"; failed?: number; kept?: boolean };
 
 const loadList = async (group: OfflineGroup): Promise<OfflineList> => (await import("./offlineFiles")).offlineFiles(group);
 
@@ -23,7 +25,17 @@ const ask = async (type: string, list: OfflineList, onMessage: (data: any) => vo
   const registration = await navigator.serviceWorker.ready;
   const channel = new MessageChannel();
   channel.port1.onmessage = (event) => onMessage(event.data);
-  registration.active?.postMessage({ type, list }, [channel.port2]);
+  const version = document.documentElement.dataset.version;
+  registration.active?.postMessage({ type, list: { ...list, version } }, [channel.port2]);
+};
+
+// Whether this device saved the group before: localStorage may not be there.
+const savedBefore = (group: OfflineGroup) => {
+  try {
+    return localStorage.getItem(GROUPS[group].storageKey) === "true";
+  } catch {
+    return false;
+  }
 };
 
 // In the layout, so every page registers it.
@@ -31,6 +43,18 @@ export function ServiceWorker() {
   useEffect(() => {
     if (!ENABLED || !("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
+    // What an earlier worker saved gets protected from the next visits by this
+    // one (public/sw.js takeOver). Asked now, and again when a new worker
+    // takes the page: the first one asked may still be the earlier.
+    const groups = (Object.keys(GROUPS) as OfflineGroup[])
+      .filter(savedBefore)
+      .map((group) => ({ group, pages: OFFLINE_PAGES[group] }));
+    if (!groups.length) return;
+    const takeOver = () =>
+      navigator.serviceWorker.ready.then((registration) => registration.active?.postMessage({ type: "take-over", groups }));
+    takeOver();
+    navigator.serviceWorker.addEventListener("controllerchange", takeOver);
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", takeOver);
   }, []);
   return null;
 }
@@ -71,17 +95,29 @@ function SaveGroup({ group }: { group: OfflineGroup }) {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let cancelled = false;
-    loadList(group).then((list) =>
-      ask("count-missing", list, ({ missing }) => {
-        if (cancelled) return;
-        const savedBefore = localStorage.getItem(words.storageKey) === "true";
-        setStatus(missing === 0 ? { kind: "saved" } : { kind: "missing", missing, updating: savedBefore });
-      })
-    );
+    const count = () =>
+      loadList(group).then((list) =>
+        ask("count-missing", list, ({ missing }) => {
+          if (cancelled) return;
+          setStatus((now) =>
+            // The answer to a question asked before the host pressed the button.
+            now?.kind === "saving"
+              ? now
+              : missing === 0
+                ? { kind: "saved" }
+                : { kind: "missing", missing, updating: savedBefore(group) }
+          );
+        })
+      );
+    count();
+    // Just after a deploy the first answer comes from the earlier worker,
+    // which counts less than this one.
+    navigator.serviceWorker.addEventListener("controllerchange", count);
     return () => {
       cancelled = true;
+      navigator.serviceWorker.removeEventListener("controllerchange", count);
     };
-  }, [group, words.storageKey]);
+  }, [group]);
 
   const save = async () => {
     setStatus({ kind: "saving", done: 0, total: 0 });
@@ -91,7 +127,10 @@ function SaveGroup({ group }: { group: OfflineGroup }) {
       else if (message.type === "done" && message.failed === 0) {
         localStorage.setItem(words.storageKey, "true");
         setStatus({ kind: "saved" });
-      } else setStatus({ kind: "error", failed: message.failed });
+      } else if (message.type === "stale") {
+        // Open since before a deploy: opened again, it can save today's files.
+        location.reload();
+      } else setStatus({ kind: "error", failed: message.failed, kept: message.kept });
     });
   };
 
@@ -124,12 +163,16 @@ function SaveGroup({ group }: { group: OfflineGroup }) {
         </>
       )}
       {status.kind === "error" && (
-        <button
-          onClick={save}
-          className="px-5 py-2 rounded-full bg-white border-2 border-rose-100 font-bold text-rose-600 shadow-soft hover:bg-rose-50"
-        >
-          ⚠️ {status.failed ? `No se pudieron guardar ${status.failed} archivos.` : "No se pudo guardar."} Reintentar
-        </button>
+        <>
+          <button
+            onClick={save}
+            className="px-5 py-2 rounded-full bg-white border-2 border-rose-100 font-bold text-rose-600 shadow-soft hover:bg-rose-50"
+          >
+            ⚠️ {status.failed ? `No se pudieron guardar ${status.failed} archivos.` : "No se pudo guardar."} Reintentar
+          </button>
+          {/* Otherwise the host can't tell whether there is still something to play with. */}
+          {status.kept && <p>Lo que ya estaba guardado sigue sirviendo.</p>}
+        </>
       )}
     </motion.div>
   );
