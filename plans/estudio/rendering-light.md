@@ -851,3 +851,12 @@ faults came after:
 By day (15 h) nothing changes, and little until 17.8 h. Left alone: the
 softness of a shadow, which is the same at noon and at dusk (1.8 texels of its
 map). Pictures: `bench/results/luz-1231/item3-sol-bajo.jpg`, before and after.
+
+**What the three cost at 4K** (`--display 2560x1440@1.5`, the machine shared and
+busy). The GPU's passes at Jerusalén's street, one reading a build: 10.55 ms
+before and after, the main pass 6.13 and 6.17. The bench's pairs (after less
+before, mean frame): street +1.0, +1.1, +7.7; 1 km +1.1, +5.5, -1.5; Babilonia's
+houses 0, +0.2, +0.7; sunset -2.2, +0.1. The street's millisecond is not in the
+GPU's passes; whether it is the processor's or the order (the new build always
+ran first) is not known: time it again with the order turned round. Outside the
+fine tiles the ground now pays for the shadows it takes (Babilonia).
