@@ -53,6 +53,32 @@ export const LED_LEFT = "led-left";
 export const LED_RIGHT = "led-right";
 /** Running, a long robe gathered up (Elías ahead of Acab's chariot, 1 Reyes 18:46). */
 export const RUN = "run";
+/** Astride a donkey, the reins in both hands: his seat is where that of `sit` is. */
+export const RIDE = "ride";
+/** Seated with a baby in both arms. */
+export const CRADLE = "cradle";
+/** A branch waved overhead in the right hand, standing and walking; once a loop. */
+export const WAVE = "wave";
+export const WAVE_WALK = "wave-walk";
+export const WAVE_SECONDS = 2.0667;
+const waving = (p: number): { arm: V; fore: V } => {
+  const s = wave(p);
+  return { arm: [-0.5 - 0.05 * s, 0.72, 0.3], fore: [-0.12 - 0.2 * s, 0.97, 0.16] };
+};
+const WAVING = (p: number): Turns => {
+  const w = waving(p);
+  return {
+    RightArm: arm("Right", w.arm, [0.3, 0.2, 0.95]),
+    RightForeArm: arm("Right", w.fore, [0.3, 0.1, 0.95]),
+    RightHand: arm("Right", w.fore, [0.3, 0.1, 0.95]),
+  };
+};
+/** Where that hand is (metres to the left, up, ahead of someone 1.75 m tall) and how far the branch leans to his left (radians). */
+export const waveHand = (p: number) => {
+  const w = waving(p);
+  const [a, b] = [new Vector3(...w.arm).setLength(0.27), new Vector3(...w.fore).setLength(0.31)];
+  return { at: a.add(b).add(new Vector3(-0.17, 1.42, 0)), lean: -0.32 * wave(p) - 0.1 };
+};
 
 /** An arm out and down to the hand of whoever walks beside. The same for both, so that their hands meet halfway. */
 const handOut = (side: "Left" | "Right", m: 1 | -1, p: number): Turns => {
@@ -278,6 +304,55 @@ const MADE: Record<string, Made> = {
       };
     },
   },
+  // The thighs out over its flanks, the shins hanging; he goes with its step.
+  [RIDE]: {
+    body: "sit",
+    seconds: 2,
+    frames: 60,
+    at: (p) => {
+      const sway = wave(p);
+      return {
+        Hips: bent(-2 + sway, 0, sway * 1.5),
+        Spine: bent(2 - sway * 0.6),
+        Spine1: bent(4 - sway * 0.6, 0, -sway),
+        Spine2: bent(5, 0, -sway),
+        Neck: bent(3),
+        Head: bent(2, wave(p, 1, 0.3) * 2),
+        ...both((side, m) => ({
+          [`${side}UpLeg`]: leg([0.62 * m, -0.52, 0.62], [0.35 * m, 0.6, 0.7]),
+          [`${side}Leg`]: leg([0.02 * m, -0.98, -0.1], [0.3 * m, 0, 1]),
+          [`${side}Foot`]: leg([0.02 * m, -0.98, -0.1], [0.3 * m, 0, 1]),
+          [`${side}Arm`]: arm(side, [0.2 * m, -0.9, 0.38 + sway * 0.03], [-0.3 * m, 0.4, 0.9]),
+          [`${side}ForeArm`]: arm(side, [-0.28 * m, -0.22, 0.93], [-0.3 * m, 0.9, 0.2]),
+          [`${side}Hand`]: arm(side, [-0.3 * m, -0.3, 0.9], [-0.3 * m, 0.9, 0.2]),
+        })),
+      };
+    },
+  },
+  // The baby lies across her, its head in the crook of her left arm; she looks down at it.
+  [CRADLE]: {
+    body: "sit",
+    seconds: 4,
+    frames: 60,
+    at: (p) => {
+      const rock = wave(p);
+      return {
+        Spine1: bent(4 + rock * 0.6),
+        Spine2: bent(6 + rock * 0.6, 0, rock * 1.2),
+        Neck: bent(14, 6),
+        Head: bent(24 + wave(p, 1, 0.2) * 1.5, 12),
+        LeftArm: arm("Left", [0.3, -0.86, 0.38], [-0.4, 0.4, 0.8]),
+        LeftForeArm: arm("Left", [-0.72, 0.16, 0.66], [0, 0.9, -0.2]),
+        LeftHand: arm("Left", [-0.9, 0.05, 0.4], [0, 0.9, -0.2]),
+        RightArm: arm("Right", [-0.28, -0.88, 0.36], [0.4, 0.4, 0.8]),
+        RightForeArm: arm("Right", [0.66, -0.06, 0.74], [0, 0.9, 0.2]),
+        RightHand: arm("Right", [0.9, 0, 0.4], [0, 0.9, 0.2]),
+      };
+    },
+  },
+  [WAVE]: { body: "idle", seconds: WAVE_SECONDS, frames: 62, at: (p) => ({ Head: bent(-4, -4), ...WAVING(p) }) },
+  // (Two steps to each wave: as long as two walks.)
+  [WAVE_WALK]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Head: bent(-3), ...WAVING(p) }) },
 };
 export const CODE_CLIPS = Object.keys(MADE);
 

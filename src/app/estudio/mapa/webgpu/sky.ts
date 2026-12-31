@@ -3,7 +3,7 @@
 // the clouds painted in it.
 import * as THREE from "three/webgpu";
 import { Fn, If, acos, cameraPosition, clamp, dot, exp, float, floor, fract, length, mat2, max, min, mix, normalize, positionLocal, pow, smoothstep, sqrt, step, texture, uniform, renderGroup, varying, vec2, vec3, vec4 } from "three/tsl";
-import { DOME_CLOUDS, MIE_CONST, SKY_AIR, SKY_LEAST_SUN, TOTAL_RAYLEIGH, type SkyDomeUniforms } from "../sky";
+import { DOME_CLOUDS, MIE_CONST, SKY_AIR, SKY_LEAST_SUN, TOTAL_RAYLEIGH, TWILIGHT, type SkyDomeUniforms } from "../sky";
 import { shared, sharedTexture, type N } from "./common";
 
 const hash3 = (p0: N): N => {
@@ -26,7 +26,7 @@ const skyStar = (d: N, n: number, rare: number, seed: number): N => {
 };
 const aces = (x: N): N => clamp(x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)), 0, 1);
 
-/** The daylight sky toward `d` with the sun at `s`, its disc included (sky.ts daySky). */
+/** The clear sky toward `d` with the sun at `s`, its disc included, down to the night's own glow (sky.ts skyColor). */
 export const daySky = Fn(([d, s]: [N, N]) => {
   const bR = vec3(...TOTAL_RAYLEIGH).mul(SKY_AIR.rayleigh);
   const bM = vec3(...MIE_CONST).mul(0.434 * 0.2 * SKY_AIR.turbidity * 1e-17 * SKY_AIR.mie);
@@ -43,8 +43,10 @@ export const daySky = Fn(([d, s]: [N, N]) => {
   const lin0 = pow(sunE.mul(ratio).mul(fex.oneMinus()), vec3(1.5));
   const lin = lin0.mul(mix(vec3(1), pow(sunE.mul(ratio).mul(fex), vec3(0.5)), clamp(pow(high.oneMinus(), 5), 0, 1)));
   const disc = clamp(ct.sub(0.99995).mul(30000), 0, 1).mul(smoothstep(-0.05, -0.01, s.y));
-  const tex = lin.add(fex.mul(0.1)).mul(0.04).add(vec3(0, 0.0003, 0.00075)).add(sunE.mul(fex).min(vec3(80)).mul(disc.mul(0.6)));
-  return aces(pow(tex, vec3(1 / 2.4)).mul(SKY_AIR.exposure));
+  const glow: N = fex.mul(0.1).mul(0.04).add(vec3(0, 0.0003, 0.00075)).toVar();
+  const tex = glow.add(lin.mul(0.04)).add(sunE.mul(fex).min(vec3(80)).mul(disc.mul(0.6)));
+  const drawn = (x: N) => aces(pow(x, vec3(1 / 2.4)).mul(SKY_AIR.exposure));
+  return mix(drawn(glow), drawn(tex), smoothstep(TWILIGHT[0], TWILIGHT[1], s.y));
 });
 
 /**
@@ -119,7 +121,6 @@ export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
   const moonDir = shared(u.moonDir, new THREE.Vector3());
   const night = shared(u.night, 0);
   const day = shared(u.day, 1);
-  const dusk = shared(u.dusk, 1);
   const moonShow = shared(u.moonShow, 0.5);
   const overcast = shared(u.overcast, 0);
   const overcastZenith = shared(u.overcastZenith, new THREE.Color());
@@ -132,7 +133,7 @@ export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
   m.colorNode = Fn(() => {
     const d = normalize(dir);
     const up = clamp(d.y, -0.2, 1);
-    const col: N = daySky(d, sunDir).mul(day).mul(dusk).toVar();
+    const col: N = daySky(d, sunDir).mul(day).toVar();
     // Under a story's cloud cover: grey, no disk of the sun.
     col.assign(mix(col, mix(overcastHorizon, overcastZenith, pow(smoothstep(-0.02, 0.9, up), 0.6)).mul(day), overcast));
     col.addAssign(mix(nightHorizon, nightZenith, pow(smoothstep(-0.02, 0.9, up), 0.6)).mul(night));

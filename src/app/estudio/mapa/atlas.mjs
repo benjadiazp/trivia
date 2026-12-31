@@ -12,7 +12,7 @@ import { ADAN_YEAR, formatYear, stageYear } from "../years.mjs";
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
  *   aka?: string[], fromApprox?: boolean, until?: number, stoodUntil?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
  * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], party?: string[], at?: [number, number], shots?: import("./cinema").Shot[], scale?: number, seconds?: number, music?: import("./score").MusicPlan,
- *   view?: { lat: number, lon: number, distance: number } }} SceneData
+ *   view?: { lat: number, lon: number, distance: number, pitch?: number } }} SceneData
  * `period`: a step before Adán, which has no year: 0 is the beginning
  * (Génesis 1:1, 2), 1 to 6.99 the creative days (years.mjs).
  * `span`: when the sources only settle the years it happened between, the
