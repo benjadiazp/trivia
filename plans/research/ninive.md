@@ -42,8 +42,8 @@ escribe `ninive/build.mjs`; `scripts/build-towns.mjs` lo pasa a
 - **El Tigris.** 170 m de ancho, pegado a la muralla occidental. Hoy corre
   hasta 2 km más al oeste. El mapa ya pinta el río de hoy.
 - **El palacio.** Su sitio exacto en Quyunjiq, su altura y su giro.
-- **Las ruinas.** Quemada hasta el -400; después, solo tramos bajos de la
-  muralla bajo la hierba. El -400 es un año redondo por Jenofonte.
+- **Las ruinas.** Quemada hasta el -400; después, solo el lomo de la muralla,
+  de hasta 6 m, bajo la hierba, con piedras al pie. El -400 es un año redondo por Jenofonte.
 
 ## Lo que no se dibuja
 

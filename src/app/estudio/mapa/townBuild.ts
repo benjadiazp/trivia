@@ -1402,14 +1402,16 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         }
       }
     } else if (era.buried) {
-      // Its wall and what stood highest in it, long under earth and grass: long low banks, with gaps.
+      // Its wall is a bank of earth (nineveh.ts): only stones here and there at its foot.
       for (let i = 0; i < ring!.length; i++) {
         const [[x0, z0], [x1, z1]] = [ring![i], ring![(i + 1) % ring!.length]];
         const long = Math.hypot(x1 - x0, z1 - z0);
         const n = Math.max(1, Math.round(long / (26 * METER)));
         for (let k = 0; k < n; k++) {
           const [x, z] = [x0 + ((x1 - x0) * (k + 0.5)) / n, z0 + ((z1 - z0) * (k + 0.5)) / n];
-          if (hashOf(x, z, 717) > 0.4) model("wall-stub", x, z, -Math.atan2(z1 - z0, x1 - x0), 1, [long / n / METER / 28, 0.8 + hashOf(x, z, 718) * 0.9, 3.2]);
+          const r = hashOf(x, z, 717);
+          const off = (r < 0.35 ? 1 : -1) * (19 + hashOf(x, z, 718) * 9) * METER;
+          if (r < 0.7) model(`rubble-${Math.floor(hashOf(x, z, 719) * 3)}`, x + ((z1 - z0) / long) * off, z - ((x1 - x0) / long) * off, r * 9, 0.35 + hashOf(x, z, 720) * 0.35);
         }
       }
     } else if (era.fate !== "fire")

@@ -113,7 +113,8 @@ export function createSiege(ctx: StoryContext): Act {
       points.push(new THREE.Vector3(cx + Math.cos(a) * (r + RING * METER), 0, cz + Math.sin(a) * (r + RING * METER)));
     }
     const curve = new THREE.CatmullRomCurve3(points, true);
-    return curve.getSpacedPoints(Math.round(curve.getLength() / (5 * METER)));
+    // (Its last point is its first again: kept, the bank there had no direction, and its corners were NaN.)
+    return curve.getSpacedPoints(Math.round(curve.getLength() / (5 * METER))).slice(0, -1);
   })();
   const bank = mesh(new THREE.BufferGeometry());
   const stakes = manyOf(painted(new THREE.CylinderGeometry(0.5, 0.5, 1, 5).translate(0, 0.5, 0), "#ffffff"), earth, 1800);
@@ -137,7 +138,7 @@ export function createSiege(ctx: StoryContext): Act {
       const [x, z] = [p.x - ((q.z - p.z) / l) * w * METER, p.z + ((q.x - p.x) / l) * w * METER];
       return [(x - ox) / METER, (ground(x, z) * 0.5 + heights[i % n] * 0.5) / METER + profile[k][1] * (1 + 0.1 * Math.sin((i % n) * 2.1 + k * 2)), (z - oz) / METER];
     };
-    for (let i = 0; i < n - 1; i++)
+    for (let i = 0; i < n; i++)
       for (let k = 0; k < profile.length - 1; k++) {
         const [a, b, c, d] = [at(i, k), at(i, k + 1), at(i + 1, k), at(i + 1, k + 1)];
         pos.push(...a, ...b, ...c, ...b, ...d, ...c);
