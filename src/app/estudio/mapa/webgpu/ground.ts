@@ -424,13 +424,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
   // and pixel size worked out from it per pixel came out random, which
   // strewed steep-rock speckle over flat ground. Precise anywhere.
   const noiseOrigin = shared(groundDetailUniforms.groundNoiseOrigin, new THREE.Vector2());
-  const local: N = varying(positionWorld.sub(vec3(noiseOrigin.x, 0, noiseOrigin.y)));
-  const groundN: N = local.xz;
-  // And measured from the camera, for what is worked out from its steps from
-  // pixel to pixel: `local` is up to five units from its origin, half a
+  // Measured from the camera, for what is worked out from its steps from
+  // pixel to pixel: `groundN` is up to five units from its origin, half a
   // centimetre in 32 bits, which is a pixel's own size near the viewer. The
   // slope pointed anywhere there: white specks of rock and of light on the earth.
-  const here: N = varying(positionWorld.sub(opts.shadow ? shadowOrigin : cameraPosition));
+  const viewer: N = opts.shadow ? shadowOrigin : cameraPosition;
+  const here: N = varying(positionWorld.sub(viewer));
+  // (Worked out from `here`: a position of its own for each pixel cost some 0.1 ms at 4K.)
+  const groundN: N = here.xz.add(viewer.xz.sub(noiseOrigin));
 
   // The finer level a mesh leaves its hole for: the material's own, or each tile's.
   const holeOf = (object: THREE.Object3D) => (object.userData.ground as Tile | undefined)?.under ?? NO_HOLE;

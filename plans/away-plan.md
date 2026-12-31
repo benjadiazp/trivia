@@ -249,3 +249,16 @@ waits for the owner. The list must not be filled again with polish.
   slots and poll at 0 in six towns; 13 story steps as they were. Left: the Greek
   man's cloak, sitting poses, far levels' small holes, about one pair in Damasco at
   one point, few lamps in small towns. The three branches of this round are in.
+- **2026-12-31, later.** Timed at 4K in turns, `59a3bac3` against this day's main (no
+  agent working): the card takes +1.2 ms at Jerusalén 1 km, +1.4 in Babilonia,
+  +0.9 in the courts of -1000, +0.8 in the storm, -0.3 in Roma, of 14 to 18. Each
+  build in between timed: the light +0.3 to +0.6 (the ground outside Israel's tiles
+  now has shade; it had none by a fault), the sites +0.3 in Babilonia, the great
+  buildings +0.5 in Jerusalén (cause not found; not the pools nor the paving), the
+  streets +0.7 to +1.0, half of it the cure of the white specks. Switched off one
+  by one, the crowd's neighbours, night walls, lamps, flat windows, pools and the
+  houses' sun shade cost nothing that shows; the lanes' sky 0.1 to 0.2. The ground
+  now gives each pixel one position, not two (some 0.1 back; no specks in five
+  views, shade maps on and off). Accepted: what is left is shade and cured faults.
+- Long frames: a film opens with a frame of 230 ms (live: 150), a story with 120 and
+  260 (live: 105 and 112). Being looked into.
