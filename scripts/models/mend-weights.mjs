@@ -16,7 +16,13 @@
 // to the one lying on it, the change is spread over what is round it. The
 // lighter levels, thinned piece by piece, take theirs from the full one.
 // Points and pictures stay as they are. Safe to run twice: there is then
-// little left to spread. Meshy's own rigs have no such cuts.
+// little left to spread.
+//
+// The people with a file of motions of their own (rigged by Meshy: `OWN`) have
+// no such cuts, but their clothes are shells, a cloth and its dark lining, and
+// the two were bound apart: as they walked the lining came through the skirt,
+// black patches in it; a jar left its handle, a spear its head (2026-12-31).
+// Mended otherwise (mendOwn), by the same command.
 import { createHash } from "node:crypto";
 import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -53,6 +59,27 @@ const ROBES = { "levite-priest": { waist: 0.93, hem: 0.13, sleeves: true }, "sol
  * (hiddenOf).
  */
 const CLOAKS = { abrahan: { near: 0.09, far: 0.2 }, moises: { near: 0.09, far: 0.2 }, samuel: { near: 0.09, far: 0.17, under: 0.12 } };
+
+/**
+ * The people Meshy rigged that need it (the child, the farmer, the shepherd
+ * and the other soldiers walk well as they came), in metres, in the pose of
+ * the file: `robe`, as ROBES (`hands`: what is nearer the middle, or lower, than this,
+ * below the waist, is skirt though a hand moved it), its layers then evened;
+ * `cloak`, as CLOAKS; `stiff`, what is one hard thing with something held, by a box round it
+ * ([x, y, z] from and to) and the bone it goes with.
+ */
+const OWN = {
+  "israelite-man": { robe: { waist: 1.0, hem: 0.13 }, cloak: { near: 0.07, far: 0.13 } },
+  "israelite-woman": { robe: { waist: 0.98, hem: 0.17 } },
+  "israelite-elder": { robe: { waist: 1.0, hem: 0.1 } },
+  "water-carrier": { robe: { waist: 0.95, hem: 0.25, hands: [0.265, 0.585] }, stiff: [{ from: [-0.12, 1.49, -0.02], to: [-0.02, 1.62, 0.06], bone: "RightForeArm" }] },
+  "soldier-egypt": { stiff: [{ from: [-0.4, 1.3, 0.2], to: [-0.28, 2, 0.5], bone: "RightForeArm" }] },
+  "soldier-persia": { stiff: [{ from: [-0.22, 0, 0.13], to: [-0.11, 2, 0.36], bone: "RightForeArm" }] },
+};
+/** The bones those files number, those that matter here named as Mixamo's. */
+const OWN_BONES = { 0: "Hips", 1: "Spine", 2: "Spine2", 5: "Head", 9: "LeftArm", 10: "LeftForeArm", 11: "LeftHand", 14: "RightArm", 15: "RightForeArm", 16: "RightHand", 18: "LeftUpLeg", 19: "LeftLeg", 20: "LeftFoot", 21: "LeftToeBase", 23: "RightUpLeg", 24: "RightLeg", 25: "RightFoot", 26: "RightToeBase" };
+/** How far cloth goes on being the same cloth: a layer, its lining and the folds between (metres). */
+const EVEN = 0.022;
 
 const smooth = (v, a, b) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -114,7 +141,7 @@ function off(p, a, b) {
 }
 
 /** The skirt to the thigh and shin of each side (the middle to both), the sleeves to the arms in them. */
-function bindRobe(rig, nodes, w, next, { waist, hem, sleeves, shield }) {
+function bindRobe(rig, nodes, w, next, { waist, hem, sleeves, shield }, kept) {
   const bones = rig.names.length;
   const keys = rig.names.map(boneKey);
   const bone = (k) => keys.indexOf(k);
@@ -133,7 +160,7 @@ function bindRobe(rig, nodes, w, next, { waist, hem, sleeves, shield }) {
       return;
     }
     // Skin keeps its bones (the hands, and the feet under the hem), and what is held.
-    if (props.has(i) || hands.some((b) => w[own + b] > 0.5)) return;
+    if (props.has(i) || (kept ? kept(i) : hands.some((b) => w[own + b] > 0.5))) return;
     for (const side of sleeves ? ["Left", "Right"] : []) {
       const [shoulder, elbow, hand] = ["Arm", "ForeArm", "Hand"].map((k) => place[bone(side + k)]);
       const out = Math.sign(shoulder.x - middle);
@@ -265,9 +292,11 @@ function loosen(rig, nodes, w, skin, { near, far }) {
 /**
  * The triangles that lie wholly under another layer, within `depth` of it:
  * nobody sees them until the cloth over them bends otherwise. Kept: what has
- * a corner in the open, and what is round it.
+ * a corner in the open, and what is round it. `lining`: only the inside of
+ * a skirt, from `hem` to `waist`, out from the body's middle at `x`, `z`,
+ * and nothing of the arms (`onArm`).
  */
-function hiddenOf(points, normals, index, depth) {
+function hiddenOf(points, normals, index, depth, lining) {
   const under = new Uint8Array(points.length);
   const [a, b, c, ab, ac, n] = Array.from({ length: 6 }, () => new Vector3());
   const boxes = [];
@@ -277,14 +306,20 @@ function hiddenOf(points, normals, index, depth) {
   }
   // Straight out from it, level: cloth hangs. (In a fold, out from the body; not in a sleeve.)
   const ways = points.flatMap((p, i) => {
+    if (lining) {
+      const out = new Vector3(p.x - lining.x, 0, p.z - lining.z).normalize();
+      return p.y < lining.waist && p.y > lining.hem && normals[i].dot(out) < 0.2 && !lining.onArm(p) ? [[p, i, out]] : [];
+    }
     const own = n.copy(normals[i]).setY(0);
     const out = own.lengthSq() < 0.2 ? [] : [[p, i, own.clone().normalize()]];
     if (Math.abs(p.x) < 0.16) out.push([p, i, new Vector3(p.x, 0, p.z).normalize()]);
     return out;
   });
+  // (A lining is hidden even where it lies through its cloth by a little: there it showed as black nicks.)
+  const least = lining ? -0.012 : 0.001;
   ways.forEach(([p, i, dir]) => {
-    const [x0, x1] = [Math.min(p.x, p.x + dir.x * depth), Math.max(p.x, p.x + dir.x * depth)];
-    const [z0, z1] = [Math.min(p.z, p.z + dir.z * depth), Math.max(p.z, p.z + dir.z * depth)];
+    const [x0, x1] = [p.x + dir.x * least, p.x + dir.x * depth].sort((m, o) => m - o);
+    const [z0, z1] = [p.z + dir.z * least, p.z + dir.z * depth].sort((m, o) => m - o);
     for (let t = 0; t < index.length && !under[i]; t += 3) {
       const box = boxes[t / 3];
       if (box[0] > x1 || box[1] < x0 || box[2] > p.y || box[3] < p.y || box[4] > z1 || box[5] < z0) continue;
@@ -300,14 +335,14 @@ function hiddenOf(points, normals, index, depth) {
       const q = s.clone().cross(ab);
       const v = dir.dot(q) / det;
       const d = ac.dot(q) / det;
-      if (u >= 0 && v >= 0 && u + v <= 1 && d > 0.001 && d < depth) under[i] = 1;
+      if (u >= 0 && v >= 0 && u + v <= 1 && d > least && d < depth) under[i] = 1;
     }
   });
   // (By place, not by point: a cut of the texture is no edge of the cloth.)
   const place = points.map((p) => [p.x, p.y, p.z].map((v) => Math.round(v * 1000)).join());
   const open = new Set();
   const corners = (t) => [index[t], index[t + 1], index[t + 2]];
-  for (let t = 0; t < index.length; t += 3) if (corners(t).some((i) => !under[i])) for (const i of corners(t)) open.add(place[i]);
+  for (let t = 0; t < index.length; t += 3) if (corners(t).some((i) => !under[i])) for (const i of corners(t)) if (!lining || !under[i]) open.add(place[i]);
   const kept = [];
   for (let t = 0; t < index.length; t += 3) if (corners(t).some((i) => open.has(place[i]))) kept.push(...corners(t));
   return kept;
@@ -325,10 +360,8 @@ function propsOf(rig, nodes, w, next) {
   return props;
 }
 
-/** The full level's points, one per place, with their mended weights. */
-function mendFull(id, rig, { points, normals, index, bonesOf }) {
-  const bones = rig.names.length;
-  const keys = rig.names.map(boneKey);
+/** One point for each place, with the facing and the weights of those there. */
+function weld({ points, normals, bonesOf }, bones) {
   // (By distance, not by rounding, which splits a pair at a cell's edge.)
   const node = new Int32Array(points.length).fill(-1);
   const nodes = [];
@@ -340,7 +373,7 @@ function mendFull(id, rig, { points, normals, index, bonesOf }) {
     nodes.push(p);
     facing.push(new Vector3());
   });
-  let w = new Float64Array(nodes.length * bones);
+  const w = new Float64Array(nodes.length * bones);
   points.forEach((_, i) => {
     facing[node[i]].add(normals[i]);
     for (const [b, share] of bonesOf(i)) w[node[i] * bones + b] += share;
@@ -351,6 +384,86 @@ function mendFull(id, rig, { points, normals, index, bonesOf }) {
     for (let b = 0; b < bones; b++) sum += w[k * bones + b];
     for (let b = 0; b < bones; b++) w[k * bones + b] /= sum || 1;
   }
+  return { node, nodes, facing, w };
+}
+
+/** The full level of a person Meshy rigged (OWN), with weights that keep its layers together. */
+function mendOwn(id, bones, skin) {
+  const { robe, cloak, stiff = [] } = OWN[id];
+  const { node, nodes, facing, w: raw } = weld(skin, bones);
+  let w = raw;
+  const next = nodes.map(() => new Set());
+  for (let t = 0; t < skin.index.length; t += 3)
+    for (let e = 0; e < 3; e++) {
+      const [a, b] = [node[skin.index[t + e]], node[skin.index[t + ((e + 1) % 3)]]];
+      if (a !== b) next[a].add(b), next[b].add(a);
+    }
+  // Its joints, which the file doesn't tell: where the weights of a bone and the one before it meet.
+  const names = Array.from({ length: bones }, (_, b) => OWN_BONES[b] ?? `bone${b}`);
+  const before = { 1: 0, 2: 1, 5: 2, 9: 8, 10: 9, 11: 10, 14: 13, 15: 14, 16: 15, 18: 0, 19: 18, 20: 19, 21: 20, 23: 0, 24: 23, 25: 24, 26: 25 };
+  const rest = names.map((_, b) => {
+    const at = new Vector3();
+    let all = 0;
+    nodes.forEach((p, k) => {
+      const share = before[b] === undefined ? w[k * bones + b] : Math.min(w[k * bones + b], w[k * bones + before[b]]);
+      at.addScaledVector(p, share);
+      all += share;
+    });
+    at.divideScalar(all || 1);
+    return [at.x, at.y, at.z, 0, 0, 0, 1, 1, 1, 1];
+  });
+  const rig = { names, parents: names.map(() => -1), rest };
+  const hard = new Set();
+  for (const { from, to, bone } of stiff)
+    nodes.forEach((p, k) => {
+      if ([p.x, p.y, p.z].some((v, i) => v < from[i] || v > to[i])) return;
+      w.fill(0, k * bones, (k + 1) * bones);
+      w[k * bones + names.indexOf(bone)] = 1;
+      hard.add(k);
+    });
+  for (const k of propsOf(rig, nodes, w, next)) hard.add(k);
+  // The arms and hands keep the weights they had, sleeves and all: those were good, and a skirt's or a
+  // cloak's would tear them. In a cloak that Meshy hung on the arms, only the pieces that are an arm.
+  const place = jointsOf(rig);
+  const share = (k, keys) => keys.reduce((n, key) => n + w[k * bones + names.indexOf(`Left${key}`)] + w[k * bones + names.indexOf(`Right${key}`)], 0);
+  const skirt = (k) => robe?.hands && nodes[k].y < robe.waist && (Math.abs(nodes[k].x) < robe.hands[0] || nodes[k].y < robe.hands[1]);
+  const inArm = new Uint8Array(nodes.length);
+  for (const piece of piecesOf(next, () => true)) if (piece.reduce((n, k) => n + share(k, ["ForeArm", "Hand"]), 0) > 0.6 * piece.length) for (const k of piece) inArm[k] = 1;
+  const kept = nodes.map((_, k) => hard.has(k) || (cloak ? inArm[k] === 1 : !skirt(k) && share(k, ["Arm", "ForeArm", "Hand"]) > 0.5));
+  // (A hand near the skirt has no say in it.)
+  const far = nodes.map((_, k) => hard.has(k) || (cloak ? inArm[k] === 1 : !skirt(k) && share(k, ["ForeArm", "Hand"]) > 0.3));
+  const of = (i) => w.subarray(node[i] * bones, (node[i] + 1) * bones);
+  if (!robe) return { nodes, facing, w, of };
+  bindRobe(rig, nodes, w, next, robe, (k) => kept[k]);
+  if (cloak) loosen(rig, nodes, w, kept, cloak);
+  // Even over whatever lies this near, whichever way it faces: the cloth, its lining and the folds move as one.
+  const cloth = nodes.flatMap((_, k) => (kept[k] ? [] : [k]));
+  const round = nodes.flatMap((_, k) => (far[k] ? [] : [k]));
+  const by = gridOf(round.map((k) => nodes[k]), EVEN * 2);
+  for (let turn = 0; turn < 4; turn++) {
+    const out = w.slice();
+    for (const k of cloth) {
+      const own = out.subarray(k * bones, (k + 1) * bones).fill(0);
+      let all = 0;
+      by(nodes[k], EVEN * 2, (g, d) => {
+        const weight = Math.exp(-((d / EVEN) ** 2));
+        all += weight;
+        for (let b = 0; b < bones; b++) own[b] += weight * w[round[g] * bones + b];
+      });
+      if (all) for (let b = 0; b < bones; b++) own[b] /= all;
+      else own.set(w.subarray(k * bones, (k + 1) * bones));
+    }
+    w = out;
+  }
+  return { nodes, facing, w, middle: { x: place[0].x, z: place[0].z }, of };
+}
+
+/** The full level's points, one per place, with their mended weights. */
+function mendFull(id, rig, { points, normals, index, bonesOf }) {
+  const bones = rig.names.length;
+  const keys = rig.names.map(boneKey);
+  const { node, nodes, facing, w: raw } = weld({ points, normals, bonesOf }, bones);
+  let w = raw;
   // Its neighbours along the cloth, and in the layer over or under it. Not
   // hands and feet, which only touch the cloth beside them.
   const next = nodes.map(() => new Set());
@@ -430,8 +543,8 @@ function skinOf(doc) {
     index: prim.getIndices().getArray(),
     bonesOf: (i) => joints.getElement(i, []).map((b, c) => [b, weights.getElement(i, [])[c]]),
     // (Arrays of their own: the two may be shared with other data in the file.)
-    leaveOut(depth) {
-      const kept = hiddenOf(this.points, this.normals, this.index, depth);
+    leaveOut(depth, lining) {
+      const kept = hiddenOf(this.points, this.normals, this.index, depth, lining);
       const was = prim.getIndices();
       this.index = new (was.getArray().constructor)(kept);
       was.setArray(this.index);
@@ -451,14 +564,24 @@ function skinOf(doc) {
 }
 
 /** Mends the levels of one person, the full one first (gltf-transform documents, whose scene has its `mixamoRig`). */
-export function mendPerson(id, docs) {
+export function mendPerson(id, docs, own = 0) {
   const rig = docs[0].getRoot().listScenes()[0].getExtras().mixamoRig;
   const skins = docs.map(skinOf);
-  const full = mendFull(id, rig, skins[0]);
-  const bones = rig.names.length;
+  const bones = own || rig.names.length;
+  const full = own ? mendOwn(id, bones, skins[0]) : mendFull(id, rig, skins[0]);
   const near = gridOf(full.nodes, 0.03);
   skins.forEach((skin, level) => {
     if (CLOAKS[id]?.under) skin.leaveOut(CLOAKS[id].under);
+    // (Without its dark lining a skirt shows the back of its own cloth inside, and nothing comes through it.)
+    if (own && OWN[id].robe) {
+      const arms = Object.keys(OWN_BONES).filter((b) => /Arm|Hand/.test(OWN_BONES[b])).map(Number);
+      const onArm = (p) => {
+        let [least, k] = [Infinity, -1];
+        near(p, 0.06, (g, d) => d < least && ([least, k] = [d, g]));
+        return k < 0 || arms.reduce((n, b) => n + full.w[k * bones + b], 0) > 0.15;
+      };
+      skin.leaveOut(0.05, { ...full.middle, waist: OWN[id].robe.waist, hem: OWN[id].robe.hem, onArm });
+    }
     if (!level) return skin.write(full.of);
     // What of the full level is nearest and faces the same way.
     skin.write((i) => {
@@ -485,12 +608,13 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
   for (const [id, m] of Object.entries(list)) {
-    if (m.anim?.family !== "mixamo" || (only.length && !only.includes(id))) continue;
+    const own = m.anim?.file && OWN[id] ? m.anim.bones : 0;
+    if ((m.anim?.family !== "mixamo" && !own) || (only.length && !only.includes(id))) continue;
     for (const set of ["files", "ktx2"]) {
       if (!m[set]) continue;
       const docs = [];
       for (const file of m[set]) docs.push(await io.readBinary(new Uint8Array(readFileSync(new URL(`public${file}`, root)))));
-      mendPerson(id, docs);
+      mendPerson(id, docs, own);
       for (const [level, doc] of docs.entries()) {
         const bytes = await io.writeBinary(doc);
         const name = `/models/${id}-lod${level}-${createHash("sha1").update(bytes).digest("hex").slice(0, 12)}.glb`;

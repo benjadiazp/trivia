@@ -95,6 +95,8 @@ export const u = {
   skyK: shared(skyUniforms.skyK, 1),
   /** The direct light's on the ground (the same balance). */
   sunK: shared(skyUniforms.sunK, 1),
+  night: shared(skyUniforms.night, 0),
+  lamps: shared(skyUniforms.lamps, 0),
 };
 
 // --- Noise (life.ts lifeHash, lifeNoise) ---------------------------------------------

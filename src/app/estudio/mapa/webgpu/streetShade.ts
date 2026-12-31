@@ -14,9 +14,9 @@ import * as THREE from "three/webgpu";
 import * as TSL from "three/tsl";
 import { houseShade, noHouses } from "../houseShade";
 import { METER } from "../units";
-import { shadeStrength, shared, type N } from "./common";
+import { shadeStrength, shared, u, type N } from "./common";
 
-const { Fn, If, float, max, min, normalWorld, positionWorld, smoothstep, texture } = TSL as unknown as Record<string, N>;
+const { Fn, If, float, max, min, normalWorld, positionWorld, smoothstep, texture, vec3 } = TSL as unknown as Record<string, N>;
 
 /** `house`: its walls ask in front of themselves, not in the house. `person`: where they stand. */
 export type InStreet = "house" | "person";
@@ -25,6 +25,21 @@ const box = shared(houseShade.box, new THREE.Vector4());
 const base = shared(houseShade.base, 0);
 const blur = shared(houseShade.blur, 2);
 const read = (at: N, level: N): N => ((texture(noHouses, at) as N).level(level) as N).onRenderUpdate(() => houseShade.map.value ?? noHouses);
+
+/**
+ * What a house's walls get from the night all round them (withGi's `more`).
+ * The ground and the cards of far houses take the night by a tint of the
+ * day's light (sky.ts NIGHT); the models, from a moon and a night sky far
+ * weaker than that: in a street the ground lay like snow between black
+ * walls. The two meet half way: this on the walls, and TOWN_NIGHT on the ground.
+ * Stronger on the side of the moon's glow, so a house keeps its corners.
+ */
+export const nightWalls = (): N => {
+  const glow: N = normalWorld.xz.dot(u.sunDirection.xz).mul(0.28).add(normalWorld.y.mul(0.12)).add(0.42);
+  return vec3(0.16, 0.2, 0.33).mul(glow.mul(u.night).mul(Math.PI)) as N;
+};
+/** What a town's ground keeps of the night's light on open land. */
+export const TOWN_NIGHT = 0.5;
 
 /** How much of the sky's light a wall keeps at the foot of a lane as wide as its houses are high, or narrower (0.3 to 0.4 by its geometry). */
 const LEAST = 0.4;

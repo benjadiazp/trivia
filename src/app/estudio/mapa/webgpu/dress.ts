@@ -46,6 +46,34 @@ const COMMON = DYES.map((_, i) => i).filter((i) => i !== PURPLE);
 /** The dark cord modelled round the headcloth of the generic man and the elder (metres up; the slot of the cloth it goes round): today's, so it is painted as a twisted band of that cloth. */
 const CORD: Record<string, [from: number, to: number, slot: number]> = { "israelite-man": [1.648, 1.718, 0], "israelite-elder": [1.62, 1.684, 1] };
 
+/**
+ * What the grouping by colour alone gets wrong, model by model, seen on the
+ * models one by one (2026-12-31). A shade of a cloth can lie nearer
+ * somebody's skin or hair than its own cloth, and kept its old colour there:
+ * a white dress with stains like blood, a mantle with holes of dark blue.
+ * `one`: groups that are one garment, folds and all. `hair`: a group that is hair, not cloth.
+ * `body`: between these heights (metres), no farther from the middle than
+ * `half` (below 0: past it on that side, for the elder, whose hand and staff are in the middle) and no nearer the front than `front`, there is only cloth: a group
+ * found there counts as another, [found, is]. `brow`: how far above the chin
+ * the bare forehead goes, where not 15 cm, and `cheek` how far to each side the
+ * features do, where not 5.5 (Nehemías's cheeks are the colour of his gold hems).
+ */
+type Mend = { one?: number[][]; hair?: number; brow?: number; cheek?: number; body?: { from: number; to: number; half: number; front?: number; as: [number, number][] } };
+export const MENDS: Record<string, Mend> = {
+  "israelite-woman": { one: [[4, 6, 8], [2, 3]], body: { from: 0.28, to: 1.2, half: 0.26, as: [[3, 4], [7, 6]] } },
+  "israelite-man": { one: [[0, 2, 5, 8, 9]], body: { from: 0.3, to: 1.4, half: 1, as: [[3, 6]] } },
+  "israelite-elder": { one: [[0, 7, 8]], body: { from: 0.36, to: 1.38, half: -0.12, as: [[5, 0], [9, 0], [4, 0], [3, 7]] } },
+  "israelite-fisherman": { body: { from: 0.4, to: 0.86, half: 1, as: [[0, 6], [2, 1], [8, 7]] } },
+  "israelite-child": { hair: 1 },
+  "water-carrier": { body: { from: 0.3, to: 1.12, half: 0.21, as: [[4, 2], [5, 2]] } },
+  merchant: { one: [[1, 6, 9]] },
+  isaac: { one: [[2, 7, 8], [0, 6]], body: { from: 0.25, to: 1.42, half: 1, as: [[1, 6], [3, 8], [8, 7]] } },
+  noe: { one: [[1, 4, 7, 9]] },
+  nehemias: { cheek: 0.085 },
+  "greek-man": { body: { from: 0.64, to: 0.98, half: 0.19, front: 0.03, as: [[0, 7], [4, 7], [3, 7], [9, 7]] } },
+  sara: { brow: 0.19, cheek: 0.068, body: { from: 0.3, to: 1.4, half: 1, front: 0.01, as: [[3, 2], [5, 2]] } },
+};
+
 type Zone = [number, number, number, number, number];
 const zones = ZONES as unknown as Record<string, { face: [number, number]; groups: Zone[] }>;
 // ?vestir=0: everyone as modelled, to compare; ?vestirmascaras: what each
@@ -173,7 +201,7 @@ const pickOf = (list: number[][], i: N): N => {
  * light, are dyed together: one role, one slot, one brightness to be
  * lighter or darker than.
  */
-function garmentsOf(groups: number[][]): { role: number; slot: number; light: number }[] {
+function garmentsOf(groups: number[][], together: number[][] = []): { role: number; slot: number; light: number }[] {
   const tone = (g: number[]) => g.slice(0, 3).map((v) => v / Math.max(g[0] + g[1] + g[2], 0.01));
   const alike = (a: number[], b: number[]) => {
     const [p, q] = [tone(a), tone(b)];
@@ -181,7 +209,7 @@ function garmentsOf(groups: number[][]): { role: number; slot: number; light: nu
     const blue = (g: number[]) => g[2] > g[0] * 1.15 && g[2] > g[1];
     return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.035 || (blue(a) && blue(b));
   };
-  const one = groups.map((_, i) => i);
+  const one = groups.map((_, i) => together.find((set) => set.includes(i))?.[0] ?? i);
   groups.forEach((a, i) => {
     if (a[3] >= 3) groups.forEach((b, j) => {
       if (j < i && b[3] >= 3 && one[j] !== one[i] && alike(a, b)) {
@@ -203,7 +231,9 @@ function garmentsOf(groups: number[][]): { role: number; slot: number; light: nu
 // GTX 1080 Ti neither kind costs more than the numbers in the shader's text
 // did.) One for the whole render (renderGroup), or three keeps a copy for
 // every draw.
-const ZONE_ROWS = 2 + GROUPS * 2;
+// (And two of what is put right by hand, MENDS.)
+const ZONE_ROWS = 4 + GROUPS * 2;
+const MEND_AT = 2 + GROUPS * 2;
 const zoneNames = Object.keys(zones);
 const NATURAL_AT = zoneNames.length * ZONE_ROWS;
 const DYES_AT = NATURAL_AT + NATURAL.length;
@@ -211,14 +241,19 @@ const looks: N = storage(new THREE.StorageBufferAttribute(new Float32Array(lookR
 const table: N = (() => {
   const data = new Float32Array((DYES_AT + DYES.length) * 4);
   zoneNames.forEach((name, z) => {
-    const { face, groups } = zones[name];
+    const mend = MENDS[name];
+    const { face } = zones[name];
+    const groups = zones[name].groups.map((g, k) => (k === mend?.hair ? [...g.slice(0, 3), 2, 0] : g)) as Zone[];
     if (groups.length > GROUPS) throw new Error(`${name}: more than ${GROUPS} colour groups`);
     const at = z * ZONE_ROWS * 4;
-    // The features alone reach this far from the nose: Nehemías's cheeks are the colour of his gold hems.
-    data.set([face[0], face[1], name === "nehemias" ? 0.085 : 0.055, 0], at);
+    data.set([face[0], face[1], mend?.cheek ?? 0.055, mend?.brow ?? 0.15], at);
     const cord = CORD[name];
     if (cord) data.set([...cord, 1], at + 4);
-    const garments = garmentsOf(groups);
+    const garments = garmentsOf(groups, mend?.one);
+    const body = mend?.body;
+    data.set(body ? [body.from, body.to, body.half, body.front ?? 9] : [0, -1, 0, 0], at + MEND_AT * 4);
+    // (Four at most: 16 times the group found, and the one it is.)
+    data.set([0, 1, 2, 3].map((i) => (body?.as[i] ? body.as[i][0] * 16 + body.as[i][1] : -1)), at + MEND_AT * 4 + 4);
     for (let k = 0; k < GROUPS; k++) {
       const g = groups[k];
       // (One it doesn't have is a colour no texel is near.)
@@ -249,7 +284,7 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
       // The face: no dye there, whatever colour a lit cheek comes nearest.
       const face: N = smoothstep(head.x.sub(0.015), head.x.add(0.015), at.y).mul(smoothstep(head.y.sub(0.015), head.y.add(0.015), at.z)).toVar();
       // The features alone, for a fixed look: not the cloth or hair beside them.
-      const features: N = face.mul(float(1).sub(smoothstep(head.z, head.z.add(0.015), at.x.abs()))).mul(float(1).sub(smoothstep(head.x.add(0.15), head.x.add(0.17), at.y))).toVar();
+      const features: N = face.mul(float(1).sub(smoothstep(head.z, head.z.add(0.015), at.x.abs()))).mul(float(1).sub(smoothstep(head.x.add(head.w), head.x.add(head.w).add(0.02), at.y))).toVar();
       const code: N = uint(max(t.negate().sub(1), 0)).toVar();
       const nat: N = field(code, 0, 3);
       const dye: N = field(code, 3, 4);
@@ -271,11 +306,21 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
       // Skin wins a close call: a face with a patch of dye is far worse than
       // a hem left its own colour.
       const group = (k: N): N => table.element(from.add(uint(2)).add(k.mul(uint(2))));
+      // By their hue as well as their light, but for the darkest, which have
+      // none to speak of: the lit folds of a crimson dress are as near a tanned
+      // skin as the dress's own middle colour, and half kept theirs.
+      const hueOf = (v: N): N => v.div(v.x.add(v.y).add(v.z).add(0.05));
+      const hue: N = hueOf(c).toVar();
+      const told: N = own.mul(5).min(1).toVar();
       const distance = (g: N): N => {
-        const d: N = c.sub(g.xyz).dot(c.sub(g.xyz));
+        const off: N = hue.sub(hueOf(g.xyz)).toVar();
+        const d: N = c.sub(g.xyz).dot(c.sub(g.xyz)).add(off.dot(off).mul(told));
         return g.w.equal(1).select(max(d.sub(0.004), 0), d);
       };
       const each = (then: (k: N) => void) => Loop({ start: uint(0), end: uint(GROUPS), type: "uint", condition: "<" }, ({ i }: N) => then(i));
+      const box: N = table.element(from.add(uint(MEND_AT))).toVar();
+      const as: N = table.element(from.add(uint(MEND_AT + 1))).toVar();
+      const inBody: N = at.y.greaterThan(box.x).and(at.y.lessThan(box.y)).and(box.z.greaterThan(0).select(at.x.abs(), at.x).lessThan(box.z)).and(at.z.lessThan(box.w)).toVar();
       const near: N = float(1e9).toVar();
       each((k) => {
         near.assign(min(near, distance(group(k))));
@@ -283,13 +328,17 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
       const sum: N = float(0).toVar();
       const out: N = vec3(0).toVar();
       const cloth: N = float(0).toVar();
-      each((k) => {
-        const g: N = group(k).toVar();
-        const role: N = g.w;
-        const past: N = distance(g).sub(near).toVar();
+      each((found) => {
+        const past: N = distance(group(found)).sub(near).toVar();
         // A group this far from the texel adds nothing that can be seen (its weight under 1e-8), not even on a face, where the nearer groups' weights are cut to almost nothing.
         If(past.lessThan(0.075), () => {
           const w: N = past.div(-0.004).exp().toVar();
+          const k: N = uint(found).toVar();
+          If(inBody, () => {
+            const here: N = float(found).toVar();
+            for (const pair of [as.x, as.y, as.z, as.w]) k.assign(pair.div(16).floor().equal(here).select(uint(pair.max(0)).bitAnd(uint(15)), k));
+          });
+          const role: N = group(k).w.toVar();
           const garment: N = table.element(from.add(uint(3)).add(k.mul(uint(2)))).toVar();
           const row: N = looks.element(look.add(k)).toVar();
           // Cloth isn't painted down at the feet, nor shoes above the shins: a

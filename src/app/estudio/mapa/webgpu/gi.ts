@@ -240,10 +240,13 @@ export function giGroundPixel(n: N, p: N): { factor: N; skyNormal: N } {
  * the probes' light in the hemisphere's place. `ao`: the material's own
  * occlusion node, if it has one (else its aoMap, if it has one). `street`:
  * what the houses round about leave of the sky (streetShade.ts), with the
- * light of the land or without it.
+ * light of the land or without it. `more`: light of its own from all round
+ * (an irradiance, darkened by the occlusion as the sky's is).
  */
-export function withGi(m: THREE.NodeMaterial, ao?: N, street?: N) {
+export function withGi(m: THREE.NodeMaterial, ao?: N, street?: N, more?: N) {
   if (!GI_BUILT && !street) return m;
+  const light = (irradiance: N) => ((m as unknown as { setupLightMap: () => unknown }).setupLightMap = () => new THREE.IrradianceNode(irradiance));
+  if (more) light(more);
   const aoMap = (m as unknown as { aoMap?: THREE.Texture | null }).aoMap;
   const intensity = (m as unknown as { aoMapIntensity?: number }).aoMapIntensity ?? 1;
   // (three's materialAO, which TSL doesn't export: the map's red, by its intensity.)
@@ -272,7 +275,7 @@ export function withGi(m: THREE.NodeMaterial, ao?: N, street?: N) {
   // (still in the scene for everything else), divided by the occlusion
   // that the AO above will apply to it (the probes carry their own).
   const swap: N = g.xyz.div(max(vs, 0.05)).sub(hemiAt(normalWorld)).mul(giUniforms.probes);
-  (m as unknown as { setupLightMap: () => unknown }).setupLightMap = () => new THREE.IrradianceNode(swap);
+  light(more ? swap.add(more) : swap);
   m.userData.gi = true;
   return m;
 }

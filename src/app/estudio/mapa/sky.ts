@@ -54,6 +54,10 @@ export const skyUniforms = {
   skyK: { value: 1 },
   /** The direct light's strength on the ground now (LIGHT_BALANCE.sun by day and by moonlight, none between the two). */
   sunK: { value: LIGHT_BALANCE.sun },
+  /** How far into the night the hour is (0 by day, 1 with the sun well down). Not a story's own dark, whose scenes have their own light. */
+  night: { value: 0 },
+  /** The share of the lamps still burning in the towns (webgpu/lamps.ts): most in the evening, few after midnight. */
+  lamps: { value: 0 },
   /** Where the glints come from: the sun by day, the moon by night. */
   sunDirection: { value: new THREE.Vector3(-0.5, 0.8, 0.4).normalize() },
   sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
@@ -504,6 +508,9 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     const dusk = duskAt(e);
     const dark = Math.max(1 - dusk, storyNight, storyGloom);
     const day = 1 - Math.max(storyNight, storyGloom);
+    const clock = override.hour ?? hour;
+    skyUniforms.night.value = (1 - dusk) * day;
+    skyUniforms.lamps.value = skyUniforms.night.value * (clock > 12 ? 1 - 0.5 * smooth(21.5, 24, clock) : 0.2 + 0.3 * smooth(4, 5.5, clock));
     // Golden around sunrise and sunset.
     const gold = (1 - smooth(0.05, 0.35, e)) * (1 - dark) * (1 - storyOvercast);
     const moonDir = override.moonDir ?? moonAt(hour, MOON_AGE);

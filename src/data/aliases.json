@@ -12,7 +12,7 @@
     "juan-apostol": {"mantle": [0], "tunic": [2, 4, 5, 6, 7], "shoes": [8], "hair": [1]},
     "nehemias": {"coat": [1, 6], "trim": [0, 5, 9], "shoes": [7]},
     "lucas": {"mantle": [0, 9], "tunic": [2, 3, 5, 7], "bag": [1], "hair": [6]},
-    "noe": {"robe": [1, 4, 9], "sash": [6], "cloth": [2]},
+    "noe": {"robe": [1, 4, 7, 9], "sash": [6], "cloth": [2]},
     "lot": {"coat": [0, 4, 6, 9], "tunic": [5, 7], "cloth": [1, 8]},
     "isaac": {"tunic": [2, 7, 8], "mantle": [0, 6], "cloth": [4]},
     "elias": {"mantle": [2, 3, 5, 9], "tunic": [6, 8]},

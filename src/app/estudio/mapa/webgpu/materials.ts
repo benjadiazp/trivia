@@ -48,7 +48,7 @@ import { METER } from "../units";
 import { noise, reliefOn, type N } from "./common";
 import { dewed, weatherNodes, weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
-import { streetSky, type InStreet } from "./streetShade";
+import { nightWalls, streetSky, type InStreet } from "./streetShade";
 
 /** How deep the masonry's stones stand out, read from its picture (metres per unit of brightness). */
 const MASONRY_COURSE_DEPTH = 0.08;
@@ -119,7 +119,7 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (
   m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.max(damp ? damp.mul(weatherNodes.dew).mul(0.6) : 0).mul(0.5)));
   m.userData.inStreet = inStreet;
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and the probes.
-  return withGi(m, undefined, inStreet && streetSky(inStreet));
+  return withGi(m, undefined, inStreet && streetSky(inStreet), inStreet === "house" ? nightWalls() : undefined);
 }
 
 /** How far a plain piece's colour (clay, cloth, fruit) wanders from its own tone. */
@@ -271,7 +271,7 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   m.userData.built = true;
   m.userData.inStreet = opts.inStreet;
   // [gi hook, row 48] The light of the land, with the masonry's own occlusion.
-  return withGi(m, m.aoNode, opts.inStreet && streetSky(opts.inStreet));
+  return withGi(m, m.aoNode, opts.inStreet && streetSky(opts.inStreet), nightWalls());
 }
 
 

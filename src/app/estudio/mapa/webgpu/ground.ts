@@ -13,6 +13,8 @@
 import * as THREE from "three/webgpu";
 import { Fn, If, Loop, abs, bool, countTrailingZeros, uint, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, renderGroup, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { houseShade, noHouses } from "../houseShade";
+import { shadowOrigin } from "./shadows";
+import { TOWN_NIGHT } from "./streetShade";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 import { minimumCloudSample } from "../life";
 
@@ -502,10 +504,13 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // with the distance from the camera (a cascade's texel is about 2.2 /
     // 1024 of its far end). No more: a house 4 m tall must still shade the
     // point under it.
-    const face: N = normalize(cross(dFdx(local) as N, dFdy(local) as N));
+    // (All of it measured from the camera, shadows.ts shadowOrigin: `local` is
+    // up to five units from its origin, half a centimetre in 32 bits, and near the
+    // viewer the face worked out from its steps pointed anywhere.)
+    const here: N = varying(positionWorld.sub(shadowOrigin));
+    const face: N = normalize(cross(dFdx(here) as N, dFdy(here) as N));
     const up: N = select(face.y.lessThan(0), face.negate(), face);
-    const off = max(0.1 * METER, length(positionWorld.sub(cameraPosition)).mul(0.0025));
-    (m as unknown as { receivedShadowPositionNode: N }).receivedShadowPositionNode = positionWorld.add(up.mul(off));
+    m.userData.shadowFrom = here.add(up.mul(max(0.1 * METER, length(here).mul(0.0025))));
   }
 
   // The detail pictures are measured from near the camera, in the vertex
@@ -1082,7 +1087,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
-      color.assign(mix(color, g.mul(vec3(lit.mul(0.9).mul(u.sunK)).add(giK.mul(u.skyK).mul(0.45).mul(houses.y))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
+      // (By night a town's ground is as dim as its walls: streetShade.ts nightWalls.)
+      const dim = mix(1, TOWN_NIGHT, inTown.mul(u.night));
+      color.assign(mix(color, g.mul(vec3(lit.mul(0.9).mul(u.sunK)).add(giK.mul(u.skyK).mul(0.45).mul(houses.y))).mul(ao).add(u.sunColor.mul(sheen)).mul(dim), close.mul(mix(0.9, 1, inTown))));
     });
 
     // The fields round the towns (farmland.ts's mask): parcels of

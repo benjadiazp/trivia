@@ -12,14 +12,14 @@
    800
   ],
   "files": [
-   "/models/israelite-man-lod0-2cd2ba314ba5.glb",
-   "/models/israelite-man-lod1-3e5d15dc1c8d.glb",
-   "/models/israelite-man-lod2-29bf305e4ba4.glb"
+   "/models/israelite-man-lod0-3f42d8a27a13.glb",
+   "/models/israelite-man-lod1-beddb914c721.glb",
+   "/models/israelite-man-lod2-8f72c0f40ee0.glb"
   ],
   "ktx2": [
-   "/models/israelite-man-lod0-bcc931608878.glb",
-   "/models/israelite-man-lod1-d17a9ce4c489.glb",
-   "/models/israelite-man-lod2-9547f11f31ad.glb"
+   "/models/israelite-man-lod0-77d95fff1762.glb",
+   "/models/israelite-man-lod1-6e692e177d9d.glb",
+   "/models/israelite-man-lod2-8e0f57f7f544.glb"
   ],
   "anim": {
    "file": "/models/israelite-man-anim-ede49a6d8526.bin",
@@ -55,14 +55,14 @@
    799
   ],
   "files": [
-   "/models/israelite-woman-lod0-f35c818955bf.glb",
-   "/models/israelite-woman-lod1-5fa6a30c76ba.glb",
-   "/models/israelite-woman-lod2-ebe7a313eee5.glb"
+   "/models/israelite-woman-lod0-bd1aa34bcc11.glb",
+   "/models/israelite-woman-lod1-6bd20416f7c9.glb",
+   "/models/israelite-woman-lod2-6bc2b2342141.glb"
   ],
   "ktx2": [
-   "/models/israelite-woman-lod0-574c078ae605.glb",
-   "/models/israelite-woman-lod1-fdad7e2f6975.glb",
-   "/models/israelite-woman-lod2-7994e0a4c535.glb"
+   "/models/israelite-woman-lod0-3623098ac020.glb",
+   "/models/israelite-woman-lod1-fada1bcc7479.glb",
+   "/models/israelite-woman-lod2-346d66793cd8.glb"
   ],
   "anim": {
    "file": "/models/israelite-woman-anim-d3a9cb441734.bin",
@@ -406,14 +406,14 @@
    800
   ],
   "files": [
-   "/models/soldier-egypt-lod0-c467d4ef08f2.glb",
-   "/models/soldier-egypt-lod1-6043d0b8bb38.glb",
-   "/models/soldier-egypt-lod2-0aad2932f0d8.glb"
+   "/models/soldier-egypt-lod0-6ef3c2c72efb.glb",
+   "/models/soldier-egypt-lod1-842d625c674f.glb",
+   "/models/soldier-egypt-lod2-c721e7da12ee.glb"
   ],
   "ktx2": [
-   "/models/soldier-egypt-lod0-d79432f7d973.glb",
-   "/models/soldier-egypt-lod1-5c2b50a39a54.glb",
-   "/models/soldier-egypt-lod2-4475e86854da.glb"
+   "/models/soldier-egypt-lod0-e15d168bb0b4.glb",
+   "/models/soldier-egypt-lod1-079e3b474434.glb",
+   "/models/soldier-egypt-lod2-7c407fcbedb8.glb"
   ],
   "anim": {
    "file": "/models/soldier-egypt-anim-edffdff52de1.bin",
@@ -1150,14 +1150,14 @@
    800
   ],
   "files": [
-   "/models/soldier-persia-lod0-b74b7c5bff32.glb",
-   "/models/soldier-persia-lod1-6093783878f1.glb",
-   "/models/soldier-persia-lod2-17180ed42540.glb"
+   "/models/soldier-persia-lod0-471b761bb150.glb",
+   "/models/soldier-persia-lod1-1c44236b9a8b.glb",
+   "/models/soldier-persia-lod2-042b0b39ff27.glb"
   ],
   "ktx2": [
-   "/models/soldier-persia-lod0-658a7f6f7b89.glb",
-   "/models/soldier-persia-lod1-0e97b018d5fd.glb",
-   "/models/soldier-persia-lod2-b15d27ebbaed.glb"
+   "/models/soldier-persia-lod0-14e2765cfe97.glb",
+   "/models/soldier-persia-lod1-ddc1f7943a1d.glb",
+   "/models/soldier-persia-lod2-f6a6fc85f2d2.glb"
   ],
   "anim": {
    "file": "/models/soldier-persia-anim-ee0baa739dc3.bin",
@@ -3882,14 +3882,14 @@
    599
   ],
   "files": [
-   "/models/israelite-elder-lod0-cf7fef3861fe.glb",
-   "/models/israelite-elder-lod1-ef7ddee68393.glb",
-   "/models/israelite-elder-lod2-6e32d8485ca1.glb"
+   "/models/israelite-elder-lod0-daf0818eac7e.glb",
+   "/models/israelite-elder-lod1-e2abe59f6087.glb",
+   "/models/israelite-elder-lod2-a422af7ee277.glb"
   ],
   "ktx2": [
-   "/models/israelite-elder-lod0-46990ca538c4.glb",
-   "/models/israelite-elder-lod1-920b5b2b4a5a.glb",
-   "/models/israelite-elder-lod2-36c2373e93eb.glb"
+   "/models/israelite-elder-lod0-f8c9919cb9f1.glb",
+   "/models/israelite-elder-lod1-207f26f38891.glb",
+   "/models/israelite-elder-lod2-603fbf084358.glb"
   ],
   "anim": {
    "file": "/models/israelite-elder-anim-2cd9781c2d9b.bin",
@@ -4169,14 +4169,14 @@
    600
   ],
   "files": [
-   "/models/water-carrier-lod0-8f027ef05646.glb",
-   "/models/water-carrier-lod1-7ad02b7394fe.glb",
-   "/models/water-carrier-lod2-ed02f4f793eb.glb"
+   "/models/water-carrier-lod0-6620a765f8ea.glb",
+   "/models/water-carrier-lod1-3af46541bf1b.glb",
+   "/models/water-carrier-lod2-9c8e7ab95ee3.glb"
   ],
   "ktx2": [
-   "/models/water-carrier-lod0-c7a511357607.glb",
-   "/models/water-carrier-lod1-11e876138c57.glb",
-   "/models/water-carrier-lod2-b0d1d8ce870e.glb"
+   "/models/water-carrier-lod0-aee02d268be7.glb",
+   "/models/water-carrier-lod1-3bd47b172d84.glb",
+   "/models/water-carrier-lod2-5872b1ae18b8.glb"
   ],
   "anim": {
    "file": "/models/water-carrier-anim-681c030f8259.bin",

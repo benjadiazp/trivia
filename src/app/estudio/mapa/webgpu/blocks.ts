@@ -4,13 +4,14 @@
 // createBlockLayer: the symbolic towns) and by the houses' stand-ins past
 // the models' last level (webgpu/models.ts).
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, instanceIndex, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, attribute, cameraPosition, color, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, instanceIndex, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, positionWorld, property, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
 import { MASONRY_ATLAS, MASONRY_INDEX, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { METER } from "../units";
 import { FLOOR, KIND, PITCH, SUNK } from "../cities";
 import { withGi } from "./gi";
-import { streetSky } from "./streetShade";
-import type { N } from "./common";
+import { burns, lampByDoor, lampRoom, LIT } from "./lamps";
+import { nightWalls, streetSky } from "./streetShade";
+import { u, type N } from "./common";
 
 /**
  * The facade's colour: `c` the block's own colour, `p` the point on the
@@ -185,6 +186,8 @@ export function blockNodeMaterial(stone = false) {
   const dressed = own.r.greaterThan(0.3).and(own.r.sub(own.b).div(own.r).lessThan(0.36));
   const brick = own.r.sub(own.b).div(own.r).greaterThan(0.62);
   const cell = select(flat, cellOf(MASONRY_INDEX.earth), select(abs(k.sub(13)).lessThan(0.5).or(k.greaterThan(14.95).and(k.lessThan(16.5))), cellOf(MASONRY_INDEX.plaster), select(dressed.and(k.lessThan(12.5)), cellOf(MASONRY_INDEX.ashlar), select(brick.and(k.lessThan(16.5)), cellOf(MASONRY_INDEX.mudbrick), cellOf(MASONRY_INDEX.fieldstone)))));
+  // The lamps of its windows and doors (lamps.ts), worked out with them and read by the emission below.
+  const lamp: N = property("vec3", "townLamp");
   /** A footing, a yard's wall or a terrace (KIND from footing on), a part of the colour at a time. */
   const built = (dx: N, dy: N, px: N) => {
     // (The gradients of the unwrapped position: no seam where the tile repeats.)
@@ -268,7 +271,9 @@ export function blockNodeMaterial(stone = false) {
       // (In a frame of dressed stone, as the houses' windows: bare holes, it read as a box.)
       // (On a steep plot, of a lower storey too, to one side of the upper ones.)
       const low = s.y.greaterThan(METER * 4.6).and(p.y.lessThan(roof.sub(METER * 2.5)));
-      const hole = max(abs(select(low, wx.add(wide.mul(0.12)), wx)).sub(slit.mul(0.18).add(0.15).mul(METER)), abs(select(low, up.add(METER * 2.75), up).sub(METER * 1.62)).sub(fract(slit.mul(3.3)).mul(0.17).add(0.24).mul(METER)));
+      const [ox, oy] = [select(low, wx.add(wide.mul(0.12)), wx), select(low, up.add(METER * 2.75), up).sub(METER * 1.62)];
+      const [hw, hh] = [slit.mul(0.18).add(0.15).mul(METER), fract(slit.mul(3.3)).mul(0.17).add(0.24).mul(METER)];
+      const hole = max(abs(ox).sub(hw), abs(oy).sub(hh));
       const pane = has.and(hole.lessThan(0));
       const frame = has.and(hole.lessThan(METER * 0.13)).and(doorway.not()).and(slit.greaterThan(0.45));
       // (Half of them closed with a shutter of planks.)
@@ -297,6 +302,14 @@ export function blockNodeMaterial(stone = false) {
       c.mulAssign(select(inner, mix(0.5, 1, smoothstep(0, roof, p.y)), float(1)));
       c.assign(select(within, vec3(0.06, 0.045, 0.035).div(own), c));
       c.assign(select(pane.and(doorway.not()), select(shut, wood.mul(1.15), vec3(0.045, 0.036, 0.03).div(own)), c));
+      If(u.lamps.greaterThan(0.001).and(flat.not()), () => {
+        const [byWindow, byDoor] = [fract(own3.mul(29.7).add(select(low, float(0.37), float(0)))), fract(own1.mul(17.9).add(own2.mul(8.3)))];
+        // (Its edge as wide as a pixel: from afar a window is less than one, and twinkled.)
+        const seen = has.and(shut.not()).and(doorway.not());
+        lamp.assign(select(seen, lampRoom(ox.div(hw), oy.div(hh), byWindow).mul(smoothstep(px.negate().mul(0.5), px.mul(0.5), hole).oneMinus()).mul(smoothstep(METER * 0.5, METER * 1.6, px).oneMinus()).mul(burns(byWindow, LIT.window)), vec3(0)));
+        const niche = select(front, lampByDoor(dx1.sub(METER * 0.78), at1.sub(METER * 1.5), c.mul(own)).mul(burns(byDoor, LIT.door)), vec3(0));
+        lamp.addAssign(niche.mul(smoothstep(METER * 0.15, METER * 0.6, px).oneMinus()));
+      });
     });
     // A block under tiles (KIND.tiled): rows of windows with red over them, shops
     // and doors along the street, and its roof. Measured down from the eaves.
@@ -340,6 +353,11 @@ export function blockNodeMaterial(stone = false) {
       wall.assign(mix(wall, red, select(trim.or(band), soft.mul(0.85), float(0))));
       wall.assign(mix(wall, select(shut, wood, vec3(0.04, 0.032, 0.026).div(own)), select(hole, soft, float(0))));
       // The roof: rounded tiles down the slope, in courses, each roof fired its own red.
+      If(u.lamps.greaterThan(0.001).and(flat.not()), () => {
+        const one = fract(luck.mul(41.7));
+        const lit = lampRoom(fract(along).sub(0.5).mul(bay).div(half), up.sub(foot.add(head).mul(0.5)).div(head.sub(foot).mul(0.5)), one).mul(burns(one, LIT.storey).mul(street.not()).add(burns(one, LIT.shop).mul(shop)));
+        lamp.assign(select(hole.and(shut.not()), lit.mul(soft), vec3(0)));
+      });
       const slope = select(an.x.greaterThan(an.z), p.x, p.z);
       const near = smoothstep(METER * 0.05, METER * 0.2, px).oneMinus();
       const rib = abs(fract(across.div(METER * 0.32)).sub(0.5)).mul(2);
@@ -369,6 +387,7 @@ export function blockNodeMaterial(stone = false) {
     return c;
   };
   m.colorNode = Fn(() => {
+    lamp.assign(vec3(0));
     // The derivatives before the branches (WGSL takes them only there).
     const dx: N = vec2(0).toVar();
     const dy: N = vec2(0).toVar();
@@ -386,6 +405,8 @@ export function blockNodeMaterial(stone = false) {
     });
     return vec4(c, 1);
   })();
+  // (Read after the colour, which works it out.)
+  m.emissiveNode = lamp;
   m.userData.inStreet = "house";
-  return withGi(m, undefined, streetSky("house"));
+  return withGi(m, undefined, streetSky("house"), nightWalls());
 }

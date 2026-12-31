@@ -25,7 +25,7 @@
 // shadows. See plans/estudio.md, "Bakes, shadows and AO".
 import * as THREE from "three/webgpu";
 import { CSMShadowNode } from "three/examples/jsm/csm/CSMShadowNode.js";
-import { Fn, float, interleavedGradientNoise, ivec2, screenCoordinate, step as stepNode, textureLoad, vec2 } from "three/tsl";
+import { Fn, float, interleavedGradientNoise, ivec2, renderGroup, screenCoordinate, step as stepNode, textureLoad, uniform, vec2, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { BUDGET } from "../memory";
 
@@ -33,6 +33,17 @@ import { BUDGET } from "../memory";
 type N = any;
 
 export type ShadowQuality = 0 | 1 | 2;
+
+/**
+ * Where the ground measures itself from to look its shade up: the camera,
+ * this frame. A place in the world keeps ~8 cm in 32 bits 700 km from the
+ * map's middle (Roma, Éfeso, Babilonia), and near the viewer, where a pixel
+ * is a millimetre or two, the shade was looked up by turns on either side of
+ * its edge: hard specks of light in it, and of dark in the sun beside it.
+ * A material that gives `userData.shadowFrom` (its point from here) has its
+ * matrix worked out from here too, on the processor, in 64 bits.
+ */
+export const shadowOrigin = uniform(new THREE.Vector3()).setGroup(renderGroup);
 
 /** The quality asked for in the address (?sombras=0|1|2), off by default (see the budget in plans/estudio.md). */
 export const shadowQuality = (params: URLSearchParams): ShadowQuality => {
@@ -130,6 +141,17 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
       (shadow as unknown as { filterNode: unknown }).filterNode = filter;
       shadow.mapSize.set(sizes[i], sizes[i]);
       shadow.camera.layers.enable(CAST_LAYER + i);
+      type Lookup = { setupShadowCoord(builder: N, position: N): N };
+      const node = (csm as unknown as { _shadowNodes: Lookup[] })._shadowNodes[i];
+      const usual = node.setupShadowCoord.bind(node);
+      const here = new THREE.Matrix4();
+      const fromHere: N = uniform(new THREE.Matrix4())
+        .setGroup(renderGroup)
+        .onRenderUpdate(() => here.makeTranslation(shadowOrigin.value).premultiply(shadow.matrix));
+      node.setupShadowCoord = (builder, position) => {
+        const own: N = builder.material.userData.shadowFrom;
+        return usual(builder, own ? fromHere.mul(vec4(own, 1)) : position);
+      };
     });
   };
 
@@ -179,6 +201,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
      * Before each frame: `distance` from the camera to the ground it looks at.
      */
     update(distance: number) {
+      // (As the shader has it: in 32 bits.)
+      shadowOrigin.value.set(Math.fround(camera.position.x), Math.fround(camera.position.y), Math.fround(camera.position.z));
       // Built with the first frame: fitted again then, with the biases.
       if (csm.camera && !fitted) {
         fitted = true;
