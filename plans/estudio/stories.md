@@ -2216,8 +2216,8 @@ of those counted before the change:
 `gabaon` 3 costs up to twice what it did (the whole army is in sight), within
 what its journey costs. `exodo` 4 wasn't counted: only Moisés's weights changed.
 
-Looked at still and playing, but for the end of `elias` 5 (from 12.2 s) and the
-three cloaks, seen only still. Weak: the hail is dark, and the men in it walk;
+Looked at still and playing, but for the end of `elias` 5 (from 12.2 s), the
+ravens and the cloaks, seen only still. Weak: the hail is dark, and the men in it walk;
 Elías is small from 9 s on, and Jezreel isn't in sight at the end; the bank
 where Ciro's men dig is smooth and bare; Moisés's robe shows a little at the
 shoulder.
