@@ -293,14 +293,34 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     pads.push({ x, z, hw, hd, yaw, y: f.mean, flat: 30 * METER, ramp: 60 * METER, limit: 12 });
   }
   // The pools with the edge round them (monuments.ts), turned as the maps are; a level place for each, as for the buildings.
+  const wallLines = [era.walls.length ? [...era.walls, era.walls[0]] : [], ...era.inner.filter(exists).map((w) => w.path)].map((line) => line.map(([lat, lon]) => ctx.project(lat, lon)));
   const pools = era.water.map((w) => {
-    const [x, z] = ctx.project(w.lat, w.lon);
+    let [x, z] = ctx.project(w.lat, w.lon);
     const edge = 2 * poolEdge(w.id);
     const [wide, deep] = [(w.w + edge) * METER, (w.d + edge) * METER];
+    // Clear of the walls, on the side its middle is on: their places are
+    // approximate, and the wall of Ezequías' day ran through the lower pool.
+    for (let tries = 0; tries < 8; tries++) {
+      let push: [number, number] | null = null;
+      let most = 0;
+      for (const line of wallLines)
+        for (let i = 0; i + 1 < line.length; i++) {
+          const [[x0, z0], [x1, z1]] = [line[i], line[i + 1]];
+          const t = Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2 || 1)));
+          const [ox, oz] = [x - x0 - (x1 - x0) * t, z - z0 - (z1 - z0) * t];
+          const d = Math.hypot(ox, oz) || 1e-9;
+          const short = (wide * Math.abs(ox) + deep * Math.abs(oz)) / (2 * d) + 9 * METER - d;
+          if (short > most) [most, push] = [short, [(ox / d) * short, (oz / d) * short]];
+        }
+      if (!push) break;
+      x += push[0];
+      z += push[1];
+    }
     return { id: w.id, x, z, wide, deep, hw: wide / 2, hd: deep / 2, yaw: 0 };
   });
   for (const { x, z, hw, hd } of pools) {
-    if (Math.min(hw, hd) < 10 * METER || onPlatform(x, z) || onPad(x, z)) continue;
+    // (The small ones too: on its slope Guihón's spring stood as a box of stone 3 m high.)
+    if (onPlatform(x, z) || onPad(x, z)) continue;
     const f = sampleFootprint(ctx.baseGroundAt, x, z, 0, hw, hd, samplesFor(hw, hd));
     pads.push({ x, z, hw, hd, yaw: 0, y: f.mean, flat: 12 * METER, ramp: 45 * METER, limit: 12 });
   }
