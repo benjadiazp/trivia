@@ -2037,7 +2037,7 @@ Pictures: the main folder's `bench/results/historias-1231/`.
 - **Flames against the sky** (`webgpu/vfx.ts`): their light was added to a
   sky already bright, which sums to white, and the bloom took the sky too.
   Now they cover what is behind them and glow by their own shape. Seen again:
-  Malta's and Noé's fires, the torches to Gabaón.
+  Malta's and Noé's fires, the torches to Gabaón, Jerusalén in 607, Sodoma.
 - **The burning bush** has real tongues of flame out of its branches
   (`altarFire.ts` `bush`), paused too; the particles alone were loose petals.
 - **Stacked jars**: `+amphorae` in Mamré (twice), Hebrón and Nínive. In Sarepta
@@ -2065,3 +2065,8 @@ Pictures: the main folder's `bench/results/historias-1231/`.
   near the runners to one from afar it stood 35-41 m out with the camera 10 m
   over the ground. It never goes beyond half the camera's height over the
   ground now.
+- Seen and left: the pillar of fire at the Red Sea (`exodo` 8, 4.5 s) is two
+  hard-edged cylinders, as before.
+- Cost: one more draw on the Carmelo and at the bush (some 3,400 and 200
+  triangles), none elsewhere; Cauda's ropes 27,500 triangles for 19,200 in the
+  same 8 draws. Worked out, not benchmarked.
