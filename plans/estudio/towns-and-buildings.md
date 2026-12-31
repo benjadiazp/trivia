@@ -1578,7 +1578,30 @@ great wall. That the great wall is later than Jonás is ours too: the sources te
 high, its moat dry, nobody there. From 400, when Jenofonte went by and didn't hear its name (La Atalaya 1960), only the wall as a long bank of earth up to 6 m high, with stones at its foot: one mesh and 343 heaps,
 so the first century pays nothing for it. The years are ours. The ground under both is no longer today's grey Mosul (`soiledOf`).
 
-@@TABLE@@
+Draws and thousands of triangles, 1200x675 (no benchmark):
+
+| View | Nínive before | Nínive now | Babilonia -539 |
+|---|---|---|---|
+| -700, from 6 km | 36; 477 | 37; 846 | 41; 1,195 |
+| -700, from 2.5 km | 76; 1,449 | 67; 1,914 | 75; 2,856 |
+| -700, from 1 km | 83; 1,878 | 81; 2,794 | 91; 3,810 |
+| -700, the market from 300 m | | 133; 2,535 | 138; 2,782 |
+| -700, the market from 100 m | | 150; 2,492 | 137; 2,648 |
+| -700, the market from 25 m | | 142; 2,229 | 147; 3,213 |
+| -700, 430 m east of the market, from 100 m | | 128; 2,022 | 146; 2,793 |
+| -700, the same from 25 m | | 125; 1,840 | 106; 2,559 |
+| -600, from 2.5 km | 31; 320 | 33; 1,254 | |
+| -600, from 1 km | 34; 312 | 35; 1,286 | |
+| -600, the market from 300 m | 44; 53 | 51; 1,026 | |
+| 30 E.C., from 2.5 km | | 23; 313 | |
+
+Always fewer triangles than Babilonia, and no more draws but in two near views (13 and 19 more): from there a draw is a kind of model in the picture, and who
+walks by changes it by some ten from one visit to the next.
+
+**The highways** go round outside the moat and in over a causeway (`Built.round`); led round the houses only, they went through wall and moat.
+
+**Weak**: from 2.5 km the houses are dark specks on earth (Babilonia's too) and the ruins hardly show; the bank of 30 E.C. is a plain yellowish strip near by; a highway
+still meets the Tigris with no ford or bridge; only Babilonia's river has its own level for the mirror; the gates' model at 1.9 times has stones as large as a man.
 
 Laying it out takes 2.8 s in Node on a busy PC, as Babilonia (2.8): in the worker.
 
