@@ -238,10 +238,22 @@ export function giGroundPixel(n: N, p: N): { factor: N; skyNormal: N } {
  * A lit node material (standard or Lambert) takes the light of the land:
  * its indirect light occluded by the sky visibility (with its own AO), and
  * the probes' light in the hemisphere's place. `ao`: the material's own
- * occlusion node, if it has one (else its aoMap, if it has one).
+ * occlusion node, if it has one (else its aoMap, if it has one). `street`:
+ * what the houses round about leave of the sky (streetShade.ts), with the
+ * light of the land or without it.
  */
-export function withGi(m: THREE.NodeMaterial, ao?: N) {
-  if (!GI_BUILT) return m;
+export function withGi(m: THREE.NodeMaterial, ao?: N, street?: N) {
+  if (!GI_BUILT && !street) return m;
+  const aoMap = (m as unknown as { aoMap?: THREE.Texture | null }).aoMap;
+  const intensity = (m as unknown as { aoMapIntensity?: number }).aoMapIntensity ?? 1;
+  // (three's materialAO, which TSL doesn't export: the map's red, by its intensity.)
+  // The map of the material drawn, not this one's: people share these nodes (webgpu/models.ts bodyMaterial).
+  const baked: N = ao ?? (aoMap ? (materialReference("aoMap", "texture") as N).r.sub(1).mul(intensity).add(1) : null);
+  const own: N = street ? (baked ? baked.mul(street) : street) : baked;
+  if (!GI_BUILT) {
+    m.aoNode = own;
+    return m;
+  }
   const p = positionWorld.xz;
   // One read of the fields for both uses: the probes' light over the open
   // hemisphere's (x, y, z), and the sky visibility (w).
@@ -253,11 +265,6 @@ export function withGi(m: THREE.NodeMaterial, ao?: N) {
     return vec4(e.xyz.mul(mix(float(1), min(f.x.div(max(e.w, 0.05)), 1.5), giUniforms.sky)), vs);
   })();
   const vs: N = g.w;
-  const aoMap = (m as unknown as { aoMap?: THREE.Texture | null }).aoMap;
-  const intensity = (m as unknown as { aoMapIntensity?: number }).aoMapIntensity ?? 1;
-  // (three's materialAO, which TSL doesn't export: the map's red, by its intensity.)
-  // The map of the material drawn, not this one's: people share these nodes (webgpu/models.ts bodyMaterial).
-  const own: N = ao ?? (aoMap ? (materialReference("aoMap", "texture") as N).r.sub(1).mul(intensity).add(1) : null);
   m.aoNode = own ? own.mul(vs) : vs;
   m.userData.gi = true;
   if (!PROBES_BUILT) return m;

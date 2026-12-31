@@ -64,10 +64,11 @@ in budgeted steps, the WebGL path's leftovers).
 
 - The focus, the temple's floor and seats, the seated scenes, the standing
   poses, the baskets and four people's legs are done (December 29 and 30,
-  stories.md). The rest of the [visual proposal](visual-quality-proposal.md)
-  is open: the sun near the horizon. Shade under the porticoes and in the
-  streets is done (December 30, rendering-light.md); houses and people are not
-  yet shaded by the houses beside them, only the ground is.
+  stories.md), and so are the shade under the porticoes and in the streets, on
+  the ground, the houses and the people, and the sun near the horizon
+  (December 30 and 31, rendering-light.md): the rest of the
+  [visual proposal](visual-quality-proposal.md).
+- Under a grey sky (rain, a storm) the deck of cloud stays light after sunset: it is dimmed by a story's night, not by the hour's. S. `sky.ts` `overcastNow`.
 - The shade under the temple's porticoes takes 0.9 ms at 4K where the paving fills the screen (rendering-light.md, December 30). To make it cheaper: a small grid over the mount, worked out when the sun moves, of which cells any building can shade, so that open paving asks none. S-M. `webgpu/sunShade.ts`.
 - What the ceiling of the temple's porticoes was made of: drawn as wood (December 30), a guess to look up. S. `monuments.ts` `ceiling`.
 
@@ -99,7 +100,6 @@ in budgeted steps, the WebGL path's leftovers).
 - Jerusalén at 3840×2160, 100% render scale (December 29). Quiet fixed 12.16 ms GPU at 77.3 fps. Automatic 12.8 ms at 60.1 fps. Storm fixed 12.71–12.86 ms in the latest runs. See [combined measurements](performance.md#combined-follow-up-measurements-december-29). Still open are consistent 12.5 ms in storms, the first flight on low-end PCs, and the value of a lighting cache.
 - The old wave-13 breakdown of 7 ms for ground is historical. Remeasure the cost of lighting, noise and soil with the explicit gradients, array textures and town interior shortcut of December 29. Keep anisotropy and compare the same pixels in the same tab. `webgpu/ground.ts`.
 - Low over the Mar de Galilea the far shore's terrain is still drawn twice, in the view and in the water's mirror (42 terrain draws and 29 batched, a reviewer's count, 2026-12-25); walls over 5 km away no longer are (December 30). Time it before going on. S-M. `webgpu/reflections.ts`.
-- The far land's lift from low is applied before the photo's painted relief is divided out, so dark far hills come out brighter on their south-east slopes (1.26-1.43 times; the same before wave 13: performance.md, the main session's check of the ground's shader, 2026-12-25). S. `webgpu/ground.ts`.
 - Opening still has long tasks on slow devices. [The 222 ms measurement included startup](performance.md#after-publishing-december-29). After splitting model placement, profile uploads and the time spent preparing draw objects and laying fields on a physical slow PC. `scene.ts`, `webgpu/models.ts`.
 - Zoomed out from Jerusalén to 200 km, some far towns rest up to ~4 km (at the relief of far, 7 times the real heights) off the ground after their tiles are let go; the same before 2026-12-23's work, and too small to see in a picture from there. S-M. `towns.ts` `late`, `terrain.ts`.
 - «lotes» terrain batches: [geometry grows once per update](performance.md#fewer-terrain-buffer-copies-december-29). Still open are growing texture arrays in place and 16-bit indices per level (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.
