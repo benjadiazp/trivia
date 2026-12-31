@@ -80,8 +80,8 @@ The rules, points and look of each game stay as they are.
 - [ ] The long frames when a story opens or changes step.
 - [ ] Storms at 4K; the shade under the temple's porticoes made cheaper; the
   far shore drawn twice in the water's mirror.
-- [ ] Light and ground: far hills too bright on one side, houses shaded by the
-  houses beside them, the sun near the horizon.
+- [x] Light and ground: far hills too bright on one side, houses shaded by the
+  houses beside them, the sun near the horizon. (To be timed: see the log.)
 
 ### 6. Fresh eyes
 
@@ -171,3 +171,13 @@ waits for the owner. The list must not be filled again with polish.
   `plans/research/ninive.md`. The siege bank of `jerusalen-607` had NaN corners:
   cured. Started: the second half of the story faults. Still at work: the first
   half, and light.
+- **2026-12-31, afternoon.** Light merged, not deployed: the ground outside the
+  land of Israel's tiles had no shadow at all with the shadow maps on (zero
+  normals in its batches), cured; lanes darker at the foot of their walls; houses
+  and people shaded without the maps too; a twilight in place of a black sky at
+  sunset. The far hills had been cured before. Pictures in
+  `bench/results/luz-1231/`. **Owed:** time Jerusalén's street and Babilonia's at
+  4K on a quiet PC, the build before (b72d2a16) first in each pair: the agent's
+  pairs gave +1 ms in the street, its GPU probe none. If it is real, find it or
+  make it cheaper; `terrainBatch.ts` can be judged alone. Nínive looked at in the
+  merged build: nothing off its ground, the stories near it as they were.
