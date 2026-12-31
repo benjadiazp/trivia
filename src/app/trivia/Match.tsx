@@ -372,6 +372,7 @@ function TriviaGame({
 
   const startLifeline = (name: "call" | "audience") => {
     if (!spendLifeline(name)) return;
+    clock.stop();
     setLifeline(name);
     setGameState("lifeline");
   };

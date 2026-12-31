@@ -116,6 +116,24 @@ test("an answer counts before the clock starts and while it is stopped", () => {
   assert.equal(clock.left(), 11);
 });
 
+test("an answer to be judged stops it in time, or nothing can judge it", () => {
+  const { clock, wait } = countdown(15);
+  clock.start();
+  wait(14998);
+  assert.equal(clock.isUp(), false);
+  clock.stop(); // in the click itself
+  wait(5000);
+  assert.equal(clock.close(), true);
+  // Stopped a render later, with the time gone: neither ending is left.
+  const late = countdown(15);
+  late.clock.start();
+  late.wait(14998);
+  assert.equal(late.clock.isUp(), false);
+  late.wait(5);
+  late.clock.stop();
+  assert.deepEqual([late.clock.close(), late.clock.expire()], [false, false]);
+});
+
 test("time that runs out just before a pause waits for the resume", () => {
   const { clock, wait } = countdown(15);
   clock.start();

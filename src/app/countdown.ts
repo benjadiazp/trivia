@@ -5,6 +5,8 @@
 
 export type Countdown = {
   // Both can be called again without effect: a second pause takes nothing.
+  // A click that takes an answer to be judged later must stop it itself, not
+  // leave it to the next render: stopped at 0, it could no longer be closed.
   start: () => void;
   stop: () => void;
   left: () => number; // seconds, never below 0

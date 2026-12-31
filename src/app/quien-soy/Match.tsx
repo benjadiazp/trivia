@@ -220,6 +220,9 @@ function QuienGame({
   // the host shows the real one (and it is announced) to compare.
   const check = (player: number) => {
     if (!inPlay || halted || clock.isUp()) return;
+    // Now, not after the next render: time that ran out in between would
+    // leave an answer that can be neither right nor wrong.
+    clock.stop();
     setChecking(player);
     setAnswerShown(false);
     speech.cancel();
@@ -240,6 +243,7 @@ function QuienGame({
   // continues the clock (or reads the clue, if it was cut off).
   const peek = () => {
     if (!inPlay || halted || clock.isUp()) return;
+    clock.stop();
     setPeeking(true);
     setPeeked(true);
     speech.cancel();
