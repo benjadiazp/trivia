@@ -29,11 +29,14 @@ export function fortStairs() {
   const { b, at } = builder(61);
   const run = steps * tread;
   const top = steps * rise;
+  // (Plain: the stones' chips and stains of the walls came out the same on every riser.)
+  b.plain = true;
   for (let i = 0; i < steps; i++) {
     // Each a few stones long, so no step is one bare bar.
     const cuts = [-half, -half * 0.45 - rnd(i), half * 0.3 + rnd(i + 40), half];
     for (let k = 0; k < 3; k++) at(cuts[k] + 0.01, -0.3, i * tread, cuts[k + 1] - 0.01, (i + 1) * rise, (i + 1) * tread + 0.03, "#cbbfa5", 0.07);
   }
+  b.plain = false;
   at(-half, -0.3, run, half, top, wall, ASHLAR, 0.02);
   // Low walls up both sides, in steps, and along the landing.
   for (const s of [-1, 1]) {
@@ -103,6 +106,9 @@ export function upperRoom() {
     // Its shutters, open against the wall outside.
     for (const [a, c] of [[x0 - 0.72, x0 - 0.05], [x1 + 0.05, x1 + 0.72]]) at(a, floor + sill, front, c, floor + lintel, front + 0.07, "#6a4c2e", 0.08);
   }
+  // Its back wall has one side only: seen through the windows from the street, and not in the way of the camera behind it.
+  const wall = [[half, floor], [half, floor + high], [-half, floor + high], [-half, floor]].map(([x, y]) => [x, y, back + 0.05]);
+  b.face(wall[3], wall[0], wall[1], wall[2], "#f2dfb4");
   for (let z = back + 0.4; z < front; z += 0.8) at(-half, floor + high - 0.2, z - 0.08, half, floor + high, z + 0.08, WOOD, 0.1);
   at(-half - 0.05, floor + high, back - 0.05, half + 0.05, floor + high + 0.16, front + 0.05, "#7a5a3a", 0.02);
   b.hip(-half - 0.45, back - 0.45, half + 0.45, front + 0.45, floor + high + 0.16, 1.5, TILE);
@@ -114,7 +120,7 @@ export function upperRoom() {
       lamp(s * 3.9, floor + 1.6, z);
       at(s * 3.95 - 0.12, floor + 1.51, z - 0.1, s * 3.95 + 0.12, floor + 1.545, z + 0.1, WOOD, 0.1);
     }
-  for (const x of [-3.2, 0, 3.2]) {
+  for (const x of [-3.2, 0.42, 3.2]) {
     lamp(x, floor + 1.7, -2.5);
     at(x - 0.12, floor + 1.61, -2.62, x + 0.12, floor + 1.645, -2.34, WOOD, 0.1);
   }
@@ -144,16 +150,31 @@ export function bigStones() {
 /** Folded lengths of purple cloth on a mat, for whoever sold them. */
 export function dyedCloth() {
   const parts = [box(1.15, 0.025, 0.62, 0, 0.02, 0, "#a08555")];
-  const dyes = ["#5b2350", "#6e2a5c", "#7f3057", "#4a2150"];
-  for (const [n, x] of [[4, -0.34], [6, 0], [3, 0.35]])
+  const dyes = ["#6a2a5e", "#7e3468", "#93405f", "#59295f", "#a2587a"];
+  for (const [n, x] of [[4, -0.34], [6, 0], [4, 0.35]])
     for (let i = 0; i < n; i++) {
-      const g = new THREE.BoxGeometry(0.3 - 0.01 * rnd(i + x), 0.045, 0.42 - 0.02 * rnd(i + 9), 1, 3, 1);
+      const g = new THREE.BoxGeometry(0.3 - 0.03 * rnd(i + n), 0.034, 0.42 - 0.04 * rnd(i + 9), 8, 3, 8);
       const p = g.getAttribute("position");
-      // The fold rounds its front edge.
-      for (let v = 0; v < p.count; v++) if (p.getZ(v) > 0) p.setZ(v, p.getZ(v) - 9 * p.getY(v) ** 2);
+      // Soft: its edges rounded and sagging, its corners not sharp.
+      for (let v = 0; v < p.count; v++) {
+        const [x0, y0, z0] = [p.getX(v), p.getY(v), p.getZ(v)];
+        const edge = Math.max(Math.abs(x0) / 0.15, Math.abs(z0) / 0.21);
+        const far = Math.max(0, (Math.abs(x0) / 0.15) ** 4 + (Math.abs(z0) / 0.21) ** 4 - 1);
+        p.setXYZ(v, x0 * (1 - 0.06 * far) * (1 - 60 * y0 * y0), y0 * (1 - 0.35 * edge ** 6) - 0.006 * edge ** 4 + 0.003 * Math.sin(x0 * 30 + i * 2) , z0 * (1 - 0.06 * far) * (1 - 45 * y0 * y0));
+      }
       g.computeVertexNormals();
-      parts.push(tinted(g.rotateY((rnd(i * 3 + n) - 0.5) * 0.14).translate(x, 0.057 + i * 0.047, 0), dyes[(i + n) % 4], i));
+      parts.push(tinted(g.rotateY((rnd(i * 3 + n) - 0.5) * 0.2).translate(x + (rnd(i + n * 5) - 0.5) * 0.03, 0.052 + i * 0.034, (rnd(i * 2 + n) - 0.5) * 0.04), dyes[(i * 2 + n) % 5], i));
     }
+  // One length shaken out over the grass, to be looked at.
+  const g = new THREE.PlaneGeometry(0.42, 1.05, 10, 26).rotateX(-Math.PI / 2);
+  const p = g.getAttribute("position");
+  for (let v = 0; v < p.count; v++) {
+    const [x, z] = [p.getX(v), p.getZ(v)];
+    const k = Math.min(1, Math.max(0, (0.3 - z) / 0.25)); // 1 on the pile
+    p.setXYZ(v, x + 0.05 * Math.sin(z * 5), 0.03 + 0.17 * k * k * (3 - 2 * k) + 0.012 * Math.sin(x * 40 + z * 9) * (1 - k) + 0.01 * Math.sin(z * 31), z);
+  }
+  g.computeVertexNormals();
+  parts.push(tinted(g.rotateY(-0.12).translate(0.35, 0, 0.42), "#8a3a68", 2));
   return mergeGeometries(parts);
 }
 
@@ -261,5 +282,27 @@ export function workshop() {
   at(-0.28, 0.38, 2.68, -0.05, 0.395, 2.72, "#8b8780", 0.1);
   for (const [x, z, hex] of [[0.1, 2.62, "#cbb890"], [0.22, 2.7, "#5b4535"], [0.12, 2.82, "#8c6a45"]] as [number, number, string][]) at(x - 0.04, 0.38, z - 0.04, x + 0.04, 0.47, z + 0.04, hex, 0.1);
   b.plain = false;
+  return b.geometry();
+}
+
+/** What the Roman court (tableau.ts) stands on where the ground falls away before it: its footing, and three steps up to its front. */
+export function podium() {
+  const { b, at } = builder(17);
+  at(-7.9, -2.2, -6.9, 7.9, -0.3, 7.7, ASHLAR, 0.02);
+  for (let i = 0; i < 4; i++) at(-2.6, -2.2, -7 - (i + 1) * 0.42, 2.6, -0.2 - i * 0.2, -6.88 - i * 0.42, "#cdc0a4", 0.05);
+  return b.geometry();
+}
+
+/** A mole from the land out to the quay (tableau.ts), where the land as drawn goes under the water little by little: 100 m of slabs over a core, and a ramp up onto it. Its top at y = 0. */
+export function mole() {
+  const { b, at } = builder(47);
+  const [x0, x1, z0, z1] = [-4.6, 2.4, -92, 7.1];
+  at(x0 + 0.15, -4, z0, x1 - 0.15, -0.2, z1, "#8d8064", 0.02);
+  for (let z = z0; z < z1 - 0.1; z += 1.98)
+    for (let i = 0; i < 4; i++) {
+      const cut = (k: number) => (k === 0 ? x0 : k === 4 ? x1 : x0 + (k * (x1 - x0)) / 4 + 0.5 * (rnd(z * 3 + k) - 0.5));
+      at(cut(i) + 0.02, -0.25, z + 0.02, cut(i + 1) - 0.02, -0.02 * rnd(z + i), z + 1.96, "#c3b494", 0.1);
+    }
+  for (let i = 0; i < 16; i++) at(x0, -4, z0 - (i + 1) * 0.6, x1, -0.1 * (i + 1), z0 - i * 0.6, "#b9aa8a", 0.06);
   return b.geometry();
 }

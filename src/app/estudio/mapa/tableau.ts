@@ -51,7 +51,7 @@ import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { clearingsOf } from "./stageSpots.mjs";
 import { ravenFood, ravenMaterial, ravens } from "./ravens";
-import { bigStones, chains, dyedCloth, fortStairs, tentCloth, upperRoom, workshop } from "./paulProps";
+import { bigStones, chains, dyedCloth, fortStairs, mole, podium, tentCloth, upperRoom, workshop } from "./paulProps";
 import { Pictures, softDot, tongue } from "./signs";
 import { setStoryFill } from "./sky";
 import type { Seat } from "./contactShadows";
@@ -634,7 +634,7 @@ const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK, [
 /** What is laid on the ground as it lies, soft at its edges: so far over it (metres), and whoever walks on it as much; nearer, the ground as drawn came through in great straight-edged pieces. */
 const DRAPED = new Set(["+strand"]);
 /** Of dressed stone, plaster and wood (webgpu/materials.ts masonryNodeMaterial). */
-const BUILT = new Set(["+fortStairs", "+upperRoom", "+workshop"]);
+const BUILT = new Set(["+fortStairs", "+upperRoom", "+workshop", "+podium", "+mole"]);
 const LAID = 0.1;
 /** Drawn with the plant's material: its leaves, and what must not slide along them a step away from the camera. */
 const LEAFY = new Set(["+gourd", "+dryGourd", "+booth", "+worm"]);
@@ -683,6 +683,8 @@ export const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+stones": bigStones,
   "+dyedCloth": dyedCloth,
   "+workshop": workshop,
+  "+podium": podium,
+  "+mole": mole,
   "+tentCloth": tentCloth,
   "+stool": () => mergeGeometries([box(0.46, 0.07, 0.36, 0, 0.435, 0, "#8a6440"), ...[[-0.18, -0.13], [0.18, -0.13], [-0.18, 0.13], [0.18, 0.13]].map(([x, z]) => box(0.05, 0.42, 0.05, x, 0.21, z, "#6b4a2e"))]),
 };
@@ -939,7 +941,7 @@ export function createTableaux(ctx: Context) {
     flame.end();
     shine.end();
     const flicker = 1 + 0.03 * Math.sin(s * 9.1);
-    [warm[0], warm[1], warm[2]] = [0.5 * flicker, 0.37 * flicker, 0.24 * flicker];
+    [warm[0], warm[1], warm[2]] = [0.37 * flicker, 0.27 * flicker, 0.17 * flicker];
     if (!filled) setStoryFill(() => warm);
     filled = true;
   };

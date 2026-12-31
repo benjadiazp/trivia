@@ -266,7 +266,9 @@
     "silas-de-viaje": {"base": "lot", "looks": [{"coat": "#6e4c3a", "tunic": "#d5c49c", "cloth": "#a9793f"}]},
     "aquila": {"base": "jose-carpintero", "named": true, "looks": [{"tunic": "#8d6a4e", "apron": "#4b3b2f", "cloth": "#c9b68d", "hair": "#33261d"}]},
     "prisca": {"base": "maria", "named": true, "looks": [{"dress": "#a4573f", "veil": "#e3d6b8", "belt": "#5f7a72"}]},
-    "lidia": {"base": "rebeca", "named": true, "looks": [{"dress": "#6b2a5e", "veil": "#e9dcc4", "belt": "#b58a45"}]},
+    "lidia": {"base": "rebeca", "named": true, "looks": [{"dress": "#6b2a5e", "veil": "#e9dcc4", "belt": "#a8745a"}]},
+    "bar-jesus": {"base": "merchant", "named": true, "looks": [{"robe": "#3b3552", "trim": "#a8843c", "belt": "#7a2f3a", "cap": "#2c2740", "hair": "#2a211b"}]},
+    "sergio-paulo": {"base": "roman-citizen", "looks": [{"bands": [[0.1, 0.17, 0, "#6d2748"]]}]},
     "lisias": {"base": "centurion", "named": true, "looks": [{"cloak": "#ddd3bf"}]},
     "lazaro": {
       "base": "levite-priest",
