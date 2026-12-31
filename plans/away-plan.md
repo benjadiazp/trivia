@@ -53,7 +53,7 @@ no new model, no paid credit and no choice of the owner's.
   moment as they change level of detail.
 - [x] The faults listed as "to confirm in a playing clip": film them, then cure
   or strike them out.
-- [ ] Towns: the market's awning on Rabá's crossing, a town left on another
+- [x] Towns: the market's awning on Rabá's crossing, a town left on another
   ground than the one drawn (look again), doors missing on the streets of
   Mesopotamia and Egipto.
 
@@ -69,7 +69,7 @@ The rules, points and look of each game stay as they are.
 
 ### 4. Great places still missing
 
-- [ ] Éfeso's colonnaded street to its harbour.
+- [x] Éfeso's colonnaded street to its harbour (its bearing being set on the grid).
 - [ ] Roma's quarter of the rich on its hills.
 - [ ] Damasco's calle Recta.
 - [ ] Nínive's circuit with its gates and moat, if the sources give enough.
@@ -133,3 +133,11 @@ waits for the owner. The list must not be filled again with polish.
   tried: the pause on an iPad with a real lock or AirPlay.
 - Started: the offline update and interrupted games; a fresh viewer over every
   story. The town agent is still at work.
+- **2026-12-31, after midnight.** Towns merged (b40942de) and pushed, not
+  deployed: no awning on a crossing in any town, street doors in Mesopotamia and
+  Egipto (Babilonia 20 to 78 % of the houses, Menfis 36 to 90 %), Éfeso's street
+  to the harbour; no town found off its ground in 40 readings. Pictures in
+  `bench/results/ciudades-1231/`. The seven story steps looked at in those towns
+  are as they were. Under way: Éfeso's street on the grid, Damasco's calle Recta,
+  Roma's rich quarter, Jerusalén's ruins; the offline update and interrupted
+  games; the fresh viewer.
