@@ -80,7 +80,7 @@ type Shift = ReturnType<typeof cardShift>;
 export function frameStep(scene: Camera | null, event: Pick<AtlasEvent, "scene">, shift: Shift) {
   const view = event.scene?.view;
   if (!view) return false;
-  scene?.frameAt(view.lat, view.lon, view.distance, shift.shiftX);
+  scene?.frameAt(view.lat, view.lon, view.distance, shift.shiftX, ...(view.pitch == null ? [] : [view.pitch]));
   return true;
 }
 

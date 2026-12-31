@@ -99,6 +99,10 @@ export function createSceneNavigation(deps: {
     const d = camera.position.distanceTo(t);
     const floor = standXZ(camera.position.x, camera.position.z) + Math.max(4 * METER, d * 0.08);
     if (camera.position.y < floor) {
+      // What it aims at comes up with it. (The first days' water rising over a
+      // view close to the ground lifted the eye at once and its aim little by
+      // little: when the water had gone it stayed 25 km over the sixth day's herds.)
+      t.y += Math.min(floor - camera.position.y, Math.max(0, gy - t.y));
       camera.position.y = floor;
       requestRender();
     }

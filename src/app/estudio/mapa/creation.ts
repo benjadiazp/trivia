@@ -28,6 +28,7 @@
 // the next. Only stock three.js materials (no shader patches), so the
 // WebGPU renderer draws them as they are.
 import * as THREE from "three";
+import { createMeadow, EDEN_RIVER, shoreOf } from "./meadow";
 import { METER } from "./units";
 import { MODELS, type ModelInstance } from "./models";
 import { storyUniforms } from "./life";
@@ -97,6 +98,11 @@ export type CreationLook = ReturnType<typeof lookAt>;
 
 // --- Where things are ----------------------------------------------------------
 
+/** Where the sixth day's step looks (journeys.json), in the valley of Jezreel. */
+const SIXTH = { lat: 32.603, lon: 35.302, radius: 620, near: 25 };
+/** The view this near (its distance, as drawn), the herds of `close` are there. */
+const CLOSE = 420 * METER;
+
 // The volcanic fields of the region, where basalt shows that lava flowed:
 // the Golán and the Haurán (Basán; Jebel el-Druze), and the great volcanoes
 // of eastern Turkey. The vents are the highest points of each field.
@@ -108,11 +114,19 @@ const FIELDS: { lat: [number, number]; lon: [number, number]; vents: number }[] 
   { lat: [38.55, 38.75], lon: [42.1, 42.35], vents: 1 }, // Nemrut, west of Lake Van
 ];
 
-type Herd = { model: string; lat: number; lon: number; count: number; kind: "land" | "sea" | "air"; radius: number; speed: number };
+type Herd = { model: string; lat: number; lon: number; count: number; kind: "land" | "sea" | "air"; radius: number; speed: number; close?: true };
 // Illustration: herds where the land is open and watered (the valleys of
 // Jezreel and Hula, the Golán's plateau), sea creatures off the coast of
 // Carmel and Jope, pterosaurs over the coast.
 const HERDS: Herd[] = [
+  // Where the sixth day's step looks, from near (`close`: at their own size
+  // only, on the meadow of SIXTH). Animals of the kinds the account tells
+  // apart, domestic and wild (Génesis 1:24, 25), those one knows nearest and
+  // the dinosaurs beyond them. That they lived at once is not said.
+  ...([
+    ["sheep", 7, -31, 6, 2.6], ["goat", 17, -19, 4, 2.6], ["ox", -1, -12, 4, 4.5], ["deer", 26, 0, 4, 4.5], ["zebra", 8, 12, 4, 5], ["lion", 31, 15, 2, 3], ["elephant", 15, 38, 4, 8], ["giraffe", 36, 42, 3, 7],
+    ["sauropod", 34, 125, 3, 22], ["ceratopsian", 80, 95, 4, 14], ["stegosaur", -12, 90, 3, 14],
+  ] as const).map(([model, east, north, count, radius]): Herd => ({ model, lat: SIXTH.lat + north / 110_900, lon: SIXTH.lon + east / 93_800, count, kind: "land", radius, speed: model === "sauropod" ? 0.5 : 0.22, close: true })),
   // The valley of Jezreel, where the sixth day's view looks.
   { model: "sauropod", lat: 32.607, lon: 35.312, count: 5, kind: "land", radius: 350, speed: 1.0 },
   { model: "ceratopsian", lat: 32.597, lon: 35.296, count: 8, kind: "land", radius: 250, speed: 0.8 },
@@ -141,11 +155,20 @@ const GROVES = [
   { lat: 32.6, lon: 35.3, r: 0.06, n: 160 },
   { lat: 32.95, lon: 35.75, r: 0.05, n: 100 },
   { lat: 32.78, lon: 34.98, r: 0.04, n: 90 },
+  // At the edge of the sixth day's meadow.
+  { lat: SIXTH.lat + 0.003, lon: SIXTH.lon + 0.0008, r: 0.0019, n: 16 },
 ];
-// Close enough together (r in degrees: ~700 m across, trees ~20 m apart)
-// that the 700 trees read as one green garden at the step's framing, not
-// as scattered scrub (they were sown over 4 km).
-const EDEN = { lat: 38.25, lon: 42.45, r: 0.003, n: 700 };
+// Close enough together (r in degrees: ~1 km across) that they read as one
+// green garden, with glades between them (`glade`) and its river (meadow.ts).
+const EDEN = { lat: 38.25, lon: 42.45, r: 0.0052, n: 600 };
+const glade = (east: number, north: number) => Math.sin(east * 0.021 + 1.3 * Math.sin(north * 0.017)) + Math.sin(north * 0.026 + 0.8) > 0.55 || Math.hypot(east - 8, north + 20) < 76;
+// "Todos los animales domésticos, las aves y las bestias del campo" were
+// brought to Adán (Génesis 2:19, 20), and green plants were their food (1:30):
+// they are together, and none hunts. Metres from the middle; how many; how far apart.
+const EDEN_ANIMALS: [model: string, east: number, north: number, count: number, apart: number][] = [
+  ["deer", -4, -46, 3, 3.6], ["sheep", 15, -52, 5, 2.4], ["lion", 19, -34, 2, 3], ["ox", 36, -30, 3, 4.5], ["elephant", 21, 16, 3, 8], ["giraffe", -2, 44, 3, 7],
+  ["zebra", -13, -8, 4, 4.5], ["horse", 70, 40, 3, 7], ["ostrich", 6, -16, 2, 5], ["bear", -80, 20, 2, 5], ["deer", -110, 60, 4, 9], ["camel", 120, 0, 3, 8],
+];
 
 /** Seeded random numbers, so every visit shows the same world. */
 const random = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -522,7 +545,7 @@ export function createCreation(ctx: CreationContext) {
       for (let i = 0; i < h.count; i++) {
         // Loose, as a herd grazes: a few lengths apart.
         const a = rnd() * Math.PI * 2;
-        const r = Math.sqrt(rnd()) * (h.kind === "air" ? 3 : 2.2);
+        const r = Math.sqrt(rnd()) * (h.kind === "air" ? 3 : h.close && len < 6 ? 3.4 : 2.2);
         list.push({
           inst: { model: h.model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true },
           herd: h,
@@ -540,6 +563,9 @@ export function createCreation(ctx: CreationContext) {
   // Trees: the third day's groves and Edén's garden.
   let groves: ModelInstance[] | null = null;
   let garden: ModelInstance[] | null = null;
+  let footing = NaN;
+  let edenLand: ReturnType<typeof createMeadow> | null = null;
+  let sixthLand: ReturnType<typeof createMeadow> | null = null;
   const plant = (spot: { lat: number; lon: number; r: number; n: number }, seed: number, kinds: (h: number, rnd: () => number) => string) => {
     const rnd = random(seed);
     const list: ModelInstance[] = [];
@@ -557,7 +583,30 @@ export function createCreation(ctx: CreationContext) {
     return list;
   };
   const wild = (h: number, rnd: () => number) => (h > 1100 ? "cedar" : h < 150 ? (rnd() < 0.5 ? "sycamore-fig" : "date-palm") : rnd() < 0.55 ? "olive-tree" : rnd() < 0.5 ? "sycamore-fig" : "acacia");
-  const edenKinds = (_: number, rnd: () => number) => ["sycamore-fig", "olive-tree", "date-palm", "cedar", "sycamore-fig"][Math.floor(rnd() * 5)];
+  const edenKinds = (_: number, rnd: () => number) => ["sycamore-fig", "olive-tree", "date-palm", "cedar", "sycamore-fig", "shrub", "olive-tree", "shrub"][Math.floor(rnd() * 8)];
+  const plantEden = () => {
+    const [ox, oz] = ctx.project(EDEN.lat, EDEN.lon);
+    const shore = shoreOf(EDEN_RIVER);
+    const from = (m: ModelInstance): [number, number] => [(m.position.x - ox) / METER, (oz - m.position.z) / METER];
+    const wide = (m: ModelInstance) => (m.model === "shrub" ? 2 : m.model === "cedar" ? 12 : 6);
+    const trees = plant({ ...EDEN, n: EDEN.n * 2 }, 977, edenKinds).filter((m) => shore(...from(m)) > wide(m) && !glade(...from(m)));
+    const rnd = random(4321);
+    const own = (model: string, east: number, north: number, scale: number): ModelInstance => ({ model, position: new THREE.Vector3(ox + east * METER, 0, oz - north * METER), yaw: rnd() * Math.PI * 2, scale });
+    const animals = EDEN_ANIMALS.flatMap(([model, east, north, count, apart]) =>
+      Array.from({ length: MODELS[model] ? count : 0 }, (_, i) => {
+        const [a, r] = [i * 2.4 + rnd() * 0.6, apart * Math.sqrt(i + 0.3 * rnd())];
+        return own(model, east + Math.cos(a) * r, north + Math.sin(a) * r, 0.9 + 0.15 * rnd());
+      }).filter((m) => shore(...from(m)) > 1.5),
+    );
+    // Reeds at the water's edge.
+    const reeds: ModelInstance[] = [];
+    for (let i = 0; i < 4000 && reeds.length < 70; i++) {
+      const [e, n] = [(rnd() - 0.5) * 500, (rnd() - 0.5) * 500];
+      const d = shore(e, n);
+      if (d > -0.5 && d < 1.6) reeds.push(own("papyrus", e, n, 0.5 + 0.35 * rnd()));
+    }
+    return [...trees, ...animals, ...reeds];
+  };
   const reground = (list: ModelInstance[]) => {
     for (const t of list) t.position.y = ctx.groundAt(t.position.x, t.position.z);
   };
@@ -590,7 +639,7 @@ export function createCreation(ctx: CreationContext) {
     for (const m of members) {
       const h = m.herd;
       const on = h.kind === "land" ? look.land : h.kind === "sea" ? look.swimming : look.flying;
-      if (!on) continue;
+      if (!on || (h.close && distance > CLOSE)) continue;
       // The herd wanders round a loop; each member keeps its place in it.
       const R = h.radius * METER;
       const w = (h.speed * METER) / R;
@@ -788,15 +837,39 @@ export function createCreation(ctx: CreationContext) {
       }
       if ((stage === null || stage >= 6.99) && year >= -4026 && year < -2370) {
         if (!garden) {
-          garden = plant(EDEN, 977, edenKinds);
+          garden = plantEden();
           reground(garden);
         }
         list.push(...garden);
       }
+      // Their green ground: only from near enough to see it.
+      let fresh = false;
+      const inEden = (stage === null || stage >= 6.99) && year >= -4026 && year < -2370 && distance < 12000 * METER;
+      if (inEden && !edenLand) group.add((edenLand = createMeadow(ctx, { ...EDEN, radius: 900, near: -20 }, EDEN_RIVER, normals)).group);
+      if (edenLand) {
+        edenLand.group.visible = inEden;
+        if (inEden && lifeOn) edenLand.run(now);
+      }
+      const onSixth = active && look.land && distance < CLOSE;
+      if (onSixth && !sixthLand) group.add((sixthLand = createMeadow(ctx, SIXTH, [], normals)).group);
+      if (sixthLand) sixthLand.group.visible = onSixth;
+      // The ground's finer tiles arrive after them: laid on it again.
+      if (inEden || onSixth) {
+        const [x, z] = inEden ? ctx.project(EDEN.lat, EDEN.lon) : ctx.project(SIXTH.lat, SIXTH.lon);
+        const sum = [[0, 0], [150, 90], [-160, 40], [30, -170], [-70, 180]].reduce((n, [e, q]) => n + ctx.groundAt(x + e * METER, z + q * METER), 0);
+        if (Math.abs(sum - footing) > 0.05 * METER) {
+          footing = sum;
+          if (inEden) {
+            edenLand!.lay();
+            reground(garden!);
+            fresh = true;
+          } else sixthLand!.lay();
+        }
+      }
       // The models are sent again only when the list changed: the moving
       // copies are read again every frame by the model layer itself.
       // Entering or leaving changes what else the map shows (orchards, boats...).
-      const same = active === wasActive && list.length === instances.length && list.every((m, i) => m === instances[i]);
+      const same = !fresh && active === wasActive && list.length === instances.length && list.every((m, i) => m === instances[i]);
       instances = list;
       wasActive = active;
       return { render: redraw, models: !same };
@@ -807,6 +880,8 @@ export function createCreation(ctx: CreationContext) {
       dropLava();
       if (groves) reground(groves);
       if (garden) reground(garden);
+      edenLand?.lay();
+      sixthLand?.lay();
     },
     dispose() {
       play?.done();
@@ -815,6 +890,8 @@ export function createCreation(ctx: CreationContext) {
       ctx.scene.remove(group);
       deep.geometry.dispose();
       deepMaterial.dispose();
+      edenLand?.dispose();
+      sixthLand?.dispose();
       normals.dispose();
       ceiling.geometry.dispose();
       ceilingMaterial.dispose();
