@@ -271,6 +271,62 @@ function pavedWay(b: Builder, W: number, D: number) {
   for (const s of [-1, 1]) b.box(Math.min(s * (W / 2 - 0.8), (s * W) / 2), 0, -D / 2, Math.max(s * (W / 2 - 0.8), (s * W) / 2), 0.4, D / 2, STONE, 0.03);
 }
 
+/** How deep the gates at the ends of a great street are (m). */
+export const AVENUE_GATE = 5;
+const TILE = "#99573e";
+const MARBLE = "#e4ddcd";
+
+/**
+ * A piece of a great street's portico, its front (+z) to the street, or a gate at
+ * one of its ends. Éfeso's from the theatre to the harbour: porticoes some 4.5 m
+ * deep along both sides, shops and other buildings behind, a monumental gate at
+ * the beginning and at the end (Perspicacia «Éfeso»). Their height, the
+ * columns' spacing, the tiled roof and the gates' shape are ours.
+ */
+function avenue(b: Builder, W: number, D: number, H: number) {
+  const X = W / 2;
+  const Z = D / 2;
+  const column = (x: number, z: number, h: number, r: number) => {
+    b.box(x - r * 1.35, 0.2, z - r * 1.35, x + r * 1.35, 0.45, z + r * 1.35, MARBLE, 0.02);
+    b.round(x, z, r, 0.45, h - 0.4, MARBLE, 8);
+    b.box(x - r * 1.45, h - 0.4, z - r * 1.45, x + r * 1.45, h, z + r * 1.45, MARBLE, 0.02);
+  };
+  if (H > 1.05) {
+    // Three ways through, the middle one for the carts, between columns set against its piers.
+    b.box(-X, 0, -Z, X, 0.1, Z, PAVING, 0.02);
+    for (const s of [-1, 1])
+      for (const [x0, x1] of [[2.6, 4], [6.6, X]]) {
+        b.box(Math.min(s * x0, s * x1), 0, -Z + 0.9, Math.max(s * x0, s * x1), 7.6, Z - 0.9, ASHLAR, 0.03);
+        for (const z of [-Z + 0.5, Z - 0.5]) column((s * (x0 + x1)) / 2, z, 7.6, 0.42);
+      }
+    for (const s of [-1, 1]) b.box(Math.min(s * 4, s * 6.6), 4.4, -Z + 0.9, Math.max(s * 4, s * 6.6), 7.6, Z - 0.9, ASHLAR, 0.03);
+    b.box(-2.6, 6.2, -Z + 0.9, 2.6, 7.6, Z - 0.9, ASHLAR, 0.03);
+    b.box(-X, 7.6, -Z, X, 8.4, Z, MARBLE, 0.02);
+    b.box(-X - 0.25, 8.4, -Z - 0.25, X + 0.25, 8.75, Z + 0.25, MARBLE, 0.02);
+    b.box(-X + 0.6, 8.75, -Z + 0.7, X - 0.6, 10.4, Z - 0.7, ASHLAR, 0.03);
+    b.box(-X + 0.4, 10.4, -Z + 0.5, X - 0.4, 10.7, Z - 0.5, MARBLE, 0.02);
+    return;
+  }
+  b.box(-X, 0, -Z, X, 0.2, Z, PAVING, 0.02);
+  const count = Math.round(W / 4);
+  for (let i = 0; i < count; i++) column(-X + ((i + 0.5) * W) / count, Z - 0.5, 4.8, 0.33);
+  b.box(-X, 4.8, Z - 0.9, X, 5.4, Z - 0.1, MARBLE, 0.02);
+  if (H > 0.95) {
+    // The shops, a door each, over a wall of dressed stone.
+    b.box(-X, 0.2, -Z, X, 6.1, -Z + 0.4, ASHLAR, 0.03);
+    for (let i = 0; i < count; i++) {
+      const x = -X + ((i + 0.5) * W) / count;
+      b.box(x - 1.15, 0.2, -Z + 0.38, x + 1.15, 3, -Z + 0.46, DARK, 0);
+      b.box(x - 1.4, 3, -Z + 0.38, x + 1.4, 3.3, -Z + 0.52, MARBLE, 0.02);
+    }
+  } else {
+    // Where a lane comes in, open behind too.
+    for (let i = 0; i < count; i++) column(-X + ((i + 0.5) * W) / count, -Z + 0.4, 5.5, 0.33);
+    b.box(-X, 5.5, -Z, X, 6.1, -Z + 0.8, MARBLE, 0.02);
+  }
+  b.slope(-X, X, -Z - 0.1, 6.5, Z + 0.35, 5.7, 0.3, TILE);
+}
+
 /** A brick wall face with the shallow buttresses of Mesopotamia's great buildings, along the outside of a box. */
 function buttresses(b: Builder, x0: number, z0: number, x1: number, z1: number, h: number, step: number, out: number) {
   for (let x = x0 + step / 2; x < x1 - step / 4; x += step) {
@@ -1077,6 +1133,7 @@ export function* monumentGeometrySteps(id: string, W: number, D: number, H: numb
   else if (id === "soreg") soreg(on, W, D);
   else if (id === "patio-mujeres" || id === "patios-israel-sacerdotes") templeCourt(on, W, D, H, id === "patio-mujeres");
   else if (id === "via-procesional" || id === "recinto-etemenanki") pavedWay(on, W, D);
+  else if (id === "via-puerto-efeso") avenue(on, W, D, H);
   else if (id === "cerca-etemenanki") precinctWall(on, W, D);
   else if (id === "palacio-babilonia" || id === "palacio-verano") brickPalace(on, W, D, H, 3);
   else if (id === "esagila") brickPalace(on, W, D, H, 2, true);

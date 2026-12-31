@@ -66,6 +66,8 @@ export type Building = {
   /** Its own outline (lat, lon corners), when it is no box: the temple mount's four corners. */
   polygon?: LatLon[];
   ruin?: boolean;
+  /** A street with a portico along each side (`w` from back to back, `d` long): how wide the way between them is. Laid over the town's lanes, which go on under it. */
+  road?: number;
   from?: number;
   until?: number;
 };
