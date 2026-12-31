@@ -1388,7 +1388,11 @@ function assembleScene(
     if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === NEAR_RELIEF))) setRelief(k);
     // The near and far planes follow the zoom, so depth stays precise from a
     // street to the whole map.
-    const near = Math.max(0.00002, distance * 0.02);
+    // (Never farther than half the camera's height over the ground: as a shot
+    // near the ground turned to one of far away, it cut away the slope beside
+    // the camera, and the sky showed there.)
+    const over = camera.position.y - groundAt(camera.position.x, camera.position.z);
+    const near = Math.max(0.00002, Math.min(distance * 0.02, over * 0.5));
     // A soft haze toward the horizon: the far hills pale into the sky, more
     // so when the camera is low and looks across the land.
     const low = 1 - THREE.MathUtils.smoothstep(Math.abs(camera.position.y - controls.target.y) / distance, 0.3, 0.9);

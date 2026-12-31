@@ -2015,3 +2015,53 @@ The journey's "Una planta le da sombra" and "La lección de la planta"
 - Seen and not touched: the fire on the Carmelo is a hard-edged slab of light
   and the water of its trench a thin line far wider than the altar; a round
   patch of another colour on the backs of some mantles (the boat in the storm).
+
+## Faults seen in the filmed stories, December 31
+
+Looked at playing (a picture some 0.3-0.7 s apart), before and after.
+Pictures: the main folder's `bench/results/historias-1231/`.
+
+- **Carmelo's fire** (`altarFire.ts`): it was a cylinder with hard edges. Now
+  some 270 flame pictures: three strands wound round one another that fall
+  from out of the picture between 11.35 and 11.75 s, stand up where they
+  strike, run round the trench and thin out by 14.2. It is a function of the
+  second, so a paused step shows it. The text says it fell and devoured the
+  offering, the wood, the stones and the dust, and licked up the water
+  (1 Reyes 18:38); that it twists is from the picture in lfb/2020/469.
+- **Its trench**: banks of dug earth and water some 3 m from the altar, no
+  longer a line 16 m across. Ours: Perspicacia («Elías») thinks the trench was
+  perhaps some 32 m a side; the picture in lfb/2020/469 has a round one close
+  to the stones, and only so is it seen with him. Nobody digs it: the banks
+  rise as the stones go up. The hillside is steep, so the water lies along the
+  slope; held level behind little dams it looked like a ladder.
+- **Flames against the sky** (`webgpu/vfx.ts`): their light was added to a
+  sky already bright, which sums to white, and the bloom took the sky too.
+  Now they cover what is behind them and glow by their own shape. Seen again:
+  Malta's and Noé's fires, the torches to Gabaón.
+- **The burning bush** has real tongues of flame out of its branches
+  (`altarFire.ts` `bush`), paused too; the particles alone were loose petals.
+- **Stacked jars**: `+amphorae` in Mamré (twice), Hebrón and Nínive. In Sarepta
+  they are gone: the widow had a handful of flour and a little oil
+  (1 Reyes 17:12).
+- **Cauda's ropes** (`voyage.ts`): thinner; the hauled ends sag from the rail
+  to each man's hands, follow them as he pulls (his clip's hands, measured) and
+  fall in a coil on the deck.
+- **Amalec** (`tableaux.json`, `spar`): two and two, they go in at each other
+  and give way, leaning, as Israel presses forward 5 m. Those behind follow and
+  Amalec's last ones turn back. Eight men used to fall: nobody does now. How
+  each man stands and moves is ours. The soldiers have no clip for fighting:
+  close up their arms hardly move.
+- **Names** (`gaze.ts` `bodyOf`): Pedro's hung over his bent back (someone
+  digging or planting has his head at 0.45-1 m) and Juan's lay on his chest
+  (`bow` is only a nod).
+- **Looked for and not there, playing**: a straight edge to the hills'
+  reflection in `jesus` 10 (it has the hills' own outline, sharp for so rough a
+  sea), a pale ring or people cut at the waterline in `jesus` 13, the two
+  teachers vanishing in `jesus` 3 at 10.4 s (one warm play). Rain rings on decks: cured on December 25
+  (`overWater`, webgpu/weather.ts).
+- **The white faces in the hail** (`gabaon` 3, 10.3-10.9 s; `scene.ts`): they
+  were the sky, seen where the ground beside the camera was cut away. The near
+  plane is 2 % of the way to what the shot aims at; as that shot turns from one
+  near the runners to one from afar it stood 35-41 m out with the camera 10 m
+  over the ground. It never goes beyond half the camera's height over the
+  ground now.

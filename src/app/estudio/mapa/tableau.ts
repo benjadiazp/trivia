@@ -50,8 +50,8 @@ import { METER } from "./units";
 import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
 
-/** `holds`: a prop in the hands of someone whose clip is `carry`. */
-type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean; grow?: [number, number]; wilt?: [number, number] };
+/** `holds`: a prop in the hands of someone whose clip is `carry`. `spar`: he fights whoever is ahead of him, facing him as he moves; his part of a turn (sparAt). */
+type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; spar?: number; first?: boolean; grow?: [number, number]; wilt?: [number, number] };
 type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; dark?: [from: number, until: number]; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
@@ -681,6 +681,27 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+worm": worm,
 };
 
+/** Seconds between one thrust of a man and his next. */
+const THRUST = 1.7;
+/**
+ * How someone fighting moves (the soldiers have no clip for it): he goes in
+ * at the other with his whole body, and out again; and as the other comes in,
+ * half a turn later, he gives way. Metres ahead, the lean of his body and his
+ * turn to a side (radians).
+ */
+export function sparAt(s: number, part: number) {
+  const turn = s / THRUST + part;
+  const go = (q: number) => {
+    const k = q - Math.floor(q);
+    return THREE.MathUtils.smoothstep(k, 0, 0.16) * (1 - THREE.MathUtils.smoothstep(k, 0.24, 0.62));
+  };
+  const [thrust, given] = [go(turn), go(turn - 0.54)];
+  // No two thrusts alike.
+  const n = Math.floor(turn) + part * 7;
+  const hard = 0.75 + 0.25 * Math.sin(n * 5.3);
+  return { ahead: 0.5 * hard * thrust - 0.34 * given, lean: 0.27 * hard * thrust - 0.15 * given, turn: 0.32 * Math.sin(n * 2.9) * thrust + 0.1 * Math.sin(s * 1.9 + part * 9) };
+}
+
 export function createTableaux(ctx: Context) {
   const group = new THREE.Group();
   group.visible = false;
@@ -907,7 +928,7 @@ export function createTableaux(ctx: Context) {
     const k = c.to ? Math.min(1, Math.max(0, (s - t0) / (t1 - t0))) : 0;
     const [tx, tz] = c.to ?? [c.x, c.z];
     const moving = c.to && s > t0 && s < t1;
-    return { x: c.x + (tx - c.x) * k, z: c.z + (tz - c.z) * k, heading: moving ? Math.atan2(tx - c.x, tz - c.z) : THREE.MathUtils.degToRad(c.face ?? 0), moving };
+    return { x: c.x + (tx - c.x) * k, z: c.z + (tz - c.z) * k, heading: moving && c.spar === undefined ? Math.atan2(tx - c.x, tz - c.z) : THREE.MathUtils.degToRad(c.face ?? 0), moving };
   };
   const out = new THREE.Vector3();
   const seen = new THREE.Vector3();
@@ -970,6 +991,11 @@ export function createTableaux(ctx: Context) {
       const seats: Seat[] = [];
       for (const c of t.cast) {
         const p = spotOf(c, s);
+        const spar = c.spar === undefined ? null : sparAt(s, c.spar);
+        if (spar) {
+          p.x += Math.sin(p.heading) * spar.ahead;
+          p.z += Math.cos(p.heading) * spar.ahead;
+        }
         const [x, z] = f.xz(p.x, p.z);
         const here = !c.show || (s >= c.show[0] && s < c.show[1]);
         if (c.model === "+glow") {
@@ -1024,8 +1050,9 @@ export function createTableaux(ctx: Context) {
           continue;
         }
         const o = list[n++];
-        o.yaw = f.yaw(p.heading);
+        o.yaw = f.yaw(p.heading) + (spar?.turn ?? 0);
         o.visible = here && built;
+        if (spar) o.tilt = [spar.lean, 0];
         if (c.afloat) {
           floatShip(o, x, z, 1);
           o.sail = c.sail;
