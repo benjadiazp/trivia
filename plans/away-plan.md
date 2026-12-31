@@ -232,3 +232,12 @@ waits for the owner. The list must not be filled again with polish.
   bridge, pale angular patches in the sea off Tiro and Cesarea (the water's
   shader), a few upper rooms with no house under them (Cesarea 2, Damasco 1).
   Belén and Nazaret from afar draw more than before: time them with the rest.
+- **2026-12-31, night.** Great buildings merged, not deployed: Salomón's temple
+  court paved and level, his palaces, the Antonia, the Parthenon and Betzata made
+  in code, Atenas' Acrópolis on its rock, roofs on the palaces of Nínive and
+  Samaria, every pool of Jerusalén with its stone edge and its water down inside.
+  All checks at 0; offGround, slots and poll at 0 in Jerusalén 30 and -1000,
+  Atenas, Cesarea, Ur and Babilonia; 12 story steps looked at, as they were or
+  better. Left: the pools mirror no sky, the Acrópolis' rock shows its facets from
+  near, Guihón's edge stands proud downhill. Five Meshy models are no longer drawn
+  but still shipped (`open-map-work.md`): the owner's to decide.
