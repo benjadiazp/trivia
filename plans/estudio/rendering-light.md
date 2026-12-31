@@ -785,8 +785,8 @@ for directly, with no map and no extra pass:
   among the columns one saw the sky through the roof. `ceiling` in `monuments.ts`
   (drawn as wood: a guess, no source found yet).
 
-Left out: houses and people are not shaded by the houses beside them, only the
-ground is; the mount lays no shade on the Kidron's slope or the streets under it
+Left out: houses and people were not shaded by the houses beside them, only the
+ground was (done on December 31, below); the mount lays no shade on the Kidron's slope or the streets under it
 (the ground does not ask `sunShade.ts`); trees, stalls and awnings lay none.
 
 ## Far hills, streets and the low sun, December 31, 2026
@@ -830,3 +830,24 @@ Not done: the far cards and stand-ins (no varying to spare, and a few pixels);
 trees, stalls and awnings lay no shade without the maps; the mount lays none on
 the streets under it there. Pictures: `bench/results/luz-1231/item2-calles.jpg`
 (maps on) and `item2-calles-sin-mapas.jpg`, before and after.
+
+**The sun near the horizon.** Seen at Jerusalén, the Mar de Galilea and Monte
+Sinaí from 17.6 to 18.7 h. Until 17.8 the light was right. The two worst
+faults came after:
+
+- **The sky was black at sunset over a land still half lit in orange.** The
+  sky's formula puts its sun out at the horizon. Its light is held now at what
+  it is with the sun 6° up (`SKY_LEAST_SUN`, in both copies of the formula) and
+  fades with the twilight (`dusk`: from the sunset until the sun is 10° down,
+  18.7 h): bright in the west first, then blue, then the stars. The clouds take
+  the sky's own light once the sun is off them (in grey they were specks on it).
+- **The sun never set on the ground.** Its strength was a fixed number in the
+  shader, so at 18.2 h the streets shone between dark houses until the moon
+  took over. `u.sunK` goes down with the models' sun and comes back with the
+  moon's light. The sky's share (`skyK`) no longer rises as the sun sets, the
+  gold stays only while there is sun, and the models' blurred sky is made again
+  at each tenth of the twilight (the walls kept the sunset until late).
+
+By day (15 h) nothing changes, and little until 17.8 h. Left alone: the
+softness of a shadow, which is the same at noon and at dusk (1.8 texels of its
+map). Pictures: `bench/results/luz-1231/item3-sol-bajo.jpg`, before and after.

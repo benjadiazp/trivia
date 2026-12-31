@@ -52,6 +52,8 @@ export const LIGHT_BALANCE = { sun: 1.45, sky: 0.7 };
 export const skyUniforms = {
   /** The sky light's share now (LIGHT_BALANCE.sky by day, 1 at night and under cover). */
   skyK: { value: 1 },
+  /** The direct light's strength on the ground now (LIGHT_BALANCE.sun by day and by moonlight, none between the two). */
+  sunK: { value: LIGHT_BALANCE.sun },
   /** Where the glints come from: the sun by day, the moon by night. */
   sunDirection: { value: new THREE.Vector3(-0.5, 0.8, 0.4).normalize() },
   sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
@@ -209,6 +211,12 @@ const NIGHT = { zenith: C("#050913"), horizon: C("#1a2538"), tint: new THREE.Col
 // --- The daylight sky (Preetham, as three's Sky.js) ----------------------------------
 /** The air: haze (turbidity), how blue (rayleigh), the glow round the sun (mie), and how bright it is drawn. */
 export const SKY_AIR = { turbidity: 3, rayleigh: 1.6, mie: 0.005, mieG: 0.8, exposure: 0.36 };
+/**
+ * The formula's sun dies with the sun at the horizon, so the sky was black
+ * at sunset over a land still half lit. Its light is held at this height of
+ * the sun (its direction's y: 6 degrees) and fades with the twilight instead (`dusk`).
+ */
+export const SKY_LEAST_SUN = 0.1;
 export const TOTAL_RAYLEIGH = [5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5];
 export const MIE_CONST = [1.8399918514433978e14, 2.7798023919660528e14, 4.0790479543861094e14];
 const betaR = TOTAL_RAYLEIGH.map((v) => v * SKY_AIR.rayleigh);
@@ -228,8 +236,9 @@ export function skyColor(d: THREE.Vector3, sun: THREE.Vector3, out = new THREE.C
   const rPhase = (3 / (16 * Math.PI)) * (1 + Math.pow(ct * 0.5 + 0.5, 2));
   const g = SKY_AIR.mieG;
   const mPhase = ((1 / (4 * Math.PI)) * (1 - g * g)) / Math.pow(1 - 2 * g * ct + g * g, 1.5);
-  const e = sunE(sun.y);
-  const k = Math.min(1, Math.max(0, Math.pow(1 - sun.y, 5)));
+  const high = Math.max(sun.y, SKY_LEAST_SUN);
+  const e = sunE(high);
+  const k = Math.min(1, Math.max(0, Math.pow(1 - high, 5)));
   const c = [0, 1, 2].map((i) => {
     const ratio = (betaR[i] * rPhase + betaM[i] * mPhase) / (betaR[i] + betaM[i]);
     let lin = Math.pow(e * ratio * (1 - fex[i]), 1.5);
@@ -326,6 +335,8 @@ export type SkyDomeUniforms = {
   moonDir: { value: THREE.Vector3 };
   night: { value: number };
   day: { value: number };
+  /** What the twilight leaves of the clear sky's light: 1 by day, 0 at night. */
+  dusk: { value: number };
   moonShow: { value: number };
   overcast: { value: number };
   overcastZenith: { value: THREE.Color };
@@ -386,6 +397,7 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     moonDir: { value: new THREE.Vector3() },
     night: { value: 0 },
     day: { value: 1 },
+    dusk: { value: 1 },
     moonShow: { value: 0.5 },
     overcast: { value: 0 },
     overcastZenith: { value: OVERCAST.zenith.clone() },
@@ -481,7 +493,8 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     const sunDir = sunAt(override.hour ?? hour);
     const e = sunDir.y;
     // 0 by day, 1 at night (sun well below the horizon), with the story's night.
-    const dark = Math.max(1 - smooth(-0.18, 0.02, e), storyNight, storyGloom);
+    const dusk = smooth(-0.18, 0.02, e);
+    const dark = Math.max(1 - dusk, storyNight, storyGloom);
     const day = 1 - Math.max(storyNight, storyGloom);
     // Golden around sunrise and sunset.
     const gold = (1 - smooth(0.05, 0.35, e)) * (1 - dark) * (1 - storyOvercast);
@@ -494,6 +507,7 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     domeUniforms.night.value = dark;
     domeUniforms.overcast.value = storyOvercast;
     domeUniforms.day.value = day;
+    domeUniforms.dusk.value = dusk;
     domeUniforms.moonShow.value = override.moonDay ? 0.95 : 0.5;
     // The stars turn westward about the pole, a turn a day.
     turn.makeRotationAxis(pole, ((hour - 12) / 24) * Math.PI * 2);
@@ -501,13 +515,13 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
 
     // The colours of the day's sky, as the dome draws them: overhead, and at
     // the horizon all round (the fog's colour).
-    skyColor(dir.set(0, 1, 0), sunDir, zenithC).multiplyScalar(day);
+    skyColor(dir.set(0, 1, 0), sunDir, zenithC).multiplyScalar(day * dusk);
     horizonC.setRGB(0, 0, 0);
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
       horizonC.add(skyColor(dir.set(Math.cos(a), 0.04, Math.sin(a)).normalize(), sunDir, c));
     }
-    horizonC.multiplyScalar(day / 8);
+    horizonC.multiplyScalar((day * dusk) / 8);
     // Under a story's cloud cover (the creative days).
     zenithC.lerp(c.copy(overcastNow.zenith).multiplyScalar(day), storyOvercast);
     horizonC.lerp(c.copy(overcastNow.horizon).multiplyScalar(day), storyOvercast);
@@ -516,7 +530,8 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     fog.color.copy(horizonC);
 
     // The ground and the water: tinted by the light of the hour.
-    tint.copy(DAY.tint).lerp(GOLD.tint, gold).lerp(NIGHT.tint, dark);
+    // (Gold while the sun is on it: what the sky alone lights isn't.)
+    tint.copy(DAY.tint).lerp(GOLD.tint, gold * smooth(-0.06, 0.04, e)).lerp(NIGHT.tint, dark);
     // Under the weather's grey deck or dust the land is dimmer and flatter.
     tint.multiplyScalar(1 - 0.3 * Math.max(weatherOvercast, weatherHaze * 0.5));
     // Glints come from the sun by day, the moon by night.
@@ -535,10 +550,12 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     // The clouds' colours (as the dome draws, 0-1): their lit side takes the
     // sunlight (reddened low down), their shade the sky's blue greyed; at
     // night the moon's faint light; grey and flat under a story's cover.
+    // Once the sun has set they take the sky's own light, a little darker
+    // than it: in grey they were specks of dirt on the bright twilight.
     const sunOn = smooth(-0.06, 0.1, e) * day;
     const moonOn = (0.25 + 0.75 * phase) * smooth(-0.02, 0.15, moonDir.y);
-    domeUniforms.cloudLit.value.copy(sunLight).multiplyScalar(0.98 * sunOn).lerp(c.setRGB(0.07, 0.08, 0.105).multiplyScalar(0.3 + 0.7 * moonOn), dark);
-    domeUniforms.cloudShade.value.setRGB(0.36, 0.39, 0.46).lerp(zenithC, 0.2).multiplyScalar(0.25 + 0.75 * sunOn).lerp(c.copy(NIGHT.zenith).multiplyScalar(1.3), dark);
+    domeUniforms.cloudLit.value.copy(sunLight).multiplyScalar(0.98 * sunOn).add(c.copy(horizonC).multiplyScalar(0.9 * (1 - sunOn))).lerp(c.setRGB(0.07, 0.08, 0.105).multiplyScalar(0.3 + 0.7 * moonOn), dark);
+    domeUniforms.cloudShade.value.setRGB(0.36, 0.39, 0.46).lerp(zenithC, 0.2).multiplyScalar(sunOn).add(c.copy(zenithC).lerp(horizonC, 0.5).multiplyScalar(0.8 * (1 - sunOn))).lerp(c.copy(NIGHT.zenith).multiplyScalar(1.3), dark);
     domeUniforms.cloudLit.value.lerp(c.copy(overcastNow.horizon).multiplyScalar(day * 1.05), storyOvercast * 0.8);
     domeUniforms.cloudShade.value.lerp(c.copy(overcastNow.zenith).multiplyScalar(day * 0.72), storyOvercast);
     domeUniforms.cloudHaze.value.copy(horizonC);
@@ -548,7 +565,10 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     const sunUp = smooth(-0.04, 0.12, e) * day * (1 - 0.75 * storyOvercast);
     hemi.color.copy(zenithC).lerp(new THREE.Color("#fff6e6"), 0.6 * (1 - dark));
     hemi.groundColor.set("#6b5a44").multiplyScalar(0.3 + 0.7 * (1 - dark));
-    skyUniforms.skyK.value = 1 - (1 - LIGHT_BALANCE.sky) * sunUp;
+    // The sky's share stays the day's until the twilight goes: rising as the sun went down, it lit the land more after sunset than before.
+    skyUniforms.skyK.value = 1 - (1 - LIGHT_BALANCE.sky) * dusk * day * (1 - 0.75 * storyOvercast);
+    // The ground's own sun sets with the models' (it lit the slopes facing it until the moon took over).
+    skyUniforms.sunK.value = LIGHT_BALANCE.sun * Math.max(smooth(-0.04, 0.12, e), smooth(0.5, 1, dark));
     hemi.intensity = (0.35 + 1.05 * (1 - dark)) * skyUniforms.skyK.value;
     hemiBase = hemi.intensity;
     hemiColor.copy(hemi.color);
@@ -581,8 +601,9 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
 
   // The cube map, from where the camera is; the models' blurred copy only
   // when the light changed enough to show on them (the clouds in it don't
-  // matter to them): half an hour of the sun, the night, a story's sky.
-  let blurred = { hour: NaN, night: NaN, override: "", overcast: NaN };
+  // matter to them): half an hour of the sun, a tenth of the twilight (the
+  // walls kept the sunset's light into the night), the night, a story's sky.
+  let blurred = { hour: NaN, dusk: NaN, night: NaN, override: "", overcast: NaN };
   // The light's cube map was drawn with something left out (the dome itself on
   // the first frame, its pipeline not ready): drawn again until it is whole.
   // Without this the models' light from the sky stayed that of an empty cube
@@ -608,7 +629,7 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     const t1 = performance.now();
     cubeMs = t1 - t0;
     const sunHour = override.hour ?? hour;
-    const stale = light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override && Math.abs(overcastOf() - blurred.overcast) < 0.15));
+    const stale = light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(domeUniforms.dusk.value - blurred.dusk) < 0.1 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override && Math.abs(overcastOf() - blurred.overcast) < 0.15));
     if (light) owed = stale && !whole;
     // (The very first is blurred even with holes: the materials are built with an environment.)
     if (stale && (whole || !probe)) {
@@ -620,7 +641,7 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
       if (probe && next !== probe) probe.dispose();
       probe = next;
       if (scene.environment !== probe.texture) scene.environment = probe.texture;
-      if (whole) blurred = { hour: sunHour, night: storyNight, override: overrideKey, overcast: overcastOf() };
+      if (whole) blurred = { hour: sunHour, dusk: domeUniforms.dusk.value, night: storyNight, override: overrideKey, overcast: overcastOf() };
       blurMs = performance.now() - t1;
     }
   };

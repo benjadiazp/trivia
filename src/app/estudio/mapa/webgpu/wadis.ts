@@ -5,7 +5,6 @@ import * as THREE from "three/webgpu";
 import { If, cameraPosition, clamp, dot, float, fract, log2, max, mix, normalize, pow, reflect, smoothstep, texture, vec2, vec3 } from "three/tsl";
 import { type N, noise, shared, skyAt, u } from "./common";
 import { wadiUniforms } from "../wadis";
-import { LIGHT_BALANCE } from "../sky";
 import { METER } from "../units";
 
 const box = shared(wadiUniforms.wadiBox, new THREE.Vector4(0, 0, 1, 0));
@@ -57,7 +56,7 @@ export function wadiWater(color: N, ground: N, world: N, nrm: N, px: N, sun: N, 
           // Little sky in it: water this thick with soil stays brown, and
           // paler than its banks it read as a dirt road.
           const fres = pow(float(1).sub(clamp(dot(n, view), 0, 1)), 4).mul(0.3).add(0.03);
-          const light = vec3(max(dot(n, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun).mul(sun)).add(u.skyK.mul(0.5));
+          const light = vec3(max(dot(n, u.sunDirection), 0).mul(0.877).mul(u.sunK).mul(sun)).add(u.skyK.mul(0.5));
           const mud = mix(vec3(0.21, 0.125, 0.055), vec3(0.13, 0.078, 0.036), smoothstep(shore, 1, line));
           const c: N = mix(mud.mul(light), skyAt(reflect(view.negate(), n), float(1)), fres).toVar();
           // White water where the bed is steep, and a little everywhere.

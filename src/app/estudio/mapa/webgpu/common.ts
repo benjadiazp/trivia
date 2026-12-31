@@ -93,6 +93,8 @@ export const u = {
   cloudShade: shared(cloudUniforms.cloudShade, 1),
   /** The sky light's share now (sky.ts LIGHT_BALANCE). */
   skyK: shared(skyUniforms.skyK, 1),
+  /** The direct light's on the ground (the same balance). */
+  sunK: shared(skyUniforms.sunK, 1),
 };
 
 // --- Noise (life.ts lifeHash, lifeNoise) ---------------------------------------------
