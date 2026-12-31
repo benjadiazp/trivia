@@ -52,6 +52,13 @@ export function ringOf(poly: XZ[]): XZ[] {
   const pts: XZ[] = [];
   for (const [x, z] of poly)
     for (let k = 0; k < 12; k++) pts.push([x + Math.cos((k * Math.PI) / 6) * CLEAR, z + Math.sin((k * Math.PI) / 6) * CLEAR]);
+  const ring = hullOf(pts);
+  rings.set(poly, ring);
+  return ring;
+}
+
+/** The convex outline round some points (which it puts in order). */
+export function hullOf(pts: XZ[]): XZ[] {
   pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (list: XZ[]) => {
     const h: XZ[] = [];
@@ -62,9 +69,7 @@ export function ringOf(poly: XZ[]): XZ[] {
     h.pop();
     return h;
   };
-  const ring = [...half(pts), ...half([...pts].reverse())];
-  rings.set(poly, ring);
-  return ring;
+  return [...half(pts), ...half([...pts].reverse())];
 }
 
 /** Where on a ring a point lies nearest: how far along it, in corners. */

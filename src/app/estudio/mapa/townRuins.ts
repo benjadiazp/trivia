@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { KIND, type Instance } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
+import { POOL } from "./monuments";
 import { hashOf, sampleFootprint } from "./townStanding";
 import { GREENS } from "./townInsulae";
 import { TOWNS, type Built, type Era } from "./townData";
@@ -77,7 +78,7 @@ export function* ruinSteps(before: Built, o: { ground: (x: number, z: number) =>
   // Of the palace and the other great buildings, heaps where they stood.
   // (Not over the temple's courts: open ground, and there they built again.)
   const great = [
-    ...before.blocks.filter((b) => b.monument && !/patio|templo/.test(b.monument.id)),
+    ...before.blocks.filter((b) => b.monument && !/patio|templo/.test(b.monument.id) && !POOL.test(b.monument.id)),
     ...before.models.flatMap((m) => {
       const size = /^(palacio|casa-|portico)/.test(m.model) && MODELS[m.model]?.meters;
       const by = (i: 0 | 2) => (size ? size[i] : 0) * m.scale * (m.stretch?.[i] ?? 1) * M;

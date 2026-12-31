@@ -308,7 +308,7 @@ export function createInspect(ctx: InspectContext) {
             box = () => boxOfInstance(inst);
           }
         } else if ("water" in b) {
-          const block = blocks.find((k) => !k.monument && near(k.x, k.z, x, z, 1e-7));
+          const block = monuments.get(b.id);
           if (block) box = () => boxOfBlock(block);
         } else {
           const block = monuments.get(b.id);

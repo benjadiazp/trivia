@@ -6,6 +6,7 @@ import { wallBlocks } from "./cityWalls";
 import { BUILT } from "./townStanding";
 import type { Instance } from "./cities";
 import { inside, type Built } from "./townData";
+import { POOL } from "./monuments";
 
 // The outline changes only with the town. The road painter and the plants
 // ask for the same bounds at each handoff.
@@ -23,6 +24,15 @@ function boundsOf(poly: [number, number][]): Bounds {
   }
   outlines.set(poly, box);
   return box;
+}
+
+// A town's pools (monuments.ts), some of them outside its walls: no field and
+// no plant on them. Wheat grew over the water of the one outside Jerusalén.
+const pools = new WeakMap<Built, Instance[]>();
+function poolsOf(b: Built) {
+  let list = pools.get(b);
+  if (!list) pools.set(b, (list = b.blocks.filter((k) => k.monument && POOL.test(k.monument.id))));
+  return list;
 }
 
 // The walk and the camera check towns within 3 km. The plants check every
@@ -52,6 +62,7 @@ export function indexTowns(built: Built[]) {
     near,
     contains(x: number, z: number) {
       for (const b of near(x, z)) {
+        for (const p of poolsOf(b)) if (Math.abs(x - p.x) < p.w / 2 + METER && Math.abs(z - p.z) < p.d / 2 + METER) return true;
         if (!b.poly) continue;
         const box = boundsOf(b.poly);
         if (x > box[0] && z > box[1] && x < box[2] && z < box[3] && inside(x, z, b.poly)) return true;
@@ -85,6 +96,7 @@ export function* countrysideOf(built: Built[]) {
         const r = SPOTS[m.model];
         if (r !== undefined) spots.push([m.position.x, m.position.z, r * METER]);
       }
+      for (const k of poolsOf(b)) spots.push([k.x, k.z, Math.hypot(k.w, k.d) / 2 + 4 * METER]);
       reservedSpots.set(b, spots);
     }
     out.push({

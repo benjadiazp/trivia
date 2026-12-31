@@ -786,6 +786,23 @@
       "stoodSource": "¡Despertad! 8/9/1976 págs. 12-15",
       "priority": 8
     },
+    "acropolis": {
+      "tag": "Acrópolis",
+      "what": "Colina de templos",
+      "summary": "La colina rocosa en torno a la que creció Atenas, larga y con tres lados muy escarpados. En su cima estaban los templos más famosos de la ciudad, como el Partenón y el Erecteion. La plaza donde Pablo hablaba cada día quedaba al noroeste, y el Areópago está al lado.",
+      "refs": [
+        "Hechos 17:16, 17",
+        "Hechos 17:19"
+      ],
+      "sources": [
+        "Perspicacia «Atenas»",
+        "Perspicacia «Arquitectura»",
+        "“Testimonio cabal” cap. 18"
+      ],
+      "stood": "La colina, siempre; los templos que se ven, del siglo V a.E.C.",
+      "stoodSource": "Perspicacia «Atenas»",
+      "priority": 5
+    },
     "partenon": {
       "tag": "Partenón",
       "what": "Templo",

@@ -1636,3 +1636,57 @@ Seven faults from still pictures; what each was.
   where they are dark (`LIFT`, `cityProfiles.ts`; a common tint leaves the dark parts alone), and nearly all of `house-isr-m2` (rubble with heavy corner blocks and a sunken dark roof) and more of
   `house-isr-m1` go to rooms. From 2.7 km, roofs under 90 of 255: Jerusalén's `house-jud-m2` 166 of 1313, now 41; Samaria's dark pixels 6.1%, now 3.3%; Laquis' 7.1%, now 4.2%.
 - Still weak: Belén keeps a modelled house on every plot, 16 of them that rubble one (put there by the fit to its slope); Tiro's `house-can-m0` is still a tenth dark from afar; Ur's far fields don't follow the canal; the roads meet the rivers with no bridge or ford.
+
+## The great buildings, cured after fresh eyes (December 31)
+
+A fresh viewer's pictures of six places. Each fault, its cause and its cure:
+
+- **Jerusalén -1000 and -700, the great court.** A bare red field with brown bars along its south edge. The court was cut into some 27 slices to follow the ground,
+  each slice drawn as a whole walled court: the bars were their walls and beams, and the paving lay 25 cm under the ground. Now one level court on retaining walls
+  (`levelCourt`), with paving, gatehouses and steps up; the inner court and Nehemías' (`recinto-templo`) too.
+  - Sourced: the inner court's wall of three rows of hewn stone and one of cedar (1 Reyes 6:36), and the great court's the same (7:12); chambers and dining
+    halls in the courts (1 Crónicas 28:12; Jeremías 36:10; Nehemías 13:4, 5). Ours: the slabs, the steps, the gatehouses, where the chambers stand.
+- **Jerusalén -1000 and -700, Salomón's palace.** Crumpled foil and a green building: three near-square Meshy models stretched to the plan. In code now
+  (`forestHouse`, `throneHall`, `solomonsHouse`).
+  - Sourced: 1 Reyes 7:2-11; Perspicacia «Casa del Bosque del Líbano» (100 × 50 × 30 codos, cedar pillars, chambers in three tiers, and that some rebuild it round an
+    open court) and «Palacio». Ours: the fronts, the windows' measures, the house's plan.
+- **Jerusalén 30, Betzata.** A blue box 60 cm thick laid at its middle's height on a slope, with the highway round the town crossing it. Now a pool with its edge over
+  the ground and the water inside (`pool`), on a levelled place, and the ways go round it (`roundPools`). The other pools and Guihón's spring too, and a pool is moved clear of a wall that would cross it
+  (Ezequías' ran through the lower one).
+  - Sourced: two pools parted by rock, some 46 × 92 m in all, with colonnades (Perspicacia «Betzata»; Juan 5:2). Ours: that it stands on a levelled terrace, that the fifth portico runs over the rock
+    between them, the columns, the steps down.
+- **Jerusalén 30, the Antonia.** A Meshy model stretched to half its width one way; the town's wall ran through it. In code (`antonia`), and the wall stops at it.
+  - Sourced (Perspicacia «Antonia, Fortaleza»; Hechos 21:30-40): the rock of some 22 m, walls of more than 18, three towers of 22 and the south-east one of 31,
+    courts and quarters for the troops, steps. Ours: how the inside is shared out, the way up on the west.
+- **Atenas 50, the Partenón.** Another stretched model. In code (`peripteral`): 8 by 17 columns, three steps, pediments and a tiled gable on its real base, 30.9 × 69.5 m.
+  - And its hill (`acropolis`): the map's ground slopes evenly there, so the rock is a building, 270 × 150 m, with the wall round its top, the gateway, the Erecteion
+    and the little temple of the Victoria, drawn plainly. Sourced: long, three very steep sides (Perspicacia «Atenas»), the three temples' names («Arquitectura»), the gateway and the marble steps to it (¡Despertad! 1981, a1981489 in the cache). Ours: 36 m over
+    the houses (the real one stands higher), the way up by the west in steps. The plaza moves to its north-west («Testimonio cabal» cap. 18 párr. 4).
+- **Nínive -700 and Samaria -850, the palaces.** The code left every other bay without a roof: a tray. Now two to four courts are open and the rest is roofed,
+  at more than one height; Samaria has the king's upper chamber with its lattice (2 Reyes 1:2). Nínive's stone and alabaster were turned to red brick (`BUILT_OF`): pale again.
+
+**Still weak**: the pools' water has a ripple but mirrors no sky; the Acrópolis' rock shows its facets from near; the first temple's own model stays grey beside its pale court.
+
+**Kept in mind for the next ones**
+
+- The shade is baked at each face's corners: a long wall whose corners lie inside its towers comes out black from end to end. Part it at the towers' faces (`antonia`, `wall`).
+- A floor less than half a metre over a building's foot is buried (`SUNK`).
+- A near-square model fitted to a long plan (`fit`) melts. `palacio-herodes`, `palacio-david` and `templo-zorobabel`'s court are what is left of those.
+- The models antonia, palacio-salomon, portico-trono, casa-bosque-libano and parthenon are not drawn any more; their files stay in `public/` until the owner says.
+
+Draws and thousands of triangles, 1600x900, the frames without a new shadow map (no benchmark; the court has bursts of 194 draws in both builds, 3,367 before and 3,404 now):
+
+| View | Before | Now |
+|---|---|---|
+| Jerusalén -1000, the court from 230 m | 171; 2,714 | 170; 2,734 |
+| Jerusalén -1000, the palaces from 200 m | 162; 2,722 | 159; 2,730 |
+| Jerusalén -1000 from 600 m | 232; 4,380 | 234; 4,386 |
+| Jerusalén 30, Betzata from 200 m | 122; 6,341 | 126; 6,257 |
+| Jerusalén 30, the Antonia from 220 m | 249; 5,029 | 255; 4,966 |
+| Jerusalén 30 from 650 m | 235; 5,391 | 235; 5,404 |
+| Atenas 50, the Partenón from 190 m | 182; 2,110 | 167; 1,897 |
+| Atenas 50 from 600 m | 178; 2,498 | 176; 2,250 |
+| Nínive -700, the palace from 380 m | 146; 3,498 | 146; 3,503 |
+| Samaria -850, the palace from 210 m | 180; 3,102 | 180; 3,102 |
+
+`offGround()` 0 in the three towns with most changed (Jerusalén -1000 and 30, Atenas 50).

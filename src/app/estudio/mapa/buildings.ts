@@ -151,6 +151,10 @@ export class Builder {
   face(a: number[], b: number[], c: number[], d: number[], hex: string) {
     this.quad(a, b, c, d, this.c.set(hex).clone());
   }
+  /** One flat triangle (a pediment, the end of a roof), wound as given. */
+  triangle(a: number[], b: number[], c: number[], hex: string) {
+    this.tri(a, b, c, this.c.set(hex).clone());
+  }
   /** A slab `t` thick over [x0,x1]×[z0,z1] whose top slopes from `y0` at z0 to `y1` at z1. */
   slope(x0: number, x1: number, z0: number, y0: number, z1: number, y1: number, t: number, hex: string) {
     const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.04);

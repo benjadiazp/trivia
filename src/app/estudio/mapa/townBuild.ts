@@ -16,9 +16,10 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resampl
 import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallKeepOut, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } from "./townPlan";
 import { cityRiver, cityWaterside } from "./cityRiver";
+import { ACROPOLIS_FOOT, ACROPOLIS_TOP, ANTONIA_FOOT, AVENUE_GATE, AVENUE_PIECE, COURT_LEVEL, courtFlights, courtStairs, GATED, LEVEL_COURT, mountStairs, poolEdge, wilsonFootprint } from "./monuments";
+import { hullOf } from "./roadRoute";
 import { inSea, precinctPart } from "./cityWorks";
 import { riversideOf } from "./riversides";
-import { AVENUE_GATE, AVENUE_PIECE, COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { overgrown, ruinSteps, stoodBefore } from "./townRuins";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, localHousesFor, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
@@ -109,7 +110,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   };
   // A platform's outline in its own frame (world units), from its corners.
   const shapeOf = (b: Building, x: number, z: number, yaw: number) =>
-    b.polygon?.flatMap(([lat, lon]) => {
+    b.id === "acropolis" ? ACROPOLIS_TOP.map((v) => v * METER) : b.polygon?.flatMap(([lat, lon]) => {
       const [px, pz] = ctx.project(lat, lon);
       const dx = px - x;
       const dz = pz - z;
@@ -294,6 +295,38 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // back to the hill over two more.
     pads.push({ x, z, hw, hd, yaw, y: f.mean, flat: 30 * METER, ramp: 60 * METER, limit: 12 });
   }
+  // The pools with the edge round them (monuments.ts), turned as the maps are; a level place for each, as for the buildings.
+  const wallLines = [era.walls.length ? [...era.walls, era.walls[0]] : [], ...era.inner.filter(exists).map((w) => w.path)].map((line) => line.map(([lat, lon]) => ctx.project(lat, lon)));
+  const pools = era.water.map((w) => {
+    let [x, z] = ctx.project(w.lat, w.lon);
+    const edge = 2 * poolEdge(w.id);
+    const [wide, deep] = [(w.w + edge) * METER, (w.d + edge) * METER];
+    // Clear of the walls, on the side its middle is on: their places are
+    // approximate, and the wall of Ezequías' day ran through the lower pool.
+    for (let tries = 0; tries < 8; tries++) {
+      let push: [number, number] | null = null;
+      let most = 0;
+      for (const line of wallLines)
+        for (let i = 0; i + 1 < line.length; i++) {
+          const [[x0, z0], [x1, z1]] = [line[i], line[i + 1]];
+          const t = Math.max(0, Math.min(1, ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2 || 1)));
+          const [ox, oz] = [x - x0 - (x1 - x0) * t, z - z0 - (z1 - z0) * t];
+          const d = Math.hypot(ox, oz) || 1e-9;
+          const short = (wide * Math.abs(ox) + deep * Math.abs(oz)) / (2 * d) + 9 * METER - d;
+          if (short > most) [most, push] = [short, [(ox / d) * short, (oz / d) * short]];
+        }
+      if (!push) break;
+      x += push[0];
+      z += push[1];
+    }
+    return { id: w.id, x, z, wide, deep, hw: wide / 2, hd: deep / 2, yaw: 0 };
+  });
+  for (const { x, z, hw, hd } of pools) {
+    // (The small ones too: on its slope Guihón's spring stood as a box of stone 3 m high.)
+    if (onPlatform(x, z) || onPad(x, z)) continue;
+    const f = sampleFootprint(ctx.baseGroundAt, x, z, 0, hw, hd, samplesFor(hw, hd));
+    pads.push({ x, z, hw, hd, yaw: 0, y: f.mean, flat: 12 * METER, ramp: 45 * METER, limit: 12 });
+  }
   const kept = ctx.setPads(townId, pads);
   const ring = era.walls.length ? era.walls.map(([lat, lon]) => ctx.project(lat, lon)) : null;
   // What is built on: all that the walls hold, but where the plan says how much of it was (`built`).
@@ -411,7 +444,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const HOUSE_REACH = 8 * METER;
   type Span = { min: number; max: number };
   let esplanade: Span | null = null;
-  for (const b of [...era.buildings].sort((a, c) => Number(!!c.platform) - Number(!!a.platform))) {
+  // The platforms first, then the stairs that come up to a court and the level
+  // courts, the wider before the one inside it: the rest stands on them.
+  const turnOf = (b: Building) => (b.platform ? 0 : b.id in LEVEL_COURT ? 2 : era.buildings.some((c) => c.id in LEVEL_COURT) && b.id.startsWith("escalera") ? 1 : 3);
+  for (const b of [...era.buildings].sort((a, c) => turnOf(a) - turnOf(c) || (a.id in LEVEL_COURT ? c.w * c.d - a.w * a.d : 0))) {
     if (!exists(b)) continue;
     const [x, z] = ctx.project(b.lat, b.lon);
     const yaw = yawOfBearing(b.yaw);
@@ -434,11 +470,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const mz = (z0 + z1) / 2;
       taken.push({ x: x + mx * Math.cos(yaw) + mz * Math.sin(yaw), z: z - mx * Math.sin(yaw) + mz * Math.cos(yaw), hw: Math.abs(x1 - x0) / 2, hd: Math.abs(z1 - z0) / 2, yaw });
     };
-    if (shape) {
+    if (shape && b.id !== "acropolis") {
       const xs = shape.filter((_, i) => i % 2 === 0);
       const zs = shape.filter((_, i) => i % 2 === 1);
       keep(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
-    } else taken.push({ x, z, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw });
+    } else if (b.id === "acropolis") keep(...(ACROPOLIS_FOOT.map((v) => v * METER) as [number, number, number, number]));
+    else if (b.id === "antonia" && !b.model) keep((-b.w / 2 - ANTONIA_FOOT.W) * METER, (-b.d / 2 - ANTONIA_FOOT.N) * METER, (b.w / 2 + ANTONIA_FOOT.E) * METER, (b.d / 2) * METER);
+    else taken.push({ x, z, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw });
     if (GATED.has(b.id)) {
       // 24 m deep and 28 m wide, and the half of a house more.
       const out = (b.d / 2 + 12) * METER;
@@ -476,6 +514,25 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // (A mole stands on the sea's floor and is so high over the sea; its first metres lie on the shore.)
     const high = inSea(b.id) ? Math.max(0, low) : footprint.max;
     const h = (b.flat ? 0.6 : b.ruin ? Math.min(b.h, 3) : b.h) * METER + (high - low);
+    if (b.id in LEVEL_COURT) {
+      // One level court on its own retaining walls (monuments.ts levelCourt),
+      // with steps before its gates. Low by its number, so that people may
+      // walk inside it.
+      const over = LEVEL_COURT[b.id] * METER;
+      const drop = (high - low) / METER;
+      blocks.push({ part: "box", x, z, y: low - 0.5 * METER, w: b.w * METER, h: high - low + over + 3.5 * METER, d: b.d * METER, yaw, color: "#d9d1c0", kind: KIND.plain, monument: { id: b.id, height: 1, slope: drop } });
+      platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: high + over });
+      const place = ([x0, z0, x1, z1]: number[]) => {
+        const mx = ((x0 + x1) / 2) * METER;
+        const mz = ((z0 + z1) / 2) * METER;
+        return { x: x + mx * Math.cos(yaw) + mz * Math.sin(yaw), z: z - mx * Math.sin(yaw) + mz * Math.cos(yaw), yaw };
+      };
+      for (const { whole, slabs } of courtFlights(b.id, b.w, b.d, drop)) {
+        stairs.push({ ...place(whole), hw: ((whole[2] - whole[0]) * METER) / 2, hd: ((whole[3] - whole[1]) * METER) / 2 });
+        for (const { box, y } of slabs) platforms.push({ ...place(box), w: (box[2] - box[0]) * METER, d: (box[3] - box[1]) * METER, top: high + over + y * METER });
+      }
+      continue;
+    }
     if (b.flat) {
       // Courts, stairs and paved ways follow the ground: cut along their
       // length into steps no higher than a stair's rise, each on the ground
@@ -551,14 +608,18 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       yaw,
       color: b.ruin ? "#8f8170" : b.flat ? "#d9d1c0" : "#e6dfcf",
       kind: b.flat ? KIND.plain : b.ruin ? KIND.wall : KIND.ashlar,
-      monument: { id: b.id, height: b.flat ? b.h : b.ruin ? Math.min(b.h, 3) : b.h, slope: (high - low) / METER, ...(shape ? { shape: shape.map((v) => Math.round((v / METER) * 10) / 10) } : {}) },
+      monument: { id: b.id, height: b.flat ? b.h : b.ruin ? Math.min(b.h, 3) : b.h, slope: (high - low) / METER, ...(shape && b.id !== "acropolis" ? { shape: shape.map((v) => Math.round((v / METER) * 10) / 10) } : {}) },
     });
   }
   yield "2";
-  for (const w of era.water) {
-    const [x, z] = ctx.project(w.lat, w.lon);
-    taken.push({ x, z, hw: (w.w * METER) / 2, hd: (w.d * METER) / 2, yaw: 0 });
-    blocks.push({ part: "box", x, z, y: ground(x, z) - 0.4 * METER, w: w.w * METER, h: 0.6 * METER, d: w.d * METER, yaw: 0, color: "#3f7f95" });
+  // The pools (monuments.ts pool): their stone edge over the highest ground
+  // round them, the water down inside. As a plate laid at the height of its
+  // middle, one end of it hung over the hill and the other was under it.
+  for (const p of pools) {
+    taken.push({ x: p.x, z: p.z, hw: p.hw, hd: p.hd, yaw: 0 });
+    const { min, max } = sampleFootprint(ground, p.x, p.z, 0, p.hw, p.hd, samplesFor(p.hw, p.hd));
+    const tall = p.id === "betzata" ? 8 : 2;
+    blocks.push({ part: "box", x: p.x, z: p.z, y: min - 0.5 * METER, w: p.wide, h: max - min + tall * METER, d: p.deep, yaw: 0, color: "#d9d1c0", kind: KIND.plain, monument: { id: p.id, height: tall, slope: (max - min) / METER } });
   }
 
   // Streets and houses (Perspicacia «Calle», «Casa»): a main street from
@@ -569,6 +630,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // lanes, their doors on the street (a dense town of the time).
   const streets: Street[] = [];
   const exits: Street[] = [];
+  const fort = era.buildings.find((b) => b.id === "antonia" && !b.model && exists(b));
+  const fortBox = fort && (([x, z]) => ({ x, z, hw: (fort.w / 2 + 2) * METER, hd: (fort.d / 2) * METER, yaw: yawOfBearing(fort.yaw) }))(ctx.project(fort.lat, fort.lon));
+  const onAntonia = (x: number, z: number) => !!fortBox && onAny([fortBox], x, z, 0);
   // What the walls are built from, once the streets have cut the inner walls' gates.
   const wallOptions = (): WallOptions => ({
     lines: [
@@ -578,7 +642,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     spec,
     ground: ctx.groundAt,
     // The temple mount's retaining walls are the town's wall where the line runs along them.
-    skip: river ? (x, z) => river.inRiver(x, z) : platformBoxes.length ? (x, z) => onPlatform(x, z, 6 * METER) : undefined,
+    // And the Antonia's own wall is, where it runs along its east side.
+    skip: river ? (x, z) => river.inRiver(x, z) : platformBoxes.length ? (x, z) => onPlatform(x, z, 6 * METER) || onAntonia(x, z) : undefined,
     delayOf: fallDelay,
     gateModelWidth: gateWidth,
     houseWidth: MODELS["rahab-house"].meters[0] * 0.9,
@@ -615,7 +680,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // The market: in the square inside the main gate (Nehemías 8:1), or the
   // agora or forum in the middle of a Greek or Roman city.
   const planGates = era.open ? [] : era.gates.map((g) => ctx.project(g.lat, g.lon));
-  const [mx, mz] = profile.market === "gate" && planGates.length ? [planGates[0][0] + (cx - planGates[0][0]) * 0.22, planGates[0][1] + (cz - planGates[0][1]) * 0.22] : [cx, cz];
+  // (Atenas' middle is its Acrópolis: the plaza lay to the north-west of it, «Testimonio cabal» cap. 18 párr. 4.)
+  const hill = era.buildings.find((b) => b.id === "acropolis" && exists(b));
+  const middle: [number, number] = hill ? (([x, z]) => [x - 95 * METER, z - (hill.d / 2 + 45) * METER] as [number, number])(ctx.project(hill.lat, hill.lon)) : [cx, cz];
+  const [mx, mz] = profile.market === "gate" && planGates.length ? [planGates[0][0] + (cx - planGates[0][0]) * 0.22, planGates[0][1] + (cz - planGates[0][1]) * 0.22] : middle;
   let streetGrid = pointGrid([]);
   let plazaR = 0;
   // (Jerusalén's own plans name no streets; they were narrow and winding,
@@ -871,7 +939,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     yield "keep out";
     // Out of each gate, a road to the nearest highway of the time.
     const highways = ctx.roads().list;
-    const outside = (x: number, z: number) => inside(x, z, ring!) || ctx.waterAt(x, z);
+    // (Nor through a pool outside the walls.)
+    const outside = (x: number, z: number) => inside(x, z, ring!) || ctx.waterAt(x, z) || onAny(pools, x, z, 4 * METER);
     for (const g of gateWays) {
       exits.push({ points: exitRoad([g.x, g.z], g.out, highways, outside), width: 4.5 * METER });
       yield "8";
@@ -1704,6 +1773,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     for (const p of river.bridgeParts)
       platforms.push({ x: bx + Math.cos(river.bridgeYaw) * p.at * METER, z: bz - Math.sin(river.bridgeYaw) * p.at * METER, w: p.length * METER, d: river.bridgeWidth * METER, yaw: river.bridgeYaw, top: base + p.top * METER });
   }
+  // The highways go round a pool outside the walls too: Betzata's had one through it.
+  const outer = ring ? pools.filter((p) => !inside(p.x, p.z, ring)).flatMap(({ x, z, hw, hd }): [number, number][] => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]) : [];
+  const roundPools = outer.length && walled ? hullOf([...ring!, ...outer]) : undefined;
   // Where people stand: the ground, or the top of a platform, court or step
   // they are on (kept as a height over the ground under its middle, so it
   // follows the ground when the relief changes).
@@ -1716,5 +1788,5 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   models.forEach((m, i) => (modelOff[i] = m.position.y - ctx.groundAt(m.position.x, m.position.z)));
   blocks.forEach((b, i) => (blockOff[i] = b.y - ctx.groundAt(b.x, b.z)));
   return { plazas: [...(plazaR ? [[mx, mz, plazaR] as [number, number, number]] : []), ...clearings], paving, paved, paths, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, // (Of any land: the rooms, courts and people left out are not only the yards of `joined`.)
-    noYards: skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, fieldsWithin: !!era.built, round: waterside?.round, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
+    noYards: skipYards, center: [cx, cz], pads: kept, exits, network, open: era.open, razed: !!era.razed, fieldsWithin: !!era.built, round: waterside?.round ?? roundPools, models, blocks, wallHouse, wall, wallModels, walkers, walkHouses: housesInReach(walkers, houses), houses, streets, poly, crowd, surfaceAt };
 }
