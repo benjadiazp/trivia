@@ -563,7 +563,7 @@ export function createCreation(ctx: CreationContext) {
   // Trees: the third day's groves and Edén's garden.
   let groves: ModelInstance[] | null = null;
   let garden: ModelInstance[] | null = null;
-  let footing = NaN;
+  let footing = Infinity;
   let edenLand: ReturnType<typeof createMeadow> | null = null;
   let sixthLand: ReturnType<typeof createMeadow> | null = null;
   const plant = (spot: { lat: number; lon: number; r: number; n: number }, seed: number, kinds: (h: number, rnd: () => number) => string) => {

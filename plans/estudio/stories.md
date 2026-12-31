@@ -2128,13 +2128,15 @@ nor any step's length changed; no new models: what was missing is made in code.
   `jesus` 18: 274 / 8.7 M, for 299 / 8.6 M before (`jesus` 16: 181 / 8.6 M).
   `jesus` 1: 96 / 1.5 M (94 / 1.8 M). `jesus` 0: 253 / 4.8 M (204 / 4.4 M).
   `exodo` 8: 112 / 2.2 M (109 / 2.6 M). `exodo` 23: 148 / 4.3 M (107 / 1.9 M;
-  `exodo` 5: 174 / 4.1 M). `creacion` 8: 77 / 2.4 M (33 / 0.8 M) and 9:
-  65 / 1.5 M (36 / 0.6 M) are over that journey's heaviest (66 / 1.1 M): from
-  near, the ground's fine pieces are drawn again for the shadows (1.3 M without
-  them in 8); the meadow is some 40,000 triangles. GPU, single readings: 3.4 ms in 8
-  (4.2 before); in 9 3.7 ms, and once 10.5 on the merged build, not explained.
-  Not benchmarked.
+  `exodo` 5: 174 / 4.1 M). `creacion` 8: 90 / 2.6 M (33 / 0.8 M) and 9:
+  65 / 1.5 M (36 / 0.6 M) are over that journey's heaviest (66 / 1.1 M). It is
+  the near camera: from the same view the old build draws 67 / 1.8 M in 8 and
+  52 / 2.1 M in 9. GPU in that view, single readings: 2.9 ms in 8 (2.2 old), 2.9
+  in 9 (3.9 old); 9 runs at 30 frames a second in both. One reading of 10.5 ms
+  in 9 did not come again. Not benchmarked.
 - **Weak**: the townswoman's mantle has a dark blot on its back (kept out of
   those who walk away from the camera, `entry.ts`); the walls of water end at
   the shore in plain slopes; Edén's herds and the sixth day's stand almost
-  still, for the animals have no clips; Edén's are small on the screen; the rivers have flat banks.
+  still, for the animals have no clips; Edén's are small on the screen; the rivers have flat banks;
+  behind Edén's trees the hills are still the coarse ground's large flat
+  triangles, whose hard shading was the dark straight-edged patch of before.
