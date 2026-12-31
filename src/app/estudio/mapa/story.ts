@@ -8,7 +8,7 @@
 // all behind `Actors`, so finer 3D models can take their place later.
 import * as THREE from "three";
 import { storyUniforms } from "./life";
-import { setStoryGrade, setStoryNight, type StoryGrade } from "./sky";
+import { setStoryGrade, setStoryNight, setStoryTold, type StoryGrade } from "./sky";
 import { floatShip, setSeaWeather } from "./water";
 import { FAIR_WEATHER, setWeatherStory, type WeatherMode } from "./weather";
 import { METER, MODELS, type ModelInstance } from "./models";
@@ -997,6 +997,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? 0.8 * Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
+    setStoryTold(true);
     setStoryNight(Math.max(dark, battle?.night ?? 0, sign?.night ?? 0));
     // The weather on the water: a storm rising and falling with the step, or
     // the strong east wind that held the sea open all night (Éxodo 14:21).
@@ -1055,6 +1056,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
+    setStoryTold(false);
     setStoryGrade(null);
     setSeaWeather(null);
     setWeatherStory(null);

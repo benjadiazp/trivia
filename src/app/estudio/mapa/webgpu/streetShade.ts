@@ -35,7 +35,7 @@ const read = (at: N, level: N): N => ((texture(noHouses, at) as N).level(level) 
  * Stronger on the side of the moon's glow, so a house keeps its corners.
  */
 export const nightWalls = (): N => {
-  const glow: N = normalWorld.xz.dot(u.sunDirection.xz).mul(0.28).add(normalWorld.y.mul(-0.05)).add(0.42);
+  const glow: N = normalWorld.xz.dot(u.sunDirection.xz).mul(0.28).add(normalWorld.y.mul(-0.18)).add(0.42);
   return vec3(0.16, 0.2, 0.33).mul(glow.mul(u.night).mul(Math.PI)) as N;
 };
 /** What the ground seen from low keeps of the map's night. */

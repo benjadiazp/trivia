@@ -54,7 +54,7 @@ export const skyUniforms = {
   skyK: { value: 1 },
   /** The direct light's strength on the ground now (LIGHT_BALANCE.sun by day and by moonlight, none between the two). */
   sunK: { value: LIGHT_BALANCE.sun },
-  /** How far into the night the hour is (0 by day, 1 with the sun well down). Not a story's own dark, whose scenes have their own light. */
+  /** How far into the night the hour is (0 by day, 1 with the sun well down). None while a story is told, whose scenes have their own light. */
   night: { value: 0 },
   /** The share of the lamps still burning in the towns (webgpu/lamps.ts): most in the evening, few after midnight. */
   lamps: { value: 0 },
@@ -120,6 +120,11 @@ let storyNight = 0;
 let domeCloudsOff = false;
 export const setDomeClouds = (on: boolean) => {
   domeCloudsOff = !on;
+};
+// A story's step is being told: its night has the light its scene was lit for.
+let storyTold = false;
+export const setStoryTold = (on: boolean) => {
+  storyTold = on;
 };
 /** How dark a story's scene makes it, 0 to 1. */
 export const setStoryNight = (k: number) => {
@@ -470,6 +475,9 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
   // The camera's height at the last update (for the clouds' fade).
   let cameraY = 0;
   let domeCloudsShown = false;
+  // The towns' night and their lamps by the hour, and how far a story has taken their place (setStoryTold).
+  const towns = { night: 0, lamps: 0 };
+  let told = 0;
   let applied = { hour: NaN, night: NaN, override: "", overcast: NaN, gloom: NaN };
   // The overcast's colours as last applied (grey, or yellowed by dust), and
   // the sky light's strength before a flash.
@@ -509,8 +517,8 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     const dark = Math.max(1 - dusk, storyNight, storyGloom);
     const day = 1 - Math.max(storyNight, storyGloom);
     const clock = override.hour ?? hour;
-    skyUniforms.night.value = (1 - dusk) * day;
-    skyUniforms.lamps.value = skyUniforms.night.value * (clock > 12 ? 1 - 0.5 * smooth(21.5, 24, clock) : 0.2 + 0.3 * smooth(4, 5.5, clock));
+    towns.night = (1 - dusk) * day;
+    towns.lamps = towns.night * (clock > 12 ? 1 - 0.5 * smooth(21.5, 24, clock) : 0.2 + 0.3 * smooth(4, 5.5, clock));
     // Golden around sunrise and sunset.
     const gold = (1 - smooth(0.05, 0.35, e)) * (1 - dark) * (1 - storyOvercast);
     const moonDir = override.moonDir ?? moonAt(hour, MOON_AGE);
@@ -728,6 +736,9 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
       // (Written as "not the same", so the first frame, against NaN, applies.)
       const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override && Math.abs(overcastOf() - applied.overcast) < 0.03 && Math.abs(storyGloom - applied.gloom) < 0.03);
       if (changed) apply();
+      told += ((storyTold ? 1 : 0) - told) * 0.04;
+      skyUniforms.night.value = towns.night * (1 - told);
+      skyUniforms.lamps.value = towns.lamps * (1 - told);
       if (changed || !probe || flipped || owed) {
         lastCube = now;
         drawCube(camera, true);
