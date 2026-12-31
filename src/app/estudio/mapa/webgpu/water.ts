@@ -426,7 +426,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
     // colour deepens with the distance to the shore instead.
     const colour: N = lake ? max(n.x.mul(k), min(lake.max, max(shore.mul(lake.slope), min(shore.mul(0.035), 4)))) : max(depth, data.mul(k.oneMinus()));
     // Where the picture knows the lake's shoreline: which side of it this is.
-    return { depth, floor: min(depth, mix(data, n.w, k)) as N, colour, shore, near: k, side: n.z, debug: vec3(k, n.x.div(10), n.y.div(500)) };
+    return { depth, floor: min(depth, mix(data, n.w, k)) as N, colour, shore, data, near: k, side: n.z, debug: vec3(k, n.x.div(10), n.y.div(500)) };
   };
 
   const geometry = clipmapGeometry();
@@ -715,10 +715,14 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // bottom, not the bottom itself: it lies too deep to show), and the
       // streaks a faint few per cent in the blue away from the sun's glint,
       // where a real sea seen from high up is nearly even.
-      const shelf = float(1).sub(smoothstep(10, 260, here.colour)).mul(farK);
+      // The depth is the data's there, inside the shallows picture and out:
+      // the ground as drawn, which the picture holds, is less deep than the
+      // data off the coast, and the picture's square showed in the sea.
+      const bedAt: N = lake ? here.colour : mix(here.colour, max(here.data, 0), farK);
+      const shelf = float(1).sub(smoothstep(10, 260, bedAt)).mul(farK);
       const scatterBase = mix(mix(vec3(0.01, 0.06, 0.13), vec3(0.03, 0.13, 0.16), shelf.mul(0.55)), vec3(0.045, 0.17, 0.24), mineral);
       const scatter = scatterBase.mul(mix(float(1), streaks.mul(0.08).add(0.96), farK)).mul(sunColor).mul(lightK).mul(storm.mul(-0.4).add(1)).mul(tint);
-      const path = here.colour.div(max(cosV, 0.2));
+      const path = bedAt.div(max(cosV, 0.2));
       // Pure water takes red away first; a little silt takes some of everything.
       const absorb = mix(vec3(0.42, 0.1, 0.07), vec3(0.12, 0.05, 0.05), mineral).add(0.02).mul(storm.add(1));
       const trans = exp(absorb.mul(path).negate());
