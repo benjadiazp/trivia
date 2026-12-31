@@ -1449,13 +1449,14 @@ f113f648, two readings 12 s apart: 40 readings, nothing off the ground in either
   stand, the tiled roof, the gates' shape.
 - **What the map lacks round it**: no theatre is drawn at its head, and no harbour at its foot (no water within 1.5 km): it ends at
   its gate, some 20 m short of the town's wall.
-- **How**: `road` in `sites.json` says such a street. Houses keep off it after their draws (30 of Éfeso's 690 gone, the rest where they were); the
+- **How**: `road` in `sites.json` says such a street. Houses keep off it after their draws (15 of Éfeso's 690 gone, the rest where they were; left out before them, nearly half of the others moved); the
   lanes go on under its porticoes, and it joins their network once the houses stand. The porticoes are in pieces a column wide (4 m), each on the
   ground under it; where a lane comes in, the pieces are open behind: 125 of 230 have their shop. All in the great buildings' one mesh.
 - **Seen in our own pictures and cured**: the roofs were a brighter red than the town's; from below there was no roof at all (a slope has
   no underside); the columns stood in the bare earth, with their bases and the paving under it.
 - **Still to be seen**: a thin line between the roof's pieces, from the few centimetres each stands under the last; the street cuts the grid at a
-  slant, so odd corners of bare ground lie behind its walls.
+  slant, so odd corners of bare ground lie behind its walls, and each lane crosses its porticoes over a long stretch: there they have no shops and no paving,
+  columns on the earth (105 pieces of 230). Walkers pass through the columns and the gates' piers: a piece is walked through whole or not at all.
 
 Draws and thousands of triangles in the picture, 1200x675, before → after (no benchmark):
 
@@ -1468,9 +1469,9 @@ Draws and thousands of triangles in the picture, 1200x675, before → after (no 
 | Babilonia -539, from 300 m | 118 → 118 | 2,926 → 2,980 |
 | Menfis -1500, from 110 m | 97 → 97 | 952 → 966 |
 | Menfis -1500, from 300 m | 139 → 139 | 1,913 → 1,926 |
-| Éfeso 55, the street from 420 m | 147 → 145 | 1,814 → 1,775 |
-| Éfeso 55, along the street | 146 → 148 | 1,376 → 1,410 |
-| Éfeso 55, the gate | 180 → 164 | 1,417 → 1,353 |
-| Éfeso 55, across it from 60 m | 118 → 118 | 972 → 941 |
+| Éfeso 55, the street from 420 m | 147 → 144 | 1,814 → 1,786 |
+| Éfeso 55, along the street | 146 → 145 | 1,376 → 1,413 |
+| Éfeso 55, the gate | 180 → 171 | 1,417 → 1,382 |
+| Éfeso 55, across it from 60 m | 118 → 112 | 972 → 934 |
 
 The few draws more are most likely kinds of model that came into the view: no new mesh was added.
