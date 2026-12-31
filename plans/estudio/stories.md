@@ -2070,3 +2070,59 @@ Pictures: the main folder's `bench/results/historias-1231/`.
 - Cost: one more draw on the Carmelo and at the bush (some 3,400 and 200
   triangles), none elsewhere; Cauda's ropes 27,500 triangles for 19,200 in the
   same 8 draws. Worked out, not benchmarked.
+
+### Eight filmed faults, December 31
+
+Ranked by somebody who had never seen the code. Pictures, before and after:
+`bench/results/historias3-1231/` (main folder). They were taken in batches,
+several items to a build, because the queue for the lock was long.
+
+- **Cauda** (`pablo-roma` 6). The brown mass was the bottom of the sea, seen
+  from under the water: the shot stood over a trough, and a crest rose over
+  the camera. While a step is held the sea and the ship went on moving and the
+  shot did not. Now a shot over water is worked out again as they move, and
+  one close to the sea goes over the crests that stand between it and what it
+  films (`cinema.ts`). Its second shot is higher too.
+- **The small cloud** (`elias` 4; 1 Reyes 18:41-45). The summit was one with a
+  hill between it and the sea. It is now at 32.709 N, 35.026 E, a real top of
+  the ridge with the sea open before it (worked out on the fine terrain).
+  Which top it was is not known. The servant walks to a lookout, looks and
+  points. The cloud is `handCloud.ts`: small on the horizon at 8 s, heaped at
+  12, over them at 14, then the rain. How the servant looks is ours.
+- **Maquedá's cave** (`gabaon` 5 and 6; Josué 10:16-27) is `gabaonCave.ts`:
+  weathered rock with the boulders' surface, five stones that roll on the
+  ground, two men leaning on each, Josué pointing them to it. The number of
+  stones and men, and the cave's shape, are ours.
+- **The hail** (`gabaon` 3; Josué 10:11). The Amorites run down from Bet-Horón
+  all over the slope and the stones fall round the camera to 115 m
+  (`hailFall.ts`, one draw; the weather's own hail is small and only near).
+  Nobody falls. Israel, who came behind, isn't in this step any more.
+- **Ciro at the river** (`babilonia-539` 1). The Éufrates bends and goes on
+  out of sight (`cyrusCanal.ts` `bendingCourse`; by the city it keeps the
+  plan). The canal opens through a gap in the bank, whose earth goes as the
+  water comes; diggers, carriers with baskets, guards, tents, heaps of earth.
+  No plants grow in the canal or the marsh (`atWorks`). Sourced: that they
+  turned the river, that the camp lay round the walls (Perspicacia
+  «Babilonia», «Ciro»). Ours: the place of the canal, the men and their tools.
+- **Cloaks** (`sodoma` 1, `exodo` 4, `samuel` 0 and 2). The weights: Blender
+  had tied whole sides of Abrahán's and Moisés's cloaks and of Samuel's coat
+  to a forearm. `mend-weights.mjs` (`CLOAKS`) gives what lies 9 to 20 cm off
+  the arms the bones of the cloth under it, and leaves out of Samuel the robe
+  that his closed coat hides (8,000 to 6,445 triangles). Looked at in 12 clips
+  drawn in Node, before and after: better or the same in all. Abrahán asks
+  with one hand now (`ask-hand`): his staff is in the other.
+  The far cards are the old ones: the same shapes at rest.
+- **The ravens** (`elias` 0; 1 Reyes 17:4-6) are `ravens.ts`: beak, throat,
+  folded wings, wedge tail, some 60 cm, jet black with a sheen (Perspicacia
+  «Cuervo»). Four of them, and the food on a stone, are ours.
+- **The run to Jezreel** (`elias` 5; 1 Reyes 18:45, 46): a real run
+  (`codeClips.ts` `run`; stride 2.7 m at 4.2 m/s), the chariot 9 to 13 m
+  behind, bare ground where they pass. The soldiers have no such clip: the
+  Amorites under the hail still walk fast.
+- **Lesbos and Quíos cut by a line** (`pablo-3` 6 to 8). Not the terrain: the
+  tint of the Roman empire, whose traced edge ran straight through both
+  islands. It goes by the sea now, west of the islands off Asia
+  (`plans/research/borders/scripts/correct.mjs`, then build-territories.mjs).
+  Land with no territory is still nearly black and in steps there (Psara,
+  Lemnos): it is the satellite photo, 2.5 km a pixel.
+COUNTS
