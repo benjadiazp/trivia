@@ -1506,6 +1506,8 @@ open behind, 15 are a lane's way, 2 are the gates. Houses: 681 (690 with no stre
   one or two floors round their courts, with walled gardens in most of what they leave. How large, how many gardens and how much of the city are ours.
 - 3,190 → 2,818 blocks under tiles, of them 379 of one or two floors where nearly all had three to six. The modelled houses and the lanes are where they were. Pablo's rented house keeps the
   tenements round it (50 m).
+- **How it reads**: plainly as a low quarter with gardens from 600 m and nearer. From 1 km only as a slightly greener, lower patch along the ridge: the town
+  as a whole is still an even carpet of tiles from there.
 - Their fronts are blank but for a door or two, without the tenements' shops: ours.
 
 **Jerusalén from 607 to 455 a.E.C. lies where it stood** (`townRuins.ts`). It was some shells strewn at random on a bare hill.
@@ -1520,6 +1522,8 @@ open behind, 15 are a lane's way, 2 are the gates. Houses: 681 (690 with no stre
 - **Cost**: laying it takes as long as laying the whole city, for that is what it does: 1.1-1.4 s in Node on a busy PC, in the worker. The draws are as they were; the triangles from afar, half as many again.
 - **Tried and dropped**: floors level with the uphill edge (each room was a solid block), pale stones, and heaps over the temple's courts. The mounds of the ruin models (`heap` in
   `buildings.ts`) are now low and uneven in every ruined town: as round domes they were tents of stone.
+- **The temple**: its stones lay half under the earth and its floor showed as a slab; they lie on the ground now. In 537 and 536 the altar stands alone on clear ground,
+  with the ruins round it. The last step of `babilonia-539` shows only the wide map, so the ruins aren't in its picture.
 - **Not done**: Jerusalén after 70 E.C. is still shells at random; it has no plan of its own after that year.
 
 Draws and thousands of triangles in the picture, 1200x675, before → after (no benchmark):
@@ -1537,10 +1541,12 @@ Draws and thousands of triangles in the picture, 1200x675, before → after (no 
 | Roma 60, the high ground from 300 m | 122 → 125 | 1,308 → 1,536 |
 | Roma 60, from 110 m | 104 → 110 | 788 → 941 |
 | Roma 60, from 40 m | 71 → 137 | 756 → 1,179 |
-| Jerusalén -606, from 900 m | 102 → 99 | 1,654 → 2,558 |
-| Jerusalén -606, from 300 m | 84 → 88 | 1,292 → 2,188 |
-| Jerusalén -606, from 100 m | 68 → 78 | 1,202 → 2,062 |
-| Jerusalén -606, from 25 m | 155 → 165 | 1,543 → 2,417 |
+| Roma 60, along the ridge from 1 km | 89 → 91 | 2,094 → 2,240 |
+| Roma 60, along the ridge from 600 m | 120 → 122 | 1,996 → 2,294 |
+| Jerusalén -606, from 900 m (-608: 129; 3,433) | 102 → 97 | 1,654 → 2,559 |
+| Jerusalén -606, from 300 m (-608: 174; 3,075) | 84 → 90 | 1,292 → 2,190 |
+| Jerusalén -606, from 100 m (-608: 149; 2,510) | 68 → 76 | 1,202 → 2,062 |
+| Jerusalén -606, from 25 m | 155 → 164 | 1,543 → 2,418 |
 
 From 40 m Roma's high ground shows far more than it did: a tenement of five floors filled the picture before. The other draws more are kinds
 of model that came into the view: no new mesh was added.
