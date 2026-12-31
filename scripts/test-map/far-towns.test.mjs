@@ -25,10 +25,11 @@ const flat = {
   clearings: [],
   crowdCap: 60,
 };
-const build = (id, year, skipYards) => {
+const build = (id, year, skipYards, change = () => {}) => {
   const p = of(id);
   const kind = { ...p, ...townKind(id) };
   const { era } = generatedEra({ id, lat: p.lat, lon: p.lon, size: 1, israel: kind.israel, open: kind.open }, year, flat);
+  change(era);
   const steps = buildEraSteps(id, era, year, flat, true, skipYards);
   for (;;) {
     const r = steps.next();
@@ -60,16 +61,21 @@ test("Éfeso's street to the harbour runs clear between its porticoes, and is a 
   const whole = { ...way, hw: 10 * METER };
   for (const k of town.blocks) {
     const own = { x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 };
-    assert.ok(gapBetween(own, k.monument ? way : whole) > -0.1 * METER || (k.monument && k.w > 18 * METER) || k.w < METER, `${k.part} ${k.kind} ${(k.w / METER).toFixed(1)} x ${(k.d / METER).toFixed(1)} x ${(k.h / METER).toFixed(1)} ${k.monument?.id ?? ""} in the street`);
+    assert.ok(gapBetween(own, k.monument ? way : whole) > -0.1 * METER || (k.monument && k.w > 18 * METER), `${k.part} ${k.kind} ${(k.w / METER).toFixed(1)} x ${(k.d / METER).toFixed(1)} x ${(k.h / METER).toFixed(1)} ${k.monument?.id ?? ""} in the street`);
   }
   for (const m of town.models.filter((q) => /^(house-|market-)/.test(q.model))) assert.ok(gapBetween({ x: m.position.x, z: m.position.z, yaw: m.yaw, hw: 2 * METER, hd: 2 * METER }, whole) > 0, `${m.model} in the street`);
   for (const p of town.poly) assert.ok(gapBetween({ x: p[0], z: p[1], yaw: 0, hw: 0, hd: 0 }, whole) > 8 * METER, "through the town's wall");
+  // The houses that stand are where they stood without it: they keep off it after their draws.
+  const without = build("efeso", 55, false, (era) => (era.buildings = era.buildings.filter((b) => !b.road)));
+  const houses = (q) => q.models.filter((m) => m.model.startsWith("house-")).map((m) => `${m.model} ${m.position.x.toFixed(6)} ${m.position.z.toFixed(6)}`);
+  const stood = new Set(houses(without));
+  assert.deepEqual(houses(town).filter((h) => !stood.has(h)), [], "houses moved");
 });
 
 // It stood on the very point all the main streets run to, and a stall beside
 // one street in the middle of the next.
 test("the market's awning and stalls stand beside the streets, not in them nor in a house", () => {
-  for (const [id, year] of [["filipos", 50], ["derbe", 50], ["iconio", 50], ["mercado-de-apio", 50]]) {
+  for (const [id, year] of [["raba", 30], ["filipos", 50], ["derbe", 50], ["iconio", 50], ["mercado-de-apio", 50]]) {
     const town = build(id, year, false);
     const box = (m) => ({ x: m.position.x, z: m.position.z, yaw: m.yaw, hw: (MODELS[m.model].meters[0] * m.scale * METER) / 2, hd: (MODELS[m.model].meters[2] * m.scale * METER) / 2 });
     const awnings = town.models.filter((m) => m.model === "market-awning");

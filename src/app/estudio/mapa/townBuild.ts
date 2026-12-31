@@ -336,10 +336,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // houses stand, a street of their own between the two (`porticoes`).
   const avenues: { box: Taken; street: Street }[] = [];
   const porticoes: Taken[] = [];
-  const onStairs = (x: number, z: number, d: number) => {
+  const onAny = (boxes: Taken[], x: number, z: number, d: number) => {
     const over = (t: Taken) => Math.abs((x - t.x) * Math.cos(t.yaw) - (z - t.z) * Math.sin(t.yaw)) < t.hw + d && Math.abs((x - t.x) * Math.sin(t.yaw) + (z - t.z) * Math.cos(t.yaw)) < t.hd + d;
-    return stairs.some(over) || avenues.some((a) => over(a.box));
+    return boxes.some(over);
   };
+  const onAvenue = (x: number, z: number, d: number) => onAny(avenues.map((a) => a.box), x, z, d);
+  const onStairs = (x: number, z: number, d: number) => onAny(stairs, x, z, d) || onAvenue(x, z, d);
   // Before the gate of a palace or temple (monuments.ts GATED): streets may come up to it, no house.
   const forecourts: Taken[] = [];
   const inFront = (x: number, z: number) =>
@@ -986,10 +988,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         // room where the broad ones don't, so they are asked for less often.)
         pitch: ((camp ? 16 : keep === 0.9 ? 8.5 : broad ? 9 : 10.2) / keep) * METER,
         size: houseSize,
-        open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(9, half + 6) * METER) && !onBuilding(x, z, 5 * METER) && !onStairs(x, z, 6 * METER) && !onGateStreet(x, z) && !inClearing(x, z, HOUSE_REACH) && !ctx.waterAt(x, z),
+        open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(9, half + 6) * METER) && !onBuilding(x, z, 5 * METER) && !onAny(stairs, x, z, 6 * METER) && !onGateStreet(x, z) && !inClearing(x, z, HOUSE_REACH) && !ctx.waterAt(x, z),
       });
       yield "11";
-      yield* standSteps(placed.filter((h) => !inWall(h.kind, h.x, h.z, h.yaw, h.scale)), (x, z) => nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER) || onStairs(x, z, 6 * METER) || onGateStreet(x, z));
+      // (Off a great street only now: left out before their draws, half the town's other houses moved.)
+      yield* standSteps(placed.filter((h) => !onAvenue(h.x, h.z, 6 * METER) && !inWall(h.kind, h.x, h.z, h.yaw, h.scale)), (x, z) => nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER) || onStairs(x, z, 6 * METER) || onGateStreet(x, z));
     }
     // The streets as far as the last house on them. (Before anyone walks
     // them, after the houses, whose draws pass over what is near a street.)
@@ -1503,8 +1506,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // And those who stay in one place along the lanes (townFolk.ts), once all that stands is known.
     if (!era.fate && !skipYards && houseVariety()) {
       const dress = dressOf(look.style, year, profile.port);
-      const solid = boxesNear([...homes.map(homeBox), ...blocks.filter((k) => !k.monument).map(boxOf), ...stallBoxes, ...stairs, ...porticoes]);
-      // (The land's plainest people only walk and stand.)
+      const solid = boxesNear([...homes.map(homeBox), ...blocks.filter((k) => !k.monument).map(boxOf), ...stallBoxes, ...stairs, ...porticoes, ...avenues.map((a) => ({ ...a.box, hw: a.street.width / 2 - 1.2 * METER }))]);
+      // (Nobody sits down in the middle of a great street, where a lane crosses it. The land's plainest people only walk and stand.)
       const able = (ids: string[], other: string) => ids.map((id) => (MODELS[id]?.anim?.clips.sit ? id : other));
       const { folk: staying, seats } = yield* folkSteps({
         streets,
