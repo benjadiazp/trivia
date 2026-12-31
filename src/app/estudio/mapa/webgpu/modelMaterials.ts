@@ -297,10 +297,15 @@ export function createModelMaterials(
    * plaster's elsewhere, only on the light parts of the picture (plaster,
    * whitewash, rolled clay): doors, timber, openings and shadowed recesses
    * keep their own colour.
+   * A roof tint over 1.2 is a lift for a kind whose roof is painted too dark
+   * (cityProfiles.ts LIFT): it is for the dark part, which else has no tint
+   * at all, and what is light there already gets only the land's colour.
    */
   const tintAlbedo = (rgb: N, plaster: N, roof: N, roofness: N): N => {
     const light: N = smoothstep(0.1, 0.32, rgb.dot(vec3(0.2126, 0.7152, 0.0722)));
-    return rgb.mul(mix(vec3(1), mix(plaster, roof, roofness), light));
+    const lift: N = smoothstep(1.1, 1.3, roof.x);
+    const lit: N = mix(plaster, mix(roof, vec3(0.94, 0.92, 0.88), lift), roofness);
+    return rgb.mul(mix(mix(vec3(1), roof, lift.mul(roofness)), lit, light));
   };
   /** The copy's second tint as it is (a person's dress code when negative: webgpu/dress.ts), and its kind's colours there. */
   const copyDress = () => {

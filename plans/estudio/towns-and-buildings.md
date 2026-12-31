@@ -1632,4 +1632,7 @@ Seven faults from still pictures; what each was.
 - **Fields of Egipto and Babilonia**: long plots of 44 by 180 m side by side in blocks, not a patchwork on sand. Their measures and direction are ours. Flax in flower is less blue from afar. No ditch is drawn between them. Few orchards:
   with 15% of them Ur's far view cost 2.5 million triangles against 1.2.
 - **The man sitting on a slope of Samaria** was not found sitting: he is most likely a walker in full stride uphill.
-- Still weak: the modelled house of rubble with heavy corner blocks (`house-isr-*`) is in the streets of Belén and Laquis; Ur's far fields don't follow the canal; the roads meet the rivers with no bridge or ford.
+- **Dark dots all over the towns from 2-3 km** (found by the main session: the live models' roofs, not the cards). The roofs of `house-jud-m0`, `-m2` and `house-isr-m2` are lifted 1.5 to 1.65 times
+  where they are dark (`LIFT`, `cityProfiles.ts`; a common tint leaves the dark parts alone), and nearly all of `house-isr-m2` (rubble with heavy corner blocks and a sunken dark roof) and more of
+  `house-isr-m1` go to rooms. From 2.7 km, roofs under 90 of 255: Jerusalén's `house-jud-m2` 166 of 1313, now 41; Samaria's dark pixels 6.1%, now 3.3%; Laquis' 7.1%, now 4.2%.
+- Still weak: Belén keeps a modelled house on every plot, 16 of them that rubble one (put there by the fit to its slope); Tiro's `house-can-m0` is still a tenth dark from afar; Ur's far fields don't follow the canal; the roads meet the rivers with no bridge or ford.
