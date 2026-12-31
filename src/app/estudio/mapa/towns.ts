@@ -28,7 +28,7 @@ import { surfaceOf } from "./townData";
 import { buildEraSteps, geometryFrom, inside, monumentKey, unpackBuiltSteps, type Built } from "./townBuild";
 import { patchAt } from "./crowdGround";
 import { createTownWalls } from "./townWalls";
-import { blockedIn, countrysideOf, indexTowns, paintableOf, streetNear, terraceAt, TOWN_REACH } from "./townQueries";
+import { blockedIn, countrysideOf, indexTowns, paintableOf, soiledOf, streetNear, terraceAt, TOWN_REACH } from "./townQueries";
 import { sunGroup } from "./sunCasters";
 import { createTownMonuments } from "./townMonuments";
 import { createTownCrowds } from "./townCrowds";
@@ -761,6 +761,7 @@ export function createTowns(ctx: TownContext) {
     version: () => builtVersion,
     /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
     paintable: () => paintableOf(built),
+    soiled: () => soiledOf(built),
     /** What lays shade on the ground (houseShade.ts). */
     casting: () => ({ built, down: fallen }),
     /** Brings a town's walls down: seconds since they gave way, or null standing. True when copies were hidden or shown. */

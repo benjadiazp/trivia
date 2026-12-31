@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { KIND, type Instance } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { hashOf, sampleFootprint } from "./townStanding";
+import { GREENS } from "./townInsulae";
 import { TOWNS, type Built, type Era } from "./townData";
 
 const M = METER;
@@ -59,6 +60,8 @@ export function* ruinSteps(before: Built, o: { ground: (x: number, z: number) =>
     }
     const r = hashOf(k.x, k.z, 704);
     if (what === KIND.yard) {
+      // (Nobody waters or digs its gardens: their beds are wild ground again.)
+      if (k.part === "box" && GREENS.includes(k.color)) continue;
       // A yard's wall, with stones fallen from its top.
       blocks.push(k.h > 1.4 * M ? { ...k, color: blackened(k.color, r * 0.6), h: Math.max(0.6 * M, k.h - (0.4 + r * 1.4) * M) } : k);
       continue;

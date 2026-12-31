@@ -11,6 +11,7 @@ const root = new URL("../", import.meta.url);
 const research = JSON.parse(readFileSync(new URL("plans/research/jerusalem.json", root), "utf8"));
 // Babilonia from Nabucodonosor to Ciro (plans/research/babilonia/build.mjs).
 const babylonResearch = JSON.parse(readFileSync(new URL("plans/research/babilonia.json", root), "utf8"));
+const ninevehResearch = JSON.parse(readFileSync(new URL("plans/research/ninive.json", root), "utf8"));
 
 // Buildings drawn with a model (the rest are drawn as stone blocks with the
 // facade shader, in their measures). `fit`: scale the model to the
@@ -123,6 +124,29 @@ const babylon = {
       moat: { offset: e.river.moat_offset_m, width: e.river.moat_width_m },
       bridge: { at: pt(e.river.bridge.at), length: e.river.bridge.length_m, width: e.river.bridge.width_m },
     },
+  })),
+};
+
+// Nínive from Senaquerib to its ruins (plans/research/ninive/build.mjs): the great
+// circuit, the part of it built up, and the water outside (drawn by nineveh.ts).
+const nineveh = {
+  id: "ninive",
+  eras: ninevehResearch.eras.map((e) => ({
+    id: e.id,
+    from: e.from,
+    until: e.until,
+    ...(e.state === "razed" ? { razed: true } : {}),
+    ...(e.fate ? { fate: e.fate } : {}),
+    ...(e.buried ? { buried: true } : {}),
+    walls: e.walls.map(pt),
+    built: e.built.map(pt),
+    inner: [],
+    gates: e.gates.map((g) => ({ name: g.name, lat: round(g.lat), lon: round(g.lon) })),
+    buildings: e.buildings.map(building),
+    water: [],
+    look: e.look,
+    layout: e.layout,
+    waterside: { river: e.waterside.river.map(pt), width: e.waterside.river_width_m, moat: { offset: e.waterside.moat_offset_m, width: e.waterside.moat_width_m } },
   })),
 };
 
@@ -314,8 +338,8 @@ for (const p of placeList) {
 }
 
 const out = {
-  about: "Built by scripts/build-towns.mjs from plans/research/jerusalem.json and babilonia.json. Positions approximate (see the research). `sites`: towns without a plan fitted to the ground per age (src/app/estudio/mapa/townSpec.mjs): middle, edge in 24 directions (metres, from east, counter-clockwise toward north), the valley's and the highest ground's direction.",
-  towns: [{ id: "jerusalen", eras }, jericho, babylon],
+  about: "Built by scripts/build-towns.mjs from plans/research/jerusalem.json, babilonia.json and ninive.json. Positions approximate (see the research). `sites`: towns without a plan fitted to the ground per age (src/app/estudio/mapa/townSpec.mjs): middle, edge in 24 directions (metres, from east, counter-clockwise toward north), the valley's and the highest ground's direction.",
+  towns: [{ id: "jerusalen", eras }, jericho, babylon, nineveh],
   sites,
 };
 writeFileSync(new URL("src/data/towns.json", root), JSON.stringify(out) + "\n");

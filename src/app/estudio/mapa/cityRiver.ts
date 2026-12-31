@@ -25,6 +25,11 @@ const DECK_TOP = 4.3;
 const RAMP = 24;
 const RAMP_STEPS = 12;
 
+/** A river beside a town, and the moat round its walls: no part of either within them (Nínive). */
+export type WatersidePlan = { river: LatLon[]; width: number; moat: { offset: number; width: number } };
+/** The way over a moat before each gate: the earth left undug (m). No source tells how they crossed it: ours. */
+const CAUSEWAY = 18;
+
 /** Distance from a point to a polyline, and where along it (world units). */
 export function nearestOnLine(line: XZ[], x: number, z: number) {
   let best = Infinity;
@@ -145,4 +150,74 @@ export function cityRiver(plan: CityRiverPlan, walls: LatLon[], project: (lat: n
     /** Wet for the streets: the same, except that they cross on the bridge. */
     wetForStreets: (x: number, z: number) => inRiver(x, z, 25) || inMoat(x, z),
   };
+}
+
+/** The same for a river beside a town and its moat, a ditch before each stretch of wall that stops at the gates' causeways. */
+export function cityWaterside(plan: WatersidePlan, walls: LatLon[], gates: { lat: number; lon: number }[], project: (lat: number, lon: number) => XZ) {
+  const path = plan.river.map(([a, b]) => project(a, b));
+  const ring = walls.map(([a, b]) => project(a, b));
+  const ways = gates.map((g) => project(g.lat, g.lon));
+  // The wall's line moved out by the offset, square to it, its corners on the mitre.
+  const n = ring.length;
+  const turn = Math.sign(ring.reduce((s, [x, z], i) => s + x * ring[(i + 1) % n][1] - ring[(i + 1) % n][0] * z, 0));
+  const out = (i: number): XZ => {
+    const [a, b] = [ring[(i + n) % n], ring[(i + 1 + n) % n]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [((b[1] - a[1]) / len) * turn, (-(b[0] - a[0]) / len) * turn];
+  };
+  const line = ring.map(([x, z], i): XZ => {
+    const [p, q] = [out(i - 1), out(i)];
+    const k = (plan.moat.offset * METER) / Math.max(0.5, 1 + p[0] * q[0] + p[1] * q[1]);
+    return [x + (p[0] + q[0]) * k, z + (p[1] + q[1]) * k];
+  });
+  line.push(line[0]);
+  // Cut where a gate's way goes over.
+  const reach = (plan.moat.offset + 6) * METER;
+  const moats: XZ[][] = [];
+  let run: XZ[] = [];
+  const end = () => {
+    if (run.length > 2) moats.push(run);
+    run = [];
+  };
+  const step = 6 * METER;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [[ax, az], [bx, bz]] = [line[i], line[i + 1]];
+    const len = Math.hypot(bx - ax, bz - az);
+    const parts = Math.max(1, Math.round(len / step));
+    for (let k = 0; k < parts; k++) {
+      const [x, z] = [ax + ((bx - ax) * k) / parts, az + ((bz - az) * k) / parts];
+      const [ux, uz] = [(bx - ax) / len, (bz - az) / len];
+      const over = ways.some(([gx, gz]) => Math.abs((gx - x) * ux + (gz - z) * uz) < (CAUSEWAY / 2) * METER && Math.hypot(gx - x, gz - z) < reach);
+      if (over) end();
+      else run.push([x, z]);
+    }
+  }
+  // (The ring closes on itself: its last stretch goes on into its first.)
+  if (run.length && moats.length && moats[0][0][0] === line[0][0] && moats[0][0][1] === line[0][1]) moats[0] = [...run, ...moats[0]];
+  else end();
+  // How far the lines are from the middle of each square of 40 m asked about:
+  // most of the answers, without going along 12 km of moat again.
+  const SQUARE = 40 * METER;
+  const CORNER = SQUARE * Math.SQRT1_2;
+  const middles = new Map<number, [river: number, moat: number, wall: number]>();
+  const closedRing = [...ring, ring[0]];
+  const riverAt = (x: number, z: number) => nearestOnLine(path, x, z).d;
+  const wallAt = (x: number, z: number) => nearestOnLine(closedRing, x, z).d;
+  const moatAt = (x: number, z: number) => moats.reduce((d, m) => Math.min(d, nearestOnLine(m, x, z).d), Infinity);
+  const within = (x: number, z: number, d: number, which: 0 | 1 | 2) => {
+    const [i, j] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)];
+    const key = i * 2097152 + j;
+    let m = middles.get(key);
+    if (!m) middles.set(key, (m = [riverAt((i + 0.5) * SQUARE, (j + 0.5) * SQUARE), moatAt((i + 0.5) * SQUARE, (j + 0.5) * SQUARE), wallAt((i + 0.5) * SQUARE, (j + 0.5) * SQUARE)]));
+    if (m[which] > d + CORNER) return false;
+    if (m[which] < d - CORNER) return true;
+    return (which === 2 ? wallAt(x, z) : which ? moatAt(x, z) : riverAt(x, z)) < d;
+  };
+  const half = (plan.width * METER) / 2;
+  const inRiver = (x: number, z: number, margin = 0) => within(x, z, half + margin * METER, 0);
+  const inMoat = (x: number, z: number, margin = 0) => within(x, z, (plan.moat.width / 2 + margin) * METER, 1);
+  const wetAt = (x: number, z: number) => inMoat(x, z) || inRiver(x, z, 25);
+  /** On the wall or at its foot (its towers stand out 13 m from the line). */
+  const nearWall = (x: number, z: number) => within(x, z, 18 * METER, 2);
+  return { path, moats, inRiver, inMoat, nearWall, wetAt, wetForStreets: wetAt };
 }

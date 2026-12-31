@@ -13,7 +13,7 @@ const DEFAULT_MOISTURE = 0.3;
 
 export function createTownSoil(options: {
   work: Pick<FrameWork, "add">;
-  towns: Pick<ReturnType<typeof createTowns>, "version" | "paintable">;
+  towns: Pick<ReturnType<typeof createTowns>, "version" | "soiled">;
   ecology: Pick<Ecology, "epoch" | "sample">;
   groundEpoch: () => number;
   slots: Vector4[];
@@ -71,7 +71,7 @@ export function createTownSoil(options: {
     lastZ = z;
     if (version !== next) {
       version = next;
-      zones = towns.paintable().map(({ box }) => {
+      zones = towns.soiled().map(({ box }) => {
         const cx = (box[0] + box[2]) / 2;
         const cz = (box[1] + box[3]) / 2;
         const r = Math.hypot(box[2] - box[0], box[3] - box[1]) / 2;
