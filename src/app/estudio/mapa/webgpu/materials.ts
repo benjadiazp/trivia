@@ -7,6 +7,8 @@ import {
   If,
   abs,
   attribute,
+  cameraViewMatrix,
+  cos,
   cross,
   dFdx,
   dFdy,
@@ -33,7 +35,9 @@ import {
   positionWorld,
   pow,
   select,
+  sin,
   smoothstep,
+  step,
   texture,
   uniform,
   varying,
@@ -44,7 +48,7 @@ import {
 } from "three/tsl";
 import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { METER } from "../units";
-import { noise, reliefOn, type N } from "./common";
+import { noise, reliefOn, u, type N } from "./common";
 import { dewed, weatherNodes, weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
 import { streetSky, type InStreet } from "./streetShade";
@@ -167,10 +171,19 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   const stone = float(dressed ? I.ashlar : I.fieldstone);
   const brick = select(hue.lessThan(0.45), float(I.firedbrick), float(I.mudbrick));
   const basalt = select(lum.lessThan(0.42).and(sat.lessThan(0.2)), float(I.basalt), stone);
+  // Of the great buildings, a level face as pale as their stone is a floor of
+  // slabs (a court, a wall's top), not a roof of beaten earth, which is darker
+  // and yellower: laid with the ashlar's own blocks, 2 m of them a tile.
+  const floor: N = dressed ? lum.greaterThan(0.7).and(sat.lessThan(0.23)) : top.lessThan(-1);
+  // A crag's own tones (monuments.ts acropolis): the same picture as bare ground, on every side.
+  const rock: N = dressed ? sat.greaterThan(0.28).and(sat.lessThan(0.36)).and(lum.greaterThan(0.42)).and(lum.lessThan(0.585)) : top.lessThan(-1);
+  // And what is greener than it is red or blue is still water, in a pool
+  // (monuments.ts WATER): smooth, with the sky in it and a slight ripple.
+  const water: N = dressed ? step(c.r.mul(1.25), c.g).mul(step(c.b, c.g)).mul(top) : float(0);
   const kind: N = select(
     brown.and(lum.lessThan(0.42)),
     float(I.wood),
-    select(top.greaterThan(0.5).and(plaster.not()), float(I.earth), select(plaster, float(I.plaster), select(sat.greaterThan(0.36), brick, basalt)))
+    select(top.greaterThan(0.5).and(plaster.not()).and(floor.not()).or(rock), float(I.earth), select(plaster, float(I.plaster), select(sat.greaterThan(0.36), brick, basalt)))
   );
 
   // Laid on each face from its own position: 2 m of wall per tile.
@@ -205,14 +218,16 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const k = mix(texA.r.mul(2).mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), 1, opening);
     // Part of the occlusion in the colour (masonry.ts MASONRY_AO_ALBEDO).
     const clean = vec3(k.mul(float(1).sub(occ.mul(MASONRY_AO_ALBEDO).mul(opening.oneMinus()))));
-    const lit = clean.mul(mix(vec3(1), FOOT_SOIL, soil.mul(opening.oneMinus())));
+    const lit = clean.mul(mix(vec3(1), FOOT_SOIL, soil.mul(opening.oneMinus()))).toVar();
     // The weather: wet stone darker, snow on the tops (webgpu/weather.ts).
     const w = weatherOnSurface(n.y);
     // The material multiplies this by the face's own colour, so the snow is
     // divided by it: on an earth roof or a tan wall it came out tan.
+    if (dressed) lit.assign(mix(lit, vec3(sin(P.x.mul(0.31).add(P.z.mul(0.17))).mul(sin(P.z.mul(0.27).sub(P.x.mul(0.11)))).mul(0.12).add(1)), water));
     return vec4(mix(dewed(lit, top.mul(opening.oneMinus())).mul(float(1).sub(w.wet.mul(0.3).mul(opening.oneMinus()))), vec3(0.9, 0.92, 0.96).div(max(base, vec3(0.04))), w.snow.mul(opening.oneMinus())), 1);
   })();
-  m.roughnessNode = mix(mix(texA.g, 0.3, weatherOnSurface(n.y).wet.mul(0.8)), 0.92, opening);
+  const rough: N = mix(mix(texA.g, 0.3, weatherOnSurface(n.y).wet.mul(0.8)), 0.92, opening);
+  m.roughnessNode = dressed ? mix(rough, 0.08, water) : rough;
   // The hollows (mortar joints, pits) see less of the sky.
   // The rest of the occlusion per vertex on the sky's light.
   // The joints and hollows darker than the picture alone makes them: on a
@@ -254,7 +269,11 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const r2 = cross(fine, q0);
     const det2 = dot(q0, r1);
     const grad = r1.mul(dFdx(h)).add(r2.mul(dFdy(h))).mul(det2.sign());
-    return normalize(fine.mul(det2.abs()).sub(grad));
+    const stony: N = normalize(fine.mul(det2.abs()).sub(grad));
+    if (!dressed) return stony;
+    const t: N = u.time;
+    const ripple = vec3(sin(P.x.mul(2.1).add(P.z.mul(1.3)).add(t.mul(0.9))).add(sin(P.z.mul(3.7).sub(P.x.mul(0.8)).sub(t.mul(1.3)))).mul(0.03), 1, cos(P.x.mul(1.7).sub(P.z.mul(2.3)).add(t.mul(1.1))).add(sin(P.x.mul(4.1).add(t.mul(0.7)))).mul(0.03));
+    return mix(stony, normalize(cameraViewMatrix.mul(vec4(ripple, 0)).xyz), water);
   })();
   // [reflections hook, row 48] Drawn in the water's mirror (webgpu/reflections.ts).
   m.userData.reflect = true;

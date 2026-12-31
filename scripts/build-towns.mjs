@@ -36,14 +36,13 @@ const MODEL_FOR = {
   // them, fitted to the plan; Zerubbabel's temple comes with its walled
   // court, so it keeps its own proportions (along: turned to the plan).
   // `top`: the height of the model's highest part (its tallest tower), which
-  // the plan's height (the walls) would squash: the Antonia's south-east
-  // tower rose some 70 cubits; Herodes' palace had Fasael's tower, about 40 m.
-  antonia: { model: "antonia", fit: true, top: 32 },
+  // the plan's height (the walls) would squash: Herodes' palace had Fasael's
+  // tower, about 40 m.
+  // (The Antonia, Solomon's house, his Porch of the Throne and the House of the
+  // Forest of Lebanon are made in code, monuments.ts: their models, near
+  // square, came out melted when stretched to the plan.)
   "palacio-herodes": { model: "palacio-herodes", fit: true, top: 40 },
-  "palacio-salomon": { model: "palacio-salomon", fit: true },
   "palacio-david": { model: "palacio-david", fit: true },
-  "portico-trono": { model: "portico-trono", fit: true },
-  "casa-bosque-libano": { model: "casa-bosque-libano", fit: true },
   "templo-zorobabel": { model: "templo-zorobabel", fit: false, along: true },
   // Babilonia: the Tower of Babel's stepped model fitted to the Etemenanki
   // (a base of about 91 m, more than 70 m high); the Ishtar gate's model at
