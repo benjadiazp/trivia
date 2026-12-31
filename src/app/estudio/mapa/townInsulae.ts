@@ -80,6 +80,15 @@ const STORE: Cut = { side: [4, 8], deep: [3.4, 5.4], least: 3.2, sizes: [1, 0.75
 /** The share of its places that become a garden, by quarter; and from this many houses in from the lane, most do. */
 const GARDENS = [0.02, 0.2];
 const DEEP_IN = 3;
+/**
+ * In Mesopotamia and Egypt: how wide a passage is cut between two houses to one behind them (m),
+ * and what is left at least of the house, the store or the garden that gives the ground for it.
+ * That they had such passages is ours: the sources give the house's one door, not what lay before it.
+ */
+const PASSAGE = 1.7;
+const LEFT = { home: 6.2, room: 2.3, garden: 5 };
+/** The least of a house's wall that must be free for a door in it (m). */
+const DOORWAY = 1.2;
 /** The beds of a garden: greens, and turned earth. */
 const GREENS = ["#66713f", "#74783f", "#5a6a3c", "#857d4c", "#7a6244"];
 /** A room is made this much longer (m) at most to close the slot beside it. */
@@ -118,7 +127,16 @@ export const NO_DOOR = 0.4;
 const GIVEN: Record<string, number> = { "house-jud-m0": 0.85, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-cla-m0": 0.8, "house-cla-m1": 0.8, "house-cla-m2": 0.8, "house-mes-m0": 0.85, "house-mes-m2": 0.85, "house-mes-m3": 0.85, "house-egy-m0": 0.8, "house-egy-m1": 0.8, "house-egy-m2": 0.8, "house-egy-m3": 0.8 };
 export const givenUp = (kind: string, x: number, z: number) => hashOf(x, z, 400) < (GIVEN[kind] ?? 0.38) * (0.7 + 0.6 * quarterOf(x, z, 401));
 
-type Placed = Box & { is: "house" | "room" | "court" | "home" | "garden"; /** How many stand between it and what it grew from. */ far?: number };
+/** Where a room's door is along its front, as webgpu/blocks.ts draws it: a number made from the front's width. */
+export const doorOf = (wide: number) => (((wide * 91733) % 1) - 0.5) * Math.max(wide - 1.9 * M, 0);
+/** The width, at most 11 cm less, whose door is `t` from the middle of the front (as near as a door may be to its corner). */
+const withDoorAt = (wide: number, t: number) => {
+  const part = Math.min(0.98, Math.max(0.02, t / Math.max(wide - 1.9 * M, 1e-9) + 0.5));
+  const whole = Math.floor(wide * 91733);
+  return (whole + part) / 91733 > wide ? (whole - 1 + part) / 91733 : (whole + part) / 91733;
+};
+
+type Placed = Box & { is: "house" | "room" | "court" | "home" | "garden"; /** How many stand between it and what it grew from. */ far?: number; /** Where its middle was before it drew back from a passage: what is drawn by its place stays. */ was?: [number, number] };
 export type Household = { id: string; x: number; z: number; yaw: number; scale: number; /** On a roof: its height; else the ground's. */ y?: number };
 
 export function* insulaSteps(o: {
@@ -229,7 +247,8 @@ export function* insulaSteps(o: {
   }
   yield "insulae ground";
 
-  const own = (b: Box, salt: number) => hashOf(b.x, b.z, salt);
+  const spotOf = (b: Box & { was?: [number, number] }) => b.was ?? [b.x, b.z] as const;
+  const own = (b: Box, salt: number) => hashOf(...spotOf(b), salt);
   const between = ([a, b]: number[], t: number) => (a + (b - a) * t) * M;
   /**
    * How far the ground is free from a line outward: the line's start, its way,
@@ -354,6 +373,137 @@ export function* insulaSteps(o: {
   }
   // (Mesopotamia's stores are the last: another round of houses against them would find no room.)
   if (!o.river && !o.village) yield* grow();
+  /** One side of a box (0 its front): the way out of it, the way along it, half its length and how far out it lies. */
+  const sideOf = (b: Box, side: number) => {
+    const yaw = b.yaw + (side * Math.PI) / 2;
+    const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+    const [half, far] = side % 2 ? [b.hd, b.hw] : [b.hw, b.hd];
+    return { half, far, spot: (t: number, out: number): [number, number] => [b.x + s * (far + out) + c * t, b.z + c * (far + out) - s * t] };
+  };
+  /** The longest stretch of such ground before a side of a box: its middle along the side, and its length. */
+  const stretch = (b: Box, side: number, what: number) => {
+    const { half, spot } = sideOf(b, side);
+    const n = Math.max(3, Math.round((half * 2) / (0.4 * M)));
+    const step = (half * 2) / n;
+    const best = { t: 0, long: 0 };
+    let run = 0;
+    for (let k = 0; k < n; k++) {
+      const t = -half + (k + 0.5) * step;
+      run = at(...spot(t, 0.55 * M)) === what ? run + 1 : 0;
+      if (run * step > best.long) Object.assign(best, { t: t - ((run - 1) * step) / 2, long: run * step });
+    }
+    return best;
+  };
+  // A way in for the houses that stand behind others: they were wall to wall as
+  // far as the middle of a block, half of them with no door anywhere. What stands
+  // between one and the lane draws back a little along one side, and that is
+  // the passage; the next house in goes on from its end.
+  const passages = function* () {
+    const CELL = 20 * M;
+    const key = (x: number, z: number) => Math.floor(x / CELL) * 1e5 + Math.floor(z / CELL);
+    const near = new Map<number, Placed[]>();
+    for (const p of placed) if (p.is === "home" || p.is === "room" || p.is === "garden") near.set(key(p.x, p.z), [...(near.get(key(p.x, p.z)) ?? []), p]);
+    const inside = (b: Box, [x, z]: [number, number]) => {
+      const [dx, dz, c, s] = [x - b.x, z - b.z, Math.cos(b.yaw), Math.sin(b.yaw)];
+      return Math.abs(dx * c - dz * s) < b.hw + 0.05 * M && Math.abs(dx * s + dz * c) < b.hd + 0.05 * M;
+    };
+    /** The bare ground joined to a way, where a body fits (a metre): as good as the way itself. */
+    const open: number[] = [];
+    const spread = (i: number, j: number) => {
+      if (i < 1 || j < 1 || i >= nx - 1 || j >= nz - 1 || map[j * nx + i] !== FREE) return;
+      const bare = (a: number, b: number) => map[(j + b) * nx + i + a] <= KEPT;
+      if (![1, -1].some((a) => bare(a, 0) && [1, -1].some((b) => bare(0, b) && bare(a, b)))) return;
+      map[j * nx + i] = KEPT;
+      open.push(i, j);
+    };
+    const flood = () => {
+      while (open.length) {
+        const j = open.pop()!;
+        const i = open.pop()!;
+        spread(i - 1, j);
+        spread(i + 1, j);
+        spread(i, j - 1);
+        spread(i, j + 1);
+      }
+    };
+    for (let j = 1; j < nz - 1; j++) {
+      if (j % 256 === 255) yield "insulae passages";
+      for (let i = 1; i < nx - 1; i++) {
+        const c = j * nx + i;
+        if (map[c] !== FREE || (map[c - 1] !== KEPT && map[c + 1] !== KEPT && map[c - nx] !== KEPT && map[c + nx] !== KEPT)) continue;
+        spread(i, j);
+        flood();
+      }
+    }
+    /** What a strip cut out of a house or a garden opens onto. */
+    const opened = (b: Box) => {
+      const r = Math.hypot(b.hw, b.hd) + 2 * cell;
+      for (let j = Math.floor((b.z - r - z0) / cell); j <= (b.z + r - z0) / cell; j++)
+        for (let i = Math.floor((b.x - r - x0) / cell); i <= (b.x + r - x0) / cell; i++) {
+          if (i < 1 || j < 1 || i >= nx - 1 || j >= nz - 1) continue;
+          const c = j * nx + i;
+          if (map[c] === FREE && (map[c - 1] === KEPT || map[c + 1] === KEPT || map[c - nx] === KEPT || map[c + nx] === KEPT)) spread(i, j);
+        }
+      flood();
+    };
+    // (Asked again only when something beside it has changed.)
+    let shut = new Set(placed.filter((p) => p.is === "home"));
+    const reached = (h: Box) => [0, 1, 2, 3].some((side) => stretch(h, side, KEPT).long >= DOORWAY * M);
+    for (let pass = 0; pass < 8 && shut.size; pass++) {
+      const again = new Set<Placed>();
+      let n = 0;
+      for (const h of shut) {
+        if (n++ % 64 === 63) yield "insulae passages";
+        if (reached(h)) continue;
+        let best: { q: Placed; side: number } | null = null;
+        let least = Infinity;
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++)
+            for (const q of near.get(key(h.x + i * CELL, h.z + j * CELL)) ?? []) {
+              if (Math.hypot(q.x - h.x, q.z - h.z) > Math.hypot(q.hw, q.hd) + Math.hypot(h.hw, h.hd)) continue;
+              for (let side = 0; side < 4; side++) {
+                const { half, far, spot } = sideOf(q, side);
+                const cost = half * (q.is === "garden" ? 0.5 : q === h ? 1.2 : 1);
+                if (cost >= least || far * 2 - PASSAGE * M < LEFT[q.is as keyof typeof LEFT] * M) continue;
+                // Past an end of the strip: a way there already (or the house itself).
+                const past = (end: number, is: (p: [number, number]) => boolean) => [0.25, 0.5, 0.75].every((k) => is(spot(end * (half + 0.45 * M), -k * PASSAGE * M)));
+                const way = (p: [number, number]) => at(...p) === KEPT;
+                const from = past(1, way) ? 1 : past(-1, way) ? -1 : 0;
+                if (!from && stretch(q, side, KEPT).long < DOORWAY * M) continue;
+                if (q !== h) {
+                  let along = 0;
+                  let run = 0;
+                  for (let t = -half + 0.2 * M; t < half; t += 0.4 * M) along = Math.max(along, (run = inside(h, spot(t, 0.4 * M)) ? run + 0.4 * M : 0));
+                  if (along < DOORWAY * M && !(from !== 1 && past(1, (p) => inside(h, p))) && !(from !== -1 && past(-1, (p) => inside(h, p)))) continue;
+                }
+                best = { q, side };
+                least = cost;
+              }
+            }
+        if (!best) continue;
+        const { q, side } = best;
+        const { half, spot } = sideOf(q, side);
+        const [x, z] = spot(0, (-PASSAGE / 2) * M);
+        const back = (PASSAGE / 2) * M;
+        const [cx, cz] = spot(0, 0);
+        const out = Math.hypot(cx - q.x, cz - q.z);
+        const [ox, oz] = [(cx - q.x) / out, (cz - q.z) / out];
+        const strip = { x, z, yaw: q.yaw + (side * Math.PI) / 2, hw: half, hd: back };
+        stamp(strip, 0, KEPT);
+        opened(strip);
+        q.was ??= [q.x, q.z];
+        q.x -= ox * back;
+        q.z -= oz * back;
+        if (side % 2) q.hw -= back;
+        else q.hd -= back;
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++)
+            for (const p of near.get(key(q.x + i * CELL, q.z + j * CELL)) ?? []) if (p.is === "home" && Math.hypot(q.x - p.x, q.z - p.z) < 26 * M) again.add(p);
+      }
+      shut = again;
+    }
+  };
+  if (o.river && !o.tiled) yield* passages();
   const blocks: Instance[] = [];
   const things: Household[] = [];
   /** What lies `out` before a side of a box: the share of it that is each kind of square. */
@@ -455,15 +605,28 @@ export function* insulaSteps(o: {
       if (score > best) [door, best] = [side, score];
       return s;
     });
+    // In the river lands, wherever there is room for one: on a lane or a passage; if not, on a garden.
+    let doorAt: number | null = null;
+    if (o.river && !o.tiled)
+      for (const what of [KEPT, COURT]) {
+        if (doorAt != null) break;
+        let long = DOORWAY * M;
+        for (let side = 0; side < 4; side++) {
+          const free = stretch(b, side, what);
+          if (free.long >= long) [door, doorAt, long] = [side, free.t, free.long];
+        }
+      }
     const f = sampleFootprint(ground, b.x, b.z, b.yaw, b.hw, b.hd, 3);
     const yaw = b.yaw + (Math.max(0, door) * Math.PI) / 2;
-    const [hw, hd] = door > 0 && door % 2 ? [b.hd, b.hw] : [b.hw, b.hd];
-    const before = door < 0 ? f.max : ground(b.x + Math.sin(yaw) * (hd + 0.5 * M), b.z + Math.cos(yaw) * (hd + 0.5 * M));
+    const [wide, hd] = door > 0 && door % 2 ? [b.hd, b.hw] : [b.hw, b.hd];
+    const hw = doorAt == null ? wide : withDoorAt(wide * 2, doorAt) / 2;
+    const along = doorAt ?? 0;
+    const before = door < 0 ? f.max : ground(b.x + Math.sin(yaw) * (hd + 0.5 * M) + Math.cos(yaw) * along, b.z + Math.cos(yaw) * (hd + 0.5 * M) - Math.sin(yaw) * along);
     // Dug into the hill behind it, its floor at its door.
     const floor = Math.max(before + 0.12 * M, f.max - DUG * M);
     const entered = door >= 0 && floor - before < SILL * M;
     const r = own(b, 440);
-    const two = r < (home ? 0.22 + 0.4 * quarterOf(b.x, b.z, 441) : o.river || o.village ? 0 : 0.1 + 0.16 * quarterOf(b.x, b.z, 441));
+    const two = r < (home ? 0.22 + 0.4 * quarterOf(...spotOf(b), 441) : o.river || o.village ? 0 : 0.1 + 0.16 * quarterOf(b.x, b.z, 441));
     if (o.tiled) {
       const [least, most] = FLOORS[o.tiled];
       const small = Math.min(hw, hd) < 5 * M;
@@ -473,7 +636,7 @@ export function* insulaSteps(o: {
       continue;
     }
     const top = floor + between(HIGH, own(b, 442)) + (two ? STOREY * M : 0);
-    const look = o.look(b.x, b.z);
+    const look = o.look(...spotOf(b));
     const y = f.min - 0.3 * M;
     blocks.push({ part: home ? "court" : "yard", x: b.x, z: b.z, y, w: hw * 2, h: top - y, d: hd * 2, yaw, color: look.color, kind: look.kind + (entered ? (two ? LOWER_DOOR : 0.1) : NO_DOOR) });
     const roof = top - 0.45 * M;
@@ -482,11 +645,11 @@ export function* insulaSteps(o: {
     // (Where the door is not: webgpu/blocks.ts puts it by the room's width.)
     if (entered && open[door][KEPT] > 0.6 && hw > 1.6 * M) {
       const lean = own(b, 460);
-      const doorAt = (((hw * 2 * 91733) % 1) - 0.5) * Math.max(hw * 2 - 1.9 * M, 0);
-      const [from, to] = doorAt > 0 ? [-hw + 0.1 * M, doorAt - 0.65 * M] : [doorAt + 0.65 * M, hw - 0.1 * M];
+      const its = doorOf(hw * 2);
+      const [from, to] = its > 0 ? [-hw + 0.1 * M, its - 0.65 * M] : [its + 0.65 * M, hw - 0.1 * M];
       if (lean < 0.42 && to - from > 0.9 * M) {
         const long = Math.min(to - from, (1 + own(b, 461) * 0.9) * M);
-        const lx = doorAt > 0 ? to - long / 2 : from + long / 2;
+        const lx = its > 0 ? to - long / 2 : from + long / 2;
         const [x, z] = [b.x + lx * Math.cos(yaw) + (hd + 0.2 * M) * Math.sin(yaw), b.z - lx * Math.sin(yaw) + (hd + 0.2 * M) * Math.cos(yaw)];
         if (lean < 0.3) {
           const g = sampleFootprint(ground, x, z, yaw, long / 2, 0.2 * M, 2);
