@@ -241,3 +241,11 @@ waits for the owner. The list must not be filled again with polish.
   better. Left: the pools mirror no sky, the Acrópolis' rock shows its facets from
   near, Guihón's edge stands proud downhill. Five Meshy models are no longer drawn
   but still shipped (`open-map-work.md`): the owner's to decide.
+- **2026-12-31, night.** Streets and people merged, not deployed: nobody stands inside
+  another (Éfeso 43.9 pairs to 1.1), windows no longer flicker, no brick courses on
+  jars, fruit and cloth, six people's models mended and their dyes cleaned, no
+  white specks on the ground near the viewer, ground and walls in one night light
+  with a few lamps. Told stories keep their own light. All checks at 0; offGround,
+  slots and poll at 0 in six towns; 13 story steps as they were. Left: the Greek
+  man's cloak, sitting poses, far levels' small holes, about one pair in Damasco at
+  one point, few lamps in small towns. The three branches of this round are in.
