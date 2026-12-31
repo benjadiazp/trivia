@@ -54,23 +54,24 @@ const CORD: Record<string, [from: number, to: number, slot: number]> = { "israel
  * `one`: groups that are one garment, folds and all. `hair`: a group that is hair, not cloth.
  * `body`: between these heights (metres), no farther from the middle than
  * `half` (below 0: past it on that side, for the elder, whose hand and staff are in the middle) and no nearer the front than `front`, there is only cloth: a group
- * found there counts as another, [found, is]. `brow`: how far above the chin
+ * found there counts as another, [found, is]. `more`: the same, in up to two
+ * more boxes [from, to, half] (a skirt wider than between the hands). `brow`: how far above the chin
  * the bare forehead goes, where not 15 cm, and `cheek` how far to each side the
  * features do, where not 5.5 (Nehemías's cheeks are the colour of his gold hems).
  */
-type Mend = { one?: number[][]; hair?: number; brow?: number; cheek?: number; body?: { from: number; to: number; half: number; front?: number; as: [number, number][] } };
+type Mend = { one?: number[][]; hair?: number; brow?: number; cheek?: number; body?: { from: number; to: number; half: number; front?: number; as: [number, number][]; more?: [number, number, number][] } };
 export const MENDS: Record<string, Mend> = {
   "israelite-woman": { one: [[4, 6, 8], [2, 3]], body: { from: 0.28, to: 1.2, half: 0.26, as: [[3, 4], [7, 6]] } },
   "israelite-man": { one: [[0, 2, 5, 8, 9]], body: { from: 0.3, to: 1.4, half: 1, as: [[3, 6]] } },
   "israelite-elder": { one: [[0, 7, 8]], body: { from: 0.36, to: 1.38, half: -0.12, as: [[5, 0], [9, 0], [4, 0], [3, 7]] } },
   "israelite-fisherman": { body: { from: 0.4, to: 0.86, half: 1, as: [[0, 6], [2, 1], [8, 7]] } },
   "israelite-child": { hair: 1 },
-  "water-carrier": { body: { from: 0.3, to: 1.12, half: 0.21, as: [[4, 2], [5, 2]] } },
+  "water-carrier": { body: { from: 0.5, to: 0.94, half: 0.21, as: [[4, 2], [5, 2]], more: [[0.255, 0.5, 0.35], [0.94, 1.24, 0.35]] } },
   merchant: { one: [[1, 6, 9]] },
   isaac: { one: [[2, 7, 8], [0, 6]], body: { from: 0.25, to: 1.42, half: 1, as: [[1, 6], [3, 8], [8, 7]] } },
   noe: { one: [[1, 4, 7, 9]] },
   nehemias: { cheek: 0.085 },
-  "greek-man": { body: { from: 0.64, to: 0.98, half: 0.19, front: 0.03, as: [[0, 7], [4, 7], [3, 7], [9, 7]] } },
+  "greek-man": { one: [[2, 6, 7]], body: { from: 0.64, to: 0.98, half: 0.19, front: 0.03, as: [[0, 7], [4, 7], [3, 7], [9, 7]] } },
   sara: { brow: 0.19, cheek: 0.068, body: { from: 0.3, to: 1.4, half: 1, front: 0.01, as: [[3, 2], [5, 2]] } },
 };
 
@@ -231,8 +232,8 @@ function garmentsOf(groups: number[][], together: number[][] = []): { role: numb
 // GTX 1080 Ti neither kind costs more than the numbers in the shader's text
 // did.) One for the whole render (renderGroup), or three keeps a copy for
 // every draw.
-// (And two of what is put right by hand, MENDS.)
-const ZONE_ROWS = 4 + GROUPS * 2;
+// (And four of what is put right by hand, MENDS.)
+const ZONE_ROWS = 6 + GROUPS * 2;
 const MEND_AT = 2 + GROUPS * 2;
 const zoneNames = Object.keys(zones);
 const NATURAL_AT = zoneNames.length * ZONE_ROWS;
@@ -254,6 +255,7 @@ const table: N = (() => {
     data.set(body ? [body.from, body.to, body.half, body.front ?? 9] : [0, -1, 0, 0], at + MEND_AT * 4);
     // (Four at most: 16 times the group found, and the one it is.)
     data.set([0, 1, 2, 3].map((i) => (body?.as[i] ? body.as[i][0] * 16 + body.as[i][1] : -1)), at + MEND_AT * 4 + 4);
+    [0, 1].forEach((i) => data.set(body?.more?.[i] ? [...body.more[i], body.front ?? 9] : [0, -1, 0, 0], at + (MEND_AT + 2 + i) * 4));
     for (let k = 0; k < GROUPS; k++) {
       const g = groups[k];
       // (One it doesn't have is a colour no texel is near.)
@@ -318,9 +320,12 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
         return g.w.equal(1).select(max(d.sub(0.004), 0), d);
       };
       const each = (then: (k: N) => void) => Loop({ start: uint(0), end: uint(GROUPS), type: "uint", condition: "<" }, ({ i }: N) => then(i));
-      const box: N = table.element(from.add(uint(MEND_AT))).toVar();
       const as: N = table.element(from.add(uint(MEND_AT + 1))).toVar();
-      const inBody: N = at.y.greaterThan(box.x).and(at.y.lessThan(box.y)).and(box.z.greaterThan(0).select(at.x.abs(), at.x).lessThan(box.z)).and(at.z.lessThan(box.w)).toVar();
+      const within = (row: number): N => {
+        const box: N = table.element(from.add(uint(row))).toVar();
+        return at.y.greaterThan(box.x).and(at.y.lessThan(box.y)).and(box.z.greaterThan(0).select(at.x.abs(), at.x).lessThan(box.z)).and(at.z.lessThan(box.w));
+      };
+      const inBody: N = within(MEND_AT).or(within(MEND_AT + 2)).or(within(MEND_AT + 3)).toVar();
       const near: N = float(1e9).toVar();
       each((k) => {
         near.assign(min(near, distance(group(k))));

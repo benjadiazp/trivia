@@ -29,6 +29,7 @@ import { pathToFileURL } from "node:url";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
+import sharp from "sharp";
 import { Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 import { boneKey } from "../../src/app/estudio/mapa/mixamo.ts";
 
@@ -64,7 +65,9 @@ const CLOAKS = { abrahan: { near: 0.09, far: 0.2 }, moises: { near: 0.09, far: 0
  * The people Meshy rigged that need it (the child, the farmer, the shepherd
  * and the other soldiers walk well as they came), in metres, in the pose of
  * the file: `robe`, as ROBES (`hands`: what is nearer the middle, or lower, than this,
- * below the waist, is skirt though a hand moved it), its layers then evened;
+ * below the waist, is skirt though a hand moved it; `lining`: the skirt's
+ * triangles painted darker than this are its lining, wherever a lighter level
+ * left them, and go), its layers then evened;
  * `cloak`, as CLOAKS; `stiff`, what is one hard thing with something held, by a box round it
  * ([x, y, z] from and to) and the bone it goes with.
  */
@@ -72,7 +75,7 @@ const OWN = {
   "israelite-man": { robe: { waist: 1.0, hem: 0.13 }, cloak: { near: 0.07, far: 0.13 } },
   "israelite-woman": { robe: { waist: 0.98, hem: 0.17 } },
   "israelite-elder": { robe: { waist: 1.0, hem: 0.1 } },
-  "water-carrier": { robe: { waist: 0.95, hem: 0.25, hands: [0.265, 0.585] }, stiff: [{ from: [-0.12, 1.49, -0.02], to: [-0.02, 1.62, 0.06], bone: "RightForeArm" }] },
+  "water-carrier": { robe: { waist: 0.95, hem: 0.22, lining: 0.2, hands: [0.265, 0.585] }, stiff: [{ from: [-0.12, 1.49, -0.02], to: [-0.02, 1.62, 0.06], bone: "RightForeArm" }] },
   "soldier-egypt": { stiff: [{ from: [-0.4, 1.3, 0.2], to: [-0.28, 2, 0.5], bone: "RightForeArm" }] },
   "soldier-persia": { stiff: [{ from: [-0.22, 0, 0.13], to: [-0.11, 2, 0.36], bone: "RightForeArm" }] },
 };
@@ -315,8 +318,8 @@ function hiddenOf(points, normals, index, depth, lining) {
     if (Math.abs(p.x) < 0.16) out.push([p, i, new Vector3(p.x, 0, p.z).normalize()]);
     return out;
   });
-  // (A lining is hidden even where it lies through its cloth by a little: there it showed as black nicks.)
-  const least = lining ? -0.012 : 0.001;
+  // (A lining is hidden even where it lies through its cloth by a little: down to `least`: there it showed as black nicks.)
+  const least = lining ? lining.least : 0.001;
   ways.forEach(([p, i, dir]) => {
     const [x0, x1] = [p.x + dir.x * least, p.x + dir.x * depth].sort((m, o) => m - o);
     const [z0, z1] = [p.z + dir.z * least, p.z + dir.z * depth].sort((m, o) => m - o);
@@ -549,6 +552,20 @@ function skinOf(doc) {
       this.index = new (was.getArray().constructor)(kept);
       was.setArray(this.index);
     },
+    /** Leaves out the triangles whose middle passes `test` (its place, and its spot on the picture). */
+    drop(test) {
+      const uv = prim.getAttribute("TEXCOORD_0");
+      const was = prim.getIndices();
+      const kept = [];
+      for (let t = 0; t < this.index.length; t += 3) {
+        const three = [0, 1, 2].map((e) => this.index[t + e]);
+        const [u, v] = [0, 1].map((e) => three.reduce((n, i) => n + uv.getElement(i, [])[e], 0) / 3);
+        const middle = three.reduce((p, i) => p.addScaledVector(this.points[i], 1 / 3), new Vector3());
+        if (!test(middle, u, v)) kept.push(...three);
+      }
+      this.index = new (was.getArray().constructor)(kept);
+      was.setArray(this.index);
+    },
     write(of) {
       const j = new Uint8Array(pos.getCount() * 4);
       const w = new Uint8Array(pos.getCount() * 4);
@@ -564,7 +581,18 @@ function skinOf(doc) {
 }
 
 /** Mends the levels of one person, the full one first (gltf-transform documents, whose scene has its `mixamoRig`). */
-export function mendPerson(id, docs, own = 0) {
+/** How light (0-1, as painted) a file's picture is at a spot of it. */
+async function lightOf(doc) {
+  const image = doc.getRoot().listMaterials()[0].getBaseColorTexture().getImage();
+  const { data, info } = await sharp(Buffer.from(image)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const at = (v, n) => Math.min(n - 1, Math.floor((((v % 1) + 1) % 1) * n));
+  return (a, b) => {
+    const i = (at(b, info.height) * info.width + at(a, info.width)) * info.channels;
+    return (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) / 255;
+  };
+}
+
+export function mendPerson(id, docs, own = 0, pictures = []) {
   const rig = docs[0].getRoot().listScenes()[0].getExtras().mixamoRig;
   const skins = docs.map(skinOf);
   const bones = own || rig.names.length;
@@ -580,7 +608,10 @@ export function mendPerson(id, docs, own = 0) {
         near(p, 0.06, (g, d) => d < least && ([least, k] = [d, g]));
         return k < 0 || arms.reduce((n, b) => n + full.w[k * bones + b], 0) > 0.15;
       };
-      skin.leaveOut(0.05, { ...full.middle, waist: OWN[id].robe.waist, hem: OWN[id].robe.hem, onArm });
+      // (The lighter levels' cloth and lining cross by more.)
+      skin.leaveOut(level ? 0.08 : 0.05, { ...full.middle, least: level ? -0.035 : -0.012, waist: OWN[id].robe.waist, hem: OWN[id].robe.hem, onArm });
+      const { waist, hem, lining } = OWN[id].robe;
+      if (lining && pictures[level]) skin.drop((p, a, b) => p.y > hem && p.y < waist - 0.1 && pictures[level](a, b) < lining);
     }
     if (!level) return skin.write(full.of);
     // What of the full level is nearest and faces the same way.
@@ -610,11 +641,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const [id, m] of Object.entries(list)) {
     const own = m.anim?.file && OWN[id] ? m.anim.bones : 0;
     if ((m.anim?.family !== "mixamo" && !own) || (only.length && !only.includes(id))) continue;
+    // (Read from the WebP files for both sets: they share their triangles and their picture's layout.)
+    let pictures = [];
     for (const set of ["files", "ktx2"]) {
       if (!m[set]) continue;
       const docs = [];
       for (const file of m[set]) docs.push(await io.readBinary(new Uint8Array(readFileSync(new URL(`public${file}`, root)))));
-      mendPerson(id, docs, own);
+      if (set === "files" && own && OWN[id].robe?.lining) pictures = await Promise.all(docs.map(lightOf));
+      mendPerson(id, docs, own, pictures);
       for (const [level, doc] of docs.entries()) {
         const bytes = await io.writeBinary(doc);
         const name = `/models/${id}-lod${level}-${createHash("sha1").update(bytes).digest("hex").slice(0, 12)}.glb`;
