@@ -1627,6 +1627,9 @@ Seven faults from still pictures; what each was.
   and it would have to be cut before that year. The pale angular patches in the sea come with every sea seen from 2 km (Cesarea too), so they are the water's, not Tiro's.
 - **Babilonia's precinct** had its walls and gates, and a paved floor nobody ever saw: it was drawn from its foot, half a metre under the ground, and so was the Vía Procesional. Now there are paved ways
   from the four gates to a court round the tower, and the houses of priests and pilgrims along the walls (number and size ours). The quays in the city stay straight: they were (Perspicacia «Babilonia»). The
-  earth levees outside run in and out.
+  earth levees outside run in and out. The floor's slices are measured before any is laid: each took the edge of the last for ground, and the court was a saw of 15 cm kerbs.
 - **Belén** in Jesús' day is an open village (Juan 7:42; Perspicacia «Belén»: only a village); under the kings it keeps Rehoboam's wall (2 Crónicas 11:5, 6).
-- **Fields of Egipto and Babilonia**: long plots of 44 by 180 m side by side in blocks, not a patchwork on sand. Their measures and direction are ours. Flax in flower is less blue from afar. No ditch is drawn between them.
+- **Fields of Egipto and Babilonia**: long plots of 44 by 180 m side by side in blocks, not a patchwork on sand. Their measures and direction are ours. Flax in flower is less blue from afar. No ditch is drawn between them. Few orchards:
+  with 15% of them Ur's far view cost 2.5 million triangles against 1.2.
+- **The man sitting on a slope of Samaria** was not found sitting: he is most likely a walker in full stride uphill.
+- Still weak: the modelled house of rubble with heavy corner blocks (`house-isr-*`) is in the streets of Belén and Laquis; Ur's far fields don't follow the canal; the roads meet the rivers with no bridge or ford.

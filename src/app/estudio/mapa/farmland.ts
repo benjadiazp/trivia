@@ -574,7 +574,9 @@ export function createFarmland(ctx: FarmlandContext) {
       let kind: Crop;
       if (olivet) kind = k < 0.7 ? CROP.olive : k < 0.85 ? CROP.vine : CROP.barley;
       else if (oasis) kind = k < 0.5 ? CROP.orchard : k < 0.75 ? CROP.barley : k < 0.85 ? CROP.garden : CROP.wheat;
-      else if (flatland) kind = close && k < 0.3 ? CROP.garden : k < 0.35 ? CROP.barley : k < 0.62 ? CROP.wheat : k < (watered ? 0.68 : 0.76) ? CROP.flax : k < 0.84 ? CROP.orchard : k < 0.93 ? CROP.fallow : CROP.ploughed;
+      // (Few orchards: there are many plots, and their palms are most of what a far view costs.)
+      else if (watered) kind = close && k < 0.3 ? CROP.garden : k < 0.4 ? CROP.barley : k < 0.7 ? CROP.wheat : k < 0.75 ? CROP.flax : k < 0.8 ? CROP.orchard : k < 0.92 ? CROP.fallow : CROP.ploughed;
+      else if (flatland) kind = close && k < 0.3 ? CROP.garden : k < 0.35 ? CROP.barley : k < 0.62 ? CROP.wheat : k < 0.76 ? CROP.flax : k < 0.84 ? CROP.orchard : k < 0.93 ? CROP.fallow : CROP.ploughed;
       else if (terraced) kind = k < 0.3 ? CROP.olive : k < 0.46 ? CROP.vine : k < 0.7 ? CROP.barley : k < 0.84 ? CROP.wheat : k < 0.94 ? CROP.fallow : CROP.ploughed;
       else if (close && k < 0.35) kind = CROP.garden;
       else kind = k < 0.3 ? CROP.barley : k < 0.56 ? CROP.wheat : k < 0.62 && f.wet > 0.3 ? CROP.flax : k < 0.72 ? CROP.fallow : k < 0.78 ? CROP.ploughed : k < 0.89 ? CROP.olive : CROP.vine;

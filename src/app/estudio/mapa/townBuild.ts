@@ -488,15 +488,23 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const n = Math.max(b.id === "recinto-etemenanki" ? 33 : 1, Math.min(Math.ceil((high - low) / (0.3 * METER)), Math.floor(L / (1.2 * METER)), 160));
       const sw = long ? b.w * METER : L / n;
       const sd = long ? L / n : b.d * METER;
-      for (let i = 0; i < n; i++) {
+      const paved = b.id === "recinto-etemenanki" || b.id === "via-procesional";
+      const slices = Array.from({ length: n }, (_, i) => {
         const t = -L / 2 + ((i + 0.5) * L) / n;
         const [lx, lz] = long ? [0, t] : [t, 0];
-        const sx = x + lx * Math.cos(yaw) + lz * Math.sin(yaw);
-        const sz = z - lx * Math.sin(yaw) + lz * Math.cos(yaw);
-        const f = sampleFootprint(ground, sx, sz, yaw, sw / 2, sd / 2, 3);
+        return { t, sx: x + lx * Math.cos(yaw) + lz * Math.sin(yaw), sz: z - lx * Math.sin(yaw) + lz * Math.cos(yaw) };
+      });
+      const under = ({ sx, sz }: { sx: number; sz: number }) => sampleFootprint(ground, sx, sz, yaw, sw / 2, sd / 2, 3);
+      // Babilonia's paving is measured before any of it is laid: a slice took
+      // the edge of the last one for ground and lay a kerb higher, and so on
+      // in a saw's teeth.
+      const measured = paved ? slices.map(under) : null;
+      for (const [i, slice] of slices.entries()) {
+        const { t, sx, sz } = slice;
+        const f = measured ? measured[i] : under(slice);
         const top = f.max + 0.15 * METER;
         // Drawn from its foot, half a metre down, Babilonia's paving was never seen: it lay under the ground.
-        const foot = b.id === "recinto-etemenanki" || b.id === "via-procesional" ? top - 0.15 * METER : f.min - 0.5 * METER;
+        const foot = paved ? top - 0.15 * METER : f.min - 0.5 * METER;
         blocks.push({ part: "box", x: sx, z: sz, y: foot, w: sw, h: top - foot, d: sd, yaw, color: "#d9d1c0", kind: KIND.plain, monument: { id: b.id, height: b.id === "recinto-etemenanki" ? precinctPart(t / METER) : 0.15, slope: 0 } });
         platforms.push({ x: sx, z: sz, w: sw, d: sd, yaw, top });
       }
