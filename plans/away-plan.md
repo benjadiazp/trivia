@@ -69,11 +69,11 @@ The rules, points and look of each game stay as they are.
 
 ### 4. Great places still missing
 
-- [x] Éfeso's colonnaded street to its harbour (its bearing being set on the grid).
-- [ ] Roma's quarter of the rich on its hills.
-- [ ] Damasco's calle Recta.
+- [x] Éfeso's colonnaded street to its harbour (on the grid since the second round).
+- [x] Roma's quarter of the rich on its hills.
+- [x] Damasco's calle Recta.
 - [ ] Nínive's circuit with its gates and moat, if the sources give enough.
-- [ ] The packed ruins of Jerusalén after 607.
+- [x] The packed ruins of Jerusalén after 607.
 
 ### 5. Smoothness
 
@@ -141,3 +141,12 @@ waits for the owner. The list must not be filled again with polish.
   are as they were. Under way: Éfeso's street on the grid, Damasco's calle Recta,
   Roma's rich quarter, Jerusalén's ruins; the offline update and interrupted
   games; the fresh viewer.
+- **2026-12-31, 02:45.** Merged, not deployed: an offline update that takes the
+  saved copy's place only when whole, and games that go on after a reload or a
+  crash. Tried on a device that had saved the live version: offline it went on
+  with the old copy, offered "Actualizar los juegos (10 archivos nuevos)", took
+  no recording again, and then played the new one offline. (The benchmarks'
+  Chrome makes `localStorage.setItem` do nothing: put it back, or the button
+  reads as if nothing had been saved.) Not tried: Safari, an iPad, the real
+  Cloudflare. Merged too: Éfeso's street on the grid, Damasco's calle Recta,
+  Roma's rich quarter (faint from 1 km), Jerusalén's ruins of 607 to 455.
