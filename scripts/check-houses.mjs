@@ -38,6 +38,7 @@ const ALL = args.includes("--all");
 const MAX = opt("max", null);
 
 const { MODELS } = await map("models.ts");
+const { riversideOf } = await map("riversides.ts");
 const { METER, NEAR_RELIEF } = await map("units.ts");
 const { KIND } = await map("cities.ts");
 const { buildEraSteps } = await map("townBuild.ts");
@@ -384,10 +385,13 @@ for (const year of new Set(scenes.map((s) => s.year))) {
       for (let i = Math.floor((b.x - r) / CELL); i <= (b.x + r) / CELL; i++)
         for (let k = Math.floor((b.z - r) / CELL); k <= (b.z + r) / CELL; k++) cells.set(`${i},${k}`, [...(cells.get(`${i},${k}`) ?? []), b]);
     }
+    const beside = riversideOf(p.id, g.project);
     for (const s of near) {
       // One line for each kind of person and what he is in: an army passes in hundreds.
       const hits = new Map();
       for (const [who, wx, wz, half, t] of s.spots) {
+        // Nor in the river drawn beside it, which the ground knows nothing of (riversides.ts).
+        if (beside?.within(wx, wz, 4)) hits.set(`${who} stands in the river of ${p.id}`, [t === undefined ? "" : `${t} s`]);
         const hit = cells.get(`${Math.floor(wx / METER / CELL)},${Math.floor(wz / METER / CELL)}`)?.find((b) => {
           if (s.t.floor && b.built) return false;
           const dx = wx / METER - b.x;
