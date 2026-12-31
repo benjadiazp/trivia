@@ -14,7 +14,7 @@ import * as THREE from "three/webgpu";
 import { Fn, If, Loop, abs, bool, countTrailingZeros, uint, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, renderGroup, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { houseShade, noHouses } from "../houseShade";
 import { shadowOrigin } from "./shadows";
-import { TOWN_NIGHT } from "./streetShade";
+import { NEAR_NIGHT } from "./streetShade";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 import { minimumCloudSample } from "../life";
 
@@ -1087,9 +1087,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
-      // (By night a town's ground is as dim as its walls: streetShade.ts nightWalls.)
-      const dim = mix(1, TOWN_NIGHT, inTown.mul(u.night));
-      color.assign(mix(color, g.mul(vec3(lit.mul(0.9).mul(u.sunK)).add(giK.mul(u.skyK).mul(0.45).mul(houses.y))).mul(ao).add(u.sunColor.mul(sheen)).mul(dim), close.mul(mix(0.9, 1, inTown))));
+      color.assign(mix(color, g.mul(vec3(lit.mul(0.9).mul(u.sunK)).add(giK.mul(u.skyK).mul(0.45).mul(houses.y))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
     });
 
     // The fields round the towns (farmland.ts's mask): parcels of
@@ -1304,6 +1302,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const lit = c.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(u.sunK).mul(sun)).add(giK.mul(u.skyK).mul(0.5)));
       color.assign(mix(color, lit, wayAll.mul(0.8).mul(float(1).sub(close.mul(0.9)))));
     });
+
+    // By night, from low, the land with its fields and roads is as dim as the
+    // walls on it (streetShade.ts nightWalls); from high it keeps the map's own night.
+    color.mulAssign(mix(1, NEAR_NIGHT, close.mul(u.night).mul(clamp(max(water, sea), 0, 1).oneMinus())));
 
     // The weather (webgpu/weather.ts): snow by altitude, wet ground, puddles, dew, the flash.
     weatherGround(color, groundN, world, demN, px, max(water, sea));

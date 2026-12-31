@@ -31,15 +31,15 @@ const read = (at: N, level: N): N => ((texture(noHouses, at) as N).level(level) 
  * The ground and the cards of far houses take the night by a tint of the
  * day's light (sky.ts NIGHT); the models, from a moon and a night sky far
  * weaker than that: in a street the ground lay like snow between black
- * walls. The two meet half way: this on the walls, and TOWN_NIGHT on the ground.
+ * walls. The two meet half way: this on the walls, and NEAR_NIGHT on the ground.
  * Stronger on the side of the moon's glow, so a house keeps its corners.
  */
 export const nightWalls = (): N => {
-  const glow: N = normalWorld.xz.dot(u.sunDirection.xz).mul(0.28).add(normalWorld.y.mul(0.12)).add(0.42);
+  const glow: N = normalWorld.xz.dot(u.sunDirection.xz).mul(0.28).add(normalWorld.y.mul(-0.05)).add(0.42);
   return vec3(0.16, 0.2, 0.33).mul(glow.mul(u.night).mul(Math.PI)) as N;
 };
-/** What a town's ground keeps of the night's light on open land. */
-export const TOWN_NIGHT = 0.5;
+/** What the ground seen from low keeps of the map's night. */
+export const NEAR_NIGHT = 0.5;
 
 /** How much of the sky's light a wall keeps at the foot of a lane as wide as its houses are high, or narrower (0.3 to 0.4 by its geometry). */
 const LEAST = 0.4;

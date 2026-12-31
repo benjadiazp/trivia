@@ -12,7 +12,7 @@ const { fract, float, max, sin, smoothstep, vec3 } = TSL as unknown as Record<st
 /** Lamplight (linear), as bright as the night's own light lets it seem. */
 const FLAME: N = vec3(1, 0.42, 0.11);
 /** The shares of windows with a lamp behind them, and of doors with one beside, in the evening. */
-export const LIT = { window: 0.22, storey: 0.09, shop: 0.12, door: 0.07 };
+export const LIT = { window: 0.3, storey: 0.09, shop: 0.12, door: 0.2 };
 
 /** Whether this window's or door's lamp burns now (0-1), `luck` its own number: they go out one by one. */
 export const burns = (luck: N, share: number): N => {
