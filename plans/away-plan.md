@@ -1,0 +1,118 @@
+# Working while the owner is away (from 2026-12-30)
+
+A session that starts or wakes up reads this file first, then does the first
+step not ticked. The log at the end says where things stand.
+
+**What the owner asked** (2026-12-30, evening, right after approving the
+deploy of `59a3bac3`): "I'll go out of the city for a few days, so I need you
+to plan a multi-day strategy to keep working without my input. Keep iterating
+on improvements and closing the remaining roadmap items."
+
+## Rules
+
+- **Nobody will answer.** Decide, write the decision down here, go on. Never
+  start something that waits for an answer.
+- **No paid recording.** The recording hook asks the owner each time, and
+  would stop the work until they are back. So: no real `voice`, `sfx` or
+  `music` run, and no way round the hook. Recorded texts don't change. New
+  spoken texts are avoided; if one is needed, its dry run goes in the log.
+- **Commit to `main` and push** after each finished piece (standing
+  permission). **Deploy only if the owner said so for these days**: see "Owner's
+  answers" below. If it is empty, nothing is deployed.
+- `.env`, the untracked files, the old worktrees and the owner's Chrome and
+  `localhost:3000` are left alone.
+- One browser or speed test at a time. Speed tests run with no agent working.
+- Before graphics work, look whether the owner's games or another program use
+  the card (`nvidia-smi`).
+- Agents: at most three at once, each in its own worktree with its own files,
+  about two hours, one round of fixes ([brief](estudio/agent-brief.md)). The
+  main session reads the change, runs the checks, looks at the pictures and
+  merges. An agent's report is not proof.
+- Every visible change gets a before-and-after picture in
+  `bench/results/<topic>-<date>/`.
+- Bible facts and looks come from the JW library with their source; what is
+  ours is said to be ours.
+
+## Order of work
+
+Ranked by what someone looking at the map or playing would notice, that needs
+no new model, no paid credit and no choice of the owner's.
+
+### 1. Measure while the PC is quiet
+
+- [ ] Jerusalén's street, Rabá's and Babilonia: are the slowest frames worse
+  since the last deploy? If so, find the cause and cure it before anything else.
+- [ ] The other rows of [open work](estudio/open-map-work.md) marked "time
+  again on a quiet PC".
+
+### 2. Faults people can see
+
+- [ ] Stories: the Carmelo's fire and trench, the ropes at Cauda, flames
+  against a bright sky, stacked jars that read as brick towers, Amalec's lines
+  that stand rather than fight, rain rings on decks, things gone for a
+  moment as they change level of detail.
+- [ ] The faults listed as "to confirm in a playing clip": film them, then cure
+  or strike them out.
+- [ ] Towns: the market's awning on Rabá's crossing, a town left on another
+  ground than the one drawn (look again), doors missing on the streets of
+  Mesopotamia and Egipto.
+
+### 3. The games, which are what the group plays
+
+- [ ] Countdowns that keep true time when the page stalls (Trivia, Rosco,
+  ¿Quién soy?), with tests.
+- [ ] Pause by itself when the page is hidden; the host resumes.
+- [ ] An offline update that fails half way must not lose the saved copy.
+- [ ] Go on with an interrupted game after a reload, answers hidden.
+
+The rules, points and look of each game stay as they are.
+
+### 4. Great places still missing
+
+- [ ] Éfeso's colonnaded street to its harbour.
+- [ ] Roma's quarter of the rich on its hills.
+- [ ] Damasco's calle Recta.
+- [ ] Nínive's circuit with its gates and moat, if the sources give enough.
+- [ ] The packed ruins of Jerusalén after 607.
+
+### 5. Smoothness
+
+- [ ] The long frames when a story opens or changes step.
+- [ ] Storms at 4K; the shade under the temple's porticoes made cheaper; the
+  far shore drawn twice in the water's mirror.
+- [ ] Light and ground: far hills too bright on one side, houses shaded by the
+  houses beside them, the sun near the horizon.
+
+### 6. Fresh eyes
+
+- [ ] Agents who haven't seen the code look at pictures of every story and of
+  the main towns by era, and rank what looks wrong. The worst are cured, then
+  looked at once more. At most two rounds.
+
+### 7. Close
+
+- [ ] The full set of checks, a build, a last speed comparison against
+  `59a3bac3`, the plans up to date, and a report for the owner with pictures.
+
+**When to stop:** when what is left is only what nobody would notice, or what
+waits for the owner. The list must not be filled again with polish.
+
+## Not attempted
+
+- What needs new 3D models (bucket C): lifelike oxen and flocks, more peoples,
+  better houses, Belsasar, Daniel, Greek soldiers.
+- What needs the owner (bucket D): the iPhone, the iPads and the Mac; listening
+  to the music and the three new sounds; the review of dates and staging; what
+  a touch does in a filmed shot; new game modes, host mode, tournaments.
+- Anything with a new service, account or cost, or a change to the published
+  site's address or hosting.
+
+## Owner's answers
+
+(None yet about deploying in these days.)
+
+## Log
+
+- **2026-12-30, 22:00.** Live is `59a3bac3` (main at 3571bd07): its pages were
+  compared with the build, and Éfeso was flown to on the live site. To go back:
+  `9eaf6ad8`. The plan written; the first speed comparison started.

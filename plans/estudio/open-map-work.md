@@ -1,5 +1,7 @@
 # Open map work: triage (2026-12-22)
 
+> **Published 2026-12-30, evening,** as `59a3bac3` (main at 3571bd07): the towns of every land built up, people along the lanes. The order of the work left is in [the plan for the owner's days away](../away-plan.md).
+>
 > **Published 2026-12-30** as `9eaf6ad8` (main at b32a9edd): Mesopotamia's houses round their courts and two new sounds; before it `2cee71fe` (main at 82bd4c04): the night of
 > December 29 to 30, shadows on by default, the new narration.
 >
