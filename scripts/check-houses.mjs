@@ -108,7 +108,7 @@ globalThis.document ??= {
     return { width: 0, height: 0, getContext: () => nothing };
   },
 };
-const { Scene } = await import("three");
+const { Camera, Scene } = await import("three");
 const { createTales, ENDS, STERN } = await map("tales.ts");
 const { createGabaon } = await map("gabaon.ts");
 const { createBabylon } = await map("babylon.ts");
@@ -156,7 +156,7 @@ const overboard = (part, t, list, unit, aboard) => {
  * passes. `aboard`: how many were looked at in the boats, and who was not on the planks.
  */
 const played = (e, scale, g) => {
-  const ctx = { scene: new Scene(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {}, fallWalls() {}, requestRender() {} };
+  const ctx = { scene: new Scene(), camera: new Camera(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {}, fallWalls() {}, requestRender() {} };
   const made = { tale: createTales, gabaon: createGabaon, babylon: createBabylon, stage: createStages, act: createActs }[e.type](ctx);
   const part = e.scene ?? e.phase ?? e.stage;
   const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type]?.[part] ?? e.seconds;

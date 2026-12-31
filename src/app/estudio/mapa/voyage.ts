@@ -86,21 +86,119 @@ const GIRTHS: { z: number; half: [number, number][] }[] = [
 /** When each rope goes under her, and when it is tight (seconds). */
 export const ROPES = GIRTHS.map((g, i) => ({ z: g.z, from: 1.6 + i * 2.2, tight: 4.4 + i * 2.2 }));
 const ROPE_ROWS = 200;
+const ROPE_SIDES = 5;
 /** How much of a rope is out when the share `k` of it has been passed: whole rows of its triangles, from her left side down under the keel and up the other. */
 export const ropeOut = (count: number, k: number) => Math.round(k * ROPE_ROWS) * (count / ROPE_ROWS);
-/** The ropes round her hull, each a doubled cable from rail to rail and in over it to the hands that haul it: in the ship's own metres, its middle at the keel. */
-export function ropeGeometry(i: number) {
-  const { z, half } = GIRTHS[i];
-  const side = (s: number) => half.map(([y, x]) => new THREE.Vector3(s * (x + 0.07), y, z));
-  // Over the rail, sagging to the hands at a man's waist, and its slack falling
-  // behind them to lie in a bight on the deck: straight and cut off at the
-  // hands, it looked like a pole held out.
-  const inboard = (s: number) =>
-    [[half[half.length - 1][1] - 0.2, 4.4, 0], [3.05, WAIST + 0.84, 0], [2.4, WAIST + 0.93, 0], [1.95, WAIST + 0.6, 0.02], [1.6, WAIST + 0.16, 0.05], [1.2, WAIST + 0.06, 0.14], [0.75, WAIST + 0.06, 0.3], [0.5, WAIST + 0.06, 0.02], [0.8, WAIST + 0.06, -0.26], [1.2, WAIST + 0.07, -0.3]].map(([x, y, dz]) => new THREE.Vector3(s * x, y, z + dz));
-  const points = [...inboard(-1).reverse(), ...side(-1).reverse(), ...side(1), ...inboard(1)];
-  const cables = [-0.16, 0.16].map((dz) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => p.clone().setZ(p.z + dz)), false, "catmullrom", 0.35), ROPE_ROWS, 0.05, 6));
-  return cables;
+/** `n` ropes of `rows` rows in one mesh, to be laid by layRope. Their triangles are listed row by row, so that a draw range pays all of them out together. */
+export function ropes(n: number, rows: number) {
+  const g = new THREE.BufferGeometry();
+  const ring = ROPE_SIDES + 1;
+  for (const name of ["position", "normal"]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * (rows + 1) * ring * 3), 3));
+  const index: number[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let k = 0; k < n; k++)
+      for (let i = 0; i < ROPE_SIDES; i++) {
+        const a = (k * (rows + 1) + r) * ring + i;
+        index.push(a, a + 1, a + ring, a + 1, a + ring + 1, a + ring);
+      }
+  g.setIndex(index);
+  g.userData.rows = rows;
+  return g;
 }
+/** Lays the `k`th of them along `at` (0 to 1). */
+export function layRope(g: THREE.BufferGeometry, k: number, radius: number, at: (u: number, out: THREE.Vector3) => THREE.Vector3) {
+  const rows = g.userData.rows as number;
+  const [position, normal] = [g.getAttribute("position"), g.getAttribute("normal")];
+  const points = Array.from({ length: rows + 1 }, (_, r) => at(r / rows, new THREE.Vector3()));
+  const along = new THREE.Vector3();
+  const side = new THREE.Vector3(0.3, 0.2, 1);
+  const up = new THREE.Vector3();
+  for (let r = 0; r <= rows; r++) {
+    along.copy(points[Math.min(rows, r + 1)]).sub(points[Math.max(0, r - 1)]).normalize();
+    // Carried on from the row before, so that it never twists.
+    side.addScaledVector(along, -side.dot(along)).normalize();
+    up.crossVectors(along, side);
+    for (let i = 0; i <= ROPE_SIDES; i++) {
+      const a = (i / ROPE_SIDES) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const [x, y, z] = [side.x * c + up.x * s, side.y * c + up.y * s, side.z * c + up.z * s];
+      const v = (k * (rows + 1) + r) * (ROPE_SIDES + 1) + i;
+      normal.setXYZ(v, x, y, z);
+      position.setXYZ(v, points[r].x + x * radius, points[r].y + y * radius, points[r].z + z * radius);
+    }
+  }
+  position.needsUpdate = normal.needsUpdate = true;
+}
+/** Where a cable comes in over her rail (metres out from her middle, up from the keel). */
+const railOf = (i: number): [number, number] => [GIRTHS[i].half[GIRTHS[i].half.length - 1][1] - 0.3, 4.42];
+/** The doubled cable round her hull, from rail to rail, in the ship's own metres (its middle at the keel); `slack` 0-1: how far it still hangs under her. */
+export const cables = () => ropes(2, ROPE_ROWS);
+export function layCables(g: THREE.BufferGeometry, i: number, slack: number) {
+  const { z, half } = GIRTHS[i];
+  const [x, y] = railOf(i);
+  const side = (s: number) => [...half.map(([h, w]) => new THREE.Vector3(s * (w + 0.06) * (1 + 0.12 * slack * (1 - h / 4.05)), h - 0.7 * slack * (1 - h / 4.05), z)), new THREE.Vector3(s * (x + 0.14), y, z), new THREE.Vector3(s * x, y, z)];
+  const curve = new THREE.CatmullRomCurve3([...side(-1).reverse(), ...side(1)], false, "catmullrom", 0.35);
+  [-0.16, 0.16].forEach((dz, k) => layRope(g, k, 0.04, (u, out) => curve.getPoint(u, out).setZ(z + dz)));
+}
+
+/** The two men a side at each rope: how far from it along her, and how far out from her middle. */
+const HAULERS = [0, 1].map((k) => ({ along: k ? 0.42 : -0.42, across: 1.75 + k * 0.25 }));
+/** The hands of a sailor in the clip `pull`, a tenth of it apart: up from his feet and ahead of him (metres; measured on his own skeleton). */
+const PULL = { seconds: 4.6667, up: [0.87, 0.88, 0.6, 0.33, 0.3, 0.33, 0.42, 0.6, 0.86, 0.9], ahead: [0.06, 0.06, 0.13, 0.24, 0.25, 0.23, 0.19, 0.12, 0.1, 0.07] };
+const pulled = (row: number[], q: number) => {
+  const i = Math.floor(q * 10);
+  const k = q * 10 - i;
+  return row[i % 10] * (1 - k) + row[(i + 1) % 10] * k;
+};
+/** What comes in over the rail at one rope: to each of the four men at it (her left side's, then her right's), through his hands, and its end in a coil on the deck. */
+export const hauls = () => ropes(4, HAUL_ROWS);
+const HAUL_ROWS = 72;
+/** How much of the hauls is there: the left side's from the start, the right side's once the cable has come round to them. */
+export function layHauls(g: THREE.BufferGeometry, i: number, t: number) {
+  const { z } = GIRTHS[i];
+  const [rx, ry] = railOf(i);
+  const round = smoothstep(ROPES[i].from + 1.4, ROPES[i].from + 2, t);
+  let k = 0;
+  for (const s of [-1, 1])
+    HAULERS.forEach(({ along, across }, m) => {
+      const dir = Math.sign(along);
+      // The same second of the clip as he has it (man()): their place in the list sets it.
+      const post = HELM.length + i * 4 + (s > 0 ? 0 : 2) + m;
+      const q = ((((t + post * 1.7) / PULL.seconds) % 1) + 1) % 1;
+      const hand = new THREE.Vector3(across + pulled(PULL.ahead, q), WAIST + pulled(PULL.up, q), z + along);
+      const rail = new THREE.Vector3(rx, ry, z + dir * 0.16);
+      // So much rope between the rail and his hands: it sags as they near it, and swings with the ship.
+      const span = rail.distanceTo(hand);
+      const sag = Math.sqrt(Math.max(0.004, 0.375 * span * (1.86 - span))) * (1 + 0.12 * Math.sin(t * 3.1 + k * 2));
+      const swing = 0.07 * Math.sin(t * 2.3 + k * 1.7);
+      const drawn = s > 0 ? round : 1;
+      layRope(g, k++, 0.028, (v, out) => {
+        const u = v * drawn;
+        if (u < 0.36) {
+          const w = u / 0.36;
+          out.lerpVectors(rail, hand, w);
+          const hang = 4 * w * (1 - w);
+          out.y = Math.max(WAIST + 0.05, out.y - sag * hang);
+          out.z += swing * hang;
+        } else {
+          // Down past his knee, and round and round behind him, no turn quite on the last.
+          const w = (u - 0.36) / 0.64;
+          const a = w * 15.5;
+          const wide = 0.3 + 0.06 * Math.sin(a * 0.63 + k * 2.1);
+          const [cx, cz] = [across - 0.52, z + along + dir * 0.2];
+          const fall = Math.min(1, w / 0.2);
+          const ease = fall * fall * (3 - 2 * fall);
+          out.set(cx + Math.cos(a) * wide, WAIST + 0.04 + 0.012 * a * 0.5, cz + dir * Math.sin(a) * wide * 0.85);
+          out.x += (hand.x - out.x) * (1 - ease);
+          out.z += (hand.z + dir * 0.12 * Math.sin(fall * Math.PI) - out.z) * (1 - ease);
+          out.y += (hand.y - out.y) * (1 - fall) ** 1.6;
+        }
+        out.x *= s;
+        return out;
+      });
+    });
+}
+const smoothstep = (a: number, b: number, t: number) => THREE.MathUtils.smoothstep(t, a, b);
 
 type Post = { model: string; along: number; across: number; face: number; clip?: string };
 const NAMED = ["pablo", "lucas", "aristarco"];
@@ -224,7 +322,7 @@ export const ABOARD: Record<VoyageScene, Post[]> = {
   cauda: crowd(
     [
       ...HELM,
-      ...ROPES.flatMap(({ z }) => [1, -1].flatMap((s) => [0, 1].map((k): Post => ({ model: "sailor", along: z + (k ? 0.42 : -0.42), across: s * (1.75 + k * 0.25), face: s * LEFT, clip: "pull" })))),
+      ...ROPES.flatMap(({ z }) => [1, -1].flatMap((s) => HAULERS.map(({ along, across }): Post => ({ model: "sailor", along: z + along, across: s * across, face: s * LEFT, clip: "pull" })))),
       ...three(-6.7, 1.2, 0.25, [undefined, undefined, "pray"]),
       { model: "centurion", along: -6.4, across: -1.3, face: 0, clip: "point" },
     ],

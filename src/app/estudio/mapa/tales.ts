@@ -4,7 +4,7 @@
 // - carmel: Elías on the Carmelo after three and a half years without rain
 //   (1 Reyes 18:19-39; Santiago 5:17). Told briefly: Baal's prophets round
 //   a plain heap of stones (no image), Elías repairs Jehová's altar with 12
-//   stones and a trench of water, and the fire comes down.
+//   stones and a trench of water, and the fire comes down (altarFire.ts).
 // - cloud: on the summit Elías prays; seven times his servant looks to the
 //   sea, and the seventh a small cloud rises from it; the sky goes black,
 //   the wind blows and a downpour falls (1 Reyes 18:41-45).
@@ -48,6 +48,7 @@ import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PROSTRATE } from "./prostrate";
 import { METER } from "./units";
+import { TRENCH, createAltarFire } from "./altarFire";
 import { setCelestialOverride, setStoryFill } from "./sky";
 import { LAKE_RAISE, SHIP_DRAFT, drawnSea, layOnWaves, leanOf, setSeaWeather, waterCuts, type FootCut, type HullCut, type HullRide } from "./water";
 import { MARCH_ORDER, type Struck } from "./camp";
@@ -59,7 +60,7 @@ import type { Subject } from "./cinema";
 import type { WeatherMode } from "./weather";
 import { TALE_LENGTH } from "./storyTimes";
 import { MOUTH, createGreatFish, fishAt } from "./greatFish";
-import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, ROPES, ladderGeometry, onShore, ropeOut, VOYAGE_SCENES, WAIST, deckAt, isDrawn, isVoyage, man, ropeGeometry, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
+import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, ROPES, cables, hauls, ladderGeometry, layCables, layHauls, onShore, ropeOut, VOYAGE_SCENES, WAIST, deckAt, isDrawn, isVoyage, man, since, voyageCast, windToward, yawOf, type VoyageScene } from "./voyage";
 import { ROW, ROWER, strokeAt } from "./rowing";
 import { logPile } from "./logs";
 import { OARS, rowing, underWay } from "./wakes";
@@ -75,6 +76,7 @@ export const TALE_SUBJECTS = ["@elias", "@altar", "@baal", "@crowd", "@servant",
 
 export type TaleContext = {
   scene: THREE.Scene;
+  camera: THREE.Camera;
   project: (lat: number, lon: number) => [number, number];
   groundAt: (x: number, z: number) => number;
   standAt?: (x: number, z: number) => number;
@@ -319,7 +321,6 @@ export function createTales(g: TaleContext) {
   const woodMaterial = new THREE.MeshLambertMaterial({ color: "#6b4a2c" });
   // The oars: weathered, as the boat's own planks are.
   const oarMaterial = new THREE.MeshLambertMaterial({ color: "#8c8071" });
-  const waterMaterial = new THREE.MeshLambertMaterial({ color: "#5f8fa6", transparent: true, opacity: 0.85, emissive: "#14323f" });
   // An unhewn field stone, 1 m from its middle to its sides.
   const stoneGeometry = (() => {
     const round = new THREE.IcosahedronGeometry(1, 3);
@@ -352,13 +353,11 @@ export function createTales(g: TaleContext) {
   const altarLogs = new THREE.MeshLambertMaterial({ vertexColors: true });
   const baalLogs = new THREE.MeshLambertMaterial({ vertexColors: true });
   const altarWood = new THREE.Mesh(logPile(true), altarLogs);
-  const trench = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48, 1).rotateX(-Math.PI / 2), waterMaterial);
   // Baal's altar: a plain heap of stones with wood, no image or symbol (stories.md).
   const baalStones = Array.from({ length: 9 }, () => new THREE.Mesh(stoneGeometry, stoneMaterial));
   const baalWood = new THREE.Mesh(altarWood.geometry, baalLogs);
-  // The fire from above: a column of light that fades (the particles do the rest).
-  const fireMaterial = new THREE.MeshBasicMaterial({ color: "#ffbf66", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const fireColumn = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1, 1, 20, 1, true).translate(0, 0.5, 0), fireMaterial);
+  // The fire from above, and the trench it licks dry.
+  const altarFire = createAltarFire(g.camera);
   // Cargo thrown from the ship (Jonás 1:5).
   const cargo = Array.from({ length: 6 }, () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial));
   // The small cloud from the sea (1 Reyes 18:44): soft puffs facing the camera.
@@ -392,20 +391,23 @@ export function createTales(g: TaleContext) {
   bilge.frustumCulled = false;
   group.add(stern, bilge);
   // The ropes round Pablo's ship (Hechos 27:17).
-  const ropeMaterial = new THREE.MeshLambertMaterial({ color: "#b8a070" });
-  const ropes = ROPES.map((_, i) => {
-    const cables = ropeGeometry(i).map((g) => new THREE.Mesh(g, ropeMaterial));
-    return new THREE.Group().add(...cables);
+  const ropeMaterial = new THREE.MeshLambertMaterial({ color: "#a48e66" });
+  // Round her hull, and in over the rail to those who haul them (voyage.ts), laid again as they move.
+  const ropes = ROPES.map(() => {
+    const [round, haul] = [cables(), hauls()].map((g) => new THREE.Mesh(g, ropeMaterial));
+    for (const m of [round, haul]) m.frustumCulled = false;
+    return { round, haul, slack: NaN, at: NaN };
   });
-  group.add(...ropes);
+  const ropeMeshes = ropes.flatMap((r) => [r.round, r.haul]);
+  group.add(...ropeMeshes);
   // The rope ladder down her side to the small boat at Mira, and the strip of
   // cloth at her masthead that tells where the wind is from.
   const ladder = new THREE.Mesh(ladderGeometry(), ropeMaterial);
   const pennantMaterial = new THREE.MeshLambertMaterial({ color: "#a5402c", side: THREE.DoubleSide });
   const pennant = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 1), pennantMaterial);
   pennant.frustumCulled = false;
-  group.add(greatFish.group, ladder, pennant, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
-  const props = [stern, bilge, greatFish.group, ladder, pennant, ...ropes, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
+  group.add(greatFish.group, ladder, pennant, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
+  const props = [stern, bilge, greatFish.group, ladder, pennant, ...ropeMeshes, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
 
   const ways = {
     run: new Way(RUN_WAY, g.project),
@@ -1245,7 +1247,11 @@ export function createTales(g: TaleContext) {
     for (const p of props) p.visible = false;
     layOars(scene, t, unit);
     if (scene === "calm" && isDrawn(listOf(scene, false)[0])) layStern(t, unit);
-    group.visible = scene === "calm" || scene === "walkWater" || scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension" || isVoyage(scene);
+    group.visible = scene === "calm" || scene === "walkWater" || scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension" || scene === "bush" || isVoyage(scene);
+    if (scene === "bush" && isDrawn(listOf(scene, false)[1])) {
+      const [bx, bz] = at(BUSH);
+      altarFire.bush(t, unit, new THREE.Vector3(bx, stand(bx, bz), bz));
+    }
     if (isVoyage(scene) && isDrawn(listOf(scene, false)[0])) {
       const leg = LEGS[scene];
       const ship = listOf(scene, false)[0];
@@ -1275,15 +1281,19 @@ export function createTales(g: TaleContext) {
     if (scene === "cauda" && isDrawn(listOf(scene, false)[0])) {
       const ship = listOf(scene, false)[0];
       ropes.forEach((r, i) => {
-        r.visible = t > ROPES[i].from;
+        r.round.visible = r.haul.visible = t > ROPES[i].from;
+        if (!r.round.visible) return;
         // Under her with some slack, then hauled tight against the planks.
         const slack = 1 - smooth(ROPES[i].from + 1.3, ROPES[i].tight, t);
+        if (slack !== r.slack) layCables(r.round.geometry, i, (r.slack = slack));
+        if (t !== r.at) layHauls(r.haul.geometry, i, (r.at = t));
         // Paid out over her side, under the keel and up to the hands across.
-        for (const m of r.children as THREE.Mesh[]) m.geometry.setDrawRange(0, ropeOut(m.geometry.index!.count, Math.min(1, (t - ROPES[i].from) / 1.5)));
-        r.position.copy(ship.position);
-        r.position.y -= 0.7 * slack * unit;
-        r.rotation.set(ship.tilt?.[0] ?? 0, ship.yaw, ship.tilt?.[1] ?? 0, "YXZ");
-        r.scale.set((1 + 0.12 * slack) * unit, unit, unit);
+        r.round.geometry.setDrawRange(0, ropeOut(r.round.geometry.index!.count, Math.min(1, (t - ROPES[i].from) / 1.5)));
+        for (const m of [r.round, r.haul]) {
+          m.position.copy(ship.position);
+          m.rotation.set(ship.tilt?.[0] ?? 0, ship.yaw, ship.tilt?.[1] ?? 0, "YXZ");
+          m.scale.setScalar(unit);
+        }
       });
     }
     if (scene === "march")
@@ -1329,12 +1339,7 @@ export function createTales(g: TaleContext) {
       altarWood.position.set(ax, gy + 0.93 * unit, az);
       altarWood.scale.set(unit, unit * (1 - gone), unit);
       altarLogs.color.setScalar(1 - 0.85 * smooth(11.5, 12.4, t));
-      // The trench round it, some 32 m a side (Perspicacia, «Elías»), drawn round.
-      const fill = smooth(9.2, 11, t) * (1 - smooth(12.3, 13.4, t));
-      trench.visible = fill > 0.01;
-      trench.position.set(ax, gy + 0.08 * unit, az);
-      trench.scale.setScalar(9 * unit);
-      waterMaterial.opacity = 0.85 * fill;
+      altarFire.at(t, unit, new THREE.Vector3(ax, gy, az), stand);
       // Baal's heap, as it stood all day.
       const bx = ax - 32 * unit;
       const by = stand(bx, az);
@@ -1352,12 +1357,6 @@ export function createTales(g: TaleContext) {
       // Without a shadow at its foot each altar hung over the slope.
       seated = true;
       g.seats?.([...(t > 6.6 && gone < 0.5 ? [{ position: new THREE.Vector3(ax, gy, az), yaw: 0, width: 2.3 * unit, depth: 1.6 * unit }] : []), { position: new THREE.Vector3(bx, by, az), yaw: 0, width: 2.5 * unit, depth: 2.5 * unit }]);
-      // The column of fire, bright for a moment and fading.
-      const f = smooth(11.4, 11.9, t) * (1 - smooth(12.6, 14.5, t));
-      fireColumn.visible = f > 0.01;
-      fireColumn.position.set(ax, gy, az);
-      fireColumn.scale.set(3 * unit, 60 * unit, 3 * unit);
-      fireMaterial.opacity = 0.75 * f;
     } else if (scene === "cloud") {
       // A cloud as small as a hand over the sea (18:44), growing and coming in.
       const [cx, cz] = at(SEA_CLOUD);
@@ -1512,10 +1511,16 @@ export function createTales(g: TaleContext) {
     if (scene === "carmel" && t > 11.3 && t < 15.5) {
       const [ax, az] = at(ALTAR);
       const gy = stand(ax, az);
-      // Fire coming down onto the altar, then steam where the water was.
-      if (t < 13.2) for (let i = 0; i < rate(160); i++) g.emit("fire", v.set(ax, gy + Math.random() * 40 * unit, az), 1, 2 * scale, 1.6 * scale);
-      if (t < 13.6) for (let i = 0; i < rate(50); i++) g.emit("spark", v.set(ax, gy + 1 * unit, az), 1, 3 * scale, scale);
-      if (t > 12.3) for (let i = 0; i < rate(30); i++) g.emit("smoke", v.set(ax + (Math.random() - 0.5) * 16 * unit, gy, az + (Math.random() - 0.5) * 16 * unit), 1, 3 * scale, 1.2 * scale);
+      // Flames thrown up where it strikes, then steam where the water was.
+      if (t > 11.7 && t < 13.2) for (let i = 0; i < rate(60); i++) g.emit("fire", v.set(ax, gy + Math.random() * 2 * unit, az), 1, 1.6 * scale, 1.2 * scale);
+      if (t > 11.7 && t < 13.6) for (let i = 0; i < rate(50); i++) g.emit("spark", v.set(ax, gy + 1 * unit, az), 1, 2 * scale, scale);
+      if (t > 12.3)
+        for (let i = 0; i < rate(30); i++) {
+          const a = Math.random() * Math.PI * 2;
+          const x = ax + Math.cos(a) * TRENCH * unit;
+          const z = az + Math.sin(a) * TRENCH * unit;
+          g.emit("smoke", v.set(x, stand(x, z), z), 1, 0.4 * scale, 0.8 * scale);
+        }
     }
     if (scene === "run") {
       // Spray off the chariot's wheels on the wet road.
@@ -1580,7 +1585,7 @@ export function createTales(g: TaleContext) {
     if (scene === "bush") {
       const [bx, bz] = at(BUSH);
       const gy = stand(bx, bz);
-      for (let i = 0; i < rate(70); i++) g.emit("fire", v.set(bx + (Math.random() - 0.5) * 1.6 * unit, gy + (0.3 + Math.random() * 1.3) * unit, bz + (Math.random() - 0.5) * 1.6 * unit), 1, 0.3 * scale, 0.5 * scale);
+      for (let i = 0; i < rate(22); i++) g.emit("fire", v.set(bx + (Math.random() - 0.5) * 1.6 * unit, gy + (0.3 + Math.random() * 1.3) * unit, bz + (Math.random() - 0.5) * 1.6 * unit), 1, 0.3 * scale, 0.5 * scale);
       for (let i = 0; i < rate(10); i++) g.emit("spark", v.set(bx, gy + 1.4 * unit, bz), 1, 0.9 * scale, 0.5 * scale);
     }
     if (scene === "march") for (let i = 0; i < rate(16); i++) g.emit("dust", list[Math.floor(Math.random() * list.length)].position, 1, 2 * scale, 0.12 * scale);
@@ -1749,9 +1754,10 @@ export function createTales(g: TaleContext) {
       g.scene.remove(group);
       oars.dispose();
       greatFish.dispose();
-      for (const m of [oars.geometry, ...ropes.flatMap((r) => r.children.map((c) => (c as THREE.Mesh).geometry)), stern.geometry, bilge.geometry, stoneGeometry, boxGeometry, ladder.geometry, pennant.geometry, altarWood.geometry, trench.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
+      altarFire.dispose();
+      for (const m of [oars.geometry, ...ropeMeshes.map((m) => m.geometry), stern.geometry, bilge.geometry, stoneGeometry, boxGeometry, ladder.geometry, pennant.geometry, altarWood.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
       puffMaterial.map?.dispose();
-      for (const m of [plankMaterial, bilgeMaterial, oarMaterial, ropeMaterial, pennantMaterial, stoneMaterial, woodMaterial, altarLogs, baalLogs, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
+      for (const m of [plankMaterial, bilgeMaterial, oarMaterial, ropeMaterial, pennantMaterial, stoneMaterial, woodMaterial, altarLogs, baalLogs, puffMaterial, ...clothMaterials.values()]) m.dispose();
     },
   };
 }
