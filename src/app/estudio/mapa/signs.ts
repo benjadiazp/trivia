@@ -55,7 +55,7 @@ function softDot() {
   return map;
 }
 /** A tongue of fire, or what falls with a tail: bright and wide low down (v near 0.2), drawn out to nothing above. */
-function tongue() {
+export function tongue() {
   const [W, H] = [48, 128];
   const data = new Uint8Array(W * H * 4);
   for (let j = 0; j < H; j++)
@@ -75,9 +75,10 @@ function tongue() {
 /**
  * Many pictures that face the camera, in one draw. Laid out again each frame
  * in metres from an origin; the order they are put in is the order they are
- * drawn in.
+ * drawn in. `light`: added to what is behind it; "covers": as bright, and
+ * hiding it, for a fire against a bright sky (added, the two sum to white).
  */
-class Pictures {
+export class Pictures {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private at: Float32Array;
   private tint: Float32Array;
@@ -89,7 +90,7 @@ class Pictures {
   private eye = new THREE.Vector3();
   private max: number;
   private camera: THREE.Camera;
-  constructor(max: number, map: THREE.Texture, light: boolean, order: number, camera: THREE.Camera) {
+  constructor(max: number, map: THREE.Texture, light: boolean | "covers", order: number, camera: THREE.Camera) {
     this.max = max;
     this.camera = camera;
     this.at = new Float32Array(max * 12);
@@ -99,7 +100,7 @@ class Pictures {
     g.setAttribute("color", new THREE.BufferAttribute(this.tint, 4).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(max * 8).map((_, i) => [0, 0, 1, 0, 1, 1, 0, 1][i % 8]), 2));
     g.setIndex(Array.from({ length: max * 6 }, (_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]));
-    const m = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, blending: light ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const m = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, blending: light === true ? THREE.AdditiveBlending : THREE.NormalBlending });
     // Marked for the bloom only as far as the picture itself is seen: one value
     // over its whole square made the sky behind it shine, a pale box over Sodoma.
     if (light) m.userData.glowNode = texture(map, uv()).a.mul(vertexColor().a).clamp(0, 1).mul(0.5);
@@ -109,12 +110,13 @@ class Pictures {
     this.mesh.scale.setScalar(METER);
     this.mesh.visible = false;
   }
-  begin(origin: THREE.Vector3) {
+  begin(origin: THREE.Vector3, metre = METER) {
     this.n = 0;
+    this.mesh.scale.setScalar(metre);
     this.mesh.position.copy(origin);
     this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
-    this.eye.setFromMatrixPosition(this.camera.matrixWorld).sub(origin).divideScalar(METER);
+    this.eye.setFromMatrixPosition(this.camera.matrixWorld).sub(origin).divideScalar(metre);
   }
   /** One at x, y, z (its middle), `w` by `h` metres, turned; along `axis` (unit) if given, else upright to the camera. */
   put(x: number, y: number, z: number, w: number, h: number, c: readonly number[], alpha: number, turn = 0, axis?: THREE.Vector3) {

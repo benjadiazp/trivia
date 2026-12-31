@@ -59,8 +59,9 @@ export function bodyOf(o: ModelInstance) {
   const tall = MODELS[o.model].meters[1] * (o.stretch?.[1] ?? 1) * o.scale * METER;
   const c = o.clip?.name;
   // Sitting: enough for a child, whose head is a bigger part of it; a man's name stands a hand higher than it need.
-  // (Rowing they sit too; bent over somebody, or to the ground, the head is far lower.)
-  const k = c === "sit" || c === "row" || c === "arms-up" ? 0.72 : c === "sit-ground" ? 0.6 : c === "kneel" || c === "pray" ? 0.78 : c === "plant" || c === "dig" || c === "bow" ? 0.74 : 1;
+  // (Rowing they sit too. Digging or planting, bent to the ground, the head is
+  // 0.45-1 m up, mostly the lower; `bow` is a nod: he stands as tall as ever.)
+  const k = c === "sit" || c === "row" || c === "arms-up" ? 0.72 : c === "sit-ground" ? 0.6 : c === "kneel" || c === "pray" ? 0.78 : c === "plant" || c === "dig" ? 0.55 : 1;
   const lean = o.tilt?.[0] ?? 0;
   if (Math.abs(lean) < 0.3) return { x: o.position.x, z: o.position.z, h: tall * k };
   const along = (Math.sin(lean) * tall) / 2;

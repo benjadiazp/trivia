@@ -4,8 +4,8 @@
 // the bread ovens of the towns nearby, campfires in the camps).
 //
 // One pool of particles, drawn as camera-facing cards in two instanced
-// meshes: one blended normally (dust, smoke, spray), one added as light
-// (fire, sparks). Their pictures are drawn here in code: a soft, lumpy
+// meshes: one tinted by the hour (dust, smoke, spray), one with its own
+// light (fire, sparks). Their pictures are drawn here in code: a soft, lumpy
 // puff and a flame tongue. Particles live a few seconds; the CPU moves them
 // (a few thousand at most) and the GPU turns each card to the camera.
 import * as THREE from "three";
@@ -157,6 +157,9 @@ export function createVfx(scene: THREE.Scene, gpu: Gpu) {
       const water = kind === "splash";
       const big = water ? Math.random() ** 2.2 : Math.random();
       const throws = water ? Math.sqrt(scale) * (0.8 + 0.4 * big) : 1;
+      // A small flame rises less: thrown as high as a great one, a bush's or a
+      // hearth's came apart into loose petals over it.
+      const lift = kind === "fire" ? Math.min(1, Math.sqrt(scale)) : throws;
       particles.push({
         kind,
         frame: water && Math.random() < 0.45 ? 4 : sp.frame,
@@ -164,7 +167,7 @@ export function createVfx(scene: THREE.Scene, gpu: Gpu) {
         y: at.y + Math.random() * spread * 0.3 * METER,
         z: at.z + Math.sin(a) * r,
         vx: Math.cos(a) * out * Math.random() + (push?.x ?? 0),
-        vy: sp.rise * METER * (0.5 + Math.random()) * throws,
+        vy: sp.rise * METER * (0.5 + Math.random()) * lift,
         vz: Math.sin(a) * out * Math.random() + (push?.z ?? 0),
         age: 0,
         life: (sp.life[0] + Math.random() * (sp.life[1] - sp.life[0])) * throws,
