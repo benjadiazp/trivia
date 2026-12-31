@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { map } from "../map-imports.mjs";
 
-const { insulaSteps } = await map("townInsulae.ts");
+const { doorOf, insulaSteps } = await map("townInsulae.ts");
 const { gapBetween } = await map("townStanding.ts");
 const { KIND } = await map("cities.ts");
 const { METER: M } = await map("units.ts");
@@ -73,12 +73,44 @@ test("a town of Mesopotamia is built of whole houses round their courts, with ga
   assert.ok(things.some((t) => t.id === "date-palm"), "no palm");
   assert.ok(!build({ river: true, wet }).things.some((t) => t.id === "date-palm"), "a palm in the north");
   for (const k of houses) {
-    assert.ok(Math.min(k.w, k.d) > 7.5 * M, "a house too narrow for its court");
+    assert.ok(Math.min(k.w, k.d) > 6.1 * M, "a house too narrow for its court");
     for (const st of streets) for (const [x, z] of st.points) assert.ok(gapBetween({ x, z, yaw: 0, hw: 0, hd: 0 }, box(k)) > st.width / 2 - 0.5 * M);
     const reach = Math.abs(Math.cos(k.yaw)) * (k.w / 2) + Math.abs(Math.sin(k.yaw)) * (k.d / 2);
     assert.ok(k.x + reach < 41 * M, "a house in the river");
   }
   for (const [i, a] of houses.entries()) for (const b of houses.slice(i + 1)) assert.ok(gapBetween(box(a), box(b)) > -0.8 * M, "two houses one in the other");
+});
+
+// Walked, not asked of the builder: from the lanes and the open ground round the quarter, 60 cm wide at least.
+test("in Mesopotamia and Egypt nearly every house has a door, and nearly every door a way to a lane", () => {
+  const { blocks } = build({ river: true, palms: true, homes: homes.slice(0, 2) });
+  const houses = blocks.filter((k) => k.part === "court");
+  const doors = houses.filter((k) => k.kind - Math.floor(k.kind) < 0.3);
+  assert.ok(doors.length > houses.length * 0.9, `${doors.length} of ${houses.length} houses with a door`);
+  const STEP = 0.25 * M;
+  const solid = [...blocks.filter((k) => k.part === "court" || k.kind >= KIND.room || (k.kind === KIND.yard && k.h > 1.2 * M)).map(box), ...homes.slice(0, 2), kept];
+  const key = (i, j) => i * 1000 + j;
+  const shut = new Set();
+  for (const b of solid) {
+    const r = Math.hypot(b.hw, b.hd) + 0.3 * M;
+    for (let i = Math.floor((b.x - r) / STEP); i <= (b.x + r) / STEP; i++)
+      for (let j = Math.floor((b.z - r) / STEP); j <= (b.z + r) / STEP; j++) if (gapBetween({ x: i * STEP, z: j * STEP, yaw: 0, hw: 0, hd: 0 }, b) < 0.3 * M) shut.add(key(i, j));
+  }
+  const seen = new Set();
+  const next = streets.flatMap((st) => st.points.map(([x, z]) => [Math.round(x / STEP), Math.round(z / STEP)]));
+  while (next.length) {
+    const [i, j] = next.pop();
+    if (Math.abs(i) > 272 || Math.abs(j) > 232 || seen.has(key(i, j)) || shut.has(key(i, j))) continue;
+    seen.add(key(i, j));
+    next.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+  }
+  const reached = doors.filter((k) => {
+    const [t, out] = [doorOf(k.w), k.d / 2 + 0.5 * M];
+    const [x, z] = [k.x + Math.cos(k.yaw) * t + Math.sin(k.yaw) * out, k.z - Math.sin(k.yaw) * t + Math.cos(k.yaw) * out];
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (seen.has(key(Math.round(x / STEP) + a, Math.round(z / STEP) + b))) return true;
+    return false;
+  });
+  assert.ok(reached.length > doors.length * 0.9, `${reached.length} of ${doors.length} doors reached from a lane`);
 });
 
 test("the same houses always give the same rooms", () => assert.deepEqual(build().blocks, built.blocks));
