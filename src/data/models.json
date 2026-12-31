@@ -1986,14 +1986,14 @@
    600
   ],
   "files": [
-   "/models/abrahan-lod0-3e68a9cc5895.glb",
-   "/models/abrahan-lod1-3180eceb0f2e.glb",
-   "/models/abrahan-lod2-dd44f06ad13b.glb"
+   "/models/abrahan-lod0-2a1ce2d68c29.glb",
+   "/models/abrahan-lod1-95ef68b23fe2.glb",
+   "/models/abrahan-lod2-5cd46f709258.glb"
   ],
   "ktx2": [
-   "/models/abrahan-lod0-39b09f61c0d9.glb",
-   "/models/abrahan-lod1-26bcfd50aaec.glb",
-   "/models/abrahan-lod2-a8bbbd5e4ca2.glb"
+   "/models/abrahan-lod0-1f6739dde149.glb",
+   "/models/abrahan-lod1-5f5b8d805a6c.glb",
+   "/models/abrahan-lod2-e43690f9de37.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -2618,14 +2618,14 @@
    600
   ],
   "files": [
-   "/models/moises-lod0-9de8a44ecf8b.glb",
-   "/models/moises-lod1-494af7bd0f50.glb",
-   "/models/moises-lod2-6f38e8f3a5ed.glb"
+   "/models/moises-lod0-d6518978deff.glb",
+   "/models/moises-lod1-5bb08f619e86.glb",
+   "/models/moises-lod2-739b3d7dfab2.glb"
   ],
   "ktx2": [
-   "/models/moises-lod0-4213d2c9b1b6.glb",
-   "/models/moises-lod1-1f2c81669323.glb",
-   "/models/moises-lod2-d636358d74e2.glb"
+   "/models/moises-lod0-076b927080b9.glb",
+   "/models/moises-lod1-a5142c81ab26.glb",
+   "/models/moises-lod2-b37e3f815c48.glb"
   ],
   "anim": {
    "family": "mixamo",
@@ -7493,19 +7493,19 @@
    0.484
   ],
   "tris": [
-   8000,
-   2500,
-   600
+   6445,
+   2133,
+   558
   ],
   "files": [
-   "/models/samuel-lod0-1fbfffa42b84.glb",
-   "/models/samuel-lod1-c54d867d6b27.glb",
-   "/models/samuel-lod2-62624d41d1f0.glb"
+   "/models/samuel-lod0-a794721ea8b3.glb",
+   "/models/samuel-lod1-d6ba200a6138.glb",
+   "/models/samuel-lod2-9ddd948c4276.glb"
   ],
   "ktx2": [
-   "/models/samuel-lod0-bdf9f23fa7a1.glb",
-   "/models/samuel-lod1-dad306e4fd38.glb",
-   "/models/samuel-lod2-7e742c8e5151.glb"
+   "/models/samuel-lod0-5af158a4d093.glb",
+   "/models/samuel-lod1-872ed1beae44.glb",
+   "/models/samuel-lod2-1f634675880d.glb"
   ],
   "anim": {
    "family": "mixamo",

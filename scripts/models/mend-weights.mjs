@@ -43,6 +43,17 @@ const JUMP = 0.2;
  */
 const ROBES = { "levite-priest": { waist: 0.93, hem: 0.13, sleeves: true }, "soldier-assyria": { waist: 1.14, hem: 0.3, shield: 0.22 } };
 
+/**
+ * Whose cloak or coat hangs from the shoulders, not from the arms (metres:
+ * how near an arm cloth goes with it, and how far it no longer does). The
+ * rigger tied whole sides of them to a forearm: with a hand held out,
+ * Abrahán's cloak and Moisés's rose with it like a sheet, their staff through
+ * it, and Samuel's coat left the robe under it, which came through.
+ * `under`: the coat is closed all round, so the robe it hides is left out
+ * (hiddenOf).
+ */
+const CLOAKS = { abrahan: { near: 0.09, far: 0.2 }, moises: { near: 0.09, far: 0.2 }, samuel: { near: 0.09, far: 0.17, under: 0.12 } };
+
 const smooth = (v, a, b) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -219,6 +230,89 @@ function elbowsOf(rig, nodes, w, props) {
   }
 }
 
+/** Cloth that lies off the arms goes with what hangs under it or by it, not with them. */
+function loosen(rig, nodes, w, skin, { near, far }) {
+  const bones = rig.names.length;
+  const keys = rig.names.map(boneKey);
+  const place = jointsOf(rig);
+  const arms = ["Left", "Right"].map((side) => ({
+    own: keys.flatMap((k, b) => (new RegExp(`^${side}(Arm|ForeArm|Hand)`).test(k) ? [b] : [])),
+    limb: ["Arm", "ForeArm", "Hand"].map((k) => place[keys.indexOf(side + k)]),
+  }));
+  const share = (k, own) => own.reduce((n, b) => n + w[k * bones + b], 0);
+  const loose = nodes.map((p, k) => (skin[k] ? [0, 0] : arms.map(({ own, limb: [a, b, c] }) => share(k, own) * smooth(Math.min(off(p, a, b), off(p, b, c)), near, far))));
+  const good = nodes.flatMap((_, k) => (!skin[k] && arms.every(({ own }) => share(k, own) < 0.05) ? [k] : []));
+  const by = gridOf(good.map((k) => nodes[k]), 0.05);
+  const was = w.slice();
+  loose.forEach(([left, right], k) => {
+    if (left + right < 0.01) return;
+    let found = [];
+    for (let r = 0.05; found.length < 6 && r < 0.6; r *= 2) {
+      found = [];
+      by(nodes[k], r, (g, d) => found.push([good[g], d]));
+    }
+    found = found.sort((a, b) => a[1] - b[1]).slice(0, 6);
+    const all = found.reduce((n, [, d]) => n + 1 / (d + 0.01), 0);
+    if (!all) return;
+    [left, right].forEach((part, s) => {
+      const had = share(k, arms[s].own);
+      if (had) for (const b of arms[s].own) w[k * bones + b] -= (was[k * bones + b] * part) / had;
+    });
+    for (const [g, d] of found) for (let b = 0; b < bones; b++) w[k * bones + b] += ((left + right) * was[g * bones + b]) / (d + 0.01) / all;
+  });
+}
+
+/**
+ * The triangles that lie wholly under another layer, within `depth` of it:
+ * nobody sees them until the cloth over them bends otherwise. Kept: what has
+ * a corner in the open, and what is round it.
+ */
+function hiddenOf(points, normals, index, depth) {
+  const under = new Uint8Array(points.length);
+  const [a, b, c, ab, ac, n] = Array.from({ length: 6 }, () => new Vector3());
+  const boxes = [];
+  for (let t = 0; t < index.length; t += 3) {
+    const p = [0, 1, 2].map((e) => points[index[t + e]]);
+    boxes.push(["x", "y", "z"].flatMap((d) => [Math.min(...p.map((q) => q[d])), Math.max(...p.map((q) => q[d]))]));
+  }
+  // Straight out from it, level: cloth hangs. (In a fold, out from the body; not in a sleeve.)
+  const ways = points.flatMap((p, i) => {
+    const own = n.copy(normals[i]).setY(0);
+    const out = own.lengthSq() < 0.2 ? [] : [[p, i, own.clone().normalize()]];
+    if (Math.abs(p.x) < 0.16) out.push([p, i, new Vector3(p.x, 0, p.z).normalize()]);
+    return out;
+  });
+  ways.forEach(([p, i, dir]) => {
+    const [x0, x1] = [Math.min(p.x, p.x + dir.x * depth), Math.max(p.x, p.x + dir.x * depth)];
+    const [z0, z1] = [Math.min(p.z, p.z + dir.z * depth), Math.max(p.z, p.z + dir.z * depth)];
+    for (let t = 0; t < index.length && !under[i]; t += 3) {
+      const box = boxes[t / 3];
+      if (box[0] > x1 || box[1] < x0 || box[2] > p.y || box[3] < p.y || box[4] > z1 || box[5] < z0) continue;
+      a.copy(points[index[t]]);
+      ab.copy(points[index[t + 1]]).sub(a);
+      ac.copy(points[index[t + 2]]).sub(a);
+      const h = dir.clone().cross(ac);
+      const det = ab.dot(h);
+      // (Only a side that faces out as it does: the coat's, not the body's other side.)
+      if (Math.abs(det) < 1e-12 || c.copy(ab).cross(ac).dot(dir) <= 0) continue;
+      const s = b.copy(p).sub(a);
+      const u = s.dot(h) / det;
+      const q = s.clone().cross(ab);
+      const v = dir.dot(q) / det;
+      const d = ac.dot(q) / det;
+      if (u >= 0 && v >= 0 && u + v <= 1 && d > 0.001 && d < depth) under[i] = 1;
+    }
+  });
+  // (By place, not by point: a cut of the texture is no edge of the cloth.)
+  const place = points.map((p) => [p.x, p.y, p.z].map((v) => Math.round(v * 1000)).join());
+  const open = new Set();
+  const corners = (t) => [index[t], index[t + 1], index[t + 2]];
+  for (let t = 0; t < index.length; t += 3) if (corners(t).some((i) => !under[i])) for (const i of corners(t)) open.add(place[i]);
+  const kept = [];
+  for (let t = 0; t < index.length; t += 3) if (corners(t).some((i) => open.has(place[i]))) kept.push(...corners(t));
+  return kept;
+}
+
 /** What is held stiff in a hand (a staff, a spear): all of it on the forearm, and longer than it. Left as it is, or it bends. */
 function propsOf(rig, nodes, w, next) {
   const bones = rig.names.length;
@@ -271,6 +365,7 @@ function mendFull(id, rig, { points, normals, index, bonesOf }) {
   elbowsOf(rig, nodes, w, held);
   const bare = keys.flatMap((k, b) => (/Hand|Foot|Toe/.test(k) ? [b] : []));
   const skin = nodes.map((_, k) => held.has(k) || bare.reduce((n, b) => n + w[k * bones + b], 0) > 0.4);
+  if (CLOAKS[id]) loosen(rig, nodes, w, skin, CLOAKS[id]);
   for (const a of held) for (const b of next[a]) if (!held.has(b)) next[a].delete(b), next[b].delete(a);
   const by = gridOf(nodes, LAYER);
   const to = new Vector3();
@@ -335,6 +430,12 @@ function skinOf(doc) {
     index: prim.getIndices().getArray(),
     bonesOf: (i) => joints.getElement(i, []).map((b, c) => [b, weights.getElement(i, [])[c]]),
     // (Arrays of their own: the two may be shared with other data in the file.)
+    leaveOut(depth) {
+      const kept = hiddenOf(this.points, this.normals, this.index, depth);
+      const was = prim.getIndices();
+      this.index = new (was.getArray().constructor)(kept);
+      was.setArray(this.index);
+    },
     write(of) {
       const j = new Uint8Array(pos.getCount() * 4);
       const w = new Uint8Array(pos.getCount() * 4);
@@ -357,6 +458,7 @@ export function mendPerson(id, docs) {
   const bones = rig.names.length;
   const near = gridOf(full.nodes, 0.03);
   skins.forEach((skin, level) => {
+    if (CLOAKS[id]?.under) skin.leaveOut(CLOAKS[id].under);
     if (!level) return skin.write(full.of);
     // What of the full level is nearest and faces the same way.
     skin.write((i) => {
