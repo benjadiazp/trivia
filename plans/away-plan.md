@@ -215,3 +215,8 @@ waits for the owner. The list must not be filled again with polish.
   city of red roofs; Babilonia shows its streets. **Owed:** its time at 4K from
   2.7, 6 and 12 km over Babilonia and Jerusalén. Seen: past about 2 km some
   houses turn nearly black among the rest (being measured, by model).
+- **2026-12-31, night.** The dark dots in the towns from 2-3 km are the imported
+  (Meshy) houses, whose roofs are darker than the houses made in code: half the
+  copies of `house-jud-m2` and `m0`. Two guesses were wrong and are not in the
+  code: the cards' small mip levels, and the cards' shade. Given to the agent on
+  the house models.
