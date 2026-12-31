@@ -210,3 +210,8 @@ waits for the owner. The list must not be filled again with polish.
   streets and people; sites, waters and house models.
   **For the owner:** in `gabaon` 2 and 4 some Amorites fall while they flee, as
   the story was first planned; left as it is unless the owner wants otherwise.
+- **2026-12-31, night.** Towns whole from afar: the houses drawn as far as the
+  towns' blocks reach (30 km). Antioquía from 2.7 km goes from bare ground to a
+  city of red roofs; Babilonia shows its streets. **Owed:** its time at 4K from
+  2.7, 6 and 12 km over Babilonia and Jerusalén. Seen: past about 2 km some
+  houses turn nearly black among the rest (being measured, by model).
