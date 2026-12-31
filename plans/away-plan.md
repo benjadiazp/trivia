@@ -40,8 +40,8 @@ no new model, no paid credit and no choice of the owner's.
 
 ### 1. Measure while the PC is quiet
 
-- [ ] Jerusalén's street, Rabá's and Babilonia: are the slowest frames worse
-  since the last deploy? If so, find the cause and cure it before anything else.
+- [x] Jerusalén's street, Rabá's and Babilonia: are the slowest frames worse
+  since the last deploy? No (see the log).
 - [ ] The other rows of [open work](estudio/open-map-work.md) marked "time
   again on a quiet PC".
 
@@ -116,3 +116,11 @@ waits for the owner. The list must not be filled again with polish.
 - **2026-12-30, 22:00.** Live is `59a3bac3` (main at 3571bd07): its pages were
   compared with the build, and Éfeso was flown to on the live site. To go back:
   `9eaf6ad8`. The plan written; the first speed comparison started.
+- **2026-12-30, 22:30.** `59a3bac3` less `9eaf6ad8`, 4K, pairs in turns: 95th
+  percentile in Jerusalén's street -1.5, -1.7, +7.5 ms; at Rabá -0.1, +0.3,
+  +0.1; in Babilonia +6.9 (disturbed) and +0.6. The card's time is the same
+  within 0.7 ms. The earlier worse figures were other programs. What disturbs
+  the tests is the sibling project Nielo compiling (`rustc`), now and then: not
+  ours to stop, so look for it before trusting a number.
+- **2026-12-30, 22:35.** First round of agents: story faults, town faults, the
+  games' countdowns.

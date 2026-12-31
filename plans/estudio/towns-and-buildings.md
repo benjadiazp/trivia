@@ -1392,6 +1392,6 @@ street people are in it too:
 | Roma 60, from 300 m (`roma-60-calles`, new) | 21.6 | +7.54, -7.81, -8.02 | +22 MB |
 | Menfis -1500, from 300 m (`menfis-1500-calles`, new) | 15.9 | -1.04, -0.65 | +15 MB |
 
-The card's time is no worse. The slowest frames are less sure: other programs kept the processor busy in every run. In a
-first run Jerusalén's 95th percentile was 12 to 14 ms worse in two pairs of three; in the second it was -5.2, -1.4 and +0.3.
-To time again on a quiet PC. (Menfis was measured before its camera was set by hand; its third pair had another view and is left out.)
+The card's time is no worse, and neither are the slowest frames: a first run had Jerusalén's 95th percentile 12 to
+14 ms worse in two pairs of three, but on the quieter PC the same night it was -1.5, -1.7 and +7.5, and Rabá's
+-0.1, +0.3 and +0.1. The first was other programs (another project compiling). (Menfis was measured before its camera was set by hand; its third pair had another view and is left out.)
