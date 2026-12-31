@@ -1607,3 +1607,26 @@ Laying it out takes 2.8 s in Node on a busy PC, as Babilonia (2.8): in the worke
 
 **The NaN in `jerusalen-607`**: the siege bank's ring (`siege607.ts`) ended on the point it began with, so its last stretch had no direction and 15 of its corners were NaN: a gap of
 5 m in the bank and an error in the console. The repeated point is dropped.
+
+## Sites and houses seen by fresh eyes, twenty-second round (December 31)
+
+Seven faults from still pictures; what each was.
+
+- **Two kinds of house side by side**: Meshy's worst from near by are `house-cla-*` (black frames, smudged walls), `house-mes-*`, `house-egy-m0` to `m2` and `house-jud-m0` (arches and corner
+  blocks like a castle's). Their plots go to rooms made in code (`GONE`, `townInsulae.ts`); of `house-jud-m1`, `house-can-m1` and `house-egy-m3` more than half do. A far camera's towns still draw the
+  models. In a village a plot of `house-jud-m0` takes `house-jud-m2`. Babel's and the voyages' staged scenes still use them.
+- **The name outside the town** (Belén, Nazaret, Hebrón, Laquis): the place's point is where stories and journeys need it, and the town drawn is fitted to the ground beside it. The label alone moves over what is
+  drawn that year (`standOver`, `sceneLabels.ts`).
+- **Ur**: its ziggurat, 61 by 46 m and 21 m high, in a walled court; the Éufrates at the foot of the western wall and a broad canal under 50 m from the eastern one (Perspicacia «Ur»).
+  Its place in the town, its stages, stairs and court, and the river's course are ours.
+- **Cesarea**: the town was a round one fitted 300 m from its own shore. It is now a long one by the sea, with the theatre inside, and Herodes' harbour before it: a breakwater 60 m wide, open to the
+  north by some 165 m (Ayuda «Cesarea»). How far out it goes, its curve, stores and towers are ours. Not drawn: temple, amphitheatre, hippodrome.
+- **Roma**: the Tíber on its real course, 100 m wide, the city on its eastern bank, a forum and the Circo Máximo on their real places (`riversides.ts`, `cityWorks.ts`). No bridge, no palace, no hills, and
+  nothing on the western bank.
+- **Tiro was right as it was**: the city drawn is the one of the mainland, 2 km from the end of today's cape. The island one is not drawn: the map's ground has the isthmus that grew on Alejandro's mole (332 a.E.C.),
+  and it would have to be cut before that year. The pale angular patches in the sea come with every sea seen from 2 km (Cesarea too), so they are the water's, not Tiro's.
+- **Babilonia's precinct** had its walls and gates, and a paved floor nobody ever saw: it was drawn from its foot, half a metre under the ground, and so was the Vía Procesional. Now there are paved ways
+  from the four gates to a court round the tower, and the houses of priests and pilgrims along the walls (number and size ours). The quays in the city stay straight: they were (Perspicacia «Babilonia»). The
+  earth levees outside run in and out.
+- **Belén** in Jesús' day is an open village (Juan 7:42; Perspicacia «Belén»: only a village); under the kings it keeps Rehoboam's wall (2 Crónicas 11:5, 6).
+- **Fields of Egipto and Babilonia**: long plots of 44 by 180 m side by side in blocks, not a patchwork on sand. Their measures and direction are ours. Flax in flower is less blue from afar. No ditch is drawn between them.

@@ -24,7 +24,9 @@ const DARK = "#2e241a";
 // Warm and saturated, so that masonry.ts lays them as courses of brick.
 const FIRED = "#a5663f";
 // (Warm enough to stay as they are where a land's stone is turned to brick: monuments.ts toBrick.)
-const WAY = "#e0cb9a";
+export const WAY = "#cbb485";
+/** Brick underfoot, trodden and dusty: the walls' red over 400 m of floor shouted. */
+const TRODDEN = "#a3835c";
 const PLASTER = "#d2b27c";
 const MUD = "#b8956a";
 /** The ziggurat's stairs: brick, worn paler. */
@@ -220,7 +222,7 @@ export const precinctPart = (t: number) => (Math.abs(t) < 6.5 ? 0.18 : Math.abs(
 /** A brick floor, with pale paved ways from the four gates to a paved court round the tower (their course and colour are ours). */
 export function precinctFloor(b: Builder, W: number, D: number, H: number) {
   const X = W / 2;
-  b.box(-X, -0.6, -D / 2, X, 0.15, D / 2, PAVING, 0.03);
+  b.box(-X, -0.6, -D / 2, X, 0.15, D / 2, TRODDEN, 0.05);
   const half = H > 0.175 ? X - 5 : H > 0.16 ? 66 : 6.5;
   b.box(-half, 0, -D / 2, half, 0.2, D / 2, WAY, 0.05);
 }

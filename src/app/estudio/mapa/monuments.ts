@@ -23,7 +23,7 @@ import * as THREE from "three";
 import townData from "@/data/towns.json";
 import { Builder } from "./buildings";
 import { vertexOcclusionSteps } from "./vertexAO";
-import { cityWork, precinctFloor, precinctRooms } from "./cityWorks";
+import { cityWork, precinctFloor, precinctRooms, WAY } from "./cityWorks";
 
 // What the great buildings of a land were built of (cityProfiles.ts gives the
 // houses the same): Mesopotamia's of fired brick laid in bitumen
@@ -267,7 +267,7 @@ function templeCourt(b: Builder, W: number, D: number, h: number, women: boolean
 
 /** A paved way or court laid in slices over a slope: paving with a kerb each side, no walls. */
 function pavedWay(b: Builder, W: number, D: number) {
-  b.box(-W / 2, -0.6, -D / 2, W / 2, 0.15, D / 2, PAVING, 0.03);
+  b.box(-W / 2, -0.6, -D / 2, W / 2, 0.15, D / 2, WAY, 0.03);
   if (D < W) return;
   for (const s of [-1, 1]) b.box(Math.min(s * (W / 2 - 0.8), (s * W) / 2), -0.6, -D / 2, Math.max(s * (W / 2 - 0.8), (s * W) / 2), 0.4, D / 2, STONE, 0.03);
 }
