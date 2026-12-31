@@ -530,7 +530,9 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * (opts.stone ? 2 : 1.3)) + 16);
       mesh.userData.warmed = before; // sceneWarm.ts
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
-      mesh.castShadow = mesh.receiveShadow = !!opts.shadows;
+      mesh.castShadow = !!opts.shadows;
+      // (The real towns' without the shadow maps too: webgpu/streetShade.ts.)
+      mesh.receiveShadow = !!opts.shadows || !!opts.stone;
       mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
       if (sized) mesh.geometry.setAttribute("aSize", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3));
       if (relief) mesh.geometry.setAttribute("aGround", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));

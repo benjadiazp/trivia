@@ -799,3 +799,34 @@ before that commit against today's, each with the lift and without it
 times today's in the middle of the range, 1.1 at least and 1.9 on the darkest
 tenth; near ground is the same. Pictures: `bench/results/luz-1231/item1-colinas-lejanas.jpg`
 (before, now, now without the lift). Nothing was changed; only the list's row was stale.
+
+**Houses and people in the shade of the houses beside them.** What the shadow
+maps (the default on computers) gave, looked at in seven towns:
+
+- In the land of Israel's fine tiles they do it well: walls, people and ground
+  lose the sun where a house stands in its way.
+- **Everywhere else the ground had no shadow at all**: Damasco, Babilonia,
+  Nínive and Roma stood in streets as light as a square, while their walls and
+  roofs were shaded. The wide maps' ground is drawn in batches, whose vertices
+  carried a normal of nought (terrainBatch.ts, there only to quiet a warning);
+  three makes the normal one long before it moves the point it looks up along
+  it, and nought by nought is no number, so every lookup answered "lit". The
+  normals point straight up now, as three supposes for the tiles, which have none.
+- A wall in a lane was as light at its foot as under its eaves: the maps take
+  only the sun. `webgpu/streetShade.ts` (`streetSky`) leaves it 0.4 of the sky's
+  light at the foot of a closed lane, all of it at the height of the roofs,
+  asked 3.5 m in front of the wall (nearer, the wall's own house counted, and
+  one alone in a field darkened). It reads houseShade.ts's picture once, blurred
+  to 3.5 m a texel. With the maps on that picture is made too now, of 256 x 256
+  texels and without the sun's shade: 4 to 8 ms of processor when the view has
+  moved on, spread over 2 or 3 frames.
+
+Without the maps (phones, or `sombras=0`) houses and people take the sun's shade
+from the same picture the ground does (`streetSun`, through `sunShade.ts`): the
+shade of a house climbs the wall across the street from where it ends on the
+ground. The houses ask only for this, not for the great buildings' shapes.
+
+Not done: the far cards and stand-ins (no varying to spare, and a few pixels);
+trees, stalls and awnings lay no shade without the maps; the mount lays none on
+the streets under it there. Pictures: `bench/results/luz-1231/item2-calles.jpg`
+(maps on) and `item2-calles-sin-mapas.jpg`, before and after.

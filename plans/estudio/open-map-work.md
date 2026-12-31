@@ -66,8 +66,8 @@ in budgeted steps, the WebGL path's leftovers).
   poses, the baskets and four people's legs are done (December 29 and 30,
   stories.md). The rest of the [visual proposal](visual-quality-proposal.md)
   is open: the sun near the horizon. Shade under the porticoes and in the
-  streets is done (December 30, rendering-light.md); houses and people are not
-  yet shaded by the houses beside them, only the ground is.
+  streets, on the ground, the houses and the people, is done (December 30 and
+  31, rendering-light.md).
 - The shade under the temple's porticoes takes 0.9 ms at 4K where the paving fills the screen (rendering-light.md, December 30). To make it cheaper: a small grid over the mount, worked out when the sun moves, of which cells any building can shade, so that open paving asks none. S-M. `webgpu/sunShade.ts`.
 - What the ceiling of the temple's porticoes was made of: drawn as wood (December 30), a guess to look up. S. `monuments.ts` `ceiling`.
 

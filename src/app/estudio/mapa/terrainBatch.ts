@@ -119,17 +119,24 @@ const boxOf = (chunk: Chunk): Box => {
   return { minX: cx + minX, maxX: cx + maxX, minZ: cz + minZ, maxZ: cz + maxZ, top: cy + top };
 };
 
-// A normal for the batch's vertices, all zero. The ground's material never
-// reads normals (its light is in its pictures), but three's batch shader
+// A normal for the batch's vertices, all of them straight up. The ground's
+// light is in its pictures, but three's batch shader
 // turns each vertex's normal by its piece's matrix, and without the
 // attribute every pipeline warned 'Vertex attribute "normal" not found'.
+// Up and not zero: three moves the point it looks up in the shadow maps along
+// the normal, made one long first, and a zero one gave no place at all: no
+// ground outside the land of Israel's tiles had any shadow (until 2026-12-31).
 // Four signed bytes a vertex (WebGPU strides are whole words: two would be
 // padded, and three then changes the attribute's size), sent to the GPU once
 // (makeGeometry); the levels' copies are views of one shared array.
-let zeroNormals = new Int8Array(0);
+const up = (normals: Int8Array<ArrayBuffer>) => {
+  for (let i = 1; i < normals.length; i += 4) normals[i] = 127;
+  return normals;
+};
+let upNormals = new Int8Array(0);
 const normalsFor = (n: number) => {
-  if (zeroNormals.length < n * 4) zeroNormals = new Int8Array(n * 4);
-  return new THREE.BufferAttribute(zeroNormals.subarray(0, n * 4), 4, true);
+  if (upNormals.length < n * 4) upNormals = up(new Int8Array(n * 4));
+  return new THREE.BufferAttribute(upNormals.subarray(0, n * 4), 4, true);
 };
 
 const levelGeometry = (level: ChunkLevel) => {
@@ -272,6 +279,12 @@ export function createTerrainBatch(o: {
   type Kept = { id: number; vertices: number; indices: number };
   const kept = new Map<number, Kept[]>();
   const room = new Map<number, Kept>();
+  // The normals of the batch's present buffer, all up from the start: later ones are not sent (makeGeometry).
+  let filled: unknown = null;
+  const fillNormals = () => {
+    const normals = batch.geometry.getAttribute("normal") as THREE.BufferAttribute | undefined;
+    if (normals && normals.array !== filled) filled = up(normals.array as Int8Array<ArrayBuffer>);
+  };
   const reserveOf = (level: number, l: ChunkLevel) => ({ vertices: Math.max(l.positions.length / 3, o.slot?.[level]?.vertices ?? 0), indices: Math.max(l.index.length, o.slot?.[level]?.indices ?? 0) });
   // Where the next geometry goes (three's own counters, read through its fields).
   const next = () => {
@@ -297,6 +310,7 @@ export function createTerrainBatch(o: {
       },
       apply() {
         if (vertices > s._maxVertexCount || indices > s._maxIndexCount) batch.setGeometrySize(vertices, indices);
+        fillNormals();
       },
     };
   };
@@ -309,10 +323,11 @@ export function createTerrainBatch(o: {
     geometry.boundingBox = bounds.box;
     geometry.boundingSphere = bounds.sphere;
     const id = batch.addGeometry(geometry, r.vertices, r.indices);
-    // The zeros copied in change nothing: no upload of the whole normal
+    // The normals copied in change nothing: no upload of the whole normal
     // buffer for them (three marks it all changed); a new buffer (the batch
-    // grown) is sent whole when made.
+    // grown) is filled here once, and sent whole when made.
     const normals = batch.geometry.getAttribute("normal") as THREE.BufferAttribute;
+    fillNormals();
     normals.clearUpdateRanges();
     normals.addUpdateRange(0, 0);
     const k = { id, ...r };

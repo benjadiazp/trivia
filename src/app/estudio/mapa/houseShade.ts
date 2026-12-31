@@ -1,19 +1,22 @@
-// The shade the houses, the towns' walls and their gates lay on the streets,
-// with the shadow maps off (the default). A picture from above, round the
-// camera, of how high over each spot their shade reaches: what stands there is
-// drawn on it, then the shade is carried away from the sun texel by texel
-// (`castAway`). Made here in a few milliseconds when the camera has moved on, a
-// town has changed or the sun has moved, so that the ground's shader
-// (webgpu/ground.ts) reads it once, however tall what casts it.
+// The shade the houses, the towns' walls and their gates lay on the streets
+// and on each other. A picture from above, round the camera, of what stands
+// there and how high: how closed in a lane is (webgpu/streetShade.ts). With the
+// shadow maps off (phones), also of how high over each spot the shade reaches:
+// it is carried away from the sun texel by texel (`castAway`). Made here in a
+// few milliseconds when the camera has moved on, a town has changed or the sun
+// has moved, so that the shaders read it once, however tall what casts it.
 import * as THREE from "three";
 import { KIND } from "./cities";
 import { METER } from "./units";
 import { MODELS, type ModelInstance } from "./models";
 import type { Built } from "./townData";
 
-/** Texels a side, and metres a texel in the nearest view. */
-const SIZE = 512;
-const TEXEL = 0.75;
+/** Metres a side in the nearest view, and texels: fewer where the shadow maps draw the shade and only the blurred copy is read. */
+const SIDE = 384;
+const TEXELS = 512;
+const TEXELS_SKY = 256;
+/** How wide the blurred copy looks round a place (metres). */
+const ROUND = 3.5;
 /** No shade from farther than this (world units: 600 m from what is looked at): a house's is a few pixels. */
 const FAR = 0.06;
 /** A roof's rail, stairs' head and awnings are in its size, and are not all of it. */
@@ -35,14 +38,16 @@ const texture = (size: number) => {
 /**
  * Green: how much of the texel the shade covers; red: the height it reaches
  * (metres over `base`) times that, so that between texels red over green is
- * still the height. Blue: how much of it something stands on. `box`: x0, z0,
- * the side (world units), how much of it shows (0-1).
+ * still the height. Blue: how much of it something stands on; alpha: how high
+ * it is, times that. `box`: x0, z0, the side (world units), how much of it
+ * shows (0-1). `blur`: the level of the copy that is `ROUND` metres a texel.
  */
 export const houseShade = {
   map: { value: null as THREE.Texture | null },
   box: { value: new THREE.Vector4(0, 0, 1, 0) },
   /** Height (world) of the picture's nought. */
   base: { value: 0 },
+  blur: { value: 2 },
 };
 /** What is read until there is a picture: nothing stands there. */
 export const noHouses = texture(1);
@@ -118,8 +123,9 @@ function* castSteps(o: Parameters<typeof castAway>[0]) {
   }
 }
 
-/** `towns`: those standing now, and which of their walls have come down. */
-export function createHouseShade(towns: () => { built: readonly Built[]; down: ReadonlyMap<string, number> }) {
+/** `towns`: those standing now, and which of their walls have come down. `casts`: with the sun's shade (no shadow maps). */
+export function createHouseShade(towns: () => { built: readonly Built[]; down: ReadonlyMap<string, number> }, casts = true) {
+  const SIZE = casts ? TEXELS : TEXELS_SKY;
   const map = texture(SIZE);
   const data = map.image.data as unknown as Uint16Array;
   const tops = new Float32Array(SIZE * SIZE);
@@ -186,7 +192,7 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
     return boxes.length > 0;
   }
   function* cast() {
-    yield* castSteps({ tops, covers, size: SIZE, metres: drawn.side / SIZE / METER, sun: sunThen, high, share });
+    if (casts) yield* castSteps({ tops, covers, size: SIZE, metres: drawn.side / SIZE / METER, sun: sunThen, high, share });
     const half = THREE.DataUtils.toHalfFloat;
     data.fill(0);
     for (let o = 0; o < tops.length; o++) {
@@ -195,12 +201,16 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
         data[o * 4] = half(high[o] * share[o]);
         data[o * 4 + 1] = half(share[o]);
       }
-      if (covers[o]) data[o * 4 + 2] = half(covers[o]);
+      if (covers[o]) {
+        data[o * 4 + 2] = half(covers[o]);
+        data[o * 4 + 3] = half(tops[o] * covers[o]);
+      }
     }
     map.needsUpdate = true;
     houseShade.map.value = map;
     houseShade.box.value.set(drawn.x0, drawn.z0, drawn.side, 1);
     houseShade.base.value = drawn.base;
+    houseShade.blur.value = Math.max(0, Math.log2(ROUND / (drawn.side / SIZE / METER)));
   }
   let any = false;
   /** Whether the picture on the card is one to show. */
@@ -221,14 +231,14 @@ export function createHouseShade(towns: () => { built: readonly Built[]; down: R
         return false;
       }
       // Wider in doublings as the view does; its middle in steps of an eighth of it.
-      const side = SIZE * TEXEL * METER * 2 ** THREE.MathUtils.clamp(Math.ceil(Math.log2(distance / 0.012)), 0, 2);
+      const side = SIDE * METER * 2 ** THREE.MathUtils.clamp(Math.ceil(Math.log2(distance / 0.012)), 0, 2);
       const step = side / 8;
       const cx = Math.round(target.x / step) * step;
       const cz = Math.round(target.z / step) * step;
       const next = `${cx},${cz},${side},${version},${towns().down.size}`;
       const moved = next !== key;
       // (A degree: a house's shade ends some 15 cm off.)
-      const stale = moved || (any && sunThen.dot(sun) < 0.99985);
+      const stale = moved || (casts && any && sunThen.dot(sun) < 0.99985);
       if (!work && stale && now - at > 250) {
         key = next;
         at = now;

@@ -332,7 +332,7 @@ export function createModelMaterials(
     const known = plain ? bodies.get(shape) : undefined;
     if (known) return likeNodeMaterial(source, known);
     const albedo = kit ? kitCloth() : bodyDress();
-    const node = standardNodeMaterial(source, albedo);
+    const node = standardNodeMaterial(source, albedo, false, false, "person");
     node.positionNode = placeCopy("own");
     if (fade) node.maskNode = drawFade();
     if (plain) bodies.set(shape, node);
@@ -363,7 +363,8 @@ export function createModelMaterials(
       // Only the houses carry a tint: trees' pipelines stay as they were.
       const tint = tinted ? copyTint() : null;
       const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : source.userData.fronds ? frondGreen : undefined;
-      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant");
+      const house = tinted ? "house" : undefined;
+      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true, inStreet: house }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant", house);
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
         node.colorNode = vec4(albedo(c.rgb), c.a);

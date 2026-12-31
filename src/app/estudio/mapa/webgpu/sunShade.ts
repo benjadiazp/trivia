@@ -12,14 +12,15 @@
 // What it costs: 0.9 ms of a 4K picture that the temple's paving fills
 // (plans/estudio/rendering-light.md). Where the way to the sun meets none of
 // them, one box's test; else a test a building (its bounds), and only where
-// the ray meets those, its parts. The towns' houses don't ask at all
-// (webgpu/modelDraws.ts).
+// the ray meets those, its parts. The towns' houses don't ask for these, only
+// for the shade of the houses round them (streetShade.ts).
 import * as THREE from "three/webgpu";
 import * as TSL from "three/tsl";
 import { METER } from "../units";
 import { skyUniforms } from "../sky";
 import type { SunGroup } from "../sunCasters";
 import { shadeStrength, u, type N } from "./common";
+import { streetSun, type InStreet } from "./streetShade";
 
 const { Break, Fn, If, Loop, abs, clamp, dot, float, fwidth, int, length, max, min, normalWorldGeometry, positionWorld, renderGroup, round, select, smoothstep, step, uniform, uniformArray, vec2, vec3 } = TSL as unknown as Record<string, N>;
 
@@ -117,6 +118,9 @@ export const stretchSunCasters = (k: number) => void (stretched.value = k);
 /** The share of the key light that reaches here (1: all of it). */
 export const sunReaches = Fn((builder: N) => {
   const lit: N = float(1).toVar();
+  // A town's houses ask only for each other's shade, its people for both.
+  const inStreet = builder.material?.userData?.inStreet as InStreet | undefined;
+  if (inStreet === "house") return streetSun("house");
   const p: N = vec3(positionWorld.x, positionWorld.y.div(stretched), positionWorld.z).sub(origin.xyz).div(METER).toVar();
   // Before the branches: derivatives are only taken here.
   const px: N = float(0).toVar();
@@ -180,6 +184,7 @@ export const sunReaches = Fn((builder: N) => {
     });
     lit.assign(shade.mul(shadeStrength).oneMinus());
   });
+  if (inStreet) lit.assign(min(lit, streetSun(inStreet)));
   return lit;
 }) as unknown as () => N;
 
