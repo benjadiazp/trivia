@@ -181,3 +181,18 @@ waits for the owner. The list must not be filled again with polish.
   pairs gave +1 ms in the street, its GPU probe none. If it is real, find it or
   make it cheaper; `terrainBatch.ts` can be judged alone. Nínive looked at in the
   merged build: nothing off its ground, the stories near it as they were.
+- **2026-12-31, evening.** The look after the light merge found a fault the
+  checks could not: Jacob, Getsemaní's trees and the far hills shone at night.
+  First guess (the blurred sky drawn from a day's sky) was wrong, and a build
+  proved it. Cause: the twilight took away the night sky's own faint glow, and
+  the stories' light at night (`setStoryFill`) is a share of it. Now only the
+  sun's part of the sky fades (`sky.ts` `skyColor`, `webgpu/sky.ts` `daySky`).
+  Five night and dusk steps match the build before the light, maps on and off
+  (`bench/results/luz-1231/noche-arreglada.jpg`); the new sunset is kept.
+- **2026-12-31, evening.** First half of the story faults merged, not deployed:
+  `jesus` 0, 1, 13, 18, `exodo` 1, 8, 23, `creacion` 8, 9 (what is told and what
+  is ours: `plans/estudio/stories.md`). Looked at in the merged build with
+  shadow maps: right, and `jesus` 16 and `exodo` 9 beside them as they were;
+  Jerusalén and Belén 30 E.C. with nothing off its ground. Over their share of
+  draws: `creacion` 8 and 9, for the near camera; to be timed with the rest.
+  Seen: the townswoman's mantle has a dark blot on its back (her model).
