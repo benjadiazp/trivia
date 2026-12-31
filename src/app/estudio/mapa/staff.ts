@@ -32,8 +32,60 @@ const OTHER_FOOT = 25;
 /** How far a model's body stands from its own middle, x and z (the elder's staff counts in his box): taken off its bones as they load. */
 export const OFF_MIDDLE: Record<string, [number, number]> = { "israelite-elder": [-0.413, -0.124] };
 
+/**
+ * Pablo's staff is bound to his left forearm (a Mixamo person: mixamo.ts). In
+ * the clips that need both hands it stood out of an embrace, went through
+ * those he knelt with and crossed his work: there he has put it down. It gets
+ * the bone of that hand, which hardly leads anything on his model (the fist
+ * goes with the forearm).
+ */
+const HIS = { model: "pablo", bone: 9, forearm: 8 };
+const EMPTY_HANDED = new Set(["bound", "kneel-hug", "sew", "embrace", "lead-walk", "led-left", "led-right", "sit-ground", "tell-ground", "weep", "rise", "kneel", "pray"]);
+function boneHis(geometry: THREE.BufferGeometry, local: THREE.Matrix4) {
+  const [index, weight, pos] = ["skinIndex", "skinWeight", "position"].map((n) => geometry.getAttribute(n) as THREE.BufferAttribute);
+  const tris = geometry.index;
+  if (!index || !weight || !tris) return;
+  // Its own pieces: whatever is joined, by a face or by lying at the same point.
+  const part = Array.from({ length: pos.count }, (_, i) => i);
+  const find = (i: number): number => (part[i] === i ? i : (part[i] = find(part[i])));
+  const v = new THREE.Vector3();
+  const first = new Map<string, number>();
+  const at = part.map((i) => {
+    const p = v.fromBufferAttribute(pos, i).applyMatrix4(local).clone();
+    const key = p.toArray().map((x) => x.toFixed(4)).join();
+    const same = first.get(key);
+    if (same === undefined) first.set(key, i);
+    else part[i] = same;
+    return p;
+  });
+  for (let t = 0; t < tris.count; t += 3) for (const k of [1, 2]) part[find(tris.getX(t + k))] = find(tris.getX(t));
+  // The staff's are all in the line of it, and go below or above the hand.
+  const pieces = new Map<number, THREE.Box3>();
+  at.forEach((p, i) => pieces.set(find(i), (pieces.get(find(i)) ?? new THREE.Box3()).expandByPoint(p)));
+  const staff = new Set([...pieces].filter(([, b]) => b.min.x > 0.25 && b.max.x < 0.38 && b.min.z > 0.1 && b.max.z < 0.2 && (b.min.y < 0.9 || b.max.y > 1.3)).map(([i]) => i));
+  for (let i = 0; i < pos.count; i++) {
+    for (let c = 0; c < 4; c++) if (index.getComponent(i, c) === HIS.bone) index.setComponent(i, c, HIS.forearm);
+    if (!staff.has(find(i))) continue;
+    index.setXYZW(i, HIS.bone, 0, 0, 0);
+    weight.setXYZW(i, 1, 0, 0, 0);
+  }
+  index.needsUpdate = weight.needsUpdate = true;
+}
+/** His staff in his baked clips: with his forearm, or in one point (nothing is drawn of it) where he has put it down. */
+export function stowStaff(model: string, data: Uint16Array, bones: number, clips: Record<string, { start: number; frames: number }>) {
+  if (model !== HIS.model) return;
+  for (const [name, { start, frames }] of Object.entries(clips))
+    for (let row = start; row < start + frames; row++) {
+      const to = (row * bones + HIS.bone) * 12;
+      const from = (row * bones + HIS.forearm) * 12;
+      if (EMPTY_HANDED.has(name)) data.fill(0, to, to + 12);
+      else data.copyWithin(to, from, from + 12);
+    }
+}
+
 /** Gives the staff's vertices of one of these models to its own bone. */
 export function boneStaff(model: string, geometry: THREE.BufferGeometry, local: THREE.Matrix4) {
+  if (model === HIS.model) return boneHis(geometry, local);
   const s = STAFFS[model];
   const index = geometry.getAttribute("skinIndex");
   const weight = geometry.getAttribute("skinWeight");
