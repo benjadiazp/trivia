@@ -15,7 +15,9 @@ import Button from "../ui/Button";
 import { fadeUp, popIn, slam, springPop, springSoft, stagger } from "../ui/motion";
 import { celebrateCorrect } from "../celebrate";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
-import useInterval from "../useInterval";
+import createCountdown, { Countdown } from "../countdown";
+import useCountdown from "../useCountdown";
+import usePauseWhenHidden from "../usePauseWhenHidden";
 import { addRecord } from "../records";
 import { leastRecentFirst, rememberPlayed } from "../recentlyPlayed";
 import useKeyboard from "../useKeyboard";
@@ -135,6 +137,7 @@ function QuienGame({
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(1); // clues on screen
   const [started, setStarted] = useState(false); // this clue's countdown
+  const [clock, setClock] = useState(() => createCountdown(CLUE_SECONDS)); // one per clue
   const [paused, setPaused] = useState(false);
   const [checking, setChecking] = useState<number | null>(null); // who is answering
   const [answerShown, setAnswerShown] = useState(false); // after "¡Ya lo sé!"
@@ -179,15 +182,20 @@ function QuienGame({
 
   // Read each new clue as it appears.
   useEffect(() => {
-    if (!inPlay) return;
-    readClue();
-    const fallback = setTimeout(startCountdown, READING_TIMEOUT_MS);
-    return () => clearTimeout(fallback);
+    if (inPlay) readClue();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, shown]);
+  // Only while it is being read: a pause cuts the reading off, and resuming
+  // reads the clue again before its countdown.
+  const reading = inPlay && !started && !halted;
+  useEffect(() => {
+    if (!reading) return;
+    const fallback = setTimeout(startCountdown, READING_TIMEOUT_MS);
+    return () => clearTimeout(fallback);
+  }, [index, shown, reading]);
 
-  const reveal = (winner: number | null, wrong?: number) => {
-    if (revealed || paused) return;
+  // The end of a character: the host judged the answer, or time ran out.
+  const conclude = (winner: number | null, wrong?: number) => {
     const points = winner === null ? 0 : pointsFor(shown);
     // After "¡Ya lo sé!" the name was already announced: don't repeat it.
     const named = isChecking && answerShown;
@@ -203,10 +211,15 @@ function QuienGame({
     }
   };
 
+  const reveal = (winner: number | null, wrong?: number) => {
+    if (revealed || paused || !clock.close()) return;
+    conclude(winner, wrong);
+  };
+
   // A player knows it: stop the clock. They say their answer out loud, then
   // the host shows the real one (and it is announced) to compare.
   const check = (player: number) => {
-    if (!inPlay || halted) return;
+    if (!inPlay || halted || clock.isUp()) return;
     setChecking(player);
     setAnswerShown(false);
     speech.cancel();
@@ -226,7 +239,7 @@ function QuienGame({
   // The host looks at the answer while the players look away; hiding it
   // continues the clock (or reads the clue, if it was cut off).
   const peek = () => {
-    if (!inPlay || halted) return;
+    if (!inPlay || halted || clock.isUp()) return;
     setPeeking(true);
     setPeeked(true);
     speech.cancel();
@@ -242,31 +255,45 @@ function QuienGame({
     playSfx("wrong");
   };
 
-  const nextClue = () => {
-    if (revealed || paused || isChecking || shown >= CLUES_PER_CHARACTER) return;
-    playSfx("pass");
+  const newClue = (number: number) => {
+    setShown(number);
     setStarted(false);
-    setShown((s) => s + 1);
+    setClock(createCountdown(CLUE_SECONDS));
+  };
+  const nextClue = () => {
+    if (revealed || paused || isChecking || shown >= CLUES_PER_CHARACTER || !clock.close()) return;
+    playSfx("pass");
+    newClue(shown + 1);
   };
 
   const timeUp = () => {
-    if (shown < CLUES_PER_CHARACTER) return nextClue();
+    if (shown < CLUES_PER_CHARACTER) {
+      playSfx("pass");
+      return newClue(shown + 1);
+    }
     playSfx("timeUp");
-    reveal(null);
+    conclude(null);
   };
 
   // Pause stops the countdown, the music and the voice. Resuming reads the
   // clue again if it was cut off before its countdown started.
+  const pause = () => {
+    setPaused(true);
+    speech.cancel();
+  };
   const togglePause = () => {
     if (!inPlay || isChecking) return;
     if (paused) {
       setPaused(false);
       if (!started) readClue();
-    } else {
-      setPaused(true);
-      speech.cancel();
-    }
+    } else pause();
   };
+  // If the host was looking at the answer, it goes too: whoever comes back to
+  // the screen first may be a player.
+  usePauseWhenHidden(inPlay && !paused && !isChecking, () => {
+    setPeeking(false);
+    pause();
+  });
 
   const finish = () => {
     setFinished(true);
@@ -298,8 +325,7 @@ function QuienGame({
     if (isLast) return finish();
     playSfx("next");
     setIndex((i) => i + 1);
-    setShown(1);
-    setStarted(false);
+    newClue(1);
     setPeeked(false);
   };
 
@@ -450,6 +476,7 @@ function QuienGame({
             {!revealed && (
               <ClueTimer
                 key={`${index}-${shown}`}
+                clock={clock}
                 running={running}
                 started={started}
                 paused={paused}
@@ -553,9 +580,13 @@ function QuienGame({
           </div>
         )}
 
-        <AnimatePresence>
-          {peeking && <HostPeek key="peek" character={character} onHide={hidePeek} />}
-        </AnimatePresence>
+        {/* Paused, it goes at once: a fade-out would wait for the page to be
+            seen again, and show the answer then. */}
+        {!paused && (
+          <AnimatePresence>
+            {peeking && <HostPeek key="peek" character={character} onHide={hidePeek} />}
+          </AnimatePresence>
+        )}
 
         <KeyboardHint
           keys={
@@ -662,31 +693,24 @@ const Scoreboard = memo(function Scoreboard({
 // countdown, so only this chip redraws while the clock runs. Waits (full)
 // while the clue is being read.
 function ClueTimer({
+  clock,
   running,
   started,
   paused,
   onTogglePause,
   onTimeUp,
 }: {
+  clock: Countdown;
   running: boolean;
   started: boolean;
   paused: boolean;
   onTogglePause: () => void;
   onTimeUp: () => void;
 }) {
-  const [seconds, setSeconds] = useState(CLUE_SECONDS);
-  const interval = useInterval(() => setSeconds((s) => Math.max(0, s - 0.1)), 100);
-  useEffect(() => {
-    if (running) interval.start();
-    else interval.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
-
+  const seconds = useCountdown({ clock, running, every: 100, onTimeout: onTimeUp });
   const whole = Math.ceil(seconds);
   useEffect(() => {
-    if (!running) return;
-    if (whole === 0) onTimeUp();
-    else if (whole <= 5) playSfx("tick");
+    if (running && whole <= 5 && whole > 0) playSfx("tick");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [whole]);
 

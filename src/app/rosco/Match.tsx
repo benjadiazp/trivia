@@ -3,7 +3,9 @@ import { Word } from "@/types";
 import { Definition } from "@/data/definitions";
 import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
 import Prize from "../trivia/Prize";
-import useInterval from "../useInterval";
+import createCountdown from "../countdown";
+import useCountdown from "../useCountdown";
+import usePauseWhenHidden from "../usePauseWhenHidden";
 import useKeyboard from "../useKeyboard";
 import KeyboardHint from "../ui/KeyboardHint";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -307,14 +309,26 @@ function RoscoRound({
   const [words, setWords] = useState<Word[]>(initialWords);
   const [currentWordIndex, setCurrentWordIndex] = useState<number>(0);
   const [currentWord, setCurrentWord] = useState<Word>(initialWords[0]);
-  const [seconds, setSeconds] = useState<number>(TIME_LIMIT);
+  const [clock] = useState(() => createCountdown(TIME_LIMIT));
   // Increases every time a word is presented, so a word is read again even
   // when it comes back after "Pasar".
   const [turn, setTurn] = useState<number>(0);
   const [playing, setPlaying] = useState(true); // false once the round ends
   const [paused, setPaused] = useState(false);
   const running = playing && !paused;
-  const finished = useRef(false);
+
+  const finish = (finalWords: Word[], timedOut: boolean) => {
+    setPlaying(false);
+    onFinish({ name, words: finalWords, timedOut, secondsLeft: clock.left() });
+  };
+  // In whole seconds, so the round redraws once a second.
+  const wholeSeconds = useCountdown({
+    clock,
+    running,
+    every: 10,
+    show: Math.ceil,
+    onTimeout: () => finish(words, true),
+  });
 
   const speech = useSpeech("rosco");
   const { speak, preload } = speech;
@@ -326,7 +340,7 @@ function RoscoRound({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preload]);
 
-  useTensionMusic(running && active, seconds <= 30);
+  useTensionMusic(running && active, wholeSeconds <= 30);
 
   useEffect(() => {
     if (playing) {
@@ -339,29 +353,7 @@ function RoscoRound({
   // No cancel when the round ends: the end-of-round announcement starts right
   // away and already interrupts the last definition.
 
-  const interval = useInterval(() => setSeconds((s) => (s > 0 ? s - 0.01 : 0)), 10);
-
-  useEffect(() => {
-    if (running) interval.start();
-    else interval.stop();
-    return interval.stop;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
-
-  const finish = (finalWords: Word[], timedOut: boolean) => {
-    if (finished.current) return;
-    finished.current = true;
-    setPlaying(false);
-    onFinish({ name, words: finalWords, timedOut, secondsLeft: seconds });
-  };
-
-  useEffect(() => {
-    if (seconds === 0 && playing) finish(words, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds]);
-
   // Tick once per second during the last 10 seconds.
-  const wholeSeconds = Math.ceil(seconds);
   useEffect(() => {
     if (running && wholeSeconds <= 10 && wholeSeconds > 0) playSfx("tick");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -382,10 +374,13 @@ function RoscoRound({
 
   const markWord = (state: Word["state"]) => {
     if (!running) return;
-    playSfx(state === "guessed" ? "correct" : state === "failed" ? "wrong" : "pass");
     const newWords = words.map((word, index) =>
       index === currentWordIndex ? { ...word, state } : word
     );
+    // The last word stops the clock. Too late: the time out comes instead.
+    const last = newWords.every((w) => w.state !== "unanswered");
+    if (last ? !clock.close() : clock.isUp()) return;
+    playSfx(state === "guessed" ? "correct" : state === "failed" ? "wrong" : "pass");
     setWords(newWords);
     nextWord(newWords);
   };
@@ -401,6 +396,11 @@ function RoscoRound({
 
   // Pause stops the clock, the music and the voice, and hides the definition
   // and the answer; resuming reads the current word again.
+  const pause = () => {
+    setPaused(true);
+    speech.cancel();
+  };
+  usePauseWhenHidden(running, pause);
   const togglePauseRef = useRef(() => {});
   const togglePause = useCallback(() => togglePauseRef.current(), []);
   // Point the stable handlers at this render's functions.
@@ -412,10 +412,7 @@ function RoscoRound({
       if (paused) {
         setPaused(false);
         speak(wordToSpeech(currentWord));
-      } else {
-        setPaused(true);
-        speech.cancel();
-      }
+      } else pause();
     };
   });
 
@@ -490,9 +487,8 @@ function RoscoRound({
   );
 }
 
-// The only piece that redraws every 10 ms: the seconds left in the center of
-// the wheel. Violet, then amber at 30 s and rose (beating) at 10 s.
-// Memoized on the whole seconds, so it redraws once a second.
+// The seconds left in the center of the wheel. Violet, then amber at 30 s and
+// rose (beating) at 10 s.
 const Countdown = memo(function Countdown({ whole, playing }: { whole: number; playing: boolean }) {
   const urgent = whole <= 10 && playing;
   const color = whole <= 10 ? "text-rose-500" : whole <= 30 ? "text-amber-500" : "text-violet-600";

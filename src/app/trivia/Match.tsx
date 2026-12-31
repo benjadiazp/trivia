@@ -11,7 +11,7 @@ import {
 
 import { Category, GameState, Question as QuestionType } from "@/types";
 import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
-import Question from "./Question";
+import Question, { questionSeconds } from "./Question";
 import PowerUp from "./PowerUp";
 import Prize from "./Prize";
 import LostOverlay from "./LostOverlay";
@@ -21,6 +21,8 @@ import { AudiencePanel, CallPanel } from "./Lifelines";
 import { Points, pointsFor, readingSeconds } from "./scoring";
 import GameSetup, { SetupResult } from "../GameSetup";
 import { celebrateCorrect } from "../celebrate";
+import createCountdown from "../countdown";
+import usePauseWhenHidden from "../usePauseWhenHidden";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
 import { addRecord } from "../records";
 import { leastRecentFirst, rememberPlayed, shuffle } from "../recentlyPlayed";
@@ -144,6 +146,7 @@ function TriviaGame({
   useEffect(() => rememberPlayed("trivia", questions.map((q) => q._id)), [questions]);
   const [index, setIndex] = useState(0);
   const [current, setCurrent] = useState(questions[0]);
+  const [clock, setClock] = useState(() => createCountdown(questionSeconds(questions[0])));
   const [gameState, setGameState] = useState<GameState>("playing");
   const [teams, setTeams] = useState<Team[]>(() =>
     setup.names.map((name) => ({ name, score: 0, streak: 0, correct: 0, answered: 0, used: [] }))
@@ -177,6 +180,10 @@ function TriviaGame({
     setTeams((all) => all.map((t, i) => (i === turn ? change(t) : t)));
 
   useTensionMusic(gameState === "playing", urgent);
+
+  // The call and the audience have no pause: the question's clock is already
+  // stopped there.
+  usePauseWhenHidden(gameState === "playing", () => setGameState("paused"));
 
   // Read each question aloud when it appears. In team games, say whose turn
   // it is first.
@@ -341,16 +348,20 @@ function TriviaGame({
     setUrgent(false);
     setIndex((i) => i + 1);
     setCurrent(questions[index + 1]);
+    setClock(createCountdown(questionSeconds(questions[index + 1])));
     setGameState("playing");
   };
 
+  // Returns false, and keeps the lifeline, when the time has just run out.
   const spendLifeline = (name: Lifeline) => {
+    if (clock.isUp()) return false;
     playSfx("powerUp");
     updateTeam((t) => ({ ...t, used: [...t.used, name] }));
+    return true;
   };
 
   const applyFiftyFifty = () => {
-    spendLifeline("fifty");
+    if (!spendLifeline("fifty")) return;
     const wrong = current.answers.map((_, i) => i).filter((i) => i !== current.correctAnswerIndex);
     const taken = shuffle(wrong).slice(0, Math.ceil(wrong.length / 2));
     setRemoved(taken);
@@ -360,14 +371,16 @@ function TriviaGame({
   };
 
   const startLifeline = (name: "call" | "audience") => {
-    spendLifeline(name);
+    if (!spendLifeline(name)) return;
     setLifeline(name);
     setGameState("lifeline");
   };
 
-  const endLifeline = () => {
+  // `away`: the call ran out with the page hidden, so nobody saw it end. The
+  // question waits, paused, for the host.
+  const endLifeline = (away = false) => {
     setLifeline(null);
-    setGameState("playing");
+    setGameState(away ? "paused" : "playing");
   };
 
   const speechControls = (
@@ -518,7 +531,7 @@ function TriviaGame({
             <PowerUp
               disabled={!canUse("hint")}
               onPowerUp={() => {
-                spendLifeline("hint");
+                if (!spendLifeline("hint")) return;
                 setShowHint(true);
                 speak(hintToSpeech(current.hint!));
               }}
@@ -543,7 +556,7 @@ function TriviaGame({
 
         {lifeline === "call" && <CallPanel onDone={endLifeline} />}
         {lifeline === "audience" && (
-          <AudiencePanel options={current.answers} removed={removed} onDone={endLifeline} />
+          <AudiencePanel options={current.answers} removed={removed} onDone={() => endLifeline()} />
         )}
 
         {/* The timer keeps running while the hint is shown. */}
@@ -576,6 +589,7 @@ function TriviaGame({
 
         <Question
           question={current}
+          clock={clock}
           removed={removed}
           onAnswer={answer}
           onTimeout={timeout}

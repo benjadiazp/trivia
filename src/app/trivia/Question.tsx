@@ -1,8 +1,9 @@
 "use client";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { GameState, Question as QuestionType } from "@/types";
-import useInterval from "../useInterval";
+import type { Countdown as Clock } from "../countdown";
+import useCountdown from "../useCountdown";
 import useKeyboard from "../useKeyboard";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { playSfx } from "../sfx";
@@ -35,36 +36,25 @@ const LOOK_ANIMATION = {
   dimmed: { opacity: 0.3, scale: 0.97, x: 0 },
 };
 
+// How long a question gets.
+export const questionSeconds = (question: QuestionType) => question.time ?? 60;
+
 // The countdown lives in its own component: it updates 100 times a second,
 // and only this small piece should redraw that often.
 const Countdown = memo(function Countdown({
+  clock,
   total,
   running,
-  onTick,
   onTimeout,
   onUrgentChange,
 }: {
+  clock: Clock;
   total: number;
   running: boolean;
-  onTick: (seconds: number) => void;
   onTimeout: () => void;
   onUrgentChange: (urgent: boolean) => void;
 }) {
-  const [seconds, setSeconds] = useState(total);
-  const interval = useInterval(() => setSeconds((s) => (s > 0 ? s - 0.01 : 0)), 10);
-
-  useEffect(() => {
-    if (running) interval.start();
-    else interval.stop();
-    return interval.stop;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
-
-  useEffect(() => {
-    onTick(seconds);
-    if (seconds === 0 && running) onTimeout();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds]);
+  const seconds = useCountdown({ clock, running, every: 10, onTimeout });
 
   // Tick once per second during the last 10 seconds.
   const wholeSeconds = Math.ceil(seconds);
@@ -111,6 +101,7 @@ const Countdown = memo(function Countdown({
 
 export default function Question({
   question,
+  clock,
   removed,
   onAnswer,
   onTimeout,
@@ -119,6 +110,7 @@ export default function Question({
   setGameState,
 }: {
   question: QuestionType;
+  clock: Clock; // this question's time (questionSeconds)
   removed: number[]; // options taken away by 50/50
   // secondsUsed: question time spent before answering (pauses excluded)
   onAnswer: (isCorrect: boolean, secondsUsed: number) => void;
@@ -127,23 +119,21 @@ export default function Question({
   gameState: GameState;
   setGameState: (gameState: GameState) => void;
 }) {
-  const totalTime = question.time ?? 60;
-  const secondsLeft = useRef(totalTime);
+  const totalTime = questionSeconds(question);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
 
   // Reset only when the question itself changes.
   useEffect(() => {
-    secondsLeft.current = totalTime;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedAnswer(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question._id]);
 
   const paused = gameState === "paused";
 
   const choose = (index: number) => {
+    if (!clock.close()) return; // too late, or already answered
     setSelectedAnswer(index);
-    onAnswer(index === question.correctAnswerIndex, totalTime - secondsLeft.current);
+    onAnswer(index === question.correctAnswerIndex, totalTime - clock.left());
   };
 
   // Host shortcuts: the option's letter answers, the space bar pauses.
@@ -165,9 +155,9 @@ export default function Question({
       <div className="flex items-center gap-4">
         <Countdown
           key={question._id}
+          clock={clock}
           total={totalTime}
           running={gameState === "playing"}
-          onTick={(s) => (secondsLeft.current = s)}
           onTimeout={onTimeout}
           onUrgentChange={onUrgentChange}
         />

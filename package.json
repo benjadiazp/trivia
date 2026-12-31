@@ -11,6 +11,7 @@
     "deploy:cf": "next build && node scripts/wrangler.mjs deploy",
     "lint": "eslint .",
     "check:questions": "node scripts/check-questions.mjs",
+    "check:juegos": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/test-games/*.test.mjs",
     "check:prizes": "node scripts/check-prizes.mjs",
     "review:questions": "node scripts/export-questions-review.mjs",
     "voice": "node --env-file=.env scripts/generate-voice.mjs",

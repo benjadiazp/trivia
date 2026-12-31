@@ -61,6 +61,8 @@ localStorage.
 - `npm run dev`, `npm run build`, `npm run lint`, `npx tsc --noEmit`
 - Content checks: `npm run check:questions`, `npm run check:rosco`,
   `npm run check:quien` and `npm run check:prizes`. Run the ones that match what you touched.
+- Tests of the games' logic: `npm run check:juegos` (the countdown;
+  `scripts/test-games/`).
 - Review docs for the owner: `npm run review:questions` and
   `npm run review:rosco` and `npm run review:quien`. They regenerate `docs/*.md`, which are generated
   files: never edit them by hand.
@@ -220,6 +222,12 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
   `localhost:3000`.
 - Timers use `src/app/useInterval.ts`. The countdowns live in small memoized
   components, so the rest of the page doesn't redraw every 10 ms.
+- The games' countdowns measure real time (`src/app/countdown.ts`, shown by
+  `useCountdown.ts`), so a busy page gives no extra seconds. Never subtract
+  per callback. An answer that ends the round takes `clock.close()` first: if
+  it returns false, the time had already run out and the time out counts.
+- A game pauses by itself when its page is hidden
+  (`src/app/usePauseWhenHidden.ts`) and waits for the host to resume.
 - Follow the React 19 hooks lint rules:
   - Set refs in `useLayoutEffect`, never during render.
   - Disable `set-state-in-effect` only with a comment saying why.

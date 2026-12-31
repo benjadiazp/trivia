@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { PhoneIcon, UsersIcon } from "@heroicons/react/24/solid";
+import createCountdown from "../countdown";
+import useCountdown from "../useCountdown";
 import { playSfx } from "../sfx";
 import Button from "../ui/Button";
 import AnimatedNumber from "../ui/AnimatedNumber";
@@ -26,22 +28,35 @@ const RING_RADIUS = 52;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 // "Llamada": 30 seconds to ask someone in the room. The question clock is
-// stopped meanwhile.
-export function CallPanel({ onDone }: { onDone: () => void }) {
-  const [left, setLeft] = useState(CALL_SECONDS);
+// stopped meanwhile. The call itself can't be paused: it goes on if the page
+// is hidden, and `away` tells the game that it ended then.
+export function CallPanel({ onDone }: { onDone: (away: boolean) => void }) {
+  const [clock] = useState(() => createCountdown(CALL_SECONDS));
+  const away = useRef(false);
+  const left = useCountdown({
+    clock,
+    running: true,
+    every: 100,
+    show: Math.ceil,
+    onTimeout: () => {
+      playSfx("timeUp");
+      onDone(away.current);
+    },
+  });
 
   useEffect(() => {
-    const timer = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    // Coming back in time clears it. Coming back late doesn't: a tablet
+    // freezes a hidden page, so the end is only noticed on the way back.
+    const onChange = () => {
+      if (document.hidden) away.current = true;
+      else if (!clock.isUp()) away.current = false;
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, [clock]);
 
   useEffect(() => {
     if (left <= 5 && left > 0) playSfx("tick");
-    if (left === 0) {
-      playSfx("timeUp");
-      onDone();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left]);
 
   const urgent = left <= 5;
@@ -112,7 +127,7 @@ export function CallPanel({ onDone }: { onDone: () => void }) {
         <p className="text-xl text-ink-soft">
           Tienes {CALL_SECONDS} segundos para consultar a alguien de la sala.
         </p>
-        <Button variant="primary" size="md" onClick={onDone}>
+        <Button variant="primary" size="md" onClick={() => clock.close() && onDone(false)}>
           Terminar llamada
         </Button>
       </div>
