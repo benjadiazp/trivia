@@ -12,6 +12,7 @@ const { MODELS } = await map("models.ts");
 const { gapBetween } = await map("townStanding.ts");
 const { METER } = await map("units.ts");
 const { cityWaterside } = await map("cityRiver.ts");
+const { riversideOf } = await map("riversides.ts");
 
 // On level ground: what matters here is what a town says of itself.
 const of = (id) => places.find((p) => p.id === id);
@@ -72,7 +73,8 @@ test("a great street runs along the town's grid, clear between its porticoes, wi
     assert.ok(pieces.filter((k) => k.monument.height === 1).length > pieces.length * 0.65, `${id}: shops on ${pieces.filter((k) => k.monument.height === 1).length} of ${pieces.length} pieces`);
     for (const k of town.blocks) {
       const own = { x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 };
-      assert.ok(gapBetween(own, k.monument ? way : whole) > -0.1 * METER || (k.monument && k.w > (w - 2) * METER), `${id}: ${k.part} ${k.kind} ${(k.w / METER).toFixed(1)} x ${(k.d / METER).toFixed(1)} ${k.monument?.id ?? ""} in the street`);
+      // (A yard's wall may end 15 cm within the shops' back wall.)
+      assert.ok(gapBetween(own, k.monument ? way : whole) > (k.kind === 8 ? -0.2 : -0.1) * METER || (k.monument && k.w > (w - 2) * METER), `${id}: ${k.part} ${k.kind} ${(k.w / METER).toFixed(1)} x ${(k.d / METER).toFixed(1)} ${k.monument?.id ?? ""} in the street`);
     }
     for (const m of town.models.filter((q) => /^(house-|market-)/.test(q.model))) assert.ok(gapBetween({ x: m.position.x, z: m.position.z, yaw: m.yaw, hw: 2 * METER, hd: 2 * METER }, whole) > 0, `${id}: ${m.model} in the street`);
     for (const p of town.poly) assert.ok(gapBetween({ x: p[0], z: p[1], yaw: 0, hw: 0, hd: 0 }, whole) > 8 * METER, `${id}: through the town's wall`);
@@ -186,4 +188,23 @@ test("Nínive's great circuit stands from Senaquerib on, and Jonás never sees i
   assert.equal(burned.houses.length, 0);
   assert.ok(burned.models.length > 3000);
   assert.ok(mounds.models.length < 400 && mounds.blocks.length === 0);
+});
+
+// Their rivers are drawn over ground that knows none (riversides.ts).
+test("nothing of Ur nor of Roma stands in the river beside it", () => {
+  for (const [id, year] of [["ur", -1950], ["roma", 60]]) {
+    const beside = riversideOf(id, flat.project);
+    const town = build(id, year, false);
+    for (const [x, z] of town.poly) assert.ok(!beside.within(x, z), `${id}: its wall in the water`);
+    for (const k of [...town.blocks.map((q) => [q.x, q.z, q.part]), ...town.models.map((q) => [q.position.x, q.position.z, q.model])]) assert.ok(!beside.within(k[0], k[1]), `${id}: ${k[2]} in the water`);
+    // And the water is by it, not far off.
+    assert.ok(town.poly.some(([x, z]) => beside.within(x, z, 60)), `${id}: its river is far off`);
+  }
+});
+
+// «Solo una aldea» by Jesús' day (Juan 7:42; Perspicacia «Belén»); fortified by Rehoboam (2 Crónicas 11:5, 6).
+test("Belén has its wall under the kings and none in Jesús' day", () => {
+  const wall = (year) => generatedEra({ id: "belen", lat: of("belen").lat, lon: of("belen").lon, size: 1, israel: true, open: undefined }, year, flat).era.open;
+  assert.notEqual(wall(-900), "village");
+  assert.equal(wall(-2), "village");
 });

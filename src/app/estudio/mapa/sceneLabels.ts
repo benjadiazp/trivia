@@ -74,6 +74,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   const { container, canvas, camera, controls, labels, labelList, places, importance, project, groundY, requestRender } = deps;
   const { x0, z0, perLat, perLon } = deps.frame;
   const { pillSpec, dotSpec, textSpec, modernSpec, routeSpec, spanLook, DOT_SCALE, unit, dotUnit, ...looks } = createLabelLooks(container);
+  const groundXZ = (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon);
   // --- Places ------------------------------------------------------------------
   // Places are kept on the ground, so the camera frames the town itself.
   // Their names float above it by an amount that follows the zoom: high
@@ -81,6 +82,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   // 500 m left the camera circling a point in the air above the town).
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
+  /** Where the name stands instead, of a place whose town is drawn beside its point (`standOver`). */
+  const besides = new Map<string, [number, number]>();
   /** `x`, `y`: where it falls on the screen in this placing; `below`: its name stands under its dot; `covered`: under another's name; `rank`: its place in the order; `keeper`: one of the first in view. */
   type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; rank: number; keeper: boolean; thin: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: MarkerState; region: boolean };
   // Something the names show changed (placeLabels then places them again).
@@ -1022,6 +1025,25 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       }
       return nearest;
     },
+    /**
+     * The names over the towns as drawn: a town stands on the nearest rise,
+     * up to 400 m from its place's own point (Belén, Nazaret, Hebrón, Lakís),
+     * and its name stood by itself in the fields. Only the name and its dot
+     * move; the place stays where the journeys and the stories count from.
+     */
+    standOver(middleOf: (id: string, x: number, z: number) => [number, number] | null) {
+      for (const [id, m] of markers) {
+        const p = placePosition.get(id)!;
+        const at = middleOf(id, p.x, p.z);
+        const was = besides.get(id);
+        if (at ? was && was[0] === at[0] && was[1] === at[1] : !was) continue;
+        if (at) besides.set(id, at);
+        else besides.delete(id);
+        if (at) m.object.position.set(at[0], groundXZ(...at) + labelLift, at[1]);
+        else m.object.position.set(p.x, p.y + labelLift, p.z);
+        labelsDirty = true;
+      }
+    },
     /** True when the journey arcs must also be raised or lowered. */
     reground() {
       let moved = false;
@@ -1031,8 +1053,9 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         if (y === position.y) continue;
         moved = true;
         position.y = y;
-        markers.get(place.id)?.object.position.setY(y + labelLift);
+        if (!besides.has(place.id)) markers.get(place.id)?.object.position.setY(y + labelLift);
       }
+      for (const [id, [x, z]] of besides) markers.get(id)?.object.position.setY(groundXZ(x, z) + labelLift);
       for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + labelLift);
       for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + labelLift);
       labelsDirty = true;

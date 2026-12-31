@@ -217,6 +217,8 @@ function assembleScene(
   // card bakes, roads, a few milliseconds after each frame. Less while the
   // camera moves (movedAt, set in render).
   let movedAt = 0;
+  /** The towns the names were last set over (names.standOver). */
+  let namedTowns = "";
   const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming || !!post?.compiling });
   own(work);
   // Pipelines made before they are drawn (sceneWarm.ts).
@@ -491,7 +493,7 @@ function assembleScene(
   const { drawWarm, warmNewDraws } = createDrawWarm({
     controls,
     // [story hitch] And Babilonia's river, built when the view first comes near it.
-    parents: () => [models.group, towns.group, towns.blockGroup, routeGroup, babylonRiver.group, ninevehWater.group],
+    parents: () => [models.group, towns.group, towns.blockGroup, routeGroup, babylonRiver.group, ninevehWater.group, riversides.group],
     reflections,
     warm,
     requestRender: () => requestRender(),
@@ -608,7 +610,7 @@ function assembleScene(
     towns,
     campContains: (x, z) => campContains(x, z),
   });
-  const { landAt, ecology, babylonRiver, ninevehWater, farmland, countryside, terraceWalls, vegetation, flora, grass, cover } = land;
+  const { landAt, ecology, babylonRiver, ninevehWater, riversides, farmland, countryside, terraceWalls, vegetation, flora, grass, cover } = land;
   riverSurface = babylonRiver.surfaceAt; // [reflections hook, row 48]
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
   const vfx = createVfx(scene, gpu.vfxNodeMaterial);
@@ -1027,7 +1029,7 @@ function assembleScene(
     ecology.refine();
     yield;
     yield* vegetation.regroundSteps();
-    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver, ninevehWater, countryside /* [countryside hook, row 29] */]) {
+    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver, ninevehWater, riversides, countryside /* [countryside hook, row 29] */]) {
       layer?.reground();
       yield;
     }
@@ -1241,6 +1243,12 @@ function assembleScene(
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
     story.settle();
+    // Each name over its town as it is drawn this year.
+    const drawnTowns = today || primeval() ? "" : `${towns.version()}|${townsYear()}|${distance < 5}`;
+    if (drawnTowns !== namedTowns) {
+      namedTowns = drawnTowns;
+      names.standOver(drawnTowns ? towns.middleBeside : () => null);
+    }
     names.updateLift(distance);
     // Before Adán (creation.ts): what exists yet. No towns or people; plants
     // from the third day, birds from the fifth.
@@ -1316,6 +1324,7 @@ function assembleScene(
     if (wakes.update(camera.position, controls.target, lifeOn && !nobody && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance, () => towns.eraShown("babilonia"));
     ninevehWater.update(controls.target, distance, () => towns.eraShown("ninive"));
+    riversides.update(controls.target, distance, nobody || today);
     prof.begin("travel");
     if (lifeOn && !nobody && travel.update(controls.target, distance, performance.now() / 1000)) looseChanged = true;
     prof.end("travel");

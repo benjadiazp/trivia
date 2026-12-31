@@ -235,7 +235,7 @@ const HA = {
   tesalonica: [null, null, 30],
   mileto: [null, 25, 30],
   siracusa: [null, 30, 40],
-  cesarea: [null, null, 25],
+  cesarea: [null, null, 30],
   seleucia: [null, null, 20],
   salamina: [null, 15, 20],
   troas: [null, null, 20],
@@ -279,7 +279,10 @@ const DEFAULT_HA = { levant: 3, egypt: 8, mesopotamia: 10, classical: 10 };
 
 // Walls against the rule below: Belén, fortified by Rehoboam (2 Crónicas
 // 11:5, 6; Perspicacia «Ciudad»); Beer-seba walled under the kings.
-const WALLED = { belen: ["kingdom", "classical"], "beer-seba": ["kingdom"] };
+const WALLED = { belen: ["kingdom"], "beer-seba": ["kingdom"] };
+// And none against it: when Jesús was on earth Belén was only a village
+// (Juan 7:42; Perspicacia «Belén»: "solo una aldea").
+const UNWALLED = { belen: ["classical"] };
 
 /**
  * A generated town in a year. `place`: { id, open } (open: "village"
@@ -296,9 +299,9 @@ export function townSpec(place, year) {
   if (ha == null) ha = DEFAULT_HA[style] ?? 3;
   // Villages: no walls (Perspicacia «Ciudad»); a town of a few houses
   // neither. Outside Canaan every town of the map was a walled city.
-  const walled = place.open ? false : WALLED[place.id]?.includes(phase) || style !== "levant" || ha >= 2.5;
+  const walled = place.open || UNWALLED[place.id]?.includes(phase) ? false : WALLED[place.id]?.includes(phase) || style !== "levant" || ha >= 2.5;
   // One gate in a small town; more in a city, toward its roads.
-  const gates = place.open ? 0 : ha < 8 ? 1 : ha < 30 ? 2 : ha < 80 ? 3 : 4;
+  const gates = place.open ? 0 : UNWALLED[place.id]?.includes(phase) ? 2 : ha < 8 ? 1 : ha < 30 ? 2 : ha < 80 ? 3 : 4;
   // Greek and Roman cities were laid out on a grid (as were the large towns
   // rebuilt in their age); the older towns grew street by street.
   const layout = style === "classical" || (phase === "classical" && ha >= 15) ? "grid" : "organic";
