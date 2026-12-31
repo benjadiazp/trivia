@@ -744,6 +744,19 @@
       ],
       "priority": 6
     },
+    "via-puerto-efeso": {
+      "tag": "Calle del puerto",
+      "what": "Calle con columnatas",
+      "summary": "La calle ancha, pavimentada con mármol, que iba del teatro de Éfeso hasta el puerto. Medía casi 500 metros de largo y unos 11 de ancho. A cada lado tenía una columnata, con tiendas y otros edificios detrás, y una puerta monumental en cada extremo.",
+      "refs": [
+        "Hechos 19:29"
+      ],
+      "sources": [
+        "Perspicacia «Éfeso»",
+        "La Atalaya 15/12/2004 págs. 26-29"
+      ],
+      "priority": 6
+    },
     "templo-artemisa": {
       "tag": "Templo de Ártemis",
       "what": "Templo",
