@@ -150,3 +150,17 @@ waits for the owner. The list must not be filled again with polish.
   reads as if nothing had been saved.) Not tried: Safari, an iPad, the real
   Cloudflare. Merged too: Éfeso's street on the grid, Damasco's calle Recta,
   Roma's rich quarter (faint from 1 km), Jerusalén's ruins of 607 to 455.
+- **2026-12-31, morning.** The merged towns looked at: nothing off its ground at
+  Éfeso 55, Damasco 34, Roma 60, Jerusalén -606, -460 and 30. The fresh viewer's
+  list is in, and the main session agrees with it. First half, with an agent:
+  `jesus` 18 (the entry in Jerusalén shows nobody), `exodo` 8, `jesus` 1, `exodo`
+  23, `jesus` 0, `jesus` 13 and `exodo` 1 (hidden by the card), `creacion` 8, 9.
+  Second half, next (steps count from 0): `pablo-roma` 6 (a dark mass fills
+  the picture at 6-8 s), `elias` 4 (the ground, not the cloud; the cloud a flat
+  blob), `gabaon` 5 (a bare faceted cave, nobody seen), `babilonia-539` 1 (the
+  river a ruler-straight strip, no men), `sodoma` 1 (the cloak stretched up to
+  the staff), `elias` 0 (crude ravens), `samuel` 0 (white patches through the
+  coat), `gabaon` 3 (hail over empty hills), `elias` 5 (Elías a speck, horses
+  cut off), `pablo-3` 6-8 (islands cut in two colours). `babilonia-539` 6 shows
+  no Darío: it needs a model, so it waits. Pictures of all, until the PC
+  cleans up: the session's scratchpad, `viewer/`. Also at work: Nínive, light.
