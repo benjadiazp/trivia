@@ -1,14 +1,18 @@
 // Accounts told in code, each a scene of a module of its own: the shipwreck
 // at Malta (wreck.ts), the end of Jerusalén (siege607.ts), Babel
-// (babel.ts). The effect `{ type: "act", scene }` (journeys.json); how long
-// each lasts is the step's own `scene.seconds`.
+// (babel.ts), the birth in Belén (birth.ts), the flight to Egipto (flight.ts),
+// the entry into Jerusalén (entry.ts). The effect `{ type: "act", scene }`
+// (journeys.json); how long each lasts is the step's own `scene.seconds`.
 //
 // A new account: a module that makes an `Act` (below), its scenes in SCENES,
 // the names of its shots' subjects in shots.mjs. A module is made the first
 // time one of its scenes is asked for.
 import * as THREE from "three";
 import { BABEL_GROUND, createBabel } from "./babel";
+import { BIRTH_GROUND, createBirth } from "./birth";
 import type { Subject } from "./cinema";
+import { createEntry, ENTRY_GROUND } from "./entry";
+import { createFlight } from "./flight";
 import type { ModelInstance } from "./models";
 import type { StoryContext } from "./story";
 import type { setWeatherStory } from "./weather";
@@ -39,11 +43,14 @@ const SCENES: { scenes: string[]; make: (ctx: StoryContext) => Act }[] = [
   { scenes: ["aground", "ashore", "wreck"], make: createWreck },
   { scenes: ["siege", "breach", "burning", "captives", "desolate"], make: createSiege },
   { scenes: ["arrival", "tower", "tongues", "scattered"], make: createBabel },
+  { scenes: ["entry"], make: createEntry },
+  { scenes: ["birth"], make: createBirth },
+  { scenes: ["flight"], make: createFlight },
 ];
 
 /** Whether a point is where an account is told: nothing grows there, in any year, as with the tableaux (sceneLand.ts). */
 export function actGround(project: (lat: number, lon: number) => [number, number]) {
-  const spots = [...BABEL_GROUND, ...SIEGE_GROUND].map(([lat, lon, r]) => ({ at: project(lat, lon), r: r * METER }));
+  const spots = [...BABEL_GROUND, ...SIEGE_GROUND, ...ENTRY_GROUND, ...BIRTH_GROUND].map(([lat, lon, r]) => ({ at: project(lat, lon), r: r * METER }));
   return (x: number, z: number) => spots.some((c) => Math.abs(x - c.at[0]) < c.r && Math.abs(z - c.at[1]) < c.r && Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 

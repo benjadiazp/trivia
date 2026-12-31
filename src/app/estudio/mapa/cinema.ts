@@ -38,6 +38,8 @@ export type Shot = {
   angle?: Num;
   /** Measure `angle` from the way the subject faces or moves. */
   relative?: boolean;
+  /** No blur, near or far: for someone who looks out over a land that matters as much. */
+  sharp?: boolean;
   /** Metres to the right (over the shoulder). */
   side?: number;
   /** Metres above the look point to aim at (a person's chest, a wall's top). */
@@ -233,6 +235,8 @@ function shotPose(s: Prepared, t: number, env: ShotEnv, out: Pose) {
     // Never aim at the camera itself.
     if (out.look.distanceToSquared(out.position) < 1e-16) out.look.set(out.position.x - dx * unit, out.position.y, out.position.z - dz * unit);
     out.optic.copy(out.look);
+    // Everything sharp: as if it were focused on the land far behind.
+    if (s.sharp) out.optic.sub(out.position).setLength(LANDSCAPE[1] * 1.1 * unit).add(out.position);
     // The sky: nothing near is what the shot is about.
     if (s.look == null && s.kind === "lookUp") out.optic.sub(out.position).setLength(SKY * unit).add(out.position);
     if (s.side) {

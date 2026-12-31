@@ -39,6 +39,7 @@ export const STORY_SUBJECTS = [
   "@floodSevens", // the clean animals, by sevens
   "@floodAltar", // Noé's altar
   "@inscription", // the altar with words on it (inscription.ts)
+  "@riders", // María and the child on the donkey, José leading it (flight.ts)
   "@army", // the pursuers' lead chariots
   "@pillar", // the pillar of fire
   "@sea", // the middle of the way through the sea
@@ -128,7 +129,7 @@ export function shotProblems(shots, isPlace = () => true) {
     if (s.blend != null && s.blend < 0) problems.push(`shot ${i}: blend must be ≥ 0`);
     if (s.handheld != null && !(isNum(s.handheld) && s.handheld >= 0 && s.handheld <= 1)) problems.push(`shot ${i}: handheld must be 0–1`);
     if (s.ease != null && !EASES.includes(s.ease)) problems.push(`shot ${i}: ease "${s.ease}" unknown`);
-    if (s.relative != null && typeof s.relative !== "boolean") problems.push(`shot ${i}: relative must be true or false`);
+    for (const k of ["relative", "sharp"]) if (s[k] != null && typeof s[k] !== "boolean") problems.push(`shot ${i}: ${k} must be true or false`);
     if (s.shift != null && !(isPair(s.shift) && s.shift.every((v) => Math.abs(v) <= 0.5))) problems.push(`shot ${i}: shift must be [x, y], each within ±0.5`);
     subject(s.subject, i, "subject");
     subject(s.look, i, "look");

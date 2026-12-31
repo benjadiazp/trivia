@@ -42,7 +42,7 @@ const SODOMA: LatLon = [31.05, 35.45];
 const BURNING = [[0, 0, 1], [-1500, 900, 0.8], [-900, -1700, 0.75], [1100, -1500, 0.6], [900, 1500, 0.7], [-2700, -700, 0.6]];
 
 /** Clear in the middle to nothing at the rim. */
-function softDot() {
+export function softDot() {
   const N = 64;
   const data = new Uint8Array(N * N * 4);
   for (let i = 0; i < N * N; i++) {

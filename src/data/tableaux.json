@@ -733,13 +733,17 @@
         {"model": "+amphorae", "x": -6.2, "z": 5.9, "face": 40}
       ]
     },
+    "nebo": {
+      "at": [31.7679, 35.7249], "facing": 288, "bare": 6,
+      "cast": [
+        {"model": "moises", "x": 0.5, "z": -7, "face": 0, "clip": "look", "to": [0, 0], "t": [0, 5.6], "first": true},
+        {"model": "shrub", "x": 5, "z": 2, "face": 40},
+        {"model": "shrub", "x": -6, "z": -1, "face": 130}
+      ]
+    },
     "huida": {
       "at": [29.862, 31.26], "facing": 60, "bare": 14,
       "cast": [
-        {"model": "donkey", "x": 11, "z": 0, "face": 270, "clip": "idle", "to": [-6, -0.3], "t": [0, 16]},
-        {"model": "jose-carpintero", "x": 9, "z": 0.9, "face": 270, "clip": "idle", "to": [-8, 0.4], "t": [0, 16]},
-        {"model": "maria", "x": 11.1, "z": 0.05, "face": 270, "clip": "sit", "to": [-5.9, -0.25], "t": [0, 16], "up": 0.92},
-        {"model": "+child", "x": 10.88, "z": 0.05, "face": 270, "to": [-6.12, -0.25], "t": [0, 16], "up": 1.62},
         {"model": "date-palm", "x": -6, "z": 8, "face": 0},
         {"model": "date-palm", "x": 2, "z": 11, "face": 80},
         {"model": "date-palm", "x": 9, "z": 9, "face": 160},
