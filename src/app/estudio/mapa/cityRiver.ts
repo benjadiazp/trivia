@@ -30,16 +30,26 @@ export type WatersidePlan = { river: LatLon[]; width: number; moat: { offset: nu
 /** The way over a moat before each gate: the earth left undug (m). No source tells how they crossed it: ours. */
 const CAUSEWAY = 18;
 
-/** Distance from a point to a polyline, and where along it (world units). */
-export function nearestOnLine(line: XZ[], x: number, z: number) {
-  let best = Infinity;
-  let at = 0;
-  let run = 0;
+/**
+ * Distance from a point to a polyline, and the point of it that is nearest
+ * (world units). `within`: only a distance under it matters; anything
+ * farther is given as Infinity, and most of the line is passed over. (The
+ * fields ask this of every plot: along the whole Éufrates it took a second
+ * and more of Babilonia's story.)
+ */
+export function nearestOnLine(line: XZ[], x: number, z: number, within = Infinity) {
+  let best = within;
   let px = 0;
   let pz = 0;
   for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1];
-    const [bx, bz] = line[i];
+    const a = line[i - 1];
+    const b = line[i];
+    const ax = a[0];
+    const az = a[1];
+    const bx = b[0];
+    const bz = b[1];
+    // A stretch whose box is no nearer than the best so far.
+    if ((ax < bx ? ax : bx) - x >= best || x - (ax > bx ? ax : bx) >= best || (az < bz ? az : bz) - z >= best || z - (az > bz ? az : bz) >= best) continue;
     const dx = bx - ax;
     const dz = bz - az;
     const len = Math.hypot(dx, dz) || 1e-12;
@@ -49,13 +59,11 @@ export function nearestOnLine(line: XZ[], x: number, z: number) {
     const d = Math.hypot(x - qx, z - qz);
     if (d < best) {
       best = d;
-      at = run + len * t;
       px = qx;
       pz = qz;
     }
-    run += len;
   }
-  return { d: best, at, x: px, z: pz };
+  return { d: best < within ? best : Infinity, x: px, z: pz };
 }
 
 /** The river's lines in world x, z, and what is wet (river or moat) for building. */
@@ -124,14 +132,15 @@ export function cityRiver(plan: CityRiverPlan, walls: LatLon[], project: (lat: n
   /** In the river (with its quays, `margin` metres more); on the bridge only if `bridge` is false. */
   const inRiver = (x: number, z: number, margin = 0, onBridge = true) => {
     if (x < riverBox.minX || x > riverBox.maxX || z < riverBox.minZ || z > riverBox.maxZ) return false;
-    if (!onBridge) return nearestOnLine(path, x, z).d < half + margin * METER;
+    const reach = half + margin * METER;
+    if (!onBridge) return nearestOnLine(path, x, z, reach).d < reach;
     // The bridge carries the streets across: wide enough for the street
     // planner's cells (some 25 m in a city this size).
     if (Math.abs(z - bridge[1]) < Math.max(bridgeHalf, 22 * METER) && Math.abs(x - bridge[0]) < half + (margin + 20) * METER) return false;
-    return nearestOnLine(path, x, z).d < half + margin * METER;
+    return nearestOnLine(path, x, z, reach).d < reach;
   };
   const inMoat = (x: number, z: number) =>
-    moat.length > 1 && x > moatBox.minX && x < moatBox.maxX && z > moatBox.minZ && z < moatBox.maxZ && nearestOnLine(moat, x, z).d < (plan.moat.width * METER) / 2;
+    moat.length > 1 && x > moatBox.minX && x < moatBox.maxX && z > moatBox.minZ && z < moatBox.maxZ && nearestOnLine(moat, x, z, (plan.moat.width * METER) / 2).d < Infinity;
   return {
     path,
     canal,

@@ -63,7 +63,7 @@ function read(id: string, project: (lat: number, lon: number) => XZ) {
     courses.some(({ line, width }, i) => {
       const r = (width / 2 + margin) * METER;
       const [a, b, c, d] = boxes[i];
-      return x > a - r && x < b + r && z > c - r && z < d + r && nearestOnLine(line, x, z).d < r;
+      return x > a - r && x < b + r && z > c - r && z < d + r && nearestOnLine(line, x, z, r).d < r;
     });
   // The houses keep farther from the bank than the wall does.
   const wetAt = (x: number, z: number) => within(x, z, 6);

@@ -108,6 +108,8 @@ export type ReflectionContext = {
    * (null). Those whose draws say `userData.reflect` are on the layer.
    */
   models?: { cullFor(cam: THREE.Camera | null): void } | null;
+  /** The shade maps of the cascades (webgpu/shadows.ts): their lights are not three's own, so the scene doesn't tell them. */
+  shades?: () => THREE.LightShadow[];
 };
 
 export function createReflections(ctx: ReflectionContext) {
@@ -163,13 +165,14 @@ export function createReflections(ctx: ReflectionContext) {
   const held: [THREE.LightShadow, boolean, boolean][] = [];
   const holdShadows = () => {
     held.length = 0;
-    for (const l of shadowed) {
-      const sh = (l as THREE.DirectionalLight).shadow;
-      if (!sh) continue;
+    const hold = (sh: THREE.LightShadow | null | undefined) => {
+      if (!sh) return;
       held.push([sh, sh.needsUpdate, sh.autoUpdate]);
       sh.needsUpdate = false;
       sh.autoUpdate = false;
-    }
+    };
+    for (const l of shadowed) hold((l as THREE.DirectionalLight).shadow);
+    ctx.shades?.().forEach(hold);
   };
   const releaseShadows = () => {
     for (const [sh, needs, auto] of held) {

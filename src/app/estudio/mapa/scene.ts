@@ -171,7 +171,7 @@ function assembleScene(
   camera.position.copy(HOME.position);
   // Cascaded shadows from the sun (or the moon), ?sombras=0|1|2
   // (webgpu/shadows.ts); off, baked occlusion and contact shadows.
-  const shadows = gpu.createShadows({ renderer, camera, light: sky.keyLight as unknown as Parameters<typeof gpu.createShadows>[0]["light"], quality: graphics.shadows });
+  const shadows = gpu.createShadows({ renderer, camera, light: sky.keyLight as unknown as Parameters<typeof gpu.createShadows>[0]["light"], quality: graphics.shadows, requestRender: () => requestRender() });
   // Off, the great buildings' own shade, worked out from their shapes (webgpu/sunShade.ts).
   if (!shadows) own({ dispose: gpu.castSunShade(renderer, sky.keyLight as unknown as Parameters<typeof gpu.castSunShade>[1]) });
   // Post-processing (webgpu/post.ts): glow, anti-aliasing, the grade, the
@@ -428,6 +428,7 @@ function assembleScene(
     plane: () => mirrorPlane(controls.target.x, controls.target.z) ?? mirrorPlane(camera.position.x, camera.position.z),
     // Read at draw time (made below).
     models: { cullFor: (c) => gpuModels.cullFor(c as unknown as THREE.Camera) },
+    shades: () => shadows?.maps() ?? [],
   });
   own(reflections);
 

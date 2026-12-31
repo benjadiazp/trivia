@@ -498,8 +498,8 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     surfaceAt(x: number, z: number): number | null {
       if (!group.visible || !meshes) return null;
       if (x < riverBox.minX || x > riverBox.maxX || z < riverBox.minZ || z > riverBox.maxZ) return null;
-      const n = nearestOnLine(course, x, z);
-      if (n.d > plan.half + 400 * METER) return null;
+      const n = nearestOnLine(course, x, z, plan.half + 400 * METER);
+      if (n.d === Infinity) return null;
       return ctx.groundAt(n.x, n.z) + (0.15 + riverState.level) * METER;
     },
     /** The ground changed (relief): built again when next shown. */
@@ -514,17 +514,17 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     /** No shrubs, grass or stones where the canal is dug, in what it floods, nor among the tents that are filmed: they stood in the water. */
     atWorks(x: number, z: number) {
       if (!inEra() || Math.abs(x - center[0]) > 1.2 || Math.abs(z - center[1]) > 1.2) return false;
-      if (nearestOnLine(plan.canal, x, z).d < (PLAN.canalWidth / 2 + 24) * METER || inMarsh(x, z)) return true;
+      if (nearestOnLine(plan.canal, x, z, (PLAN.canalWidth / 2 + 24) * METER).d < Infinity || inMarsh(x, z)) return true;
       const [cx, cz] = camps[0].c;
       return Math.hypot(x - cx, z - cz) < 60 * METER;
     },
     /** No fields here: the river with its banks, the moat, the canal and marsh, the camps. */
     keepOut(x: number, z: number) {
       if (!inEra() || x < Math.min(riverBox.minX, center[0] - 1.2) || x > Math.max(riverBox.maxX, center[0] + 1.2) || z < riverBox.minZ || z > riverBox.maxZ) return false;
-      if (nearestOnLine(course, x, z).d < plan.half + 30 * METER) return true;
+      if (nearestOnLine(course, x, z, plan.half + 30 * METER).d < Infinity) return true;
       if (Math.abs(x - center[0]) > 1.2 || Math.abs(z - center[1]) > 1.2) return false;
       if (plan.inRiver(x, z, 30) || plan.inMoat(x, z)) return true;
-      if (nearestOnLine(plan.canal, x, z).d < (PLAN.canalWidth / 2 + 20) * METER) return true;
+      if (nearestOnLine(plan.canal, x, z, (PLAN.canalWidth / 2 + 20) * METER).d < Infinity) return true;
       for (const c of camps) if (Math.abs(x - c.c[0]) < c.hw && Math.abs(z - c.c[1]) < c.hd) return true;
       return inMarsh(x, z);
     },

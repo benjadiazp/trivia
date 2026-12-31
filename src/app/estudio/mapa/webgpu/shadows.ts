@@ -64,7 +64,7 @@ export type CastBoxes = { at: THREE.Vector4[]; right: THREE.Vector3; up: THREE.V
 // shadows are too small to see: the maps stop being drawn.
 const OFF_ABOVE = 0.6;
 
-export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE.PerspectiveCamera; light: THREE.DirectionalLight; quality: ShadowQuality }) {
+export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE.PerspectiveCamera; light: THREE.DirectionalLight; quality: ShadowQuality; requestRender: () => void }) {
   const { renderer, camera, light, quality } = o;
   if (quality === 0) return null;
   // The ground needs 17 textures a stage with them (webgpu/index.ts), the
@@ -131,6 +131,32 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
     }
     return sum.div(taps);
   });
+  // A kind of thing that has never cast shade has its shaders written the
+  // first time it does, some 10 ms each, and a story's cut brings a dozen in
+  // one frame (0.2 s). Past FIRST_MS the rest wait for the next frames: their
+  // shade comes a moment later, as it does while the driver makes it
+  // (asyncPipelines.ts). Not in the first frames, seen with the shade whole.
+  const FIRST_MS = 8;
+  const FIRST_FRAMES = 30;
+  const written = new WeakSet<object>();
+  let writing = 0;
+  const waiting = new Array(CASCADES).fill(false);
+  // (After this frame: asked for within it, it would be this one.)
+  const again = () => queueMicrotask(o.requestRender);
+  type Caster = (object: THREE.Object3D, scene: unknown, camera: unknown, geometry: unknown, material: object, ...rest: unknown[]) => void;
+  const inTurn = (cascade: number, draw: Caster): Caster => (object, scene, view, geometry, material, ...rest) => {
+    if (written.has(material)) return draw(object, scene, view, geometry, material, ...rest);
+    if (!object.castShadow) return;
+    if (frame > FIRST_FRAMES && writing > FIRST_MS) {
+      waiting[cascade] = true;
+      again();
+      return;
+    }
+    const from = performance.now();
+    draw(object, scene, view, geometry, material, ...rest);
+    writing += performance.now() - from;
+    written.add(material);
+  };
   // The cascades' shadows are made when the node is first built.
   const inner = csm as unknown as { _init: (builder: unknown) => void };
   const init = inner._init.bind(csm);
@@ -141,8 +167,16 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
       (shadow as unknown as { filterNode: unknown }).filterNode = filter;
       shadow.mapSize.set(sizes[i], sizes[i]);
       shadow.camera.layers.enable(CAST_LAYER + i);
-      type Lookup = { setupShadowCoord(builder: N, position: N): N };
+      type Lookup = { setupShadowCoord(builder: N, position: N): N; getShadowRenderObjectFunction(renderer: unknown, shadow: unknown): Caster };
       const node = (csm as unknown as { _shadowNodes: Lookup[] })._shadowNodes[i];
+      const casters = node.getShadowRenderObjectFunction.bind(node);
+      let three: Caster | null = null;
+      let ours: Caster | null = null;
+      node.getShadowRenderObjectFunction = (r, s) => {
+        const now = casters(r, s);
+        if (now !== three || !ours) [three, ours] = [now, inTurn(i, now)];
+        return ours;
+      };
       const usual = node.setupShadowCoord.bind(node);
       const here = new THREE.Matrix4();
       const fromHere: N = uniform(new THREE.Matrix4())
@@ -213,6 +247,7 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
       const changed = refit(distance);
       const want = this.enabled && distance < OFF_ABOVE && light.shadow.intensity > 0.01;
       frame++;
+      writing = 0;
       // The far maps are kept while the view, the light and the cascades
       // stay as they were drawn for (a still camera, TRAA settling, a story
       // holding a shot): the map draws only when something changes, and each
@@ -224,6 +259,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
       viewKey[19] = ends[2] + camera.fov * 1e-3 + camera.aspect * 1e-6;
       csm.lights.forEach((l, i) => {
         const shadow = l.shadow!;
+        // Something was left out of it: drawn again, though nothing moved.
+        if (waiting[i]) drawnFor[i].fill(NaN);
         shadow.intensity = light.shadow.intensity;
         shadow.autoUpdate = false;
         // The nearest every frame; the others every other frame, by turns,
@@ -236,6 +273,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
           skipped++;
         }
         shadow.needsUpdate = draw;
+        if (waiting[i] && !draw && want) again();
+        else waiting[i] = false;
         if (draw) {
           drawnFor[i].set(viewKey);
           age[i] = 0;
@@ -250,6 +289,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
     get active() {
       return on;
     },
+    /** The cascades' maps, for a pass that must not draw them (the water's mirror). */
+    maps: () => csm.lights.map((l) => l.shadow!),
     /**
      * Where this frame's cascades lie, for the models' cull, which runs
      * before the frame is drawn: they are placed now (CSMShadowNode does it
