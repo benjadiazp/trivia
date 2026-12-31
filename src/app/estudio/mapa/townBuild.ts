@@ -1011,7 +1011,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const z = box.z - across * Math.sin(box.yaw) + along * Math.cos(box.yaw);
         const k = { x, z, yaw: box.yaw + turn };
         const f = sampleFootprint(ground, x, z, k.yaw, w / 2, d / 2, 3);
-        blocks.push({ ...k, part: "box", y: f.min - 0.5 * METER, w, h: 6 * METER + f.max - f.min, d, color: "#e6dfcf", kind: KIND.ashlar, monument: { id: b.id, height, slope: (f.max - f.min) / METER } });
+        blocks.push({ ...k, part: "box", y: f.max - 0.1 * METER, w, h: 6 * METER, d, color: "#e6dfcf", kind: KIND.ashlar, monument: { id: b.id, height, slope: 0 } });
       };
       const gate = AVENUE_GATE * METER;
       const long = box.hd * 2 - gate * 2;
