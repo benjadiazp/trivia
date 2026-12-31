@@ -7,19 +7,20 @@ import { SFX_FILES } from "./sfx";
 import { MAP_SOUND_FILES } from "./estudio/mapa/ambience";
 import { MEMORY_TIER } from "./estudio/mapa/memory";
 import music from "@/data/music.json";
+import { OFFLINE_PAGES, type OfflineGroup } from "./offlinePages";
 
 // What each "save for offline" button downloads. The service worker adds the
 // scripts and styles the pages use. Loaded only when needed: the recordings
 // list is large. `prune`: saved files in these folders that the list no
 // longer names are old versions, deleted when this group is saved.
-export type OfflineGroup = "juegos" | "estudio";
-export type OfflineList = { pages: string[]; files: string[]; prune: string[] };
+export type OfflineList = { group: OfflineGroup; pages: string[]; files: string[]; prune: string[] };
 
 export const offlineFiles = (group: OfflineGroup): OfflineList =>
   group === "juegos"
     ? {
         // The games: every voice recording, the sound effects and every prize photo.
-        pages: ["/", "/trivia", "/rosco", "/quien-soy"],
+        group,
+        pages: OFFLINE_PAGES[group],
         files: [
           ...Object.entries(recordedClips).flatMap(([game, clips]) => (game === "mapa" ? [] : Object.values(clips))),
           ...SFX_FILES,
@@ -33,7 +34,8 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
     : {
         // The study tools: the genealogy and the map, with all its terrain,
         // the fine tiles of the land of Israel included (~100 m and ~30 m).
-        pages: ["/", "/estudio/genealogia", "/estudio/mapa"],
+        group,
+        pages: OFFLINE_PAGES[group],
         files: [
           "/terrain/terrain.json",
           "/audio/silence.mp3",

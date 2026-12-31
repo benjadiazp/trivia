@@ -26,7 +26,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es" className={`${display.variable} ${body.variable}`}>
+    // The build this page belongs to: a page left open since before a deploy
+    // must not save its old list of files with the new pages (public/sw.js).
+    <html lang="es" data-version={process.env.BUILD_VERSION} className={`${display.variable} ${body.variable}`}>
       <head>
         <ScriptRetry />
         <meta charSet="utf-8" />
