@@ -22,6 +22,7 @@ import type { VfxKind } from "./vfx";
 import { createGabaon, type GabaonPhase } from "./gabaon";
 import { createBabylon, type Babylon, type BabylonStage } from "./babylon";
 import { createTales, type TaleScene } from "./tales";
+import { createRedSea, PILLAR, type RedSea } from "./redSea";
 import { createStages, type StageScene, type Stages } from "./stages";
 import { createFlood, type Flood } from "./flood";
 import type { FloodScene } from "./floodTimes";
@@ -472,37 +473,13 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     ctx.showModels(march ? [...actors.list(), ...march] : actors.list());
   };
 
-  // The walls of water on both sides of the opened sea, and the pillar.
-  // Each wall: deep blue at the foot, light where it curls at the top, its
-  // crest uneven along the way.
-  const wallGeometry = () => {
-    const g = new THREE.BoxGeometry(1, 1, 1, 1, 6, 28).translate(0, 0.5, 0);
-    const pos = g.getAttribute("position");
-    const colors: number[] = [];
-    const deep = new THREE.Color("#0e4f80");
-    const light = new THREE.Color("#7cc6e6");
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      if (y > 0.99) pos.setY(i, 1 + Math.sin(pos.getZ(i) * 37) * 0.06 + Math.sin(pos.getZ(i) * 91) * 0.03);
-      const c = deep.clone().lerp(light, y * y);
-      colors.push(c.r, c.g, c.b);
-    }
-    g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    g.computeVertexNormals();
-    return g;
+  // The walls of water on both sides of the opened sea, and the pillar (redSea.ts).
+  // Made in idle time after the map opens (`kit`) or by their step.
+  let redSea: RedSea | null = null;
+  const redSeaMade = () => {
+    if (!redSea) group.add(...(redSea = createRedSea(ctx.camera)).objects);
+    return redSea;
   };
-  const wallMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.88, emissive: "#06263d" });
-  const walls = [new THREE.Mesh(wallGeometry(), wallMaterial), new THREE.Mesh(wallGeometry(), wallMaterial)];
-  const foamMaterial = new THREE.MeshBasicMaterial({ color: "#e9f4f8", transparent: true, opacity: 0.85 });
-  const crests = walls.map(() => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), foamMaterial));
-  const pillarMaterial = new THREE.MeshBasicMaterial({ color: "#ffb347", transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 1, 16, 1, true).translate(0, 0.5, 0), pillarMaterial);
-  const glowMaterial = new THREE.MeshBasicMaterial({ color: "#ff9d3a", transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending });
-  const glow = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.4, 1, 16, 1, true).translate(0, 0.5, 0), glowMaterial);
-  for (const m of [...walls, ...crests, pillar, glow]) {
-    m.visible = false;
-    group.add(m);
-  }
 
   // The battle for Gabaón: its armies, storm, cave and sky (gabaon.ts).
   const gabaon = createGabaon(ctx);
@@ -681,9 +658,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   };
   /** How far along the way the army's lead chariots are at t. */
   const chaseAt = (b: Built, t: number, s: number) => {
-    const { L, shoreA, shoreB } = motion(b, t, s);
-    // To the shore by 8 s, then into the sea after them, two thirds across when it closes.
-    return b.part ? smooth(1.5, 8, t) * shoreA + smooth(8, 12.5, t) * (shoreB - shoreA) * 0.7 : smooth(1, b.duration, t) * L * 0.8;
+    const { L, shoreA, shoreB, lead, column, spacing } = motion(b, t, s);
+    // To the shore by 8 s, then into the sea after them, two thirds across when it closes;
+    // never past the pillar, which keeps them from Israel all night (Éxodo 14:20).
+    return b.part ? Math.min(pillarAt(lead, column, spacing) - spacing * 7, smooth(1.5, 8, t) * shoreA + smooth(8, 12.5, t) * (shoreB - shoreA) * 0.7) : smooth(1, b.duration, t) * L * 0.8;
   };
   /** The pillar stands behind the last of the company. */
   const pillarAt = (lead: number, column: number, spacing: number) => lead - column - spacing * 4;
@@ -911,7 +889,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const crossing = !!b.part;
     const hasPursuit = step.effects.some((e) => e.type === "pursuit");
     const night = step.effects.some((e) => e.type === "night");
-    const { lead, L, column, spacing, shoreA, travelEnd } = motion(b, t, s);
+    const { lead, L, column, spacing, shoreA, shoreB, travelEnd } = motion(b, t, s);
 
     actors.begin();
     const walking = L > 0 && t > 0.3 && t < travelEnd - 0.6;
@@ -949,39 +927,28 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // The sea opens at night with a strong east wind (Éxodo 14:21) and closes
     // over the army at dawn (14:27).
     const open = crossing ? smooth(3, 5, t) * (1 - smooth(12.5, 14.5, t)) : 0;
+    const pillarOn = step.effects.some((e) => e.type === "pillar") ;
+    // (It is gone from behind them as the sea closes.)
+    const fire = !pillarOn ? 0 : crossing ? 1 - smooth(11.6, 12.8, t) : 1;
     storyUniforms.partAmount.value = open;
     if (b.part) {
       storyUniforms.partA.value.copy(b.part.a);
       storyUniforms.partB.value.copy(b.part.b);
-      storyUniforms.partWidth.value = Math.max(0.12, s * 5);
-      const ab = b.part.b.clone().sub(b.part.a);
-      const len = ab.length();
-      const yaw = Math.atan2(ab.x, ab.y);
-      const normal = new THREE.Vector2(ab.y, -ab.x).normalize();
-      const height = open * Math.max(0.2, s * 3.6);
-      walls.forEach((w, i) => {
-        const side = i ? 1 : -1;
-        const off = storyUniforms.partWidth.value * open * side;
-        const mid = b.part!.a.clone().add(b.part!.b).multiplyScalar(0.5).addScaledVector(normal, off);
-        w.position.set(mid.x, 0, mid.y);
-        w.rotation.set(0, yaw, 0);
-        w.scale.set(Math.max(0.02, s * 0.6), Math.max(0.001, height), len);
-        w.visible = open > 0.01;
-        // Spray blowing off the top of the walls of water in the east wind.
-        if (fdt > 0 && open > 0.3)
-          for (let i = 0; i < Math.round(fdt * 30); i++) {
-            const along = (Math.random() - 0.5) * len;
-            const p = new THREE.Vector3(mid.x + Math.sin(yaw) * along, height, mid.y + Math.cos(yaw) * along);
-            ctx.emit("spray", p, 1, (s / METER) * 0.5, (s / METER) / 1.8 * 0.5);
-          }
-        const c = crests[i];
-        c.position.set(mid.x, height, mid.y);
-        c.rotation.set(0, yaw, 0);
-        c.scale.set(Math.max(0.03, s * 0.75), Math.max(0.005, s * 0.1), len * 0.98);
-        // The shaded crest of the wall is enough; a foam bar looked like tiles.
-        c.visible = false;
-      });
-    } else for (const m of [...walls, ...crests]) m.visible = false;
+      storyUniforms.partWidth.value = Math.max(0.12, s * 6.6);
+      // (The walls stand on the ground's own strip of foam, webgpu/ground.ts: bare, it was a white band.)
+      const foot = storyUniforms.partWidth.value * open * 0.78;
+      const unit = s / 1.8;
+      redSeaMade().walls(t, open, b.part.a, b.part.b, foot, unit, fire, clamp01((pillarAt(lead, column, spacing) - shoreA) / (shoreB - shoreA)));
+      // Spray blowing off the top of the walls of water in the east wind.
+      if (fdt > 0 && open > 0.3) {
+        const ab = b.part.b.clone().sub(b.part.a);
+        const normal = new THREE.Vector2(ab.y, -ab.x).normalize().multiplyScalar(foot + unit);
+        for (let i = 0; i < Math.round(fdt * 60); i++) {
+          const [k, side] = [Math.random(), i % 2 ? 1 : -1];
+          ctx.emit("spray", new THREE.Vector3(b.part.a.x + ab.x * k + normal.x * side, open * 13 * unit, b.part.a.y + ab.y * k + normal.y * side), 1, (s / METER) * 0.5, (s / METER) / 1.8 * 0.5);
+        }
+      }
+    }
 
     // The army: chariots coming from the start of the way, gaining on the
     // people, and swallowed by the sea when it closes.
@@ -1005,22 +972,14 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
 
     // The pillar of fire, between Israel and the Egyptians (Éxodo 14:19, 20).
-    const pillarOn = step.effects.some((e) => e.type === "pillar") && (!crossing || t < 9);
-    pillar.visible = glow.visible = pillarOn;
     if (pillarOn) {
-      const tail = pillarAt(lead, column, spacing);
-      const { pos } = b.path.at(Math.max(0, tail), tmp);
-      const h = Math.max(0.6, s * 14);
-      pillar.position.copy(pos);
-      pillar.scale.set(s * 0.7, h, s * 0.7);
-      glow.position.copy(pos);
-      glow.scale.set(s * 1.2, h * 1.02, s * 1.2);
-      pillarMaterial.opacity = 0.55 + Math.sin(t * 7) * 0.08;
-      // Flames licking up it, sparks flying off.
-      if (fdt > 0) {
+      const { pos } = b.path.at(Math.max(0, pillarAt(lead, column, spacing)), tmp);
+      redSeaMade().pillar(t, pos, s / 1.8, fire);
+      redSeaMade().lightPeople(crossing ? smooth(0, 2.5, t) * (1 - smooth(12, 15, t)) : 1, fire);
+      // Sparks flying off it.
+      if (fdt > 0 && fire > 0.5) {
         const k = s / METER / 1.8;
-        for (let i = 0; i < Math.round(fdt * 40); i++) ctx.emit("fire", pos.clone().setY(pos.y + Math.random() * h * 0.9), 1, k * 0.8, k * 0.9);
-        for (let i = 0; i < Math.round(fdt * 25); i++) ctx.emit("spark", pos.clone().setY(pos.y + Math.random() * h), 1, k * 0.6, k);
+        for (let i = 0; i < Math.round(fdt * 25); i++) ctx.emit("spark", pos.clone().setY(pos.y + Math.random() * PILLAR * (s / 1.8)), 1, k * 0.6, k);
       }
     }
 
@@ -1037,7 +996,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const sign = b.sign && b.tableau ? signsMade().at(b.sign, b.tableau, t, live) : null;
 
     // Night falls (and lifts at dawn as the sea closes).
-    const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
+    const dark = night ? 0.8 * Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
     setStoryNight(Math.max(dark, battle?.night ?? 0, sign?.night ?? 0));
     // The weather on the water: a storm rising and falling with the step, or
     // the strong east wind that held the sea open all night (Éxodo 14:21).
@@ -1079,7 +1038,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const clear = () => {
     actors.begin();
     publish(null);
-    for (const m of [...walls, ...crests, pillar, glow]) m.visible = false;
+    redSea?.hide();
     if (fallenTown) ctx.fallWalls(fallenTown, null);
     fallenTown = null;
     gabaon.clear();
@@ -1243,7 +1202,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     preparing: () => preparing,
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
-    kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, signsMade().group, altar.group],
+    kit: () => [(redSeaMade(), group), gabaon.group, tales.group, stagesMade().group, tableaux.group, signsMade().group, altar.group],
     *hall() {
       const b = babylonMade();
       do yield;
@@ -1267,8 +1226,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       signs?.dispose();
       acts.dispose();
       altar.dispose();
-      for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
-      for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();
+      redSea?.dispose();
       ctx.scene.remove(group);
     },
   };

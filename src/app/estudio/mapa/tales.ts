@@ -1134,7 +1134,7 @@ export function createTales(g: TaleContext) {
     setStoryFill(filled ? () => fill : null);
   };
   // The night's darkness the map adds over the hour's own sky (story.ts setStoryNight).
-  const nightOf = (scene: TaleScene) => (scene === "walkWater" ? 0.25 : scene === "calm" ? 0.2 : 0);
+  const nightOf = (scene: TaleScene) => (scene === "walkWater" ? 0.12 : scene === "calm" ? 0.2 : 0);
 
   // --- The props at t ---------------------------------------------------------------
   const oarBasis = new THREE.Matrix4();
@@ -1626,7 +1626,7 @@ export function createTales(g: TaleContext) {
       if (playing) live(scene, t, unit, list);
       else lastT = t;
       setSky(scene, t);
-      setFill(scene === "walkWater" ? smooth(14, 16.5, t) * (1 - 0.72 * smooth(17, 19, t)) : 0);
+      setFill(scene === "walkWater" ? 1 + 0.1 * smooth(13, 14.5, t) - 0.35 * smooth(17, 19, t) : 0);
       g.strikeCamp?.(scene === "march" ? struckAt(t) : null);
       note(noteOf(scene, t));
       // The waves on the water follow the storm (water.ts).
