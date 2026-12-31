@@ -40,6 +40,8 @@ export type CrowdOptions = {
   guard: string;
   /** Houses, to give people homes near them. */
   houses: [number, number][];
+  /** A great street's points: one in four starts there and comes back to it. (No house stands near its middle, and nobody was on it until somebody's way led through.) */
+  busy?: [number, number][];
   /** What the people wear, by role. */
   dress: Dress;
 };
@@ -319,7 +321,9 @@ export function* createCrowdSteps(o: CrowdOptions): Generator<unknown, Crowd, un
   for (let k = 0; k < o.count; k++) {
     if (k % 48 === 47) yield "crowd people";
     const role = pickRole();
-    const home = homeNode();
+    const lives = homeNode();
+    const busy = o.busy?.length && k % 4 === 1 ? o.busy[Math.floor(((k * 0.618034) % 1) * o.busy.length)] : null;
+    const home = busy ? nav.nearestIn(main, ...busy) : lives;
     const x = xs[home];
     const z = zs[home];
     const inst = o.model(leaderModel(role), x, z, 0);

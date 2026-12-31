@@ -182,6 +182,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
         }
         // Metres to world units, turned and set where the block stands.
         m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(0, k.y, 0)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
+        if (mo.tilt) m.elements[1] += mo.tilt * METER;
         placed = yield* placeSteps(k, groundAt, g, m, pause);
         placedMonuments.set(k, placed);
       }

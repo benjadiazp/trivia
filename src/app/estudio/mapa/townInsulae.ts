@@ -28,7 +28,10 @@
 // That they stood wall to wall, and their flat roofs, is ours: nothing read says.
 //
 // In the Greek and Roman cities (`tiled`), blocks under tiles round an inner
-// court. Roma's people lived crowded in tenements of several floors, at most 21 m
+// court. Roma's rich lived in palatial homes on its hills, its common people in
+// the valleys (Perspicacia «Roma»): on its high ground (`rich`) large houses of one or
+// two floors with gardens between them; how large, how many gardens and how far down are ours.
+// The rest lived crowded in tenements of several floors, at most 21 m
 // high by Augusto's order, between narrow winding streets (Perspicacia «Roma»);
 // they had an inner court, every front on a street and, on the ground floor,
 // flats let as shops (TNM de estudio, "Bloques de viviendas en la antigua Roma",
@@ -74,6 +77,10 @@ const GARDEN: Cut = { side: [13, 24], deep: [12, 20], least: 9, sizes: [1, 0.7],
 /** Roma's tenements, and what fills the ground they leave; the other cities' houses. */
 const TENEMENT: Cut = { side: [15, 26], deep: [14, 22], least: 10, sizes: [1, 0.72], split: Infinity };
 const SMALL: Cut = { side: [6.5, 11], deep: [6.5, 10], least: 5.6, sizes: [1, 0.85], split: Infinity };
+/** The homes of Roma's rich, the gardens that fill the ground they leave, and the share of the places behind them that are gardens. */
+const MANSION: Cut = { side: [18, 29], deep: [17, 26], least: 11, sizes: [1, 0.75], split: Infinity };
+const GROUNDS: Cut = { side: [8, 16], deep: [6, 14], least: 4.5, sizes: [1, 0.7], split: Infinity };
+const RICH_GARDENS = 0.6;
 /** How many floors, least and most: Roma, and elsewhere. */
 const FLOORS = { roma: [3, 6], other: [1, 3] };
 const STORE: Cut = { side: [4, 8], deep: [3.4, 5.4], least: 3.2, sizes: [1, 0.75], split: 7 };
@@ -117,6 +124,8 @@ const BASE = 2.6;
 /** `kind`'s part after the point, for the shader (webgpu/blocks.ts): a room with its door in the lower of two storeys, or without any. */
 export const LOWER_DOOR = 0.2;
 export const NO_DOOR = 0.4;
+/** And a hundredth part, for a block under tiles without shops on the street (a rich man's house). */
+export const PLAIN_FRONT = 0.04;
 
 /**
  * The share of a kind of house that gives its plot to such rooms: most of the
@@ -144,6 +153,8 @@ export function* insulaSteps(o: {
   river?: boolean;
   /** A Greek or Roman city: blocks under tiles, Roma's of many floors. (Laid as `river` is.) */
   tiled?: "roma" | "other";
+  /** Whether the rich live there (Roma's high ground): mansions among gardens. */
+  rich?: (x: number, z: number) => boolean;
   /** A place without walls: a few rooms and a court by each house, of one storey, and nothing where none stands. */
   village?: boolean;
   /** Whether date palms grow there; if not, olive trees (2 Reyes 18:32: Asiria, a land of vineyards and olive trees). */
@@ -329,11 +340,12 @@ export function* insulaSteps(o: {
       const corner = own(p, 404 + side) < 0.5 ? 1 : -1;
       if (o.river) {
         const far = p.far ?? 0;
-        const share = far >= DEEP_IN ? inner : GARDENS[0] + (GARDENS[1] - GARDENS[0]) * quarterOf(p.x, p.z, 402);
+        const fine = !!o.rich?.(p.x, p.z);
+        const share = fine ? RICH_GARDENS : far >= DEEP_IN ? inner : GARDENS[0] + (GARDENS[1] - GARDENS[0]) * quarterOf(p.x, p.z, 402);
         const green = p.is !== "garden" && far > 0 && own(p, 408 + side) < share;
         for (const [k, c] of [corner, -corner].entries()) {
           const salt = 412 + side * 8 + k * 4;
-          const b = (green && k === 0 ? against(p, side, c, true, salt, GARDEN, "garden") : null) ?? against(p, side, c, false, salt, whole, "home");
+          const b = (green && k === 0 ? against(p, side, c, true, salt, GARDEN, "garden") : null) ?? against(p, side, c, false, salt, fine ? MANSION : whole, "home");
           if (b) placed.push(b);
         }
         continue;
@@ -354,7 +366,7 @@ export function* insulaSteps(o: {
       const [x, z] = st.points[k];
       for (const side of [0, Math.PI]) {
         const lane: Placed = { x, z, yaw: Math.atan2(-(z - az), x - ax) + side, hw: 2 * M, far: -1, hd: st.width / 2 + 0.7 * M, is: "court" };
-        const b = o.river ? against(lane, 0, 1, false, side ? 460 : 464, whole, "home") : against(lane, 0, 1, false, side ? 460 : 464);
+        const b = o.river ? against(lane, 0, 1, false, side ? 460 : 464, o.rich?.(x, z) ? MANSION : whole, "home") : against(lane, 0, 1, false, side ? 460 : 464);
         if (b) placed.push(b);
       }
       if (i < placed.length) yield* grow();
@@ -367,7 +379,8 @@ export function* insulaSteps(o: {
     if (n % 128 === 127) yield "insulae";
     for (let side = 0; side < 4; side++)
       for (const c of [1, -1]) {
-        const b = placed[n].is === "court" || placed[n].is === "garden" ? null : against(placed[n], side, c, false, 470 + side * 4 + c, o.tiled ? SMALL : o.river ? STORE : TIGHT, o.tiled ? "home" : undefined);
+        const fine = !!o.rich?.(placed[n].x, placed[n].z);
+        const b = placed[n].is === "court" || (placed[n].is === "garden" && !fine) ? null : fine ? against(placed[n], side, c, true, 470 + side * 4 + c, GROUNDS, "garden") : against(placed[n], side, c, false, 470 + side * 4 + c, o.tiled ? SMALL : o.river ? STORE : TIGHT, o.tiled ? "home" : undefined);
         if (b) placed.push(b);
       }
   }
@@ -630,9 +643,10 @@ export function* insulaSteps(o: {
     if (o.tiled) {
       const [least, most] = FLOORS[o.tiled];
       const small = Math.min(hw, hd) < 5 * M;
-      const floors = Math.max(1, Math.min(most, least + Math.floor((r * 0.6 + quarterOf(b.x, b.z, 441) * 0.4) * (most - least + 1))) - (small ? 1 : 0));
+      const fine = !!o.rich?.(b.x, b.z);
+      const floors = fine ? (r < 0.4 ? 2 : 1) : Math.max(1, Math.min(most, least + Math.floor((r * 0.6 + quarterOf(b.x, b.z, 441) * 0.4) * (most - least + 1))) - (small ? 1 : 0));
       const y = f.min - 0.3 * M;
-      blocks.push({ part: "tiled", x: b.x, z: b.z, y, w: hw * 2, h: floor + floors * FLOOR * M + Math.min(hw, hd) * 2 * PITCH - y, d: hd * 2, yaw, color: o.look(b.x, b.z).color, kind: KIND.tiled + floors / 10 });
+      blocks.push({ part: "tiled", x: b.x, z: b.z, y, w: hw * 2, h: floor + floors * FLOOR * M + Math.min(hw, hd) * 2 * PITCH - y, d: hd * 2, yaw, color: o.look(b.x, b.z).color, kind: KIND.tiled + floors / 10 + (fine ? PLAIN_FRONT : 0) });
       continue;
     }
     const top = floor + between(HIGH, own(b, 442)) + (two ? STOREY * M : 0);

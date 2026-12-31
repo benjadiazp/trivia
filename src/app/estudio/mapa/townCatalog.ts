@@ -1,5 +1,6 @@
 // Choose the historical layout before scheduling any terrain or model work.
 import { RUINED, TOWNS, generatedEra, type BuildContext, type Building, type Era, type TownPlace } from "./townData";
+import { overgrown, stoodBefore } from "./townRuins";
 import { guardOf, planKey } from "./townPlan";
 
 export type TownPlan = { id: string; era: Era; key: string };
@@ -13,7 +14,7 @@ export function standingIn(b: Building, year: number) {
 export function townKey(id: string, era: Era, year: number, roads: string) {
   const buildings = era.buildings.filter((b) => standingIn(b, year)).map((b) => b.id);
   const walls = era.inner.filter((w) => w.from == null || year >= w.from).length;
-  return `${id}|${era.id}|${guardOf(year, era.look, id)}|${buildings.join(",")}|${walls}|${roads}`;
+  return `${id}|${era.id}|${guardOf(year, era.look, id)}|${buildings.join(",")}|${walls}|${roads}${stoodBefore(id, era) ? `|weeds${overgrown(era, year)}` : ""}`;
 }
 
 export function createTownCatalog(ctx: BuildContext, places: TownPlace[], keepYears: number) {

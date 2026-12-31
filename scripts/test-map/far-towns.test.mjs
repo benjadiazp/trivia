@@ -3,7 +3,9 @@ import test from "node:test";
 import { map } from "../map-imports.mjs";
 
 const { buildEraSteps } = await map("townBuild.ts");
-const { generatedEra } = await map("townData.ts");
+const { generatedEra, TOWNS } = await map("townData.ts");
+const { townKey } = await map("townCatalog.ts");
+const { KIND } = await map("cities.ts");
 const { townKind } = await map("townSpec.mjs");
 const { places } = await map("atlas.mjs");
 const { MODELS } = await map("models.ts");
@@ -48,28 +50,47 @@ test("a town of any land built for a far camera says so, and is another once the
   }
 });
 
-test("Éfeso's street to the harbour runs clear between its porticoes, and is a street of the town from the year 50", () => {
-  assert.ok(!build("efeso", 40, false).streets.some((st) => st.width > 10 * METER), "before its years");
-  const town = build("efeso", 55, false);
-  const road = town.streets.find((st) => st.width > 10 * METER);
-  assert.ok(road, "no such street");
-  const [a, b] = [road.points[0], road.points[road.points.length - 1]];
-  const way = { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), hw: 5 * METER, hd: Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 - 6 * METER };
-  assert.ok(way.hd > 220 * METER, "too short");
-  const pieces = town.blocks.filter((k) => k.monument?.id === "via-puerto-efeso");
-  assert.ok(pieces.length > 60, `${pieces.length} pieces`);
-  const whole = { ...way, hw: 10 * METER };
-  for (const k of town.blocks) {
-    const own = { x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 };
-    assert.ok(gapBetween(own, k.monument ? way : whole) > -0.1 * METER || (k.monument && k.w > 18 * METER), `${k.part} ${k.kind} ${(k.w / METER).toFixed(1)} x ${(k.d / METER).toFixed(1)} x ${(k.h / METER).toFixed(1)} ${k.monument?.id ?? ""} in the street`);
+test("a great street runs along the town's grid, clear between its porticoes, with shops along most of it", () => {
+  for (const { id, street, year, before, w, road, long } of [
+    { id: "efeso", street: "via-puerto-efeso", year: 55, before: 40, w: 20, road: 11, long: 440 },
+    { id: "damasco", street: "calle-recta-damasco", year: 34, before: -100, w: 26, road: 15, long: 650 },
+  ]) {
+    const great = (q) => q.blocks.filter((k) => k.monument?.id === street);
+    assert.equal(great(build(id, before, false)).length, 0, `${id}: before its years`);
+    const town = build(id, year, false);
+    const line = town.streets.find((st) => Math.abs(st.width - road * METER) < 1e-9);
+    assert.ok(line, `${id}: no such street`);
+    const [a, b] = [line.points[0], line.points[line.points.length - 1]];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    assert.ok(length > long * METER, `${id}: ${length / METER} m long`);
+    // Between its gates, if it has them.
+    const way = { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), hw: (road / 2 - 0.5) * METER, hd: length / 2 - 6 * METER };
+    const whole = { ...way, hw: (w / 2) * METER };
+    const pieces = great(town);
+    // (On this level ground Éfeso's runs across the lanes, one every 24 m; on the map along them, 196 of 228 with shops.)
+    assert.ok(pieces.filter((k) => k.monument.height === 1).length > pieces.length * 0.65, `${id}: shops on ${pieces.filter((k) => k.monument.height === 1).length} of ${pieces.length} pieces`);
+    for (const k of town.blocks) {
+      const own = { x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 };
+      assert.ok(gapBetween(own, k.monument ? way : whole) > -0.1 * METER || (k.monument && k.w > (w - 2) * METER), `${id}: ${k.part} ${k.kind} ${(k.w / METER).toFixed(1)} x ${(k.d / METER).toFixed(1)} ${k.monument?.id ?? ""} in the street`);
+    }
+    for (const m of town.models.filter((q) => /^(house-|market-)/.test(q.model))) assert.ok(gapBetween({ x: m.position.x, z: m.position.z, yaw: m.yaw, hw: 2 * METER, hd: 2 * METER }, whole) > 0, `${id}: ${m.model} in the street`);
+    for (const p of town.poly) assert.ok(gapBetween({ x: p[0], z: p[1], yaw: 0, hw: 0, hd: 0 }, whole) > 8 * METER, `${id}: through the town's wall`);
+    // No lane runs along inside it: those that meet it cross it, or end in it.
+    const across = ([x, z]) => Math.abs((x - way.x) * Math.cos(way.yaw) - (z - way.z) * Math.sin(way.yaw));
+    const along = ([x, z]) => (x - way.x) * Math.sin(way.yaw) + (z - way.z) * Math.cos(way.yaw);
+    for (const st of town.streets)
+      if (st !== line)
+        for (let i = 2; i < st.points.length - 2; i++) {
+          const [p, q] = [st.points[i - 1], st.points[i + 1]];
+          if (across(st.points[i]) < whole.hw && Math.abs(along(st.points[i])) < way.hd) assert.ok(Math.abs(along(q) - along(p)) < 0.85 * Math.hypot(q[0] - p[0], q[1] - p[1]), `${id}: a lane along inside it`);
+        }
+    assert.equal(town.network.parts, 1, `${id}: ${town.network.parts} networks`);
+    // The houses that stand are where they stood without it: they keep off it after their draws.
+    const without = build(id, year, false, (era) => (era.buildings = era.buildings.filter((q) => !q.road)));
+    const houses = (q) => q.models.filter((m) => m.model.startsWith("house-")).map((m) => `${m.model} ${m.position.x.toFixed(6)} ${m.position.z.toFixed(6)}`);
+    const stood = new Set(houses(without));
+    assert.deepEqual(houses(town).filter((h) => !stood.has(h)), [], `${id}: houses moved`);
   }
-  for (const m of town.models.filter((q) => /^(house-|market-)/.test(q.model))) assert.ok(gapBetween({ x: m.position.x, z: m.position.z, yaw: m.yaw, hw: 2 * METER, hd: 2 * METER }, whole) > 0, `${m.model} in the street`);
-  for (const p of town.poly) assert.ok(gapBetween({ x: p[0], z: p[1], yaw: 0, hw: 0, hd: 0 }, whole) > 8 * METER, "through the town's wall");
-  // The houses that stand are where they stood without it: they keep off it after their draws.
-  const without = build("efeso", 55, false, (era) => (era.buildings = era.buildings.filter((b) => !b.road)));
-  const houses = (q) => q.models.filter((m) => m.model.startsWith("house-")).map((m) => `${m.model} ${m.position.x.toFixed(6)} ${m.position.z.toFixed(6)}`);
-  const stood = new Set(houses(without));
-  assert.deepEqual(houses(town).filter((h) => !stood.has(h)), [], "houses moved");
 });
 
 // It stood on the very point all the main streets run to, and a stall beside
@@ -88,4 +109,52 @@ test("the market's awning and stalls stand beside the streets, not in them nor i
       for (const h of houses) assert.ok(gapBetween(h, b) > -0.6 * METER, `${id}: in a house`);
     }
   }
+});
+
+// Some shells on a bare hill stood where the city had been (townRuins.ts).
+test("Jerusalén burned lies where it stood, with nobody in it, and is another as the weeds grow", () => {
+  const plan = TOWNS.find((t) => t.id === "jerusalen");
+  const at = (year) => {
+    const era = plan.eras.find((e) => year >= e.from && year < e.until);
+    const steps = buildEraSteps("jerusalen", era, year, { ...flat, clearings: [[31.7779, 35.2354, 24]] }, true, false);
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return { ...r.value, key: townKey("jerusalen", era, year, "") };
+    }
+  };
+  const [city, burned, later] = [at(-608), at(-606), at(-500)];
+  const isRoom = (k) => k.kind >= KIND.room - 0.05 && k.kind < KIND.tiled - 0.05;
+  const spot = (x, z) => `${x.toFixed(6)} ${z.toFixed(6)}`;
+  const rooms = new Set(city.blocks.filter(isRoom).map((k) => spot(k.x, k.z)));
+  const left = burned.blocks.filter((k) => k.kind > KIND.ruin - 0.05);
+  assert.ok(left.length > rooms.size * 0.7, `${left.length} of ${rooms.size} rooms`);
+  for (const k of left) {
+    assert.ok(rooms.has(spot(k.x, k.z)), "a ruin where no room stood");
+    assert.ok(k.h > 0.2 * METER && k.h < 3 * METER, `${k.h / METER} m high`);
+  }
+  assert.equal(burned.blocks.filter(isRoom).length, 0, "rooms left whole");
+  const houses = (t) => t.models.filter((m) => /^house-/.test(m.model));
+  assert.ok(houses(burned).length > houses(city).length * 0.9);
+  assert.ok(houses(burned).every((m) => m.model.startsWith("house-shell-burned")));
+  for (const t of [burned, later]) assert.deepEqual([...new Set(t.models.map((m) => m.model.replace(/-\d$/, "")))].filter((id) => !/^(house-shell-burned|rubble-burned|wall-stub-burned|templo-zorobabel|temple-)/.test(id)), []);
+  // What is staged by the temple, or stands there, keeps its ground.
+  const [x, z] = flat.project(31.7779, 35.2354);
+  for (const p of [...left, ...burned.models.filter((m) => m.model.startsWith("rubble")).map((m) => m.position)]) assert.ok(Math.hypot(p.x - x, p.z - z) > 24 * METER);
+  assert.notEqual(burned.key, later.key);
+});
+
+// On its high ground, large low houses among gardens (townInsulae.ts `rich`); the rest of Roma as crowded as ever.
+test("Roma's rich live on its high ground", () => {
+  const p = of("roma");
+  const [cx] = flat.project(p.lat, p.lon);
+  const ridge = { ...flat, groundAt: (x) => Math.max(0, x - cx) * 0.02, baseGroundAt: (x) => Math.max(0, x - cx) * 0.02 };
+  const { era } = generatedEra({ id: "roma", lat: p.lat, lon: p.lon, size: 1, israel: false }, 60, ridge);
+  const steps = buildEraSteps("roma", era, 60, ridge, true, false);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  const homes = r.value.blocks.filter((k) => k.part === "tiled").map((k) => ({ up: ridge.groundAt(k.x), floors: Math.round((k.kind - KIND.tiled) * 10) }));
+  const heights = homes.map((h) => h.up).sort((a, b) => b - a);
+  const [top, foot] = [homes.filter((h) => h.up > heights[Math.floor(homes.length * 0.08)]), homes.filter((h) => h.up < heights[Math.floor(homes.length * 0.4)])];
+  assert.ok(top.length > 50 && top.every((h) => h.floors <= 2), `up to ${Math.max(...top.map((h) => h.floors))} floors on the hill`);
+  assert.ok(foot.filter((h) => h.floors > 2).length > foot.length * 0.8);
 });

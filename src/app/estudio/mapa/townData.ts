@@ -66,8 +66,14 @@ export type Building = {
   /** Its own outline (lat, lon corners), when it is no box: the temple mount's four corners. */
   polygon?: LatLon[];
   ruin?: boolean;
-  /** A street with a portico along each side (`w` from back to back, `d` long): how wide the way between them is. Laid over the town's lanes, which go on under it. */
+  /**
+   * A great street with a portico along each side (`w` from back to back, `d` long): how wide the way between them
+   * is. In a town on a grid it takes the place of its middle lane, the way from the first gate on, by whichever of
+   * the grid's two ways is nearest to `yaw`, and is no longer than the town's walls leave it (townBuild.ts).
+   */
   road?: number;
+  /** A monumental gate at each end of a great street. */
+  arches?: boolean;
   from?: number;
   until?: number;
 };

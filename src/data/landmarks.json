@@ -744,6 +744,20 @@
       ],
       "priority": 6
     },
+    "calle-recta-damasco": {
+      "tag": "Calle Recta",
+      "what": "Calle con columnatas",
+      "summary": "La avenida que cruzaba Damasco de este a oeste desde la puerta oriental. En la época romana medía alrededor de un kilómetro y medio de largo y unos 26 metros de ancho: una calzada de 15 metros y, a cada lado, un paso con columnas para la gente de a pie. En una casa de esta calle, la de Judas, se alojó Saulo cuando quedó ciego, y allí lo encontró Ananías. Aquí se dibuja más corta, lo que mide la ciudad del mapa.",
+      "refs": [
+        "Hechos 9:10-19"
+      ],
+      "sources": [
+        "Perspicacia «Recta»",
+        "Nota de estudio de Hechos 9:11",
+        "La Atalaya 15/1/2000 págs. 27-29"
+      ],
+      "priority": 8
+    },
     "via-puerto-efeso": {
       "tag": "Calle del puerto",
       "what": "Calle con columnatas",

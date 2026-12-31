@@ -271,6 +271,8 @@ function pavedWay(b: Builder, W: number, D: number) {
   for (const s of [-1, 1]) b.box(Math.min(s * (W / 2 - 0.8), (s * W) / 2), 0, -D / 2, Math.max(s * (W / 2 - 0.8), (s * W) / 2), 0.4, D / 2, STONE, 0.03);
 }
 
+/** The great streets with porticoes (sites.json `road`). */
+const AVENUES = new Set(["via-puerto-efeso", "calle-recta-damasco"]);
 /** How deep the gates at the ends of a great street are (m). */
 export const AVENUE_GATE = 5;
 const TILE = "#99573e";
@@ -281,10 +283,13 @@ const RAFTERS = "#6b4a2e";
  * A piece of a great street's portico, its front (+z) to the street, or a gate at
  * one of its ends. Éfeso's from the theatre to the harbour: porticoes some 4.5 m
  * deep along both sides, shops and other buildings behind, a monumental gate at
- * the beginning and at the end (Perspicacia «Éfeso»). Their height, the
- * columns' spacing, the tiled roof and the gates' shape are ours.
+ * the beginning and at the end (Perspicacia «Éfeso»). Damasco's calle Recta:
+ * covered ways with columns on each side of it for those on foot (Perspicacia
+ * «Recta»). Their height, the columns' spacing, the tiled roof, Damasco's shops
+ * and the gates' shape are ours. `H` says which piece: AVENUE_PIECE.
  * All goes a metre into the ground, which falls away a little under each piece.
  */
+export const AVENUE_PIECE = { /** Shops behind. */ shops: 1, /** Open behind, where a lane comes in. */ open: 0.9, /** The same with no column in the lane's way. */ way: 0.8, gate: 1.1 } as const;
 function avenue(b: Builder, W: number, D: number, H: number) {
   const X = W / 2;
   const Z = D / 2;
@@ -294,23 +299,35 @@ function avenue(b: Builder, W: number, D: number, H: number) {
     b.box(x - r * 1.45, h - 0.4, z - r * 1.45, x + r * 1.45, h, z + r * 1.45, MARBLE, 0.02);
   };
   if (H > 1.05) {
-    // Three ways through, the middle one for the carts, between columns set against its piers.
-    for (const s of [-1, 1])
-      for (const [x0, x1] of [[2.6, 4], [6.6, X]]) {
-        b.box(Math.min(s * x0, s * x1), -1, -Z + 0.9, Math.max(s * x0, s * x1), 7.6, Z - 0.9, ASHLAR, 0.03);
-        for (const z of [-Z + 0.5, Z - 0.5]) column((s * (x0 + x1)) / 2, z, 7.6, 0.42);
-      }
-    for (const s of [-1, 1]) b.box(Math.min(s * 4, s * 6.6), 4.4, -Z + 0.9, Math.max(s * 4, s * 6.6), 7.6, Z - 0.9, ASHLAR, 0.03);
-    b.box(-2.6, 6.2, -Z + 0.9, 2.6, 7.6, Z - 0.9, ASHLAR, 0.03);
-    b.box(-X, 7.6, -Z, X, 8.4, Z, MARBLE, 0.02);
-    b.box(-X - 0.25, 8.4, -Z - 0.25, X + 0.25, 8.75, Z + 0.25, MARBLE, 0.02);
-    b.box(-X + 0.6, 8.75, -Z + 0.7, X - 0.6, 10.4, Z - 0.7, ASHLAR, 0.03);
-    b.box(-X + 0.4, 10.4, -Z + 0.5, X - 0.4, 10.7, Z - 0.5, MARBLE, 0.02);
+    // One arch as wide as the street, whose people keep to its sides, between piers with a door each under the porticoes.
+    const R = 4.95;
+    const [d0, d1] = [6.6, 8.6];
+    for (const s of [-1, 1]) {
+      const across = (x0: number, x1: number, y0: number, y1: number) => b.box(Math.min(s * x0, s * x1), y0, -Z + 0.9, Math.max(s * x0, s * x1), y1, Z - 0.9, ASHLAR, 0.03);
+      across(R, d0, -1, 9.4);
+      across(d1, X, -1, 9.4);
+      across(d0, d1, 3.2, 9.4);
+      for (const x of [R + 0.85, X - 0.7]) for (const z of [-Z + 0.5, Z - 0.5]) column(s * x, z, 9.4, 0.42);
+    }
+    const SLICES = 12;
+    for (let k = 0; k < SLICES; k++) {
+      const [x0, x1] = [-R + (k * 2 * R) / SLICES, -R + ((k + 1) * 2 * R) / SLICES];
+      const off = (x0 + x1) / 2;
+      const y = 3.9 + Math.sqrt(R * R - off * off);
+      b.box(x0, y, -Z + 0.9, x1, 9.4, Z - 0.9, ASHLAR, 0.02);
+      // (`box` has no underside.)
+      b.face([x0, y, -Z + 0.9], [x1, y, -Z + 0.9], [x1, y, Z - 0.9], [x0, y, Z - 0.9], ASHLAR);
+    }
+    b.box(-X, 9.4, -Z, X, 10.2, Z, MARBLE, 0.02);
+    b.box(-X - 0.25, 10.2, -Z - 0.25, X + 0.25, 10.55, Z + 0.25, MARBLE, 0.02);
+    b.box(-X + 0.6, 10.55, -Z + 0.7, X - 0.6, 12.2, Z - 0.7, ASHLAR, 0.03);
+    b.box(-X + 0.4, 12.2, -Z + 0.5, X - 0.4, 12.5, Z - 0.5, MARBLE, 0.02);
     return;
   }
   const count = Math.round(W / 4);
-  for (let i = 0; i < count; i++) column(-X + ((i + 0.5) * W) / count, Z - 0.5, 4.8, 0.33);
+  if (H > AVENUE_PIECE.way) for (let i = 0; i < count; i++) column(-X + ((i + 0.5) * W) / count, Z - 0.5, 4.8, 0.33);
   b.box(-X, 4.8, Z - 0.9, X, 5.4, Z - 0.1, MARBLE, 0.02);
+  b.face([-X, 4.8, Z - 0.9], [X, 4.8, Z - 0.9], [X, 4.8, Z - 0.1], [-X, 4.8, Z - 0.1], MARBLE);
   if (H > 0.95) {
     // The shops, a door each in a wall of dressed stone, and the paving before them.
     b.box(-X, -1, -Z, X, 0.2, Z, PAVING, 0.02);
@@ -322,7 +339,7 @@ function avenue(b: Builder, W: number, D: number, H: number) {
     }
   } else {
     // Where a lane comes in, open behind too, and no paving over the lane's own.
-    for (let i = 0; i < count; i++) column(-X + ((i + 0.5) * W) / count, -Z + 0.4, 5.5, 0.33);
+    if (H > AVENUE_PIECE.way) for (let i = 0; i < count; i++) column(-X + ((i + 0.5) * W) / count, -Z + 0.4, 5.5, 0.33);
     b.box(-X, 5.5, -Z, X, 6.1, -Z + 0.8, MARBLE, 0.02);
   }
   b.slope(-X, X, -Z - 0.1, 6.5, Z + 0.35, 5.7, 0.3, TILE);
@@ -1136,7 +1153,7 @@ export function* monumentGeometrySteps(id: string, W: number, D: number, H: numb
   else if (id === "soreg") soreg(on, W, D);
   else if (id === "patio-mujeres" || id === "patios-israel-sacerdotes") templeCourt(on, W, D, H, id === "patio-mujeres");
   else if (id === "via-procesional" || id === "recinto-etemenanki") pavedWay(on, W, D);
-  else if (id === "via-puerto-efeso") avenue(on, W, D, H);
+  else if (AVENUES.has(id)) avenue(on, W, D, H);
   else if (id === "cerca-etemenanki") precinctWall(on, W, D);
   else if (id === "palacio-babilonia" || id === "palacio-verano") brickPalace(on, W, D, H, 3);
   else if (id === "esagila") brickPalace(on, W, D, H, 2, true);

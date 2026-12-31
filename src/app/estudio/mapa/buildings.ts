@@ -188,6 +188,23 @@ export class Builder {
       else this.tri(q1, q0, [x, y1, z], c.clone().multiplyScalar(1.08));
     }
   }
+  /** Fallen stones and earth: a low mound, no two sides alike (as a round dome it was a tent of stone). */
+  heap(x: number, z: number, r: number, h: number, hex: string, sides = 9) {
+    const c = this.c.set(hex).clone();
+    const at = Array.from({ length: sides }, (_, i) => {
+      const a = (i / sides) * Math.PI * 2;
+      const [out, up] = [r * (0.8 + this.rnd() * 0.4), h * (0.45 + this.rnd() * 0.45)];
+      const ring = (k: number, y: number) => [x + Math.cos(a) * out * k, y, z + Math.sin(a) * out * k];
+      return [ring(1, -0.15), ring(0.5, up)];
+    });
+    const top = [x + (this.rnd() - 0.5) * r * 0.4, h, z + (this.rnd() - 0.5) * r * 0.4];
+    for (let i = 0; i < sides; i++) {
+      const [[p0, q0], [p1, q1]] = [at[i], at[(i + 1) % sides]];
+      const shade = c.clone().multiplyScalar(0.85 + this.rnd() * 0.25);
+      this.quad(p1, p0, q0, q1, shade);
+      this.tri(q1, q0, top as [number, number, number], shade.clone().multiplyScalar(1.05));
+    }
+  }
   /** A ring wall (a sheepfold, a well's curb) of `n` stones. */
   ring(x: number, z: number, r: number, h: number, thick: number, hex: string, n: number, gap = 0) {
     for (let i = 0; i < n; i++) {
@@ -1127,7 +1144,7 @@ const shade = (burned: boolean, hex: string) => (burned ? new THREE.Color(hex).l
 
 function rubble(v: number, burned: boolean, level: number) {
   const b = new Builder(7400 + v * 17 + (burned ? 5 : 0));
-  b.round(0, 0, 2.2 + v * 0.4, 0, 0.5, shade(burned, RUIN.earth), level ? 8 : 12, true);
+  b.heap(0, 0, 2.3 + v * 0.4, 0.75 + v * 0.15, shade(burned, RUIN.earth), level ? 7 : 11);
   for (let i = 0; i < (level === 2 ? 3 : level ? 6 : 12); i++) {
     const x = (b.rnd() - 0.5) * 3.4;
     const z = (b.rnd() - 0.5) * 3.4;
@@ -1160,7 +1177,7 @@ function houseShell(v: number, burned: boolean, level: number) {
   wall(W / 2 - 0.6, -D / 2, W / 2, D / 2);
   wall(-W / 2, D / 2 - 0.6, -0.8, D / 2);
   wall(0.8, D / 2 - 0.6, W / 2, D / 2);
-  if (level < 2) b.round(1, 0, 1.6, 0, 0.45, shade(burned, RUIN.earth), 8, true);
+  if (level < 2) b.heap(1, 0, 2.4, 0.8, shade(burned, RUIN.earth), 8);
   if (level === 0 && burned) b.box(-2, 0.01, -2, 1, 0.04, 1, RUIN.dark, 0); // ash
   return part(b);
 }
@@ -1174,7 +1191,7 @@ function wallStub(burned: boolean, level: number) {
     const x1 = -14 + ((k + 1) * 28) / (level ? 3 : 6);
     b.box(x0, 0, -2, x1, 0.8 + b.rnd() * 2.2, 2, stone, 0.15);
   }
-  if (level < 2) b.round(0, 3.5, 3.5, 0, 0.7, shade(burned, RUIN.earth), 10, true);
+  if (level < 2) b.heap(0, 3.5, 4.2, 1.2, shade(burned, RUIN.earth), 10);
   return part(b);
 }
 

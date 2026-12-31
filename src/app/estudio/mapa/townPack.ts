@@ -48,7 +48,7 @@ export type BuiltData = {
   /** The looping clip of those who stay in one place (townFolk.ts): which copy, its name into strings, its start. */
   clips: [number, number, number][];
   modelOff: Built["modelOff"];
-  /** Blocks: x z y w h d yaw kind (NaN: none) height slope; part, colour and monument id into strings (-1: none). */
+  /** Blocks: x z y w h d yaw kind (NaN: none) height slope tilt; part, colour and monument id into strings (-1: none). */
   blk: Float64Array;
   blkStr: Int32Array;
   blockOff: Built["blockOff"];
@@ -117,10 +117,10 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
     flags[i] = (m.dynamic ? 1 : 0) | (m.varied ? 2 : 0);
   });
   const k = b.blocks.length;
-  const blk = new Float64Array(k * 10);
+  const blk = new Float64Array(k * 11);
   const blkStr = new Int32Array(k * 3);
   b.blocks.forEach((q, i) => {
-    blk.set([q.x, q.z, q.y, q.w, q.h, q.d, q.yaw, q.kind ?? NaN, q.monument?.height ?? NaN, q.monument?.slope ?? NaN], i * 10);
+    blk.set([q.x, q.z, q.y, q.w, q.h, q.d, q.yaw, q.kind ?? NaN, q.monument?.height ?? NaN, q.monument?.slope ?? NaN, q.monument?.tilt ?? NaN], i * 11);
     blkStr[i * 3] = str(q.part);
     blkStr[i * 3 + 1] = str(q.color);
     // The outline rides with the id ("id@x,z,…").
@@ -218,11 +218,11 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
   for (let i = 0; i < k; i++) {
     if (i % 4096 === 4095) yield "unpack blocks";
     const f = d.blk;
-    const at = i * 10;
+    const at = i * 11;
     const q: Instance = { part: S[d.blkStr[i * 3]], x: f[at], z: f[at + 1], y: f[at + 2], w: f[at + 3], h: f[at + 4], d: f[at + 5], yaw: f[at + 6], color: S[d.blkStr[i * 3 + 1]], kind: Number.isNaN(f[at + 7]) ? undefined : f[at + 7] };
     if (d.blkStr[i * 3 + 2] >= 0) {
       const [id, shape] = S[d.blkStr[i * 3 + 2]].split("@");
-      q.monument = { id, height: f[at + 8], slope: f[at + 9], ...(shape ? { shape: shape.split(",").map(Number) } : {}) };
+      q.monument = { id, height: f[at + 8], slope: f[at + 9], ...(Number.isNaN(f[at + 10]) ? {} : { tilt: f[at + 10] }), ...(shape ? { shape: shape.split(",").map(Number) } : {}) };
     }
     blocks[i] = q;
   }
