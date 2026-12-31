@@ -79,7 +79,11 @@ spent. Check the balance with `get_balance` first.
    copy in the crowds: add its id to `PEOPLE` in
    `scripts/models/dress-zones.mjs` and run it (`node
    scripts/models/dress-zones.mjs`; rerun after importing one again),
-   then look with `?vestirmascaras` that its skin is green.
+   then look with `?vestirmascaras` that its skin is green. A spot of cloth
+   taken for skin or hair keeps its old colour (a stain): put it right in
+   `MENDS` (`webgpu/dress.ts`). A skirt or cloak with holes as it walks is
+   its weights: `OWN` in `scripts/models/mend-weights.mjs` (Meshy's rigs) or
+   `ROBES` and `CLOAKS` (Mixamo's); run it once on a file as imported.
    Characters are picked by the people a story step names
    (`charactersOf` in `story.ts`); kinds of people by land and role
    (`dressOf` in `cityProfiles.ts`); a researched building uses a model with

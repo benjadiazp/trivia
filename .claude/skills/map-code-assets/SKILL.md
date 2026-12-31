@@ -34,7 +34,13 @@ animals, houses, landmarks).
   and saturated = brick (red = fired, tan = mud), dark grey = basalt, grey
   or grey-brown = fieldstone (ashlar in a `dressed` material, the great
   buildings), tops = earth. Keep using colours that way, so built things
-  match the textured models. The shader is `masonryNodeMaterial` in
+  match the textured models. What is no wall (clay, cloth, fruit, nets)
+  would get courses of brick: build it with `b.plain = true` (set it back
+  after), or with `b.turned`, `b.jar` and `b.basket`, which do. What is
+  picked at random per copy (a shut window) must reach the pixels as a
+  `flat` varying, or its last digits differ and the pattern flickers.
+  Night lamps are in `webgpu/lamps.ts` (glow in the material, no light).
+  The shader is `masonryNodeMaterial` in
   `webgpu/materials.ts` (the map draws only with WebGPU).
 - `vfx.ts` (particles), `grass.ts`, `life.ts` (ground painting, clouds),
   `sky.ts`: their pictures and textures are made in code too.
