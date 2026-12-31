@@ -77,7 +77,7 @@ The rules, points and look of each game stay as they are.
 
 ### 5. Smoothness
 
-- [ ] The long frames when a story opens or changes step.
+- [x] The long frames when a story opens or changes step.
 - [ ] Storms at 4K; the shade under the temple's porticoes made cheaper; the
   far shore drawn twice in the water's mirror.
 - [x] Light and ground: far hills too bright on one side, houses shaded by the
@@ -262,3 +262,15 @@ waits for the owner. The list must not be filled again with polish.
   views, shade maps on and off). Accepted: what is left is shade and cured faults.
 - Long frames: a film opens with a frame of 230 ms (live: 150), a story with 120 and
   260 (live: 105 and 112). Being looked into.
+- **2026-12-31, evening.** The long frames of stories. Causes: at a cut, the shade
+  maps wrote the shaders of a dozen new things in one frame, and near water they
+  did it inside the mirror, which was meant to leave them alone but did not know
+  the cascades' lights (so it also drew them with the mirrored view's casters); the
+  longer Éufrates was asked for its distance by every plot of field (1.3 s of the
+  story). Now: 4 ms of new casters a frame, the mirror holds the cascades, the
+  river's test passes over far stretches (same answers on 180,000 points, 12 times
+  quicker), the walls' shade pieces and the river's banks are made in steps (46 and
+  30 ms before, 16 and 11 now). Longest frame in turns, two runs each: story
+  217/300 -> 133/133 ms, film 234/117 -> 100/117; no gap between pictures over
+  100 ms (they were up to 249). What is left is the story's first frame (133 ms),
+  spread over many small parts. Pictures of ten views as before.

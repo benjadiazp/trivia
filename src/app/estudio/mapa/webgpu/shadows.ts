@@ -136,7 +136,7 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   // one frame (0.2 s). Past FIRST_MS the rest wait for the next frames: their
   // shade comes a moment later, as it does while the driver makes it
   // (asyncPipelines.ts). Not in the first frames, seen with the shade whole.
-  const FIRST_MS = 8;
+  const FIRST_MS = 4;
   const FIRST_FRAMES = 30;
   const written = new WeakSet<object>();
   let writing = 0;

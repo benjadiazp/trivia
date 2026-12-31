@@ -19,10 +19,14 @@ const CASCADES = 3;
 const SIDE = 160;
 /** Triangles in a stretch for the wide maps. */
 const STRETCH = 12000;
+/** Triangles sorted in a step of cutting the squares ahead (some 3 ms). */
+const A_STEP = 40000;
 
 /**
  * Makes `mesh` (not indexed) cast through pieces. Gives the switch for the
- * squares: `true` near the camera, where the nearest map can see the mesh.
+ * squares: `true` near the camera, where the nearest map can see the mesh;
+ * its `ahead` cuts them beforehand, a few milliseconds a step (Babilonia's
+ * walls took 20-45 ms in one).
  */
 export function castInPieces(mesh: THREE.Mesh, near = false) {
   mesh.castShadow = false;
@@ -74,7 +78,7 @@ export function castInPieces(mesh: THREE.Mesh, near = false) {
     stretches.push(twin);
     mesh.add(twin);
   }
-  const cutSquares = () => {
+  function* cutSquares(): Generator<unknown, THREE.Group, undefined> {
     const side = (SIDE * METER) / mesh.scale.x;
     // The square each triangle's middle stands on, numbered as they are met.
     const numbers = new Map<number, number>();
@@ -89,6 +93,7 @@ export function castInPieces(mesh: THREE.Mesh, near = false) {
       }
       square[t] = n;
       counts[n]++;
+      if (t % A_STEP === A_STEP - 1) yield;
     }
     const starts = counts.map(() => 0);
     for (let n = 1; n < counts.length; n++) starts[n] = starts[n - 1] + counts[n - 1];
@@ -99,20 +104,31 @@ export function castInPieces(mesh: THREE.Mesh, near = false) {
       list[o] = t * 3;
       list[o + 1] = t * 3 + 1;
       list[o + 2] = t * 3 + 2;
+      if (t % A_STEP === A_STEP - 1) yield;
     }
     const index = new THREE.BufferAttribute(list, 1);
     const group = new THREE.Group();
-    counts.forEach((count, n) => {
+    for (const [n, count] of counts.entries()) {
       const twin = piece(starts[n], count, index);
       twin.layers.set(CAST_LAYER);
       group.add(twin);
-    });
-    mesh.add(group);
+      if (n % 16 === 15) yield;
+    }
     return group;
-  };
+  }
   let squares: THREE.Group | null = null;
+  let cutting: ReturnType<typeof cutSquares> | null = null;
+  /** One step more of the cut, whoever asked for it first; false when it is done. */
+  const cut = () => {
+    if (squares) return false;
+    const { done, value } = (cutting ??= cutSquares()).next();
+    if (!done) return true;
+    cutting = null;
+    mesh.add((squares = value));
+    return false;
+  };
   const show = (on: boolean) => {
-    if (on) squares ??= cutSquares();
+    if (on) while (cut());
     if (squares) squares.visible = on;
     // The nearest map takes the stretches where there are no squares.
     for (const twin of stretches)
@@ -123,5 +139,9 @@ export function castInPieces(mesh: THREE.Mesh, near = false) {
   (whole as unknown as THREE.EventDispatcher<{ moved: object }>).addEventListener("moved", () => bounds.forEach((b) => (b.sphere.radius = b.radius + movedBy())));
   // They share its buffers: gone from the GPU together.
   whole.addEventListener("dispose", () => pieces.forEach((g) => g.dispose()));
-  return show;
+  return Object.assign(show, {
+    *ahead(): Generator<unknown, void, undefined> {
+      while (cut()) yield "walls ahead";
+    },
+  });
 }

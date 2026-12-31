@@ -1031,7 +1031,8 @@ function assembleScene(
     yield;
     yield* vegetation.regroundSteps();
     for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver, ninevehWater, riversides, countryside /* [countryside hook, row 29] */]) {
-      layer?.reground();
+      if (layer && "regroundSteps" in layer) yield* layer.regroundSteps();
+      else layer?.reground();
       yield;
     }
   }

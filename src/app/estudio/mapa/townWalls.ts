@@ -82,7 +82,13 @@ export function createTownWalls(deps: TownWallsDeps) {
       if (wallMeshes.get(b)?.parent) continue;
       const m = wallMesh(b);
       if (!m) continue;
-      if (focus) (m.userData.cast as ((near: boolean) => void) | undefined)?.(Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach);
+      const cast = m.userData.cast as ReturnType<typeof castInPieces> | undefined;
+      if (focus && cast) {
+        const near = Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach;
+        yield "walls ahead";
+        if (near) yield* cast.ahead();
+        cast(near);
+      }
       m.userData.warmed = true; // sceneWarm.ts
       m.userData.ahead = true;
       m.count = 0;
@@ -96,6 +102,8 @@ export function createTownWalls(deps: TownWallsDeps) {
     const focus = deps.focus();
     if (!focus) return;
     for (const [b, m] of wallMeshes) {
+      // (Not on screen: still being cut, or of another year. drawWalls asks again.)
+      if (!m.parent || m.userData.ahead) continue;
       const dx = b.center[0] - focus.x;
       const dz = b.center[1] - focus.z;
       const near = Math.sqrt(dx * dx + dz * dz) < m.userData.reach;

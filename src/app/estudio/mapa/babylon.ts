@@ -272,12 +272,8 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
   /** Its length, in the course's points (30 m each at the most). */
   const SLOPE = 18;
 
-  const build = () => {
-    slopeLevel = NaN;
-    if (meshes) for (const m of Object.values(meshes)) {
-      group.remove(m);
-      m.geometry.dispose();
-    }
+  /** Its shapes on the ground as it is now, a few milliseconds a step; the old ones stand till the last. */
+  function* buildSteps(): Generator<unknown, void, undefined> {
     const g = ctx.groundAt;
     const half = PLAN.width / 2;
     // The quays: fired brick and bitumen in the city (Perspicacia «Babilonia»),
@@ -290,7 +286,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     const [mx, mz] = plan.canal[0];
     const gap = (x: number, z: number, o: number) => {
       // Dug through at the canal's mouth (the `plug` below stands there until then).
-      if (o > 0) return Math.abs(z - mz) > 120 * METER ? 1 : 0.02 + 0.98 * smooth(26 * METER, 37 * METER, nearestOnLine(plan.canal, x, z).d);
+      if (o > 0) return Math.abs(z - mz) > 120 * METER ? 1 : 0.02 + 0.98 * smooth(26 * METER, 37 * METER, nearestOnLine(plan.canal, x, z, 37 * METER).d);
       let k = 1;
       for (const [gx, gz] of riverGates) k = Math.min(k, 0.12 + 0.88 * smooth(9 * METER, 22 * METER, Math.hypot(gx - x, gz - z)));
       return k;
@@ -330,7 +326,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       const tint = bank.getAttribute("color");
       for (let i = 0; i < at.count; i++) {
         const [x, z] = [at.getX(i), at.getZ(i)];
-        const k = smooth(300 * METER, 700 * METER, nearestOnLine(walls, x, z).d) * smooth(150 * METER, 400 * METER, Math.hypot(x - mx, z - mz));
+        const k = smooth(300 * METER, 700 * METER, nearestOnLine(walls, x, z, 700 * METER).d) * smooth(150 * METER, 400 * METER, Math.hypot(x - mx, z - mz));
         at.setX(i, x + k * 9 * METER * wander(x, z, 1.7));
         at.setZ(i, z + k * 9 * METER * wander(x, z, 5.2));
         const light = 1 + k * 0.16 * wander(x, z, 8.8);
@@ -340,7 +336,12 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       return bank;
     };
     const walls = ring.concat([ring[0]]);
-    const banks = mergeGeometries(parts.map((p, i) => (cityOf[i] ? ribbon(p, bankProfile(true), g, gap) : loosened(ribbon(p, bankProfile(false), g, gap)))));
+    const pieceOf: THREE.BufferGeometry[] = [];
+    for (const [i, p] of parts.entries()) {
+      pieceOf.push(cityOf[i] ? ribbon(p, bankProfile(true), g, gap) : loosened(ribbon(p, bankProfile(false), g, gap)));
+      yield;
+    }
+    const banks = mergeGeometries(pieceOf);
     // Above the canal's mouth the river keeps its level; below it, it falls.
     let cut = 0;
     line.forEach(([x, z], i) => {
@@ -354,6 +355,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     const water = ribbon(line.slice(cut + SLOPE), waterProfile, g);
     // The piece of the west bank the diggers take away.
     const plug = ribbon(line.slice(cut - 2, cut + 3), bankProfile(false).filter((p) => p.o >= half - 4), g);
+    yield;
     // The moat: a channel with low brick rims round the walls.
     const moatLine = resampleLine(plan.moat, 30 * METER);
     const mw = PLAN.moat.width / 2;
@@ -368,6 +370,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       { o: -mw - 7, y: 0, c: earth },
     ], g);
     const moatWater = ribbon(moatLine, [{ o: mw - 0.5, y: 0.1, c: "#fff" }, { o: -mw + 0.5, y: 0.1, c: "#fff" }], g);
+    yield;
     // The canal Ciro's men dug, and the marsh it filled.
     const canalLine = resampleLine(plan.canal, 30 * METER);
     const cw = PLAN.canalWidth / 2;
@@ -391,6 +394,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     marshGeo.computeVertexNormals();
     if (marshGeo.getAttribute("normal").getY(0) < 0) marshGeo.setIndex(tris.flatMap(([a, b, c]) => [a, b, c]));
     marshGeo.computeVertexNormals();
+    yield;
     // The bridge (Heródoto in ¡Despertad! 1998 «Puentes»: timber, fired
     // brick and stone blocks): piers in the river, a timber deck over them.
     const [bx, bz] = plan.bridge;
@@ -413,6 +417,11 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     bridge.position.set(bx, by, bz);
     // The deck runs across the flow: its local x along the normal.
     bridge.rotation.y = plan.bridgeYaw;
+    if (meshes) for (const m of Object.values(meshes)) {
+      group.remove(m);
+      m.geometry.dispose();
+    }
+    slopeLevel = NaN;
     meshes = {
       banks: new THREE.Mesh(banks, earthMat),
       upstream: new THREE.Mesh(upstream, waterMat),
@@ -427,6 +436,9 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       bridge,
     };
     for (const m of Object.values(meshes)) group.add(m);
+  }
+  const build = () => {
+    for (const steps = buildSteps(); !steps.next().done; );
   };
 
   const inEra = () => year >= ERA.from && year < ERA.until;
@@ -502,10 +514,9 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       if (n.d === Infinity) return null;
       return ctx.groundAt(n.x, n.z) + (0.15 + riverState.level) * METER;
     },
-    /** The ground changed (relief): built again when next shown. */
-    reground() {
-      if (!meshes) return;
-      build();
+    /** The ground changed (relief): laid on it again, if it has been built. */
+    *regroundSteps(): Generator<unknown, void, undefined> {
+      if (meshes) yield* buildSteps();
     },
     /** On the feast hall's floor (or within 4 m of its walls): no shrubs, stones or grass, which came up through it. */
     inHall(x: number, z: number) {
