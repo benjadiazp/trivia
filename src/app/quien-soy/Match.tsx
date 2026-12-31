@@ -4,7 +4,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { EyeIcon, PauseIcon, PlayIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
 import { CLUES_PER_CHARACTER, Character } from "@/data/characters";
-import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
+import { Prize as PrizeType, PrizeTier, findPrize, pickPrize } from "@/data/prizes";
 import GameSetup, { SetupResult } from "../GameSetup";
 import SpeechControls from "../SpeechControls";
 import Prize from "../trivia/Prize";
@@ -15,7 +15,10 @@ import Button from "../ui/Button";
 import { fadeUp, popIn, slam, springPop, springSoft, stagger } from "../ui/motion";
 import { celebrateCorrect } from "../celebrate";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
+import { QuienOutcome as Outcome, QuienState, readQuien } from "../checkpoint";
+import { storedCheckpoint } from "../checkpointStore";
 import createCountdown, { Countdown } from "../countdown";
+import useCheckpoint from "../useCheckpoint";
 import useCountdown from "../useCountdown";
 import usePauseWhenHidden from "../usePauseWhenHidden";
 import { addRecord } from "../records";
@@ -65,11 +68,17 @@ const pickCharacters = (characters: Character[]) =>
 //   a wrong answer lets the players keep guessing.
 // - Without looking, "¡Ya lo sé!": the clock stops and the answer shows, and
 //   the host marks whether it matched. A wrong answer ends the character.
-type Outcome = {
-  winner: number | null; // null: nobody
-  points: number;
-  wrong?: number; // who answered wrong, if someone did
-};
+
+// A game cut by a reload or a crash, to go on with (null: nothing usable).
+const readSaved = (characters: Character[]) =>
+  readQuien(storedCheckpoint("quien"), Date.now(), {
+    characters,
+    perGame: CHARACTERS_PER_GAME,
+    clues: CLUES_PER_CHARACTER,
+    seconds: CLUE_SECONDS,
+    findPrize,
+  });
+type Resume = NonNullable<ReturnType<typeof readSaved>>;
 
 const TEAM_LOOKS = [
   { variant: "primary", chip: "bg-violet-500 text-white", edge: "#6d28d9" },
@@ -79,7 +88,16 @@ const TEAM_LOOKS = [
 export default function Match({ characters }: { characters: Character[] }) {
   const [setup, setSetup] = useState<SetupResult | null>(null);
   const [round, setRound] = useState(0);
+  const [resume, setResume] = useState<Resume | null>(null);
   const speech = useSpeech("quien");
+
+  const start = (result: SetupResult, saved: Resume | null) => {
+    speech.unlock();
+    unlockSfx();
+    playSfx("start");
+    setResume(saved);
+    setSetup(result);
+  };
 
   if (!setup) {
     return (
@@ -97,12 +115,17 @@ export default function Match({ characters }: { characters: Character[] }) {
             solo: "Adivina el personaje con la menor cantidad de pistas: con la primera vale 5 puntos, con la última 1.",
             teams: "Los dos equipos escuchan las mismas pistas. El primero que acierta se lleva los puntos.",
           }}
-          onStart={(result) => {
-            speech.unlock();
-            unlockSfx();
-            playSfx("start");
-            setSetup(result);
+          findSaved={() => {
+            const saved = readSaved(characters);
+            if (!saved) return null;
+            const { setup, outcomes } = saved;
+            const next = outcomes.length + 1;
+            return {
+              place: `${setup.names.join(" y ")} · ${next <= CHARACTERS_PER_GAME ? `Personaje ${next} de ${CHARACTERS_PER_GAME}` : "Falta ver el final"}`,
+              resume: () => start(setup, saved),
+            };
           }}
+          onStart={(result) => start(result, null)}
         />
       </>
     );
@@ -112,9 +135,11 @@ export default function Match({ characters }: { characters: Character[] }) {
     <QuienGame
       key={round}
       setup={setup}
-      characters={pickCharacters(characters)}
+      resume={resume}
+      characters={resume?.characters ?? pickCharacters(characters)}
       onPlayAgain={() => {
         playSfx("start");
+        setResume(null);
         setRound((r) => r + 1);
       }}
       onChangeSetup={() => setSetup(null)}
@@ -124,29 +149,35 @@ export default function Match({ characters }: { characters: Character[] }) {
 
 function QuienGame({
   setup,
+  resume,
   characters: initialCharacters,
   onPlayAgain,
   onChangeSetup,
 }: {
   setup: SetupResult;
+  resume: Resume | null; // comes back paused
   characters: Character[];
   onPlayAgain: () => void;
   onChangeSetup: () => void;
 }) {
   const [characters] = useState(initialCharacters);
-  const [index, setIndex] = useState(0);
-  const [shown, setShown] = useState(1); // clues on screen
-  const [started, setStarted] = useState(false); // this clue's countdown
-  const [clock, setClock] = useState(() => createCountdown(CLUE_SECONDS)); // one per clue
-  const [paused, setPaused] = useState(false);
-  const [checking, setChecking] = useState<number | null>(null); // who is answering
+  // Every character was judged, but the result wasn't seen.
+  const onlyEndLeft = resume?.outcomes.length === characters.length;
+  const [index, setIndex] = useState(onlyEndLeft ? characters.length - 1 : (resume?.outcomes.length ?? 0));
+  const [shown, setShown] = useState(resume?.shown ?? 1); // clues on screen
+  const [started, setStarted] = useState(resume?.left != null); // this clue's countdown
+  const [clock, setClock] = useState(() => createCountdown(resume?.left ?? CLUE_SECONDS)); // one per clue
+  // Somebody was answering: that comes back as it was, its clock stopped and
+  // the answer not shown yet. Anything else comes back paused.
+  const [paused, setPaused] = useState(resume !== null && !onlyEndLeft && resume.checking === null);
+  const [checking, setChecking] = useState<number | null>(resume?.checking ?? null); // who is answering
   const [answerShown, setAnswerShown] = useState(false); // after "¡Ya lo sé!"
   const [peeking, setPeeking] = useState(false); // the host is looking at the answer
-  const [peeked, setPeeked] = useState(false); // the host knows this answer
-  const [outcomes, setOutcomes] = useState<Outcome[]>([]);
-  const [finished, setFinished] = useState(false);
+  const [peeked, setPeeked] = useState(resume?.peeked ?? false); // the host knows this answer
+  const [outcomes, setOutcomes] = useState<Outcome[]>(resume?.outcomes ?? []);
+  const [finished, setFinished] = useState(onlyEndLeft);
   const [recordPosition, setRecordPosition] = useState(-1);
-  const [prizes] = useState<PrizeType[]>(() => ([1, 2, 3] as PrizeTier[]).map(pickPrize));
+  const [prizes] = useState<PrizeType[]>(() => resume?.prizes ?? ([1, 2, 3] as PrizeTier[]).map(pickPrize));
   const [showPrize, setShowPrize] = useState(false);
   const speech = useSpeech("quien");
   const { speak, preload } = speech;
@@ -180,9 +211,9 @@ function QuienGame({
   const startCountdown = () => setStarted(true);
   const readClue = () => speak(character.clues[shown - 1].text, startCountdown);
 
-  // Read each new clue as it appears.
+  // Read each new clue as it appears (one that comes back, when it goes on).
   useEffect(() => {
-    if (inPlay) readClue();
+    if (inPlay && !halted) readClue();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, shown]);
   // Only while it is being read: a pause cuts the reading off, and resuming
@@ -323,6 +354,28 @@ function QuienGame({
     );
     speak(scores[0] === scores[1] ? TIE : winnerToSpeech(setup.names[best]));
   };
+
+  // Only the end was left: the result hadn't been saved.
+  const endSeen = useRef(false);
+  useEffect(() => {
+    if (!onlyEndLeft || endSeen.current) return;
+    endSeen.current = true;
+    finish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useCheckpoint("quien", (): QuienState | null => {
+    if (finished) return null;
+    const game = {
+      setup,
+      prizes: prizes.map(({ slug, src }) => ({ slug, src })),
+      characters: characters.map((c) => c.name),
+      outcomes,
+    };
+    // Judged: the next character is the one to go on with.
+    if (revealed) return { ...game, shown: 1, left: null, peeked: false, checking: null };
+    return { ...game, shown, left: started ? clock.left() : null, peeked, checking };
+  });
 
   const next = () => {
     if (!revealed) return;

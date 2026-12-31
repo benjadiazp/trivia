@@ -1,5 +1,7 @@
 "use client";
 
+import { dropCheckpoint } from "./checkpointStore";
+
 // Best scores, kept in this browser's localStorage.
 
 export type GameName = "trivia" | "rosco" | "quien";
@@ -27,12 +29,15 @@ export const getRecords = (game: GameName): GameRecord[] => {
   }
 };
 
-// Adds a result. Returns its position in the table (0 = best) or -1 if it
+// Adds a result, when a game ends. Returns its position in the table (0 = best) or -1 if it
 // didn't make the top 5.
 export const addRecord = (
   game: GameName,
   record: Omit<GameRecord, "date">
 ): number => {
+  // First: a game whose result is saved can't be gone on with, or it would be
+  // saved twice.
+  dropCheckpoint(game);
   const entry = { ...record, date: new Date().toISOString() };
   const records = [...getRecords(game), entry].sort(compare);
   const position = records.indexOf(entry);

@@ -61,7 +61,8 @@ localStorage.
 - `npm run dev`, `npm run build`, `npm run lint`, `npx tsc --noEmit`
 - Content checks: `npm run check:questions`, `npm run check:rosco`,
   `npm run check:quien` and `npm run check:prizes`. Run the ones that match what you touched.
-- Tests of the games' logic: `npm run check:juegos` (the countdown, the saved copies;
+- Tests of the games' logic: `npm run check:juegos` (the countdown, the saved copies,
+  the interrupted games;
   `scripts/test-games/`).
 - Review docs for the owner: `npm run review:questions` and
   `npm run review:rosco` and `npm run review:quien`. They regenerate `docs/*.md`, which are generated
@@ -208,6 +209,10 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
 - Host keyboard shortcuts go through `src/app/useKeyboard.ts`. Only act on
   a key in the state where the matching button is shown, and return true so
   the space bar doesn't also press the focused button.
+- A game interrupted by a reload or a crash can go on: `src/app/checkpoint.ts`
+  (pure, tested) keeps only counted results and the place of the next
+  uncounted thing, so nothing counts twice. When you change what a match
+  keeps, change its reader too, and raise the version if old ones no longer fit.
 - `src/app/recentlyPlayed.ts` makes questions and words not played recently
   come first (least recently played; nothing is excluded).
 - Offline: `public/sw.js` is a service worker, registered only in production
