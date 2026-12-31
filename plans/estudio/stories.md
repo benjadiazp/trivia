@@ -2152,7 +2152,9 @@ several items to a build, because the queue for the lock was long.
   the camera. While a step is held the sea and the ship went on moving and the
   shot did not. Now a shot over water is worked out again as they move, and
   one close to the sea goes over the crests that stand between it and what it
-  films (`cinema.ts`). Its second shot is higher too.
+  films (`cinema.ts`). Its second shot is higher too. The rule holds for every
+  scene at sea: 18 pictures of 11 other steps before and after show none worse
+  (Jonás, Cnido, Salmone and Regio are framed a little differently).
 - **The small cloud** (`elias` 4; 1 Reyes 18:41-45). The summit was one with a
   hill between it and the sea. It is now at 32.709 N, 35.026 E, a real top of
   the ridge with the sea open before it (worked out on the fine terrain).
@@ -2209,12 +2211,19 @@ of those counted before the change:
 | `gabaon` 3 | 122, 1,661 | 111, 2,958 | step 0: 211, 3,987 |
 | `gabaon` 5 | 189, 3,797 | 131, 2,945 | the same |
 | `gabaon` 6 | 120, 2,625 | 127, 2,543 | the same |
-| `babilonia-539` 1 | 117, 4,041 | 129, 4,000 | step 0: 104, 4,132 |
+| `babilonia-539` 1 | 117, 4,041 | 128, 4,013 | step 5: 167, 4,019; step 0: 104, 4,132 |
 | `sodoma` 1 | 163, 1,975 | 163, 2,077 | step 2: 121, 2,203 |
 | `samuel` 0 | 78, 1,906 | 78, 1,904 | not counted |
 
 `gabaon` 3 costs up to twice what it did (the whole army is in sight), within
-what its journey costs. `exodo` 4 wasn't counted: only Moisés's weights changed.
+what its journey costs. The same second of the same build can differ by half a
+million (Babilonia's 17 s: 3,463 and 4,041 before), so Babilonia costs as much
+as it did, not less. Not counted: `exodo` 4, where only Moisés's weights
+changed, and `pablo-3` 6 to 8, where only the territory did.
+
+The dust of the hail, of the cave's stones and of the diggers, and the spray
+of the chariot, hung as pale balls while the steps played (not in the stills):
+smaller and fewer now.
 
 Looked at still and playing, but for the end of `elias` 5 (from 12.2 s), the
 ravens and the cloaks, seen only still. Weak: the hail is dark, and the men in it walk;
