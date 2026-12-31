@@ -6,6 +6,7 @@ import { wallBlocks } from "./cityWalls";
 import { BUILT } from "./townStanding";
 import type { Instance } from "./cities";
 import { inside, type Built } from "./townData";
+import { POOL } from "./monuments";
 
 // The outline changes only with the town. The road painter and the plants
 // ask for the same bounds at each handoff.
@@ -85,6 +86,8 @@ export function* countrysideOf(built: Built[]) {
         const r = SPOTS[m.model];
         if (r !== undefined) spots.push([m.position.x, m.position.z, r * METER]);
       }
+      // And the pools: wheat grew over the water of the one outside Jerusalén's walls.
+      for (const k of b.blocks) if (k.monument && POOL.test(k.monument.id)) spots.push([k.x, k.z, Math.hypot(k.w, k.d) / 2 + 4 * METER]);
       reservedSpots.set(b, spots);
     }
     out.push({

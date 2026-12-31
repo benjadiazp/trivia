@@ -17,6 +17,7 @@ import { phaseOf, restyled, townSpec } from "./townSpec.mjs";
 import { pointGrid, resample, type Street } from "./streets";
 import { gapBetween, type Box } from "./townStanding";
 import type { Style } from "./cities";
+import { riversideOf } from "./riversides";
 
 type LatLon = [number, number];
 type XZ = [number, number];
@@ -48,7 +49,10 @@ export function planKey(p: PlanPlace, year: number) {
 // Éufrates, Perspicacia «Babilonia»): the river keeps running through them.
 const ASTRIDE = new Set(["babilonia"]);
 
-export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
+export function generatedPlan(p: PlanPlace, year: number, map: PlanContext) {
+  // A river drawn beside it (riversides.ts), which the map's ground does not know: its wall stops at the bank.
+  const beside = riversideOf(p.id, map.project);
+  const ctx: PlanContext = beside ? { ...map, waterAt: (x, z) => map.waterAt(x, z) || beside.within(x, z, 8) } : map;
   const spec = townSpec(p, year);
   const site = SITES[p.id]?.[spec.phase] ?? SITES[p.id]?.[phaseOf(year)];
   const R0 = Math.sqrt((spec.ha * 1e4) / Math.PI);

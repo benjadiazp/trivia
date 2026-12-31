@@ -320,6 +320,25 @@ function fitSite(place, ha, phase) {
   }
   return { phase, ha, lat: round(lat), lon: round(lon), r, down, high, flat };
 }
+// Towns whose shape is known better than a fit to the ground gives it, in one
+// age. The browser cuts them at the water (townPlan.ts).
+// - Herodes' Cesarea lay along the shore, its theatre within its southern end
+//   and its harbour before it (sites.json); the fit put a round town 300 m
+//   north of the theatre and back from the sea.
+// - Roma: the part drawn lies on the Tíber's eastern bank (Perspicacia
+//   «Roma»), from the forum to the Circo Máximo, and reaches out to the end of it.
+const SHAPED = {
+  "cesarea/classical": { lat: 32.49914, lon: 34.89078, edge: (a) => rounded(a - 0.166 - Math.PI / 2, 500, 165) },
+  "roma/classical": { lat: 41.8897, lon: 12.4848, edge: (a) => 560 + 240 * Math.max(0, Math.cos(a + 1.08)) ** 8 },
+};
+/** How far the edge of a long block with rounded corners is from its middle: `along` its axis at angle 0, `across`. */
+const rounded = (a, along, across) => ((Math.abs(Math.cos(a)) / along) ** 4 + (Math.abs(Math.sin(a)) / across) ** 4) ** -0.25;
+function shapedSite(site, shape) {
+  const random = seededRandom(`shape/${shape.lat}`);
+  const r = Array.from({ length: RAYS }, (_, k) => shape.edge((k / RAYS) * 2 * Math.PI) * (0.98 + random() * 0.04));
+  const s = Math.sqrt((site.ha * 1e4) / r.reduce((sum, x) => sum + 0.5 * x * x * ((2 * Math.PI) / RAYS), 0));
+  return { ...site, lat: shape.lat, lon: shape.lon, r: r.map((x) => Math.round(x * s * 2) / 2) };
+}
 const places = JSON.parse(readFileSync(new URL("src/data/places.json", root), "utf8"));
 const placeList = Array.isArray(places) ? places : places.places;
 const sites = {};
@@ -332,7 +351,9 @@ for (const p of placeList) {
   for (const phase of PHASES) {
     const year = phase === "early" ? -1500 : phase === "kingdom" ? -700 : 30;
     const spec = townSpec({ id: p.id }, year);
-    sites[p.id][phase] = fitSite(p, spec.ha, phase);
+    const shape = SHAPED[`${p.id}/${phase}`];
+    const fitted = fitSite(p, spec.ha, phase);
+    sites[p.id][phase] = shape ? shapedSite(fitted, shape) : fitted;
   }
 }
 

@@ -153,6 +153,14 @@ function paletteOf(model: string, townId: string) {
   return PALETTES.levant;
 }
 /**
+ * The imported houses whose roofs are painted far darker than the trodden
+ * clay of the ones made in code: from 2 or 3 km they were dark dots all over
+ * Jerusalén and Samaria. What the dark part of the roof is multiplied by
+ * (webgpu/modelMaterials.ts tintAlbedo: at least 1.45, or it is taken for a
+ * common tint).
+ */
+const LIFT: Record<string, number> = { "house-jud-m0": 1.5, "house-jud-m2": 1.55, "house-isr-m2": 1.65 };
+/**
  * A house's plaster and roof tint (packed: models.ts packTint), the same
  * every time for a house at the same place: picked by a hash of its place,
  * never by the town's seeded draws (which would change its layout).
@@ -174,7 +182,8 @@ export function houseTint(model: string, townId: string, x: number, z: number): 
   const wear = 1.05 - age * 0.17;
   const plaster: [number, number, number] = [a[0] * (wear + tone), a[1] * (wear - age * 0.02), a[2] * (wear - age * 0.07 - tone)];
   const r = PLAIN_HOUSES ? 1 : 0.92 + (((h >>> 4) & 255) / 255) * 0.14;
-  return [packTint(...plaster), packTint(b[0] * r, b[1] * r, b[2] * r)];
+  const up = r * (LIFT[model] ?? 1);
+  return [packTint(...plaster), packTint(b[0] * up, b[1] * up, b[2] * up)];
 }
 
 /** A model if the map has it, else the stand-in (models still being made). */

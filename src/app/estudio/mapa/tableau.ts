@@ -90,9 +90,12 @@ function frameOf({ at, facing }: Tableau, project: Context["project"]) {
 }
 /** The same of one by its id, for what goes on over it (signs.ts). */
 export const tableauFrame = (id: string, project: Context["project"]) => frameOf(TABLEAUX[id], project);
+/** Where a story's people stand among the fields with no tableau of their own: Abrahán's family leaving Ur (journeys.json) stood waist-deep in the wheat. */
+const UNSOWN: { at: [number, number]; r: number }[] = [{ at: [30.951, 46.105], r: 40 }];
 /** Whether a point is on ground no field may reach (sceneLand.ts). */
 export function wildGround(project: Context["project"]) {
   const spots = Object.values(TABLEAUX).flatMap((t) => (t.wild ? [{ at: project(...t.at), r: t.wild * METER }] : []));
+  for (const u of UNSOWN) spots.push({ at: project(...u.at), r: u.r * METER });
   return (x: number, z: number) => spots.some((c) => Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 /** Whether a point is where a tableau's people stand: nothing grows there, in any year (sceneLand.ts). */

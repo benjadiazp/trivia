@@ -128,13 +128,29 @@ export const NO_DOOR = 0.4;
 export const PLAIN_FRONT = 0.04;
 
 /**
- * The share of a kind of house that gives its plot to such rooms: most of the
- * arched one of two storeys, recognised everywhere, and of the tiled villas,
- * which among the land's flat roofs read as another country's; and of the ones
- * modelled open to the sky, which side by side read as ruins.
+ * The models that give every plot of theirs to such rooms (31-12-2026): the
+ * arched one of two storeys, which reads as a castle's, and Mesopotamia's,
+ * Egypt's and the Greek and Roman ones, whose painted shadows, black frames
+ * and grey or orange smudges stood out in every street of clean walls.
+ * (Egypt's villa with its garden, m3, stays here and there.)
  */
-const GIVEN: Record<string, number> = { "house-jud-m0": 0.85, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-cla-m0": 0.8, "house-cla-m1": 0.8, "house-cla-m2": 0.8, "house-mes-m0": 0.85, "house-mes-m2": 0.85, "house-mes-m3": 0.85, "house-egy-m0": 0.8, "house-egy-m1": 0.8, "house-egy-m2": 0.8, "house-egy-m3": 0.8 };
-export const givenUp = (kind: string, x: number, z: number) => hashOf(x, z, 400) < (GIVEN[kind] ?? 0.38) * (0.7 + 0.6 * quarterOf(x, z, 401));
+const GONE = new Set(["house-jud-m0", "house-cla-m0", "house-cla-m1", "house-cla-m2", "house-mes-m0", "house-mes-m2", "house-mes-m3", "house-egy-m0", "house-egy-m1", "house-egy-m2"]);
+/**
+ * The share of another kind's plots that go the same way: of the ones modelled
+ * open to the sky more, which side by side read as ruins, and most of Israel's
+ * of rubble with heavy corner blocks (m2), whose dark roof was a dot from 2 km.
+ */
+const GIVEN: Record<string, number> = { "house-isr-m1": 0.6, "house-isr-m2": 0.95, "house-jud-m1": 0.6, "house-can-m1": 0.65, "house-egy-m3": 0.8 };
+export const givenUp = (kind: string, x: number, z: number) => GONE.has(kind) || hashOf(x, z, 400) < (GIVEN[kind] ?? 0.38) * (0.7 + 0.6 * quarterOf(x, z, 401));
+/**
+ * What stands in its place in a village, where every plot keeps its house (an
+ * account may tell of it): one of the same land, no larger than it was either way.
+ */
+const INSTEAD: Record<string, [string, number]> = { "house-jud-m0": ["house-jud-m2", 0.86], "house-isr-m2": ["house-isr-m1", 0.82] };
+export const inVillage = <T extends { kind: string; scale: number }>(plot: T): T => {
+  const other = INSTEAD[plot.kind];
+  return other ? { ...plot, kind: other[0], scale: plot.scale * other[1] } : plot;
+};
 
 /** Where a room's door is along its front, as webgpu/blocks.ts draws it: a number made from the front's width. */
 export const doorOf = (wide: number) => (((wide * 91733) % 1) - 0.5) * Math.max(wide - 1.9 * M, 0);

@@ -22,7 +22,14 @@
       { "id": "acueducto-cesarea-3", "name": "Acueducto de Cesarea", "lat": 32.50786, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
       { "id": "acueducto-cesarea-4", "name": "Acueducto de Cesarea", "lat": 32.50804, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
       { "id": "acueducto-cesarea-5", "name": "Acueducto de Cesarea", "lat": 32.50822, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
-      { "id": "acueducto-cesarea-6", "name": "Acueducto de Cesarea", "lat": 32.5084, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 }
+      { "id": "acueducto-cesarea-6", "name": "Acueducto de Cesarea", "lat": 32.5084, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
+      { "id": "muelle-cesarea-1", "name": "Rompeolas de Cesarea", "lat": 32.50025, "lon": 34.88779, "w": 60, "d": 190, "h": 2.6, "yaw": 268.8, "from": -10, "until": 600 },
+      { "id": "muelle-cesarea-2", "name": "Rompeolas de Cesarea", "lat": 32.50057, "lon": 34.88621, "w": 60, "d": 184, "h": 2.6, "yaw": 302.1, "from": -10, "until": 600 },
+      { "id": "puerto-cesarea", "name": "Puerto de Cesarea", "lat": 32.50142, "lon": 34.88529, "w": 60, "d": 157, "h": 2.6, "yaw": 340.6, "from": -10, "until": 600, "whenSource": "Ayuda «Cesarea» (Herodes hizo un rompeolas de unos 60 m de ancho mar adentro, con la entrada al norte, de unos 165 m); Perspicacia «Cesarea» (la ciudad y su puerto artificial, el Sebaste, se terminaron hacia el 10 a.E.C. tras 10 o 12 años de obras; hoy está bajo el agua). Cuánto entra en el mar, su curva, los almacenes, las torres y hasta cuándo se dibuja son una ilustración" },
+      { "id": "muelle-cesarea-3", "name": "Rompeolas de Cesarea", "lat": 32.50257, "lon": 34.88526, "w": 60, "d": 163, "h": 2.6, "yaw": 14.9, "from": -10, "until": 600 },
+      { "id": "muelle-cesarea-norte", "name": "Rompeolas de Cesarea", "lat": 32.50385, "lon": 34.88781, "w": 60, "d": 126, "h": 2.6, "yaw": 92.7, "from": -10, "until": 600 },
+      { "id": "faro-cesarea-1", "name": "Torre del puerto", "lat": 32.50337, "lon": 34.88557, "w": 16, "d": 16, "h": 24, "yaw": 0, "from": -10, "until": 600 },
+      { "id": "faro-cesarea-2", "name": "Torre del puerto", "lat": 32.50389, "lon": 34.88706, "w": 16, "d": 16, "h": 24, "yaw": 0, "from": -10, "until": 600 }
     ],
     "ninive": [
       { "id": "palacio-rey-ninive", "name": "Palacio del rey de Nínive", "lat": 36.35882, "lon": 43.14826, "w": 100, "d": 78, "h": 9, "yaw": 90, "from": -844, "until": -732, "whenSource": "Jonás 3:6 (en tiempos de Jonás, el rey tenía su trono en Nínive); su lugar, su tamaño y su forma son una ilustración, y está desde hacia el 844 a.E.C., el año de la historia, hasta que se dibuja el de Senaquerib" }
@@ -32,6 +39,13 @@
     ],
     "alejandria": [
       { "id": "faro-alejandria", "name": "Faro de Alejandría", "lat": 31.2139, "lon": 29.8857, "w": 41, "d": 41, "h": 122, "yaw": 135, "model": "lighthouse", "from": -270, "until": 1303, "whenSource": "Ayuda «Alejandría» (en la isla de Faros, unos 122 m); ¡Despertad! 8/9/1976 págs. 12-15 (hecho hacia 270 a.E.C. bajo Ptolomeo II; un terremoto lo derribó en 1303; da unos 134 m)" }
+    ],
+    "ur": [
+      { "id": "zigurat-ur", "name": "Zigurat de Ur", "lat": 30.96317, "lon": 46.10227, "w": 112, "d": 104, "h": 21, "yaw": 45, "whenSource": "Perspicacia «Ur» (un templo en forma de torre o zigurat de unos 61 m de longitud, 46 de anchura y 21 de altura; la ciudad era un centro de adoración al dios-luna Nannar). Que esté en todos los años de la ciudad del mapa es nuestro, y también su lugar en ella, sus pisos y escaleras y el patio con su muro" }
+    ],
+    "roma": [
+      { "id": "foro-roma", "name": "Foro de Roma", "lat": 41.8922, "lon": 12.4857, "w": 90, "d": 150, "h": 24, "yaw": 120, "from": -100, "whenSource": "Perspicacia «Roma» (en los valles entre las colinas, ya desecados, se construyeron foros y circos; entre las construcciones más notables, los foros y los templos). Su lugar es el del Foro Romano; su tamaño, su forma y desde cuándo se dibuja son una ilustración" },
+      { "id": "circo-maximo", "name": "Circo Máximo", "lat": 41.8859, "lon": 12.4857, "w": 120, "d": 560, "h": 18, "yaw": 125, "from": -50, "whenSource": "Perspicacia «Roma» (tenía un aforo de más de 150.000 personas; en los circos había sobre todo carreras de carros). Su lugar y su tamaño, algo menos de 600 por 120 m, son de la arqueología; su forma y desde cuándo se dibuja son una ilustración" }
     ]
   }
 }
