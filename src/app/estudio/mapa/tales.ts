@@ -1536,9 +1536,9 @@ export function createTales(g: TaleContext) {
         }
     }
     if (scene === "run") {
-      // Spray off the chariot's wheels on the wet road.
+      // Drops off the chariot's wheels on the wet road (as spray they were white smoke).
       const c = list[1];
-      for (let i = 0; i < rate(14); i++) g.emit("spray", c.position, 1, 1.5 * scale, 0.3 * scale);
+      for (let i = 0; i < rate(24); i++) g.emit("splash", c.position, 1, 0.8 * scale, 0.45 * scale);
     }
     if (scene === "jonahStorm") {
       const k = storm(scene, t);

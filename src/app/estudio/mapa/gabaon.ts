@@ -689,10 +689,10 @@ export function createGabaon(g: GabaonContext) {
     // Dust kicked up by the running armies.
     if (phase === "rout" || phase === "hail" || phase === "sun") {
       const from = tentCount + (phase === "sun" ? 8 : 0);
-      for (let i = 0; i < rate(phase === "sun" ? 10 : 22); i++) {
+      for (let i = 0; i < rate(phase === "rout" ? 22 : 10); i++) {
         const o = list[from + Math.floor(Math.random() * (list.length - from))];
         if (down(o)) continue;
-        g.emit("dust", o.position, 1, 2 * scale, 0.12 * scale);
+        g.emit("dust", o.position, 1, (phase === "hail" ? 1 : 2) * scale, (phase === "hail" ? 0.03 : 0.12) * scale);
       }
     }
     // The hail: great stones falling all over the fleeing Amorites, and dust where they strike.
@@ -707,11 +707,11 @@ export function createGabaon(g: GabaonContext) {
       const k = smooth(0.8, 2.5, t);
       // The stones themselves are hailFall.ts's;
       // here only the dust where they strike.
-      for (let i = 0; i < rate(160 * k); i++) g.emit("dust", spot(), 1, 0.4, 0.05 * scale);
+      for (let i = 0; i < rate(70 * k); i++) g.emit("dust", spot(), 1, 0.4, 0.018 * scale);
     }
     // The stones dragged over the cave's mouth raise dust.
     const rolling = phase === "cave" ? t > CAVE_T.roll[0] && t < CAVE_T.roll[1] : phase === "kings" && ((t > KINGS.open[0] && t < KINGS.open[1] + 1) || (t > KINGS.close[0] && t < KINGS.close[1] + 1));
-    if (rolling) for (const s of cave.stones) if (Math.random() < dt * 4) g.emit("dust", s.position.clone().setY(s.position.y - METER), 1, 1.5, 0.05);
+    if (rolling) for (const s of cave.stones) if (Math.random() < dt * 1.6) g.emit("dust", s.position.clone().setY(s.position.y - METER), 1, 1, 0.022);
   };
 
   return {

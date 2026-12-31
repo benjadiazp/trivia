@@ -1129,7 +1129,7 @@ export function createBabylon(ctx: BabylonContext) {
       cue("march", 1, t, 0.4);
       // Dust where the canal is cut.
       const digger = works.list[Math.floor(Math.random() * 26)];
-      if (rate(9)) ctx.emit("dust", digger.position.clone(), 1, 1.2, 0.05);
+      if (rate(5)) ctx.emit("dust", digger.position.clone(), 1, 1.2, 0.02);
     }
     // The merriment is as long as it lasts: silence as the fingers write (Daniel 5:5, 6).
     if (stage === "feast") cue("feast", 0.3, t, 0.45);
