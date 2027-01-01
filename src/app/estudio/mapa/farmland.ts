@@ -151,6 +151,8 @@ export type FarmlandContext = {
   inCamp: (x: number, z: number) => boolean;
   /** Where a staged scene keeps the ground clear (stages.ts, tableau.ts). */
   onStage?: (x: number, z: number) => boolean;
+  /** The bare spots of the scenes laid out in the country (world x, z and radius): their fields thin out round them. */
+  clearings?: { at: [number, number]; r: number }[];
   /** Distance to the nearest hamlet's path (hamlets.ts). */
   wayDistance: (x: number, z: number) => number;
   project: (lat: number, lon: number) => [number, number];
@@ -773,6 +775,25 @@ export function createFarmland(ctx: FarmlandContext) {
     return list;
   };
 
+  // Round the people of a scene there is no field: its rows, painted on the
+  // ground, went on under a well, an altar and whoever stood there, and the
+  // tall crop ended in the clean line of a circle. It thins out from its full
+  // height to nothing over CLEARED[1] metres, in an uneven line.
+  const CLEARED = [5 * METER, 16 * METER];
+  const clearingsBy = (p: Parcel) => (ctx.clearings ?? []).filter((c) => c.r > 0 && Math.hypot(c.at[0] - p.cx, c.at[1] - p.cz) < p.r + c.r + CLEARED[0] + CLEARED[1] * 1.3);
+  /** How much of a field is left at a point, 0-1, by the clearings near it. */
+  const leftBy = (spots: { at: [number, number]; r: number }[], x: number, z: number) => {
+    let left = 1;
+    for (const { at, r } of spots) {
+      const [dx, dz] = [x - at[0], z - at[1]];
+      const a = Math.atan2(dz, dx);
+      const past = Math.hypot(dx, dz) - r - CLEARED[0] - (0.16 * Math.sin(a * 3 + at[0] * 90) + 0.1 * Math.sin(a * 7 + at[1] * 70)) * CLEARED[1];
+      left = Math.min(left, smooth(0, CLEARED[1], past));
+      if (!left) break;
+    }
+    return left;
+  };
+
   // --- The mask ---------------------------------------------------------------------
   // The shader reads the front buffer while the next one is drawn.
   let front = new Uint8Array(MASK * MASK * 4);
@@ -822,6 +843,7 @@ export function createFarmland(ctx: FarmlandContext) {
     // How far inside a convex outline (nearly every parcel's) is the least of
     // the distances to its sides' lines: a few products a texel.
     const sides = sidesOf(p.poly);
+    const clear = clearingsBy(p);
     row: for (let j = j0; j <= j1; j++) {
       const z = z0 + (j + 0.5) * TEXEL;
       let left = i0;
@@ -860,7 +882,7 @@ export function createFarmland(ctx: FarmlandContext) {
           }
         } else if (inside(x, z, p.poly)) within = edgeDistance(x, z, p.poly);
         else continue;
-        const a = Math.round(Math.min(1, within / fade) * 255);
+        const a = Math.round(Math.min(1, within / fade) * (clear.length ? leftBy(clear, x, z) : 1) * 255);
         const o = (j * MASK + i) * 4;
         if (a <= buf[o + 3]) continue;
         buf[o] = r;
@@ -1150,6 +1172,7 @@ export function createFarmland(ctx: FarmlandContext) {
       for (const p of all) {
         if (!p.terraced || Math.hypot(p.cx - x, p.cz - z) - p.r > range) continue;
         yield;
+        const clear = clearingsBy(p);
         const hs = [...p.poly, [p.cx, p.cz] as [number, number]].map(([px, pz]) => metres(px, pz));
         const lo = Math.ceil(Math.min(...hs) / TERRACE_STEP);
         const hi = Math.floor(Math.max(...hs) / TERRACE_STEP);
@@ -1170,7 +1193,7 @@ export function createFarmland(ctx: FarmlandContext) {
               pz += (f.gz / f.slope) * run;
               f = eco.sample(px, pz);
             }
-            const ok = f.slope > 0.02 && Math.abs(metres(px, pz) - target) < 0.35 && inside(px, pz, p.poly) && edgeDistance(px, pz, p.poly) > 2 * METER;
+            const ok = f.slope > 0.02 && Math.abs(metres(px, pz) - target) < 0.35 && inside(px, pz, p.poly) && edgeDistance(px, pz, p.poly) > 2 * METER && !(clear.length && leftBy(clear, px, pz) < 0.5);
             if (!ok) {
               prev = null;
               continue;

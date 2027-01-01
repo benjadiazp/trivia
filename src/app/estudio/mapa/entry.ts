@@ -56,10 +56,10 @@ const STANDING: Stander[] = (() => {
       }
   return list;
 })();
-/** Going with him: ahead (z over 0) and behind; the first four behind are nearest, his disciples. */
+/** Going with him: ahead (z over 0) and behind; the first four behind are nearest, his disciples. They leave the road's middle open: the camera sees him down it, from before and behind. */
 const WALKING = [
-  ...[[-1.1, -2.3], [1.2, -2.7], [0.1, -3.6], [-1.4, -4.2], [1.3, -4.6], [0.3, -5.4], [-0.9, -6.2], [1.5, -6.9], [0.4, -7.8], [-1.6, -8.3], [-0.4, -9.4], [1.1, -10.2], [-1.2, -11.3], [0.6, -12.4]],
-  ...[[-1.3, 5.2], [0.7, 5.8], [1.6, 7], [-0.5, 7.5], [0.6, 9], [-1.5, 9.4], [1.3, 10.6]],
+  ...[[-1.3, -2.3], [1.9, -3], [-2.1, -3.4], [-1.4, -4.4], [1.6, -4.8], [2.3, -5.6], [-1.8, -6.2], [1.5, -6.9], [2.2, -7.8], [-1.6, -8.3], [-2.2, -9.4], [1.7, -10.2], [-1.6, -11.3], [2.1, -12.4]],
+  ...[[-2, 4.6], [2.1, 5.4], [1.9, 7], [-2.1, 6.8], [2.2, 8.6], [-1.9, 8.8], [1.8, 10.4]],
 // (Seen from behind: the townswoman's mantle has a dark blot on its back.)
 ].map(([x, z], n) => ({ x, z, n, model: n % 4 === 3 && n > 5 ? "israelite-woman" : ["israelite-fisherman", "townsman", "israelite-farmer", "townsman", "porter"][n % 5], wave: n > 13 || (n > 5 && n % 2 === 0) }));
 

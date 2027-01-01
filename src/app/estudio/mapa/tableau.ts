@@ -52,7 +52,7 @@ import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
 
 /** `holds`: a prop in the hands of someone whose clip is `carry`. `spar`: he fights whoever is ahead of him, facing him as he moves; his part of a turn (sparAt). */
-type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; spar?: number; first?: boolean; grow?: [number, number]; wilt?: [number, number] };
+type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; spar?: number; first?: boolean; grow?: [number, number]; wilt?: [number, number]; strength?: number };
 type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; dark?: [from: number, until: number]; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
@@ -98,6 +98,8 @@ export function wildGround(project: Context["project"]) {
   for (const u of UNSOWN) spots.push({ at: project(...u.at), r: u.r * METER });
   return (x: number, z: number) => spots.some((c) => Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
+/** The bare ground of the tableaux out in the country: the fields thin out round it (farmland.ts). */
+export const tableauSpots = (project: Context["project"]) => Object.values(TABLEAUX).filter((t) => t.bare).map((t) => ({ at: project(...t.at), r: t.bare * METER }));
 /** Whether a point is where a tableau's people stand: nothing grows there, in any year (sceneLand.ts). */
 export function tableauGround(project: Context["project"]) {
   const spots = Object.values(TABLEAUX).map((t) => ({ at: project(...t.at), r: t.bare * METER }));
@@ -693,20 +695,22 @@ export function createTableaux(ctx: Context) {
   ctx.scene.add(group);
   const cloth = new THREE.MeshLambertMaterial({ vertexColors: true });
   // A soft light round someone whose face shines as the sun (Mateo 17:2).
-  let glow: THREE.Sprite | null = null;
+  const glows: THREE.Sprite[] = [];
   const makeGlow = () => {
     const N = 64;
     const data = new Uint8Array(N * N * 4);
     for (let i = 0; i < N * N; i++) {
       const r = Math.min(1, Math.hypot((i % N) - 31.5, Math.floor(i / N) - 31.5) / 31);
-      const k = Math.round(255 * (0.75 * (1 - r) ** 3 + 0.25 * (1 - r) ** 2));
+      // Laid over what is behind it, not added to it: added to the snow of the
+      // Hermón it was all past white, a flat disc with a hard edge.
+      const k = Math.round(255 * 0.72 * (0.5 + 0.5 * Math.cos(Math.PI * r)) ** 1.5);
       data.set([255, 255, 255, k], i * 4);
     }
     const map = new THREE.DataTexture(data, N, N);
     map.magFilter = map.minFilter = THREE.LinearFilter;
     map.needsUpdate = true;
     // Its clear corners cut away: the haze and the bloom would show them as a square.
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 0.02, fog: false, color: "#a39877", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 0.01, fog: false, color: "#fff0cc", transparent: true, depthWrite: false }));
     // Over the bright cloud's puffs, which cut it across.
     sprite.renderOrder = 6;
     group.add(sprite);
@@ -969,7 +973,7 @@ export function createTableaux(ctx: Context) {
       };
       group.visible = true;
       for (const m of props.values()) m.visible = false;
-      if (glow) glow.visible = false;
+      for (const g of glows) g.visible = false;
       if (brook) brook.group.visible = false;
       for (const o of cloud?.sprites ?? []) o.visible = false;
       // How far the bright cloud has gathered: it lifts the dark round them.
@@ -989,7 +993,10 @@ export function createTableaux(ctx: Context) {
         if (c.model === "+glow") {
           // It grows over two seconds (`t`), then breathes.
           const k = THREE.MathUtils.smoothstep(s, c.t?.[0] ?? 0, c.t?.[1] ?? 2);
-          glow ??= makeGlow();
+          const nth = used.get(c.model) ?? 0;
+          used.set(c.model, nth + 1);
+          const glow = (glows[nth] ??= makeGlow());
+          glow.material.opacity = c.strength ?? 1;
           glow.position.set(x, stand(x, z) + (c.up ?? 1.3) * METER, z);
           glow.scale.setScalar((c.scale ?? 5) * METER * (0.4 + 0.6 * k) * (1 + 0.03 * Math.sin(s * 1.7)));
           glow.visible = k > 0;
@@ -1113,8 +1120,10 @@ export function createTableaux(ctx: Context) {
       brook?.look.bed.dispose();
       cloud?.materials[0].map?.dispose();
       for (const m of cloud?.materials ?? []) m.dispose();
-      glow?.material.map?.dispose();
-      glow?.material.dispose();
+      for (const g of glows) {
+        g.material.map?.dispose();
+        g.material.dispose();
+      }
       if (rock !== cloth) rock.dispose();
       if (leaves !== cloth) leaves?.dispose();
       glossy?.dispose();
