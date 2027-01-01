@@ -2445,6 +2445,8 @@ seen again in stills at those seconds.
     the account best, and that it isn't certain.
   - The pigs are made in code (no model of one): lean, dark, bristly. They go
     under behind the foam and are gone by 14.6 s, when the shot is another.
+  - GPU at 1920x1080 on the GTX 1080 Ti: 5.2 to 6.1 ms over the step, against 4.9 to
+    6.4 in `jesus` 10, with the whole herd in sight 5.5.
   - The drawn lake is a hand deep for some 20 m off this shore and looks like
     wet sand there, so the bluff stands out into it (`OUT`).
 - **`pablo-3` 10**: the embrace is filmed from behind the elder. Pablo's arm goes
