@@ -1434,6 +1434,29 @@
         {"model": "soldier-canaan", "x": -0.62, "z": 38.25, "face": 180, "to": [-1.83, 52.2], "t": [7.0, 16]}
       ]
     },
+    "gerasenos": {
+      "at": [32.81144, 35.64311], "facing": 103, "bare": 26, "wild": 220, "looks": [[6, 11, 0]],
+      "cast": [
+        {"model": "jesus", "x": 0, "z": 9, "face": -26, "clip": "idle", "show": [0, 5.6]},
+        {"model": "jesus", "x": 0, "z": 9, "face": -23, "clip": "ask-hand", "begin": 5.6, "show": [5.6, 8.8]},
+        {"model": "jesus", "x": 0, "z": 9, "face": -23, "clip": "talk", "show": [8.8, 99]},
+        {"model": "endemoniado", "x": -13, "z": 29, "face": 147, "clip": "run", "to": [-0.72, 10.95], "t": [0, 4.5], "show": [0, 4.5]},
+        {"model": "endemoniado", "x": -0.72, "z": 10.75, "face": 157, "clip": "kneel", "show": [4.5, 8.8]},
+        {"model": "endemoniado-sano", "x": -0.66, "z": 10.6, "up": -0.08, "face": 157, "clip": "sit-ground", "show": [8.8, 99]},
+        {"model": "pedro", "x": 1.5, "z": 6.9, "face": -20, "clip": "look"},
+        {"model": "juan-apostol", "x": -1.3, "z": 6.3, "face": 5, "clip": "idle"},
+        {"model": "israelite-fisherman", "x": 0.3, "z": 5.3, "face": -8, "clip": "look"},
+        {"model": "israelite-man", "x": 2.5, "z": 5.6, "face": -32, "clip": "idle"},
+        {"model": "townsman", "x": -2.6, "z": 5, "face": 14, "clip": "look"},
+        {"model": "israelite-fisherman", "x": -4.4, "z": 2.6, "face": 30, "clip": "idle"},
+        {"model": "greek-man", "x": 15, "z": 26, "face": 215, "clip": "look", "to": [9, 17.2], "t": [8.6, 17.5], "show": [14.6, 99]},
+        {"model": "townsman", "x": 16.6, "z": 26.8, "face": 215, "clip": "idle", "to": [10.5, 17.6], "t": [8.8, 17.8], "show": [14.6, 99]},
+        {"model": "greek-woman", "x": 15.8, "z": 28.4, "face": 215, "clip": "look", "to": [9.9, 19.2], "t": [8.8, 17.9], "show": [14.6, 99]},
+        {"model": "roman-citizen", "x": 18, "z": 28.2, "face": 215, "clip": "idle", "to": [12, 18.8], "t": [8.7, 18.1], "show": [14.6, 99]},
+        {"model": "israelite-shepherd", "x": 14.2, "z": 27.4, "face": 215, "clip": "look", "to": [8.3, 18.7], "t": [8.9, 17.2], "show": [14.6, 99]},
+        {"model": "israelite-farmer", "x": 18.8, "z": 30, "face": 215, "clip": "idle", "to": [13, 20.6], "t": [8.9, 18.3], "show": [14.6, 99]}
+      ]
+    },
     "espias": {
       "at": [30.5988, 34.4967], "facing": 0, "bare": 24, "looks": [[16, 45, 14]],
       "cast": [
@@ -1688,7 +1711,7 @@
         {"model": "roman-citizen", "x": 0.75, "z": 1.85, "face": -158, "clip": "pray"},
         {"model": "greek-man", "x": -0.6, "z": 2.1, "face": 164, "clip": "idle"},
         {"model": "townswoman", "x": 1.85, "z": 1.3, "face": -125, "clip": "pray"},
-        {"model": "townsman", "x": -1.85, "z": 1.55, "face": 130, "clip": "pray"},
+        {"model": "townsman", "x": -0.95, "z": 3.3, "face": 164, "clip": "pray"},
         {"model": "roman-woman", "x": 1.75, "z": 2.6, "face": -146, "clip": "idle"},
         {"model": "israelite-man", "x": 0.1, "z": 3.1, "face": -178, "clip": "idle"},
         {"model": "house-cla-m1", "x": 11.5, "z": -4, "face": 270},
@@ -2192,13 +2215,13 @@
         {"model": "greek-man", "x": -3.07, "z": 19.35, "face": 134, "clip": "pray", "show": [0, 9.4]},
         {"model": "greek-man", "x": -3.77, "z": 17.7, "face": 98, "clip": "kneel", "show": [0, 9.4]},
         {"model": "lucas", "x": 2.6, "z": 17.6, "face": -95, "clip": "pray", "show": [0, 9.4]},
-        {"model": "pablo", "x": -1.35, "z": 17.3, "face": 88, "clip": "embrace", "begin": 9.4, "show": [9.4, 14.2]},
-        {"model": "greek-man", "x": -0.8, "z": 17.32, "face": 268, "clip": "embrace", "begin": 9.4, "show": [9.4, 14.2]},
+        {"model": "pablo", "x": -1.35, "z": 17.3, "up": 0.04, "face": 88, "clip": "embrace", "begin": 9.4, "show": [9.4, 14.2]},
+        {"model": "roman-citizen", "x": -0.79, "z": 17.22, "up": -0.03, "face": 268, "clip": "embrace", "begin": 9.4, "show": [9.4, 14.2]},
         {"model": "roman-citizen", "x": -2.55, "z": 17.5, "face": 98, "clip": "weep", "show": [9.4, 14.2]},
         {"model": "greek-man", "x": 0.45, "z": 17.55, "face": -99, "clip": "weep", "show": [9.4, 14.2]},
-        {"model": "townsman", "x": -2.05, "z": 18.6, "face": 144, "clip": "look", "show": [9.4, 14.2]},
-        {"model": "greek-man", "x": -0.95, "z": 18.75, "face": -174, "clip": "weep", "show": [9.4, 14.2]},
-        {"model": "roman-citizen", "x": 0.35, "z": 18.7, "face": -134, "clip": "look", "show": [9.4, 14.2]},
+        {"model": "townsman", "x": -1.25, "z": 19.3, "face": 176, "clip": "look", "show": [9.4, 14.2]},
+        {"model": "greek-man", "x": -0.1, "z": 18.95, "face": -145, "clip": "weep", "show": [9.4, 14.2]},
+        {"model": "roman-citizen", "x": 0.8, "z": 18.6, "face": -125, "clip": "look", "show": [9.4, 14.2]},
         {"model": "greek-man", "x": -3.5, "z": 18.4, "face": 115, "clip": "look", "show": [9.4, 14.2]},
         {"model": "merchant", "x": 1.45, "z": 18.2, "face": -109, "clip": "idle", "show": [9.4, 14.2]},
         {"model": "greek-man", "x": -3.2, "z": 16.5, "face": 69, "clip": "idle", "show": [9.4, 14.2]},
