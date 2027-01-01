@@ -454,12 +454,12 @@
         {"model": "townswoman", "x": -0.98, "z": -12.6, "face": 0, "clip": "led-left", "to": [-0.98, 0.8], "t": [0, 10.4], "show": [0, 10.4]},
         {"model": "townsman", "x": 0, "z": -12.6, "face": 0, "clip": "lead-walk", "to": [0, 0.8], "t": [0, 10.4], "show": [0, 10.4]},
         {"model": "townswoman", "x": 0.98, "z": -12.6, "face": 0, "clip": "led-right", "to": [0.98, 0.8], "t": [0, 10.4], "show": [0, 10.4]},
-        {"model": "townsman", "x": 1.7, "z": 0.9, "face": 335, "clip": "talk", "show": [10.4, 99]},
-        {"model": "townsman", "x": 2.6, "z": 0.1, "face": 330, "clip": "idle", "show": [10.4, 99]},
-        {"model": "lot", "x": 0.3, "z": 2.4, "face": 110, "clip": "look", "show": [10.4, 99]},
-        {"model": "townswoman", "x": -0.8, "z": 2, "face": 100, "clip": "idle", "show": [10.4, 99]},
-        {"model": "townswoman", "x": -0.3, "z": 3.5, "face": 130, "clip": "look", "show": [10.4, 99]},
-        {"model": "townswoman", "x": -1.3, "z": 3.2, "face": 120, "clip": "idle", "show": [10.4, 99]}
+        {"model": "townsman", "x": 1.7, "z": 0.9, "face": 344, "clip": "talk", "show": [10.4, 99]},
+        {"model": "townsman", "x": 2.6, "z": 0.1, "face": 350, "clip": "idle", "show": [10.4, 99]},
+        {"model": "lot", "x": 0.3, "z": 2.4, "face": 78, "clip": "look", "show": [10.4, 99]},
+        {"model": "townswoman", "x": -0.8, "z": 1.9, "face": 82, "clip": "idle", "show": [10.4, 99]},
+        {"model": "townswoman", "x": -0.35, "z": 3.6, "face": 92, "clip": "look", "show": [10.4, 99]},
+        {"model": "townswoman", "x": -1.5, "z": 3, "face": 76, "clip": "idle", "show": [10.4, 99]}
       ]
     },
     "zoar-huida": {
@@ -501,6 +501,52 @@
         {"model": "sheep", "x": -8.79, "z": -1.09, "face": 44},
         {"model": "sheep", "x": -7.58, "z": -2.39, "face": 44},
         {"model": "sheep", "x": -10.41, "z": -0.87, "face": 52}
+      ]
+    },
+    "jose-sale": {
+      "at": [31.5552, 35.1035], "facing": 20, "bare": 9, "looks": [[0, 0, 1], [1, 1, 0]],
+      "cast": [
+        {"model": "jose-joven", "x": 0.62, "z": 0.2, "face": 272, "clip": "idle", "to": [-7, -16], "t": [7.6, 25], "first": true},
+        {"model": "jacob", "x": -0.62, "z": 0.35, "face": 88, "clip": "talk", "show": [0, 7.6]},
+        {"model": "jacob", "x": -0.62, "z": 0.35, "face": 150, "clip": "look", "show": [7.6, 99]},
+        {"model": "israelite-woman", "x": 3.6, "z": 5.4, "face": 215, "clip": "idle"},
+        {"model": "israelite-child", "x": 2.7, "z": 5.1, "face": 205, "clip": "idle"},
+        {"model": "israelite-shepherd", "x": -4.6, "z": 5.2, "face": 150, "clip": "idle"},
+        {"model": "tent", "x": 1.5, "z": 9, "face": 180},
+        {"model": "tent", "x": -9, "z": 12, "face": 160},
+        {"model": "tent", "x": 12, "z": 11, "face": 205},
+        {"model": "oak-0", "x": -5, "z": 8.5, "face": 40},
+        {"model": "oak-1", "x": 9, "z": 16, "face": 200},
+        {"model": "+amphorae", "x": 3.4, "z": 6.6, "face": 20},
+        {"model": "goat", "x": -7.06, "z": 1, "face": 0},
+        {"model": "sheep", "x": -9.2, "z": 2.1, "face": 137},
+        {"model": "sheep", "x": -7.82, "z": -1.1, "face": 274},
+        {"model": "goat", "x": -6.48, "z": 2.98, "face": 51},
+        {"model": "sheep", "x": -10.79, "z": 0.51, "face": 188},
+        {"model": "sheep", "x": -8.88, "z": 4.28, "face": 102}
+      ]
+    },
+    "jose-siquem": {
+      "at": [32.2088, 35.2872], "facing": 300, "bare": 9, "looks": [[0, 0, 1], [1, 1, 0]],
+      "cast": [
+        {"model": "jose-joven", "x": -6.6, "z": 6.2, "face": 130, "clip": "idle", "to": [-0.6, 0.15], "t": [0, 5.2], "show": [0, 5.2], "first": true},
+        {"model": "jose-joven", "x": -0.6, "z": 0.15, "face": 82, "clip": "talk", "show": [5.2, 8.2]},
+        {"model": "jose-joven", "x": -0.6, "z": 0.15, "face": 62, "clip": "look", "show": [8.2, 99]},
+        {"model": "townsman", "x": 0.7, "z": 0.3, "face": 275, "clip": "idle", "show": [0, 5.2]},
+        {"model": "townsman", "x": 0.7, "z": 0.3, "face": 268, "clip": "talk", "show": [5.2, 8.2]},
+        {"model": "townsman", "x": 0.7, "z": 0.3, "face": 49, "clip": "point", "show": [8.2, 99]}
+      ]
+    },
+    "eden": {
+      "at": [38.25, 42.45], "facing": 0, "bare": 2.5,
+      "cast": [
+        {"model": "adan", "x": -0.55, "z": 0.3, "face": 128, "clip": "idle", "first": true},
+        {"model": "eva", "x": 0.5, "z": 0.25, "face": 232, "clip": "idle"},
+        {"model": "deer", "x": 3.4, "z": 2.2, "face": 235},
+        {"model": "sheep", "x": -3.1, "z": 3.4, "face": 150},
+        {"model": "sheep", "x": -4.1, "z": 2.5, "face": 120},
+        {"model": "shrub", "x": -1.5, "z": -1.2, "face": 40, "scale": 0.7},
+        {"model": "shrub", "x": 1.5, "z": -1.3, "face": 200, "scale": 0.7}
       ]
     },
     "dotan": {
@@ -1191,13 +1237,14 @@
       "at": [33.41495, 35.85727], "facing": 20, "bare": 8, "night": 0.62, "looks": [[0, 0, 3], [2, 3, 0]],
       "cast": [
         {"model": "jesus", "x": 0, "z": 1.2, "face": 180, "clip": "idle"},
-        {"model": "+glow", "x": 0, "z": 1.05, "face": 0, "up": 1.5, "scale": 3.2},
+        {"model": "+glow", "x": 0, "z": 1.75, "face": 0, "up": 2, "scale": 5},
         {"model": "moises", "x": -1.9, "z": 1.5, "face": 110, "clip": "idle", "show": [4.2, 99]},
         {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "idle", "show": [4.2, 99]},
         {"model": "pedro", "x": -1.2, "z": -3.6, "face": 18, "clip": "kneel"},
-        {"model": "santiago-2", "x": 0.95, "z": -4.0, "face": 350, "clip": "pray"},
-        {"model": "juan-apostol", "x": 2.5, "z": -2.6, "face": 320, "clip": "kneel"},
-        {"model": "+cloud", "x": 0, "z": 2.2, "up": 4.1, "scale": 7, "t": [7, 10.6]}
+        {"model": "santiago-2", "x": 2.15, "z": -4.0, "face": 335, "clip": "pray"},
+        {"model": "juan-apostol", "x": 3.4, "z": -2.3, "face": 312, "clip": "kneel"},
+        {"model": "+cloud", "x": 0, "z": 2.2, "up": 4.1, "scale": 7, "t": [7, 10.6]},
+        {"model": "+glow", "x": 0, "z": 0.85, "face": 0, "up": 1.62, "scale": 1.5, "strength": 0.55}
       ]
     },
     "templo-doce": {
@@ -1619,8 +1666,8 @@
       "cast": [
         {"model": "jacob", "x": -0.7, "z": 0.2, "face": 80, "clip": "idle", "show": [0, 6.6]},
         {"model": "canaanite", "x": 0.95, "z": 0.35, "face": 262, "clip": "idle", "show": [0, 6.6]},
-        {"model": "canaanite", "x": 1.6, "z": 1.3, "face": 240, "clip": "idle", "show": [0, 6.6]},
-        {"model": "canaanite", "x": 2, "z": -0.2, "face": 270, "clip": "idle", "show": [0, 6.6]},
+        {"model": "israelite-elder", "x": 1.6, "z": 1.3, "face": 240, "clip": "idle", "show": [0, 6.6]},
+        {"model": "midianite", "x": 2, "z": -0.2, "face": 270, "clip": "idle", "show": [0, 6.6]},
         {"model": "+altar", "x": 0, "z": 0.8, "face": 8, "show": [6.6, 99]},
         {"model": "jacob", "x": -0.95, "z": -0.35, "face": 40, "clip": "pray", "show": [6.6, 99]},
         {"model": "raquel", "x": -3, "z": 1.7, "face": 110, "clip": "idle"},

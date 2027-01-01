@@ -67,9 +67,11 @@ const BARE: Record<StageScene, [x: number, z: number, r: number][]> = {
   gethsemane: [[0, 1, 6.5], [-14, -9, 4]],
   golgotha: [[0, 0, 5], [TOMB[0], TOMB[1] - 6, 7], [TOMB[0], TOMB[1], 4]],
 };
-/** Whether a point is on one of the scenes' bare spots: no grass, shrub or tree grows there (sceneLand.ts). */
+/** The scenes' bare spots: the fields thin out round them (farmland.ts). */
+export const stageSpots = (project: (lat: number, lon: number) => [number, number]) => (Object.keys(SPOTS) as StageScene[]).flatMap((s) => BARE[s].map(([x, z, r]) => ({ at: frameOf(s, project).xz(x, z), r: r * METER })));
+/** Whether a point is on one of them: no grass, shrub or tree grows there (sceneLand.ts). */
 export function stageGround(project: (lat: number, lon: number) => [number, number]) {
-  const spots = (Object.keys(SPOTS) as StageScene[]).flatMap((s) => BARE[s].map(([x, z, r]) => ({ at: frameOf(s, project).xz(x, z), r: r * METER })));
+  const spots = stageSpots(project);
   return (x: number, z: number) => spots.some((c) => Math.abs(x - c.at[0]) < c.r && Math.abs(z - c.at[1]) < c.r && Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 /** A scene's own metres on the map's ground. */
