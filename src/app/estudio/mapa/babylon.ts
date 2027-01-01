@@ -23,8 +23,11 @@
 //   4. writing: nobody can read it; Daniel, over 90, reads it.
 //   5. wade: the troops go down the riverbed, the water at mid-thigh, under
 //      the walls, and in by the open gates on the quay.
-//   6. taken: through the streets to the palace; the hall goes dark.
-//   7. dawn: Darío el medo receives the kingdom.
+//   6. taken: in by the open gate on the quay, and into the palace's hall
+//      among those at the banquet; the hall goes dark. Nobody is seen killed.
+//   7. dawn: Darío el medo receives the kingdom, in that hall, from
+//      Babilonia's officials, before the nobles of the medos and the persas
+//      (where and how he received it is an illustration: Daniel 5:31).
 //
 // Illustration, not from the Bible: the numbers of men and tents, where the
 // camps, the canal and the marsh are, the hall's size and look, the script
@@ -38,10 +41,12 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import townData from "@/data/towns.json";
 import { METER } from "./units";
 import { moonAt, setCelestialOverride, setStoryFill } from "./sky";
-import { bendingCourse, createCanalWorks } from "./cyrusCanal";
+import { loops, walks } from "./actKit";
+import { bendingCourse, canalCorners, createCanalWorks } from "./cyrusCanal";
 import { cityRiver, nearestOnLine, type CityRiverPlan } from "./cityRiver";
 import { wander } from "./riversides";
 import type { ModelInstance } from "./models";
+import { Pictures, softDot, tongue } from "./signs";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
@@ -53,7 +58,7 @@ type XZ = [number, number];
 export type BabylonStage = "secure" | "siege" | "feast" | "writing" | "wade" | "taken" | "dawn";
 export const BABYLON_STAGES: BabylonStage[] = ["secure", "siege", "feast", "writing", "wade", "taken", "dawn"];
 /** The subjects its shots can name (shots.mjs STORY_SUBJECTS). */
-export const BABYLON_SUBJECTS = ["@babylon", "@palace", "@hall", "@king", "@daniel", "@writing", "@troops", "@riverbed", "@diversion", "@camp"] as const;
+export const BABYLON_SUBJECTS = ["@babylon", "@palace", "@hall", "@king", "@daniel", "@writing", "@troops", "@riverbed", "@diversion", "@camp", "@ciro", "@quay", "@hallDoor", "@dario"] as const;
 
 // --- The plan --------------------------------------------------------------------
 
@@ -80,6 +85,8 @@ const HALL: XZ = [-105, 645]; // the throne hall, on the palace's court
 /** Half its inside, east-west and north-south (metres). */
 const HALL_HALF: XZ = [26, 8.5];
 const PALACE_GATE: XZ = [riverX(620) + PLAN.width / 2 + 10, 620]; // the gate onto the quay by the palace
+/** How far before the gate's middle the opening is drawn: past the stones of the model's shut door (metres). */
+const GATE_FACE = 3.5;
 // Where the canal leaves the river, and its next point (towns.json).
 const [CANAL_AT, CANAL_ON] = PLAN.canal.map(([lat, lon]): XZ => [(lon - O[1]) * K_LON, (lat - O[0]) * 110940]);
 /** How far along the canal from the river's middle its bank ends (metres). */
@@ -265,7 +272,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
   const stockWater = new THREE.MeshStandardMaterial({ color: "#2f5c66", roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9 });
   const waterMat = ctx.waterMaterial?.(stockWater) ?? stockWater;
   const marshMat = new THREE.MeshStandardMaterial({ color: "#3b5a4a", roughness: 0.3, transparent: true, opacity: 0.85 });
-  let meshes: { banks: THREE.Mesh; upstream: THREE.Mesh; water: THREE.Mesh; slope: THREE.Mesh; plug: THREE.Mesh; moatBanks: THREE.Mesh; moatWater: THREE.Mesh; canalBanks: THREE.Mesh; canalWater: THREE.Mesh; marsh: THREE.Mesh; bridge: THREE.Mesh } | null = null;
+  let meshes: { banks: THREE.Mesh; upstream: THREE.Mesh; water: THREE.Mesh; slope: THREE.Mesh; plug: THREE.Mesh; moatBanks: THREE.Mesh; moatWater: THREE.Mesh; canalBanks: THREE.Mesh; canalCorners: THREE.Mesh; canalWater: THREE.Mesh; marsh: THREE.Mesh; bridge: THREE.Mesh } | null = null;
   let year = NaN;
   /** The river's level the slope below the canal's mouth is laid at. */
   let slopeLevel = NaN;
@@ -382,6 +389,13 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       { o: -cw - 3, y: 2.6, c: "#7d6a4c" },
       { o: -cw - 14, y: 0, c: earth },
     ], g);
+    const along = (a: number, b: number) => {
+      const [px, py] = [CANAL_ON[0] - CANAL_AT[0], CANAL_ON[1] - CANAL_AT[1]];
+      const long = Math.hypot(px, py);
+      return ctx.project(...llOf(CANAL_AT[0] + (px * a + py * b) / long, CANAL_AT[1] + (py * a - px * b) / long));
+    };
+    // Each bank stands on the ground under its own middle line.
+    const corners = canalCorners(along, (x, z) => nearestOnLine(line, x, z, 200 * METER).d / METER, Math.max(g(mx, mz), g(...along(half + 15, 0))), cw, half);
     const canalWater = ribbon(canalLine, [{ o: cw - 1, y: 0.15, c: "#fff" }, { o: -cw + 1, y: 0.15, c: "#fff" }], g);
     const flat = plan.marsh.map(([x, z]) => new THREE.Vector2(x, z));
     const tris = THREE.ShapeUtils.triangulateShape(flat, []);
@@ -431,6 +445,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       moatBanks: new THREE.Mesh(moatBanks, earthMat),
       moatWater: new THREE.Mesh(moatWater, waterMat),
       canalBanks: new THREE.Mesh(canalBanks, earthMat),
+      canalCorners: new THREE.Mesh(corners, earthMat),
       canalWater: new THREE.Mesh(canalWater, waterMat),
       marsh: new THREE.Mesh(marshGeo, marshMat),
       bridge,
@@ -552,6 +567,7 @@ export type BabylonRiver = ReturnType<typeof createBabylonRiver>;
 
 export type BabylonContext = {
   scene: THREE.Scene;
+  camera: THREE.Camera;
   project: (lat: number, lon: number) => XZ;
   groundAt: (x: number, z: number) => number;
   /** The same on the palace's court and the Vía Procesional, paved over the ground (towns.ts surfaceAt). */
@@ -773,6 +789,37 @@ export function createBabylon(ctx: BabylonContext) {
     laid = [all];
     hall.add(all);
   }
+  /** What stands in it for Darío (made when its step is shown): a dais with the throne, lampstands, a carpet up the middle. Ours. */
+  let throne: THREE.Mesh | null = null;
+  const throneMade = () => {
+    if (throne) return throne;
+    const list: THREE.BufferGeometry[] = [];
+    const x = -HW + 2.6;
+    const gold = "#d9ac3e";
+    list.push(colorBox(6.4, 0.3, 9, v(-HW + 3.2, 0.3, 0), "#7a5a3a"), colorBox(5.2, 0.3, 7.4, v(-HW + 2.6, 0.6, 0), "#8c6a45"));
+    list.push(colorBox(17, 0.03, 2.3, v(-HW + 14.9, 0.3, 0), "#7c2f2b"));
+    for (const s of [-1, 1]) list.push(colorBox(17, 0.035, 0.16, v(-HW + 14.9, 0.3, s * 0.98), gold));
+    // The seat: its board at the height the clip sits at, a high back, arms, a footstool.
+    const part = (w: number, h: number, d: number, at: THREE.Vector3, c: string, shine = 0) => list.push(lampLit(new THREE.BoxGeometry(w, h, d), at, c, shine));
+    part(0.8, 0.12, 0.96, v(x - 0.12, 1.33, 0), "#7c2f2b");
+    part(0.84, 0.36, 1, v(x - 0.12, 1.1, 0), "#6b4526");
+    part(0.12, 1.75, 1, v(x - 0.56, 1.8, 0), "#6b4526");
+    part(0.05, 1.35, 0.72, v(x - 0.49, 1.95, 0), "#2f5f86");
+    for (const s of [-1, 1]) {
+      part(0.7, 0.07, 0.1, v(x - 0.18, 1.66, s * 0.5), gold, 0.6);
+      part(0.08, 0.34, 0.08, v(x + 0.14, 1.48, s * 0.5), gold, 0.6);
+      part(0.14, 0.14, 0.14, v(x - 0.56, 2.72, s * 0.45), gold, 0.8);
+      list.push(lampLit(lathe([[0, 0], [0.42, 0], [0.42, 0.06], [0.15, 0.16], [0.06, 0.4], [0.06, 1.5], [0.18, 1.62], [0.24, 1.72], [0, 1.74]], 14), v(-HW + 5.6, 0.3, s * 3.6), gold, 0.8));
+      list.push(new THREE.SphereGeometry(0.13, 8, 8).scale(1, 1.7, 1).translate(-HW + 5.6, 2.2, s * 3.6));
+      const flame = list[list.length - 1].toNonIndexed();
+      flame.deleteAttribute("uv");
+      flame.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: flame.getAttribute("position").count }, () => [1, 0.78, 0.36]).flat(), 3));
+      list[list.length - 1] = flame;
+    }
+    throne = new THREE.Mesh(mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g))), innerMat);
+    hall.add(throne);
+    return throne;
+  };
   let furnishing: Generator<unknown, void, undefined> | null = furnishSteps();
   /** One step of it; true when it is all there. */
   const furnish = () => {
@@ -857,6 +904,28 @@ export function createBabylon(ctx: BabylonContext) {
       }
     });
 
+  // The gate on the quay, open (Isaías 45:1; the map's own gates are shut): a
+  // dark way in between its towers, its two leaves swung back against them.
+  const gate = (() => {
+    const list = [colorBox(0.3, 6.9, 5.9, v(0, 0, 0), "#07080c")];
+    const wood = "#4a3220";
+    const bronze = "#9a7436";
+    for (const s of [-1, 1]) {
+      list.push(colorBox(1.5, 7.3, 0.7, v(0.6, 0, s * 3.2), "#8c5f3e"));
+      // The leaf, turned three quarters of the way back.
+      const yaw = s * 0.42;
+      const at = (along: number, out: number, y: number) => v(1.3 + along * Math.cos(yaw) + out * Math.sin(yaw) * s, y, s * (2.95 + along * Math.sin(yaw * s)));
+      list.push(colorBox(2.8, 6.5, 0.22, at(1.4, 0, 0.1), wood, -yaw));
+      for (const y of [0.7, 2.2, 3.7, 5.2, 6.1]) list.push(colorBox(2.84, 0.26, 0.3, at(1.4, 0, y), bronze, -yaw));
+    }
+    list.push(colorBox(1.5, 0.9, 7.1, v(0.6, 6.7, 0), "#8c5f3e"), colorBox(1.56, 0.22, 7.1, v(0.6, 6.5, 0), "#2f5f86"));
+    const mesh = new THREE.Mesh(mergeGeometries(list), outerMat);
+    mesh.scale.setScalar(METER);
+    mesh.visible = false;
+    group.add(mesh);
+    return mesh;
+  })();
+
   // --- The people: fixed lists per stage, moved in place.
   const make = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
   const NOBLES = ["babylonian", "babylonian", "merchant", "israelite-woman", "babylonian", "babylonian", "israelite-woman", "merchant"];
@@ -883,6 +952,15 @@ export function createBabylon(ctx: BabylonContext) {
   const daniel = make("daniel");
   const army = Array.from({ length: 96 }, () => make("soldier-persia"));
   const guards = Array.from({ length: 8 }, () => make("soldier-babylon"));
+  // Those who come into the hall, two by two (Jeremías 51:31: the city taken from end to end).
+  const stormers = Array.from({ length: 14 }, () => make("soldier-persia"));
+  // Who receives the kingdom, and who stand round him (Daniel 5:31; 6:1, 2).
+  const dario = make("dario-1");
+  const nobles = Array.from({ length: 9 }, () => make("persian"));
+  const officials = Array.from({ length: 10 }, () => make("babylonian"));
+  // Ciro with his officers, in the camp west of the city.
+  const ciro = make("ciro");
+  const officers = [...Array.from({ length: 4 }, () => make("persian")), ...Array.from({ length: 4 }, () => make("soldier-persia"))];
   const tents: ModelInstance[] = [];
   const campMen: ModelInstance[] = [];
   const fires: XZ[] = [];
@@ -891,8 +969,9 @@ export function createBabylon(ctx: BabylonContext) {
     const n = 22;
     for (let i = 0; i < n; i++) {
       const even = (i + 0.5) / n - 0.5;
-      // The first is filmed from close by: its tents stand near one another in its middle.
-      const f = ci ? even : even * (0.24 + 3.04 * even * even);
+      // The first is filmed from close by: its tents stand near one another in its middle,
+      // a little away from where Ciro is.
+      const f = ci ? even : even * (0.24 + 3.04 * even * even) + Math.sign(even) * 0.006;
       const across = ((i % 3) - 1) * (ci ? 0.3 : 0.1);
       const lx = c.at[0] + (long ? across * c.w : f * c.w);
       const ly = c.at[1] + (long ? f * c.d : across * c.d);
@@ -951,7 +1030,11 @@ export function createBabylon(ctx: BabylonContext) {
   const standOn = (x: number, z: number) => (riverPlan.inRiver(x, z) ? ctx.groundAt(x, z) + 0.15 * METER : Math.max(ctx.groundAt(x, z), ctx.floorAt?.(x, z) ?? -Infinity));
   // The head of the column at t (world units along the way).
   const headAt = (stage: BabylonStage, t: number) =>
-    stage === "wade" ? smooth(WADE_T.start, WADE_T.end, t) * (gateAlong + 30 * METER) : stage === "taken" ? gateAlong + 30 * METER + smooth(0, 9, t) * (total - gateAlong) : 0;
+    stage === "wade" ? smooth(WADE_T.start, WADE_T.end, t) * (gateAlong + 30 * METER) : stage === "taken" ? Math.min(total, gateAlong + (t < INSIDE ? 16 + 2.6 * t : 200) * METER) : 0;
+  /** When the picture leaves the quay for the hall: then the column is at the palace (seconds). */
+  const INSIDE = 7.2;
+  /** When, in the hall, it turns from those who come in to the king before them. */
+  const KING_SEEN = 9.9;
   const placeArmy = (stage: BabylonStage, t: number) => {
     const head = headAt(stage, t);
     const gap = 2.2 * METER;
@@ -964,7 +1047,7 @@ export function createBabylon(ctx: BabylonContext) {
       let x = p.x + Math.cos(p.yaw) * across;
       let z = p.z - Math.sin(p.yaw) * across;
       let yaw = p.yaw;
-      if (stage === "taken" && t > 4) {
+      if (stage === "taken" && t >= INSIDE) {
         if (i % 3 === 0) {
           // One in three holds the court, between the hall and the houses south of it.
           const k = smooth(4, 10 + (i % 5) * 0.4, t);
@@ -991,6 +1074,37 @@ export function createBabylon(ctx: BabylonContext) {
       m.position.set(x, standOn(x, z), z);
       m.yaw = yaw + Math.sin(i * 1.7) * 0.08;
     });
+  };
+
+  // Fire in pictures, so that a still has it too: two cressets at the open gate
+  // and torches along the column.
+  const torchFire = new Pictures(120, tongue(), "covers", 6, ctx.camera);
+  const torchGlow = new Pictures(40, softDot(), true, 5, ctx.camera);
+  group.add(torchFire.mesh, torchGlow.mesh);
+  const torchOrigin = new THREE.Vector3();
+  const burn = (x: number, y: number, z: number, size: number, t: number, seed: number) => {
+    for (let n = 0; n < 3; n++) {
+      const s = Math.sin(t * (7 + n * 2.3) + seed * 1.9 + n * 2.1);
+      torchFire.put(x + 0.13 * size * (n - 1 + 0.6 * s), y + size * (0.42 + 0.05 * s), z, size * (0.3 - 0.05 * n), size * (1.1 + 0.2 * s - 0.2 * n), n ? [1.9, 1.15, 0.42] : [1.7, 0.62, 0.14], 0.9);
+    }
+    torchGlow.put(x, y + size * 0.4, z, size * 5, size * 5, [1, 0.36, 0.08], 0.24);
+  };
+  const torchlight = (stage: BabylonStage | null, t: number) => {
+    const lit = stage === "wade" || (stage === "taken" && t < INSIDE);
+    if (!lit) {
+      torchFire.mesh.visible = torchGlow.mesh.visible = false;
+      return;
+    }
+    torchOrigin.copy(gate.position);
+    torchFire.begin(torchOrigin);
+    torchGlow.begin(torchOrigin);
+    for (const s of [-1, 1]) burn(2.6, 2.5, s * 6.2, 1.25, t, s + 3);
+    for (let i = 1; i < army.length; i += 6) {
+      const p = army[i].position;
+      burn((p.x - torchOrigin.x) / METER, (p.y - torchOrigin.y) / METER + 2.05, (p.z - torchOrigin.z) / METER, 0.55, t, i);
+    }
+    torchFire.end();
+    torchGlow.end();
   };
 
   // --- The sky and the water, from the stage and t.
@@ -1040,7 +1154,7 @@ export function createBabylon(ctx: BabylonContext) {
       stage === "secure"
         ? [...guests.slice(0, 8), king]
         : stage === "siege"
-          ? [...camp, ...works.list]
+          ? [...camp, ...works.list, ciro, ...officers]
           : stage === "feast"
             ? [...guests, king, ...camp]
             : stage === "writing"
@@ -1048,12 +1162,71 @@ export function createBabylon(ctx: BabylonContext) {
               : stage === "wade"
                 ? [...army, ...camp]
                 : stage === "taken"
-                  ? [...army, ...guards, ...guests.slice(0, 12)]
-                  : [...army.slice(0, 40), ...guards];
+                  ? [...army, ...guards, ...guests, king, ...stormers]
+                  : [...army.slice(0, 40), ...guards, dario, ...nobles, ...officials];
     lists[stage] = l;
     return l;
   };
 
+  /** In by the door and up the middle, two by two. */
+  const storm = (t: number) =>
+    stormers.forEach((m, i) => {
+      // (Farther in once the picture turns to where they are going.)
+      const gone = 2.8 * (t - 3.4) + (t >= KING_SEEN ? 10 : 0) - (i >> 1) * 1.9;
+      const x = Math.max(HW + 4 - Math.max(0, gone), -14 + (i >> 1) * 2.2);
+      m.position.copy(hallAt(x, (i % 2 ? 1 : -1) * 0.75, x > HW ? 0.05 : 0.3));
+      m.yaw = -Math.PI / 2;
+      m.clip = undefined;
+    });
+  const THRONE = { x: -HW + 2.6, up: 1 };
+  /** Darío on the throne; three of Babilonia's officials come before him and bow; the nobles stand along both sides. */
+  const receive = (t: number) => {
+    const from = ([x, z]: XZ, [tx, tz]: XZ) => Math.atan2(tx - x, tz - z);
+    dario.position.copy(hallAt(THRONE.x, 0, THRONE.up));
+    dario.yaw = Math.PI / 2;
+    loops(dario, "sit", 1);
+    nobles.forEach((m, i) => {
+      // Two by the throne, on its dais; the others along the north side.
+      const at: XZ = i < 2 ? [THRONE.x + 0.5, i ? 2.5 : -2.5] : [-17.2 + (i - 2) * 1.75, -3.1 - 0.5 * (i % 2)];
+      m.position.copy(hallAt(...at, i < 2 ? 0.9 : 0.3));
+      m.yaw = i < 2 ? Math.PI / 2 + (i ? 0.5 : -0.5) : from(at, [-18.5, 0]) + 0.1 * Math.sin(i * 2);
+      loops(m, i === 4 ? "talk" : undefined, i);
+    });
+    officials.forEach((m, i) => {
+      if (i < 3) {
+        const gone = 1.15 * Math.max(0, t + 1.2);
+        const z = (i - 1) * 1.5;
+        const stop = -16.2 + (i === 1 ? -0.5 : 0.3);
+        const x = Math.max(stop, stop + 4.4 - gone);
+        m.position.copy(hallAt(x, z));
+        m.yaw = -Math.PI / 2;
+        if (x > stop) walks(m, gone, t + 30, t);
+        else m.clip = { name: "kneel", start: -i * 0.7 };
+        return;
+      }
+      const at: XZ = [-17.2 + (i - 3) * 1.75, 3.1 + 0.5 * (i % 2)];
+      m.position.copy(hallAt(...at));
+      m.yaw = from(at, [-18.5, 0]) + 0.1 * Math.sin(i * 3);
+      loops(m, i % 3 === 0 ? "bow" : undefined, i);
+    });
+  };
+  /** Ciro in the middle of his camp, showing his officers the river's side of the city; his guard behind. */
+  const council = (t: number) => {
+    const [cx, cy] = CAMPS[0].at;
+    const put = (m: ModelInstance, x: number, y: number, lx: number, ly: number) => {
+      const [px, pz] = world(cx + x, cy + y);
+      const [qx, qz] = world(cx + lx, cy + ly);
+      m.position.set(px, ctx.groundAt(px, pz), pz);
+      m.yaw = Math.atan2(qx - px, qz - pz);
+    };
+    put(ciro, 0, 0, 1.2, 2.4);
+    loops(ciro, t < 2.6 ? "talk" : "point", 0);
+    for (const [i, [x, y]] of ([[1.5, 1.35], [0.2, 2.1], [1.9, -0.5], [-1.2, 1.5]] as XZ[]).entries()) {
+      put(officers[i], x, y, 0, 0);
+      loops(officers[i], i === 2 ? "talk" : undefined, i);
+    }
+    for (let i = 4; i < 8; i++) put(officers[i], 3.4 + 0.3 * (i % 2), -4 + (i - 4) * 2.7, -4, 0);
+  };
   const place = (stage: BabylonStage, t: number) => {
     settle(tents);
     settle(campMen);
@@ -1068,9 +1241,19 @@ export function createBabylon(ctx: BabylonContext) {
       m.position.copy(p);
       const toWall = Math.atan2(0, -1);
       m.yaw = lerp(s.yaw + Math.sin(t * 0.7 + i) * 0.2, toWall + (i % 5) * 0.08 - 0.16, startled);
+      if (stage !== "taken") return;
+      // They draw back from the way through the middle, and look at who comes in.
+      const back = smooth(7.5 + 0.1 * (i % 5), 9.5 + 0.1 * (i % 7), t);
+      m.position.copy(hallAt(s.x - 0.5 * back, s.z + Math.sign(s.z) * (Math.abs(s.z) < 3 ? 0 : 0.5 * back)));
+      m.yaw = Math.atan2(HW - s.x, -s.z * 0.6) + 0.12 * Math.sin(i * 2.3);
     });
+    if (stage === "taken") storm(t);
+    if (stage === "dawn") receive(t);
+    if (stage === "siege") council(t);
     king.position.copy(hallAt(-HW + 5, 0, 0.9));
-    king.yaw = Math.PI / 2 + startled * -0.9;
+    king.yaw = Math.PI / 2 + (stage === "taken" ? 0 : startled * -0.9);
+    // (His name would show through the walls while the picture is elsewhere.)
+    king.visible = stage !== "taken" || t >= KING_SEEN;
     // The wise men before the wall, then aside; Daniel comes in by the door
     // and stands before it (Daniel 5:7, 8, 13).
     wise.forEach((m, i) => {
@@ -1107,6 +1290,15 @@ export function createBabylon(ctx: BabylonContext) {
   const lampFill = (camera: THREE.Camera) => {
     const { x, y, z } = camera.position;
     const inHall = Math.abs(x - hx) < (HW + 0.5) * METER && Math.abs(z - hz) < (HD + 0.5) * METER && Math.abs(y - hall.position.y) < HH * METER;
+    // By the open gate, the light of the cressets on the walls and the men.
+    const far = Math.hypot(x - gate.position.x, z - gate.position.z) / METER;
+    if (!inHall && torchFire.mesh.visible && far < 90) {
+      const k = 1 - smooth(45, 90, far);
+      lampLight[0] = 0.3 * k;
+      lampLight[1] = 0.19 * k;
+      lampLight[2] = 0.095 * k;
+      return lampLight;
+    }
     if (!inHall || lamps <= 0) return null;
     lampLight[0] = 0.34 * lamps;
     lampLight[1] = 0.25 * lamps;
@@ -1117,20 +1309,31 @@ export function createBabylon(ctx: BabylonContext) {
   /** The hall, the letters and the lamps for the stage at t. */
   const props = (stage: BabylonStage, t: number) => {
     hall.visible = true;
+    gate.visible = stage === "wade" || stage === "taken";
+    if (gate.visible) {
+      const [x, z] = world(PALACE_GATE[0] + GATE_FACE, PALACE_GATE[1]);
+      gate.position.set(x, standOn(x, z), z);
+    }
     hall.position.set(hx, ctx.groundAt(hx, hz), hz);
     // Dark once the palace is taken.
-    const lit = stage === "taken" ? 1 - smooth(5, 9, t) : stage === "dawn" ? 0 : 1;
+    const lit = stage === "taken" ? 1 - smooth(13.6, 15.2, t) : 1;
     // The lamps burn low as the letters come and stay so while they are read:
     // on a wall in full light they were pale on pale (an illustration: Daniel
     // 5 only says that the wall was opposite the lampstand).
-    const low = stage === "feast" ? smooth(FEAST.write - 0.7, FEAST.write + 2.2, t) : stage === "writing" || stage === "taken" ? 1 : 0;
+    // (Up again a little as the soldiers come in, or nothing of them would be seen.)
+    const low = stage === "feast" ? smooth(FEAST.write - 0.7, FEAST.write + 2.2, t) : stage === "writing" ? 1 : stage === "taken" ? 0.5 : 0;
     const wall = lerp(1, 0.2, low);
     innerMat.color.setRGB((0.25 + 0.75 * lit) * wall, (0.25 + 0.75 * lit) * wall * lerp(1, 0.84, low), (0.25 + 0.75 * lit) * wall * lerp(1, 0.64, low));
     lamps = lit * lerp(1, 0.6, low);
     setStoryFill(lampFill);
     windowMat.opacity = stage === "secure" ? 0.2 : lit;
     flames.visible = lit > 0.05;
-    const shown = stage === "feast" ? smooth(FEAST.write, FEAST.written, t) : stage === "writing" ? 1 : stage === "taken" ? 1 - smooth(5, 9, t) : 0;
+    // Cleared of the banquet by the morning.
+    for (const m of laid) m.visible = stage !== "dawn";
+    if (stage === "dawn") throneMade().visible = true;
+    else if (throne) throne.visible = false;
+    flames.visible &&= stage !== "dawn";
+    const shown = stage === "feast" ? smooth(FEAST.write, FEAST.written, t) : stage === "writing" ? 1 : stage === "taken" ? 1 - smooth(13.6, 15.2, t) : 0;
     const words = stage === "writing" ? READ.words.filter((w) => t >= w).length : 0;
     const glow = stage === "feast" ? 1 - smooth(FEAST.written, FEAST.written + 2, t) : 0.2;
     writing.visible = shown > 0;
@@ -1165,7 +1368,7 @@ export function createBabylon(ctx: BabylonContext) {
     // The merriment is as long as it lasts: silence as the fingers write (Daniel 5:5, 6).
     if (stage === "feast") cue("feast", 0.3, t, 0.45);
     if (stage === "feast" || stage === "writing") if (rate(6)) ctx.emit("fire", hallAt(2 + (Math.random() - 0.5) * 1.2, HD - 1.5, 3.05).clone(), 1, 0.05, 0.015);
-    if (stage === "wade" || stage === "taken") {
+    if (stage === "wade" || (stage === "taken" && t < INSIDE)) {
       if (stage === "wade") {
         // The water alone sounds like a rowing boat: the men's gear and steps under it.
         cue("wading", 1, t, 0.5);
@@ -1200,6 +1403,7 @@ export function createBabylon(ctx: BabylonContext) {
       setSky(stage, t);
       place(stage, t);
       props(stage, t);
+      torchlight(stage, t);
       if (playing) live(stage, t);
       else lastT = t;
       // The night comes from the hour itself (the sky held at it), not a veil.
@@ -1238,6 +1442,17 @@ export function createBabylon(ctx: BabylonContext) {
           return fixed(riverX(860), 860, Math.PI);
         case "@diversion":
           return () => ({ pos: out.copy(works.at), yaw: 0 });
+        case "@ciro":
+          return fixed(CAMPS[0].at[0], CAMPS[0].at[1]);
+        case "@quay":
+          return () => {
+            const [x, z] = world(...PALACE_GATE);
+            return { pos: out.set(x, standOn(x, z), z), yaw: Math.PI / 2 };
+          };
+        case "@hallDoor":
+          return () => ({ pos: hallAt(HW - 7, 0), yaw: -Math.PI / 2 });
+        case "@dario":
+          return () => ({ pos: hallAt(THRONE.x, 0, THRONE.up), yaw: Math.PI / 2 });
         case "@camp":
           return fixed(CAMPS[0].at[0], CAMPS[0].at[1]);
       }
@@ -1256,8 +1471,11 @@ export function createBabylon(ctx: BabylonContext) {
     dispose() {
       this.clear();
       ctx.scene.remove(group);
-      for (const m of [shellMesh, innerMesh, windows, flames, writing, hand]) m.geometry.dispose();
+      for (const m of [gate, shellMesh, innerMesh, windows, flames, writing, hand]) m.geometry.dispose();
       for (const m of laid) m.geometry.dispose();
+      throne?.geometry.dispose();
+      torchFire.dispose();
+      torchGlow.dispose();
       for (const m of [outerMat, innerMat, windowMat, flameMat, handMat]) m.dispose();
       works.dispose();
       letters.dispose();

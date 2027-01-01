@@ -13,7 +13,12 @@
 // face is above y and in front of z), groups: [[r, g, b, role, slot], ...] }
 // (sRGB 0-1; role 0 keep, 1 skin, 2 hair, 3 undyed, 4 dyed; slot: which of
 // the copy's colours a cloth group takes, so two garments differ).
-//   node scripts/models/dress-zones.mjs
+// The groups' numbers are named by hand in src/data/aliases.json (`bases`) and
+// dress.ts (MENDS), and a new run may order them another way:
+// on 2026-12-31 a rerun moved thirteen people's, and all the persas went
+// green. So whoever is in the file stays as they are unless named here; then
+// write their numbers again in both places.
+//   node scripts/models/dress-zones.mjs [id ...]
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
@@ -135,10 +140,16 @@ function groups(s) {
   return { centres, of };
 }
 
+const again = new Set(process.argv.slice(2));
+const before = JSON.parse(fs.readFileSync("src/data/dress-zones.json", "utf8"));
 const out = {};
 for (const id of [...PEOPLE, ...BASES]) {
   const entry = models[id];
   if (!entry) continue;
+  if (before[id] && !again.has(id)) {
+    out[id] = before[id];
+    continue;
+  }
   const s = await samples(entry.files[0]);
   const ys = s.map((x) => x.p[1]);
   const bottom = Math.min(...ys);

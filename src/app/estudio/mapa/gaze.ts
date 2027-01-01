@@ -39,14 +39,14 @@ export function lookAt(who: ModelInstance, at: THREE.Vector3 | null) {
 export const releaseLooks = () => wanted.clear();
 
 // Clips in which the head has its own business (bowed, on the ground, at work).
-const BUSY = new Set(["pray", "bow", "kneel", "dig", "plant", "milk", "work", "pull", "water", "embrace", "kneel-hug", "sew", "doze", "weep", "grope"]);
+const BUSY = new Set(["pray", "bow", "kneel", "dig", "plant", "milk", "work", "pull", "water", "embrace", "kneel-hug", "sew", "doze", "weep", "grope", "face-to-knees"]);
 /** Whether someone in this clip can look up from it. */
 export const freeToLook = (clip?: string) => !clip || !BUSY.has(clip);
 
 /** About where a person's eyes are (world), standing or sitting. */
 export function eyesOf(o: ModelInstance, out: THREE.Vector3) {
   const c = o.clip?.name;
-  const k = c === "sit" || c === "arms-up" || c === "sew" || c === "doze" ? 0.52 : c === "ride" || c === "cradle" ? 0.68 : c === "sit-ground" || c === "tell-ground" ? 0.5 : c === "kneel" || c === "pray" || c === "kneel-hug" ? 0.7 : 0.92;
+  const k = c === "sit" || c === "arms-up" || c === "sew" || c === "doze" ? 0.52 : c === "ride" || c === "cradle" ? 0.68 : c === "sit-ground" || c === "tell-ground" ? 0.5 : c === "face-to-knees" ? 0.2 : c === "kneel" || c === "pray" || c === "kneel-hug" ? 0.7 : 0.92;
   return out.set(o.position.x, o.position.y + MODELS[o.model].meters[1] * k * o.scale * METER, o.position.z);
 }
 
@@ -62,7 +62,7 @@ export function bodyOf(o: ModelInstance) {
   // (A rider is put as far below the seat as his hips are over his feet: entry.ts.
   // Rowing they sit too. Digging or planting, bent to the ground, the head is
   // 0.45-1 m up, mostly the lower; `bow` is a nod: he stands as tall as ever.)
-  const k = c === "sit" || c === "row" || c === "arms-up" || c === "sew" || c === "doze" ? 0.72 : c === "ride" || c === "cradle" ? 0.8 : c === "sit-ground" || c === "tell-ground" ? 0.6 : c === "kneel" || c === "pray" || c === "kneel-hug" ? 0.78 : c === "plant" || c === "dig" ? 0.55 : 1;
+  const k = c === "sit" || c === "row" || c === "arms-up" || c === "sew" || c === "doze" ? 0.72 : c === "ride" || c === "cradle" ? 0.8 : c === "sit-ground" || c === "tell-ground" ? 0.6 : c === "kneel" || c === "pray" || c === "kneel-hug" ? 0.78 : c === "plant" || c === "dig" ? 0.55 : c === "face-to-knees" ? 0.35 : 1;
   const lean = o.tilt?.[0] ?? 0;
   if (Math.abs(lean) < 0.3) return { x: o.position.x, z: o.position.z, h: tall * k };
   const along = (Math.sin(lean) * tall) / 2;

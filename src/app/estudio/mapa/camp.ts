@@ -67,7 +67,9 @@ type Block = CampBlock;
  * How much of the camp is struck, each 0-1: the tribes to the east, south,
  * west and north, the Levites, and the tabernacle (Números 10:14-28).
  */
-export type Struck = { sides: [number, number, number, number]; levites: number; tabernacle: number };
+export type Struck = { sides: [number, number, number, number]; levites: number; tabernacle: number; cloud?: Cloud };
+/** The cloud off its place over the tabernacle (Números 10:11, 34): metres over the ground, and over whom (world x, z). */
+export type Cloud = { up: number; at?: [number, number] };
 
 export type CampOptions = {
   scene: THREE.Scene;
@@ -670,8 +672,9 @@ export function createCamp(o: CampOptions) {
 
   const writePillar = (now: number, night: number) => {
     if (layout!.stay.noPillar) return pillar.hide();
-    const [px, pz] = world(...layout!.pillar);
-    pillar.write(now, night, px, pz, o.groundAt(px, pz));
+    const cloud = struck?.cloud;
+    const [px, pz] = cloud?.at ?? world(...layout!.pillar);
+    pillar.write(now, night, px, pz, o.groundAt(px, pz) + (cloud?.up ?? 0) * METER);
   };
 
   /** How much of a block is struck: its side's share, some blocks a little before others. */

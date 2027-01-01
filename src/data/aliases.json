@@ -276,6 +276,15 @@
       "looks": [{"robe": "#d8caa6", "sash": "#c6b68e", "skin": "#d2c39d", "bands": [[0.1, 1.6, 0.13, "#c8b892"]]}],
       "wears": [{"piece": "boundHead", "colour": "#dccfad"}, {"piece": "windings", "colour": "#dccfad"}]
     },
+    "ciro": { "base": "nehemias", "named": true, "looks": [{ "coat": "#5a2340", "trim": "#e0b344", "shoes": "#4a3220", "bands": [[0.2, 0.3, 0, "#d9ae45"]] }], "wears": [{ "piece": "flutedCap", "colour": "#e0b344" }, { "piece": "sash", "colour": "#e6c56a" }, { "piece": "chain", "colour": "#e8b83c" }] },
+    "dario-1": { "base": "noe", "named": true, "looks": [{ "robe": "#27506b", "sash": "#d9ac3e", "cloth": "#b3ab9c", "bands": [[0.05, 0.13, 0, "#d9ae45"]] }], "wears": [{ "piece": "royalCap", "colour": "#dca93c" }, { "piece": "chain", "colour": "#e8b83c" }] },
+    "jose-anciano": { "base": "noe", "looks": [{ "robe": "#f2ede0", "sash": "#c79a35", "cloth": "#efe8d6" }], "wears": [{ "piece": "chain", "colour": "#e8b83c" }] },
+    "judio-anciano": { "base": "noe", "looks": [{ "robe": "#7c5a3c", "sash": "#8f3f34", "cloth": "#d9cdb0" }] },
+    "adoni-zedec": { "base": "merchant", "named": true, "looks": [{ "robe": "#4f1f4a", "trim": "#e0b344", "cap": "#d9ae45", "belt": "#c79a35" }], "wears": [{ "piece": "royalCap", "colour": "#e0b03e" }, { "piece": "chain", "colour": "#e8b83c" }] },
+    "hoham": { "base": "nehemias", "named": true, "looks": [{ "coat": "#8e2f2a", "trim": "#e0c070", "shoes": "#4a3220" }], "wears": [{ "piece": "headband", "colour": "#f0c34e" }, { "piece": "sash", "colour": "#e6c56a" }] },
+    "piram": { "base": "merchant", "named": true, "looks": [{ "robe": "#1f5c60", "trim": "#d8c48c", "cap": "#1f4f58", "belt": "#8a5a2a" }], "wears": [{ "piece": "headband", "colour": "#f0c34e" }, { "piece": "chain", "colour": "#d8d4c4" }] },
+    "jafia-1": { "base": "nehemias", "named": true, "looks": [{ "coat": "#2f4680", "trim": "#dfe0d8", "shoes": "#4a3220" }], "wears": [{ "piece": "headband", "colour": "#f0c34e" }, { "piece": "sash", "colour": "#c9ccd0" }] },
+    "debir": { "base": "merchant", "named": true, "looks": [{ "robe": "#c08a2c", "trim": "#7a2f25", "cap": "#7a2f25", "belt": "#5a2a1e" }], "wears": [{ "piece": "headband", "colour": "#f0c34e" }, { "piece": "locks", "colour": "#1c1511" }] },
     "endemoniado": {
       "base": "egyptian-man",
       "looks": [{"kilt": "#6f604c", "hair": "#1d1510"}],

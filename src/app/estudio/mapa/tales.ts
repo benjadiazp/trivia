@@ -51,7 +51,7 @@ import { METER } from "./units";
 import { TRENCH, createAltarFire } from "./altarFire";
 import { setCelestialOverride, setStoryFill } from "./sky";
 import { LAKE_RAISE, SHIP_DRAFT, drawnSea, layOnWaves, leanOf, setSeaWeather, waterCuts, type FootCut, type HullCut, type HullRide } from "./water";
-import { MARCH_ORDER, type Struck } from "./camp";
+import { MARCH_ORDER, type Cloud, type Struck } from "./camp";
 import type { Seat } from "./contactShadows";
 import { MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
@@ -64,7 +64,7 @@ import { ABOARD, BOAT_WAY, CLIMB, COASTER, IN_BOAT, LADDER, LEGS, ON_SHORE, ROPE
 import { ROW, ROWER, strokeAt } from "./rowing";
 import { logPile } from "./logs";
 import { steppedClip } from "./animation";
-import { RUN } from "./codeClips";
+import { FACE_TO_KNEES, RUN } from "./codeClips";
 import { cloudAt, createHandCloud } from "./handCloud";
 import { createMountainSmoke } from "./mountainSmoke";
 import { OARS, rowing, underWay } from "./wakes";
@@ -76,7 +76,7 @@ export const TALE_SCENES: TaleScene[] = ["carmel", "cloud", "run", "jonahStorm",
 
 
 /** The subjects their shots can name (shots.mjs STORY_SUBJECTS). */
-export const TALE_SUBJECTS = ["@elias", "@altar", "@baal", "@crowd", "@servant", "@raincloud", "@chariot", "@ship", "@jonas", "@boat", "@jesus", "@pedro", "@mountain", "@people", "@ark", "@column", "@bush", "@pablo"] as const;
+export const TALE_SUBJECTS = ["@elias", "@altar", "@baal", "@crowd", "@servant", "@raincloud", "@chariot", "@ship", "@jonas", "@boat", "@jesus", "@pedro", "@mountain", "@people", "@ark", "@juda", "@column", "@bush", "@pablo"] as const;
 
 export type TaleContext = {
   scene: THREE.Scene;
@@ -236,11 +236,14 @@ export function taleGround(project: (lat: number, lon: number) => [number, numbe
   return (x: number, z: number) => Math.hypot(x - (ax - 14 * METER), z - az) < 52 * METER || Math.hypot(x - (sx - 8 * METER), z - sz) < 46 * METER || onRoad(x, z);
 }
 // «La cima del Carmelo» (18:42): a top of the ridge (484 m) with nothing between
-// it and the sea; from the one nearer the altar a hill hid it.
-const SUMMIT: LatLon = [32.709, 35.026];
+// it and the sea; from the one nearer the altar a hill hid it. On the level crest:
+// 60 m to the north, where it was, the ground falls away at 45 degrees.
+const SUMMIT: LatLon = [32.70845, 35.0261];
 const SEA_CLOUD: LatLon = [32.742, 34.827];
 /** How far from Elías his servant stands to look at the sea, metres. */
 const LOOKOUT = 13;
+/** When Elías gets up, told of the cloud (seconds). */
+const CLOUD_SEEN = 13.2;
 // It ends before Jezreel's first houses («hasta llegar a Jezreel», 18:46): to
 // its middle, both ended inside them, and they are drawn six times life size.
 const RUN_WAY: LatLon[] = [[32.666, 35.093], [32.655, 35.115], [32.637, 35.15], [32.612, 35.205], [32.588, 35.26], [32.567, 35.305], [32.5583, 35.326]];
@@ -271,6 +274,8 @@ const FOOT: LatLon = [28.5585, 33.9595];
 // east (the route between is an illustration): out of the plain by the floor
 // of the valley, today's Wadi esh-Sheikh, the only way with no climb. (In a
 // straight line the column went over the mountains.)
+/** When the picture goes from the tabernacle to those who are already on the way. */
+const MARCH_CUT = 5;
 const MARCH_WAY: LatLon[] = [[28.5664, 33.951], [28.5677, 33.9564], [28.5664, 33.9617], [28.5701, 33.9671], [28.5737, 33.9725], [28.5773, 33.9779], [28.5809, 33.9832], [28.5846, 33.9886], [28.5894, 33.9899], [28.5942, 33.994], [28.6039, 33.9926]];
 // The ascension: the Olivos's far side, toward Betania (Lucas 24:50; Hechos 1:12),
 // in a clearing between the olive trees.
@@ -528,7 +533,10 @@ export function createTales(g: TaleContext) {
    */
   const struckAt = (t: number): Struck => {
     const k = (a: number, b: number) => clamp01((t - a) / (b - a));
-    return { sides: [k(-0.5, 5), k(5, 10), k(8.5, 13.5), k(12, 18)], levites: k(5, 9), tabernacle: k(4.5, 6) };
+    // The cloud goes up first, off the tabernacle, and then it is over them on the way (10:11, 34).
+    const lead = ways.march.at((1150 + t * 1.6 - 14) * METER);
+    const cloud: Cloud = t < MARCH_CUT ? { up: 42 * smooth(0.4, 4.4, t) } : { up: 30, at: [lead.x, lead.z] };
+    return { sides: [k(-0.5, 4), k(4, 8.5), k(7, 11.5), k(9.5, 14)], levites: k(4, 8), tabernacle: t < MARCH_CUT ? 0 : 1, cloud };
   };
 
   /** Who rides a hull is drawn once it is (voyage.ts drawnModels). */
@@ -591,16 +599,16 @@ export function createTales(g: TaleContext) {
       const [sx, sz] = at(SUMMIT);
       // Elías on the summit, facing the sea (west).
       // While his servant goes and looks he is down on the ground, his face
-      // between his knees (18:42); up again to send word to Acab (18:44).
+      // between his knees (18:42; codeClips.ts); up again to send word to Acab (18:44).
       const el = list[n++];
       put(el, sx, sz, -Math.PI / 2, scale);
-      el.clip = t < 11 && has(el, "kneel") ? { name: "kneel", start: 0 } : undefined;
+      el.clip = t < CLOUD_SEEN && has(el, FACE_TO_KNEES) ? { name: FACE_TO_KNEES, start: 0 } : undefined;
       // His servant goes up to look at the sea, seven times (18:43): shown
       // once on his way there and once looking; the note counts the times.
       const helper = list[n++];
       const anim = MODELS[helper.model]?.anim;
       const gone = LOOKOUT * smooth(0, 1, clamp01((t - 0.3) / 5.4));
-      put(helper, sx - (2.2 + gone) * unit, sz + (2.6 + 0.12 * gone) * unit, -Math.PI / 2 - 0.1 * (1 - gone / LOOKOUT), scale);
+      put(helper, sx - (2.2 + gone) * unit, sz - (3.4 + 0.03 * gone) * unit, -Math.PI / 2 + 0.03 * (1 - gone / LOOKOUT), scale);
       if (anim?.clips.walk && gone > 0.05 && gone < LOOKOUT - 0.05) helper.clip = steppedClip(anim, "walk", gone, t, t);
       else if (t > 9 && t < 13 && has(helper, "point")) helper.clip = { name: "point", start: 9 };
       else if (gone > 1 && has(helper, "look")) helper.clip = { name: "look", start: 0 };
@@ -1753,6 +1761,9 @@ export function createTales(g: TaleContext) {
             const ark = sample(t)[0];
             return { pos: out.copy(ark.position), yaw: ark.yaw };
           };
+        case "@juda":
+          // The division that goes first, its three tribes (Números 10:14-16).
+          return of((t) => centroid(sample(t), 7, 7 + N.perTribe * 3));
         case "@column":
           return of((t) => centroid(sample(t), 7, 7 + N.perTribe * 6));
       }

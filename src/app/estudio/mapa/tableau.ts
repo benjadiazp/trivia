@@ -636,12 +636,12 @@ const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK, [
 /** What is laid on the ground as it lies, soft at its edges: so far over it (metres), and whoever walks on it as much; nearer, the ground as drawn came through in great straight-edged pieces. */
 const DRAPED = new Set(["+strand"]);
 /** Of dressed stone, plaster and wood (webgpu/materials.ts masonryNodeMaterial). */
-const BUILT = new Set(["+fortStairs", "+upperRoom", "+workshop", "+podium", "+mole"]);
+const BUILT = new Set(["+egyptPorch", "+fortStairs", "+upperRoom", "+workshop", "+podium", "+mole"]);
 const LAID = 0.1;
 /** Drawn with the plant's material: its leaves, and what must not slide along them a step away from the camera. */
 const LEAFY = new Set(["+gourd", "+dryGourd", "+booth", "+worm"]);
 /** What people sit on and other low things, and their width and depth (metres), for the soft shadow under them. */
-const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6], "+stool": [0.55, 0.45] };
+const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6], "+stool": [0.55, 0.45], "+bed": [2.1, 0.95] };
 export const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
   "+bier": () => bier(true),
@@ -686,10 +686,46 @@ export const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+dyedCloth": dyedCloth,
   "+workshop": workshop,
   "+podium": podium,
+  "+egyptPorch": egyptPorch,
+  "+bed": bed,
+  "+tentMat": tentMat,
   "+mole": mole,
   "+tentCloth": tentCloth,
   "+stool": () => mergeGeometries([box(0.46, 0.07, 0.36, 0, 0.435, 0, "#8a6440"), ...[[-0.18, -0.13], [0.18, -0.13], [-0.18, 0.13], [0.18, 0.13]].map(([x, z]) => box(0.05, 0.42, 0.05, x, 0.21, z, "#6b4a2e"))]),
 };
+
+/** Reed mats over the floor of a tent: the model's own cloth looked like a strip of pale water in the shade. */
+function tentMat() {
+  return mergeGeometries(Array.from({ length: 9 }, (_, i) => box(0.9, 0.03, 5.9, -3.6 + i * 0.9, 0.1 + 0.004 * (i % 2), 0, ["#8a7450", "#7d6846", "#93804f"][i % 3], i)));
+}
+/** The porch of a great Egyptian's house (José's, Génesis 50:22): whitewashed brick with painted bands, two doors, a flat roof on wooden columns like tied papyrus. Ours. */
+function egyptPorch() {
+  const [red, blue, gold, dark] = ["#a4472f", "#2f6a86", "#c99a3c", "#1c1510"];
+  const parts = [box(12, 4.1, 0.5, 0, 2.05, 0.4, "#d9ccb0"), box(12.6, 0.12, 5.2, 0, -0.02, -1.9, "#b9a888"), box(12.8, 0.34, 3.6, 0, 3.82, -1.2, "#8a6a48"), box(13, 0.3, 0.3, 0, 4.12, -2.95, "#d9ccb0")];
+  for (const [y, h, c] of [[0.35, 0.7, "#8f5a3c"], [0.76, 0.07, gold], [2.9, 0.12, red], [3.06, 0.12, blue], [3.22, 0.12, gold]] as const) parts.push(box(12.04, h, 0.06, 0, y, 0.13, c));
+  // Its front edge painted in turns.
+  for (let i = 0; i < 26; i++) parts.push(box(0.48, 0.24, 0.05, -6.12 + i * 0.49, 3.84, -3.03, [blue, "#e2d6ba", red, "#e2d6ba"][i % 4]));
+  for (const x of [-4.2, 4.2]) {
+    parts.push(box(1.1, 2.1, 0.05, x, 1.05, 0.12, dark));
+    for (const s of [-0.63, 0.63]) parts.push(box(0.16, 2.3, 0.12, x + s, 1.15, 0.1, red));
+    parts.push(box(1.42, 0.2, 0.14, x, 2.25, 0.1, red));
+  }
+  for (const x of [-5.4, -2.9, 2.9, 5.4]) {
+    // A bundle of stems tied under its bud.
+    parts.push(tinted(new THREE.CylinderGeometry(0.34, 0.36, 0.16, 14).translate(x, 0.1, -2.6), "#cfc2a6"));
+    parts.push(tinted(new THREE.LatheGeometry([[0.14, 0], [0.2, 0.35], [0.17, 2.5], [0.17, 2.75], [0.27, 3.05], [0.2, 3.42], [0.2, 3.5]].map(([r, y]) => new THREE.Vector2(r, y)), 12).translate(x, 0.16, -2.6), "#4f7a5a"));
+    for (const [y, c] of [[2.45, gold], [2.55, red], [2.65, gold], [0.5, gold]] as const) parts.push(tinted(new THREE.CylinderGeometry(0.195, 0.195, 0.08, 12).translate(x, y + 0.16, -2.6), c));
+  }
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+}
+/** An Egyptian bed: a frame on lion's feet, the webbing under linen, a board at its foot, a headrest. */
+function bed() {
+  const wood = "#7a4c2a";
+  const parts = [box(2.1, 0.1, 0.1, 0, 0.4, -0.45, wood), box(2.1, 0.1, 0.1, 0, 0.4, 0.45, wood), box(2, 0.06, 0.86, 0, 0.4, 0, "#b79a6a"), box(1.96, 0.07, 0.9, 0, 0.455, 0, "#efe8d6"), box(0.5, 0.05, 0.94, -0.5, 0.48, 0, "#b0452f"), box(0.07, 0.62, 0.96, -1.06, 0.66, 0, wood), box(0.02, 0.4, 0.8, -1.02, 0.7, 0, "#c99a3c")];
+  for (const x of [-0.95, 0.95]) for (const z of [-0.42, 0.42]) parts.push(box(0.09, 0.36, 0.09, x, 0.18, z, wood), box(0.13, 0.06, 0.17, x, 0.03, z - 0.03, "#c99a3c"));
+  parts.push(box(0.1, 0.16, 0.3, 0.78, 0.56, 0, wood));
+  return mergeGeometries(parts);
+}
 
 /** Seconds between one thrust of a man and his next. */
 const THRUST = 1.7;

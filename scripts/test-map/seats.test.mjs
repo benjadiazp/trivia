@@ -10,7 +10,7 @@ test("whoever sits in a story's scene has a seat (on the ground: `sit-ground`)",
   const bad = [];
   for (const [id, { cast }] of Object.entries(tableaux)) {
     if (LEDGE.has(id)) continue;
-    const seats = cast.filter((c) => c.model === "+bench" || c.model === "+seat");
+    const seats = cast.filter((c) => ["+bench", "+seat", "+stool", "+bed"].includes(c.model));
     for (const c of cast)
       if ((c.clip === "sit" || c.clip === "arms-up") && !c.up && !seats.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 0.35)) bad.push(`${id}: ${c.model} at ${c.x}, ${c.z}`);
   }

@@ -68,6 +68,10 @@ export const STORY_SUBJECTS = [
   "@riverbed", // the river where it comes in under the north wall
   "@diversion", // where the river was turned into the canal
   "@camp", // the Persian camp west of the city
+  "@ciro", // Ciro among his officers in it
+  "@quay", // the gate onto the quay by the palace, where the troops come in
+  "@hallDoor", // inside the banquet hall's door
+  "@dario", // Darío el medo on the throne
   // The stories told with the weather (tales.ts):
   "@elias", // Elías (at his altar, on the summit, running to Jezreel)
   "@altar", // Jehová's altar on the Carmelo
@@ -85,7 +89,7 @@ export const STORY_SUBJECTS = [
   "@mountain", // Ras Safsafa, the mountain in smoke
   "@people", // Israel at the foot of the mountain
   "@ark", // the Ark at the head of the march
-  "@column", // the head of the marching column
+  "@juda", "@column", // the head of the marching column
   "@bush", // the thorn bush at the foot of Horeb
   // The accounts staged at their place (stages.ts):
   "@stage", // the middle of the scene, facing the way it does

@@ -2427,6 +2427,92 @@ crossing; where the twelve set out from, that people watched, that the other ten
 stood behind Josué and Caleb, and Caleb's clothes; how high the smoke and the fire
 were; Josué at the head of the column round Jericó, and two days shown for seven.
 
+## Steps that did not show what their card says (January 1, 2027)
+
+A viewer saw stills of every step at 4 and at 11 s. These twelve did not show
+what their card tells, and do now. No title, text or note changed.
+
+- **`jerusalen-607` 2** (2 Reyes 25:8-10; Jeremías 52:12-14). The temple was
+  drawn lighter and lighter until it was gone, and the houses stood whole.
+  Now (templeFire.ts) soldiers with torches have set it alight; its walls and roof, cut
+  into pieces, come down from 4.9 s, and from 9 s it is a smoking heap in the
+  court, whose wall is broken. The ruins the map has for the years after 607
+  stand round it, burning. All of it goes by the step's second, so a paused step
+  has it too.
+- **`babilonia-539` 1** (Isaías 44:27; Jeremías 50:38). Ciro (`@ciro`) before
+  the walls with his officers, then the digging. Where the canal leaves the
+  river each bank ended in a cut with a dark gap between: the corners are one
+  rounded heap now (`canalCorners`).
+- **`babilonia-539` 5** (Daniel 5:30; Isaías 45:1; Jeremías 51:30, 31). Up from
+  the riverbed with torches and in by the gate on the quay, which stands open
+  (the map's model of a gate is shut: dark doorway and leaves are set before it).
+  From 7.2 s in the hall: two files of soldiers between the tables of the
+  banquet, and from 9.9 s what they see, Belsasar at his table. Nobody is seen killed.
+- **`babilonia-539` 6** (Daniel 5:31). Darío, about 62, on a throne in that
+  hall; officials of Babilonia bow before him, nobles at both sides.
+- **`elias` 4** (1 Reyes 18:42-45). Elías on the ground, bent over his knees
+  (a clip of its own, `face-to-knees`), filmed from before him: from behind, his
+  mantle hides that he is a man. His helper goes and looks; at 11 s both are
+  there, and the cloud over the sea. The scene stands 60 m south
+  of where it was, on the level crest: there the ground fell away at 45°, which
+  stretched its picture.
+- **`exodo` 4** (Éxodo 9:23-33). No fire falls in a lane round Moisés, nor burns
+  between him and the camera.
+- **`exodo` 12** (Éxodo 17:12). Hur a step nearer: his hands are at Moisés' arm.
+- **`exodo` 14** (Números 10:11-28, 33, 34). The camp whole and the cloud going up
+  from over the tabernacle (`Struck.cloud`); from 5 s the ark and who carry it;
+  then Judá's division with its banners (`@juda`), and the column. The camp is never
+  seen whole again after it has been struck.
+- **`gabaon` 5 and 6** (Josué 10:3, 16-27). The five kings were five of their
+  own soldiers. Each has clothes and a headband or crown of his own
+  (aliases.json), and his name. They run to the cave in sight of the camera; in
+  6 they stand in a row before it at 4 and at 11 s. They are led away, and
+  their death is not shown.
+- **`sodoma` 0** (Génesis 18:1-15). At 11 s the three at the meal, Abrahán by them
+  and Sara at the tent, none behind the card. The pale strip was the floor
+  cloth of the tent's model, bluish in the shade: the tents stand 35 cm deeper,
+  and the near one has reed mats over it (`+tentMat`).
+- **`jose` 4** (Génesis 50:22-26). New, `jose-muere`: José, 110 years old, in white linen,
+  seated on his bed, with his brothers and their families and two of his
+  household round him. He is alive in every shot.
+
+**Clothes of the wrong colour, in many stories.** aliases.json names a garment
+by the numbers of its colour groups (`bases`), and so does dress.ts (`MENDS`).
+On December 31 `dress-zones.mjs` ran again for one more person and came out
+with the groups of thirteen others in another order (levite-priest, jose,
+jose-carpintero, juan-apostol, nehemias, lucas, noe, lot, isaac, elias, maria,
+rebeca, sara). Everyone made from them was painted in the wrong places: all the
+persas were green. Their groups are the old ones again, and the script now
+keeps whoever is already in the file.
+
+Ours, not the Bible's: how the temple fell and who held the torches; where Ciro
+stood and with whom; which gate they came in by, the torches, the files of
+soldiers and where Belsasar was; that Darío was given the kingdom in that
+hall, his throne, clothes and who was there; how far off the helper went; the
+looks of the five kings, and that they stood in a row; how high the cloud rose;
+José's house and his bed, which of his family were there besides his brothers
+(Génesis 50:24), and that he was seated.
+
+What they cost, GPU ms at 3840x2160 on the GTX 1080 Ti, held at 2, 4, 6.5 and
+11 s (one run on a shared machine, without loose particles):
+
+| Step | Before | After |
+| --- | --- | --- |
+| `jerusalen-607` 2 | 22.1, 21.3, 18.6, 23.2 | 17.7, 17.8, 13.7, 19.2 |
+| `babilonia-539` 1 | 16.9, 16.3, 13.4, 12.8 | 18.0, 17.9, 13.6, 13.1 |
+| `babilonia-539` 5 | 19.6, 18.2, 19.4, 17.8 | 21.1, 20.2, 20.1, 20.2 |
+| `babilonia-539` 6 | 17.6, 17.6, 17.9, 17.3 | 19.2, 18.4, 17.5, 17.4 |
+| `elias` 4 | 26.1, 24.7, 24.3, 18.5 | 26.0, 27.6, 27.0, 20.2 |
+| `exodo` 14 | 24.6, 20.7, 22.6, 22.3 | 21.0, 21.5, 20.2, 22.5 |
+| `gabaon` 5 | 22.5, 21.0, 20.3, 22.9 | 21.0, 20.9, 19.4, 21.5 |
+| `gabaon` 6 | 20.5, 24.5, 25.0, 21.9 | 24.4, 24.7, 25.2, 24.4 |
+
+`jerusalen-607` 2 costs less, for the ruins are fewer than the houses were.
+Over the four, `babilonia-539` 5 costs 9 % more, `elias` 4 8 %, `gabaon` 6 7 %,
+`babilonia-539` 1 5 % and 6 3 %: nearer people. Not
+measured: `exodo` 4 and 12, `sodoma` 0 (nearly the same pictures as before) and
+`jose` 4 (new).
+
 ## The demons and the pigs, and eight cards seen at 4 s and 11 s (2027-01-01)
 
 Found by a viewer who looked at every step at 4 s and at 11 s; each cured and
