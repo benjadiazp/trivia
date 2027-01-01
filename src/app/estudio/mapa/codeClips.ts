@@ -2,7 +2,11 @@
 // (animation.ts), after `hold-walk`: sitting on the ground, both arms held up
 // and those who hold them (Éxodo 17:12), an embrace (Génesis 46:29), an
 // angry crowd (Lucas 4:28, 29), a staff or both hands held out toward the sky
-// (Éxodo 9:23, 33) and people led by the hand (Génesis 19:16).
+// (Éxodo 9:23, 33) and people led by the hand (Génesis 19:16). For Pablo's
+// journeys: someone who gets up off the ground (Hechos 14:10, 20), who has his
+// wrists bound (Hechos 21:33), who embraces another on his knees (Hechos
+// 20:10), who sews (Hechos 18:3), nods asleep on his seat (Hechos 20:9), speaks
+// to those sitting on the ground with him (Hechos 16:13) or weeps (Hechos 20:37).
 //
 // Each says where a few bones point, from the T-pose: a limb along `to`, with
 // its front (the kneecap; for an arm, the thumb) toward `front`. The rest of
@@ -15,8 +19,8 @@ import { poserOf, type ClipSet, type Track } from "./mixamo";
 
 type V = [number, number, number];
 type Turns = Record<string, Quaternion>;
-/** `body`: the clip the rest of the body is from; `goes`: that clip's own time goes on under it (else held at its start); `ease`: how much of it (0 to 1) goes in getting there from that clip, for one played once. */
-type Made = { body: string; goes?: boolean; ease?: number; seconds: number; frames: number; stride?: number; hips?: V; at: (phase: number) => Turns };
+/** `body`: the clip the rest of the body is from; `goes`: that clip's own time goes on under it (else held at its start); `ease`: how much of it (0 to 1) goes in getting there from that clip, for one played once; `share`: how far the body is from that clip at each phase, for one that ends in it. */
+type Made = { body: string; goes?: boolean; ease?: number; share?: (phase: number) => number; seconds: number; frames: number; stride?: number; hips?: V | ((phase: number) => V); at: (phase: number) => Turns };
 
 const DEG = Math.PI / 180;
 const basis = (to: V, front: V) => {
@@ -61,6 +65,22 @@ export const CRADLE = "cradle";
 export const WAVE = "wave";
 export const WAVE_WALK = "wave-walk";
 export const WAVE_SECONDS = 2.0667;
+/** Up off the ground from `sit-ground`, played once; it ends standing. */
+export const RISE = "rise";
+/** Standing with the wrists together before him, in chains. */
+export const BOUND = "bound";
+/** On the knees, the arms round someone who does the same. */
+export const KNEEL_HUG = "kneel-hug";
+/** Seated, a needle drawn through the cloth on the knees. */
+export const SEW = "sew";
+/** Seated and asleep: the head sinks and comes up a little. */
+export const DOZE = "doze";
+/** Sitting on the ground and speaking, the right hand moving as he does. */
+export const TELL_GROUND = "tell-ground";
+/** Standing, the face in both hands. */
+export const WEEP = "weep";
+/** Standing blind: both hands out before him, feeling for somebody (Hechos 13:11). */
+export const GROPE = "grope";
 const waving = (p: number): { arm: V; fore: V } => {
   const s = wave(p);
   return { arm: [-0.5 - 0.05 * s, 0.72, 0.3], fore: [-0.12 - 0.2 * s, 0.97, 0.16] };
@@ -90,6 +110,23 @@ const handOut = (side: "Left" | "Right", m: 1 | -1, p: number): Turns => {
   };
 };
 
+/** Squatting, the feet flat and the body leant over them: halfway up. */
+const SQUAT: Turns = {
+  Hips: bent(18),
+  Spine: bent(28),
+  Spine1: bent(34),
+  Spine2: bent(36),
+  Neck: bent(16),
+  Head: bent(4),
+  ...both((side, m) => ({
+    [`${side}UpLeg`]: leg([0.3 * m, -0.26, 0.92], [0.2 * m, 0.92, 0.26]),
+    [`${side}Leg`]: leg([-0.06 * m, -0.93, -0.36], [0.2 * m, -0.36, 0.93]),
+    [`${side}Foot`]: leg([0, -1, 0], [0.2 * m, 0, 1]),
+    [`${side}Arm`]: arm(side, [0.3 * m, -0.82, 0.48], [-0.3 * m, 0.4, 0.8]),
+    [`${side}ForeArm`]: arm(side, [0.05 * m, -0.5, 0.86], [-0.5 * m, 0.7, 0.3]),
+    [`${side}Hand`]: arm(side, [0, -0.4, 0.9], [-0.7 * m, 0.5, 0.2]),
+  })),
+};
 const MADE: Record<string, Made> = {
   // Legs crossed: the knees out and near the ground, the shins folded under
   // the robe, the hands on the knees. He breathes.
@@ -350,6 +387,162 @@ const MADE: Record<string, Made> = {
       };
     },
   },
+  // From the ground to his feet: first over them, the hands on the knees, then up.
+  [RISE]: {
+    body: "idle",
+    seconds: 1.5,
+    frames: 45,
+    share: (p) => 1 - smooth(Math.max(0, p - 0.45) / 0.5),
+    hips: (p) => {
+      const [over, up] = [smooth(p / 0.45), smooth(Math.max(0, p - 0.45) / 0.5)];
+      return [0, -0.695 + 0.315 * over + 0.38 * up, -0.22 * over * (1 - up)];
+    },
+    at: (p) => {
+      const [sat, over] = [MADE[SIT_GROUND].at(0), smooth(p / 0.45)];
+      return Object.fromEntries(Object.entries(SQUAT).map(([bone, q]) => [bone, (sat[bone] ?? q).clone().slerp(q, over)]));
+    },
+  },
+  [BOUND]: {
+    body: "idle",
+    seconds: 4,
+    frames: 60,
+    at: (p) => {
+      const breath = wave(p) * 0.8;
+      return {
+        Spine1: bent(4 + breath),
+        Spine2: bent(6 + breath),
+        Neck: bent(3),
+        Head: bent(1 + breath, wave(p, 1, 0.2) * 4),
+        ...both((side, m) => ({
+          [`${side}Arm`]: arm(side, [0.2 * m, -0.93, 0.2], [-0.4 * m, 0.2, 0.9]),
+          [`${side}ForeArm`]: arm(side, [-0.42 * m, -0.2, 0.88], [-0.2 * m, 0.95, 0.1]),
+          [`${side}Hand`]: arm(side, [-0.2 * m, -0.3, 0.93], [-0.2 * m, 0.95, 0.2]),
+        })),
+      };
+    },
+  },
+  // (The arms of the embrace above, a little lower.)
+  [KNEEL_HUG]: {
+    body: "kneel",
+    seconds: 4,
+    frames: 60,
+    at: (p) => {
+      const breath = wave(p) * 0.8;
+      return {
+        Spine: bent(5, 0, 3),
+        Spine1: bent(9 + breath, 0, 6),
+        Spine2: bent(12 + breath, 0, 8),
+        Neck: bent(14, 0, 12),
+        Head: bent(16 + breath, 10, 12),
+        RightArm: arm("Right", [-0.42, 0.12, 0.9], [0.3, 0.9, 0]),
+        RightForeArm: arm("Right", [0.5, -0.3, 0.8], [0.2, 0.9, 0.2]),
+        RightHand: arm("Right", [0.85, -0.45, 0.2], [0.3, 0.9, 0]),
+        LeftArm: arm("Left", [0.5, -0.55, 0.65], [-0.2, 0.8, 0.4]),
+        LeftForeArm: arm("Left", [-0.5, 0.05, 0.86], [0, 1, 0]),
+        LeftHand: arm("Left", [-0.92, 0.1, 0.35], [0, 1, 0]),
+      };
+    },
+  },
+  // The left hand holds the cloth; the right draws the thread up and out, and comes back to it.
+  [SEW]: {
+    body: "sit",
+    seconds: 2.8,
+    frames: 84,
+    at: (p) => {
+      // Quick out, slower back.
+      const out = smooth(Math.min(1, p / 0.4)) * (1 - smooth(Math.max(0, p - 0.45) / 0.5));
+      return {
+        Spine1: bent(8),
+        Spine2: bent(13),
+        Neck: bent(20),
+        Head: bent(30 - 4 * out, -3 * out),
+        LeftArm: arm("Left", [0.22, -0.88, 0.42], [-0.4, 0.4, 0.8]),
+        LeftForeArm: arm("Left", [-0.42, -0.2, 0.88], [-0.3, 0.9, 0.1]),
+        LeftHand: arm("Left", [-0.6, -0.3, 0.74], [-0.2, 0.9, 0.2]),
+        RightArm: arm("Right", [-0.26 - 0.22 * out, -0.86 + 0.3 * out, 0.42], [0.4, 0.4, 0.8]),
+        RightForeArm: arm("Right", [0.42 - 0.72 * out, -0.18 + 0.62 * out, 0.86], [0.3, 0.9, 0.1]),
+        RightHand: arm("Right", [0.56 - 0.8 * out, -0.36 + 0.76 * out, 0.76], [0.3, 0.9, 0.1]),
+      };
+    },
+  },
+  [DOZE]: {
+    body: "sit",
+    seconds: 5,
+    frames: 75,
+    at: (p) => {
+      const sink = smooth(Math.min(1, p / 0.7)) * (1 - smooth(Math.max(0, p - 0.76) / 0.2));
+      return {
+        Spine1: bent(9 + 3 * sink, 0, 4),
+        Spine2: bent(14 + 5 * sink, 0, 7),
+        Neck: bent(24 + 10 * sink, 0, 14),
+        Head: bent(30 + 20 * sink, 4, 20),
+        ...both((side, m) => ({
+          [`${side}Arm`]: arm(side, [0.14 * m, -0.96, 0.2], [-0.3 * m, 0.2, 0.9]),
+          [`${side}ForeArm`]: arm(side, [-0.3 * m, -0.4, 0.86], [-0.5 * m, 0.8, 0.2]),
+          [`${side}Hand`]: arm(side, [-0.4 * m, -0.5, 0.76], [-0.5 * m, 0.7, 0.2]),
+        })),
+      };
+    },
+  },
+  [TELL_GROUND]: {
+    body: "sit",
+    seconds: 4,
+    frames: 60,
+    hips: [0, -0.695, 0],
+    at: (p) => {
+      const [beat, slow] = [wave(p, 2), wave(p)];
+      return {
+        ...MADE[SIT_GROUND].at(p),
+        Head: bent(-2 + beat * 1.5, slow * 9),
+        RightArm: arm("Right", [-0.36, -0.78, 0.5], [0.2, 0.6, 0.7]),
+        RightForeArm: arm("Right", [-0.16 - 0.14 * slow, 0.3 + 0.16 * beat, 0.92], [0.2, 0.9, -0.2]),
+        RightHand: arm("Right", [-0.14 - 0.2 * slow, 0.36 + 0.24 * beat, 0.9], [0.5, 0.8, -0.2]),
+      };
+    },
+  },
+  [GROPE]: {
+    body: "idle",
+    seconds: 3.2,
+    frames: 40,
+    at: (p) => {
+      const s = wave(p);
+      const t = Math.sin(p * Math.PI * 4);
+      return {
+        Spine1: bent(7),
+        Neck: bent(-4),
+        Head: bent(-10),
+        ...both((side, m) => {
+          // One hand reaches as the other draws back, both sweeping to the sides.
+          const reach = 0.5 + 0.5 * m * s;
+          const across = (0.16 + 0.1 * t) * m + 0.12 * s;
+          return {
+            [`${side}Arm`]: arm(side, [0.3 * m + across * 0.5, -0.62 + 0.3 * reach, 0.5 + 0.3 * reach], [0, 0.8, 0.5]),
+            [`${side}ForeArm`]: arm(side, [across, 0.12 + 0.06 * t * m, 0.96], [0, 1, 0]),
+            [`${side}Hand`]: arm(side, [across * 1.2, 0.2, 0.95], [0, 1, -0.1]),
+          };
+        }),
+      };
+    },
+  },
+  [WEEP]: {
+    body: "idle",
+    seconds: 3,
+    frames: 60,
+    at: (p) => {
+      const sob = wave(p, 3) * 1.4;
+      return {
+        Spine1: bent(8 + sob * 0.4),
+        Spine2: bent(12 + sob),
+        Neck: bent(20 + sob),
+        Head: bent(30 + sob, wave(p) * 2),
+        ...both((side, m) => ({
+          [`${side}Arm`]: arm(side, [0.12 * m, -0.5, 0.86], [-0.6 * m, 0.6, 0.4]),
+          [`${side}ForeArm`]: arm(side, [-0.4 * m, 0.88, 0.1], [-0.8 * m, -0.2, -0.5]),
+          [`${side}Hand`]: arm(side, [-0.22 * m, 0.94, -0.22], [-0.9 * m, -0.2, -0.3]),
+        })),
+      };
+    },
+  },
   [WAVE]: { body: "idle", seconds: WAVE_SECONDS, frames: 62, at: (p) => ({ Head: bent(-4, -4), ...WAVING(p) }) },
   // (Two steps to each wave: as long as two walks.)
   [WAVE_WALK]: { body: "walk", goes: true, seconds: 1.0333, frames: 31, at: (p) => ({ Head: bent(-3), ...WAVING(p) }) },
@@ -374,15 +567,15 @@ export function withCodeClips(set: ClipSet): ClipSet {
   const layout = { ...set.layout };
   const tracks = { ...set.tracks };
   let start = rowsOf(set.layout);
-  for (const [name, { body, goes, ease, seconds, frames, hips: moved, at }] of Object.entries(MADE)) {
+  for (const [name, { body, goes, ease, share, seconds, frames, hips: moved, at }] of Object.entries(MADE)) {
     layout[name] = { start, frames, seconds, from: 0 };
     start += frames;
     const times = Array.from({ length: frames + 1 }, (_, k) => (k * seconds) / frames);
     const turns: Record<string, number[]> = {};
-    for (const t of times) for (const [bone, q] of Object.entries(pose(body, goes ? t : 0, at(t / seconds), ease ? smooth(t / seconds / ease) : 1))) (turns[bone] ??= []).push(...q.toArray());
+    for (const t of times) for (const [bone, q] of Object.entries(pose(body, goes ? t : 0, at(t / seconds), share ? share(t / seconds) : ease ? smooth(t / seconds / ease) : 1))) (turns[bone] ??= []).push(...q.toArray());
     const { from } = set.layout[body];
     const place = moved
-      ? { bone: hipsBone, path: "translation" as const, times: [0], values: hips(...moved) }
+      ? { bone: hipsBone, path: "translation" as const, ...(typeof moved === "function" ? { times, values: times.flatMap((t) => hips(...moved(t / seconds))) } : { times: [0], values: hips(...moved) }) }
       : set.tracks[body].filter((t) => t.path === "translation").map((t) => ({ ...t, times: Array.from(t.times, (q) => q - from) }))[0];
     tracks[name] = [...Object.entries(turns).map(([bone, values]): Track => ({ bone, path: "rotation", times, values })), ...(place ? [place] : [])];
   }

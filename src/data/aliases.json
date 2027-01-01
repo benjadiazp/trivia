@@ -18,7 +18,9 @@
     "elias": {"mantle": [2, 3, 5, 9], "tunic": [6, 8]},
     "maria": {"veil": [0, 2, 6, 9], "dress": [5, 7, 8], "belt": [1]},
     "rebeca": {"veil": [1, 3, 7, 8], "dress": [2, 5], "belt": [0, 9]},
-    "sara": {"veil": [0, 2], "dress": [1, 8], "belt": [6]}
+    "sara": {"veil": [0, 2], "dress": [1, 8], "belt": [6]},
+    "timoteo": {"tunic": [2, 8], "mantle": [3, 6]},
+    "centurion": {"cloak": [2, 4]}
   },
   "aliases": {
     "babylonian": {
@@ -259,6 +261,15 @@
     "lea": {"base": "maria", "named": true, "looks": [{"veil": "#b98a5e", "dress": "#5f6f52", "belt": "#d2bd8e"}]},
     "aristarco": {"base": "greek-man", "named": true, "looks": [{"tunic": "#c9b88f", "mantle": "#54614f", "shoes": "#4a3322", "hair": "#2c2018"}]},
     "muchacho": {"base": "timoteo", "looks": [{}]},
+    "eutico": {"base": "timoteo", "named": true, "looks": [{"tunic": "#c7a86c", "mantle": "#5c6b7d"}]},
+    "marcos": {"base": "juan-apostol", "named": true, "looks": [{"tunic": "#c9b796", "mantle": "#3f6f78", "hair": "#2a1c13"}]},
+    "silas-de-viaje": {"base": "lot", "looks": [{"coat": "#6e4c3a", "tunic": "#d5c49c", "cloth": "#a9793f"}]},
+    "aquila": {"base": "jose-carpintero", "named": true, "looks": [{"tunic": "#8d6a4e", "apron": "#4b3b2f", "cloth": "#c9b68d", "hair": "#33261d"}]},
+    "prisca": {"base": "maria", "named": true, "looks": [{"dress": "#a4573f", "veil": "#e3d6b8", "belt": "#5f7a72"}]},
+    "lidia": {"base": "rebeca", "named": true, "looks": [{"dress": "#6b2a5e", "veil": "#e9dcc4", "belt": "#a8745a"}]},
+    "bar-jesus": {"base": "merchant", "named": true, "looks": [{"robe": "#3b3552", "trim": "#a8843c", "belt": "#7a2f3a", "cap": "#2c2740", "hair": "#2a211b"}]},
+    "sergio-paulo": {"base": "roman-citizen", "looks": [{"bands": [[0.1, 0.17, 0, "#6d2748"]]}]},
+    "lisias": {"base": "centurion", "named": true, "looks": [{"cloak": "#ddd3bf"}]},
     "lazaro": {
       "base": "levite-priest",
       "named": true,

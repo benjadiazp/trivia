@@ -207,7 +207,7 @@ for (const j of journeys) {
         else {
           if (s.scene?.scale !== 1 || s.scene?.travel !== "none") problems.push(`${j.id} step ${i}: a tableau step needs scene.scale 1 and travel "none"`);
           const p = placeById.get(s.place);
-          if (!(Math.hypot(t.at[0] - p.lat, t.at[1] - p.lon) < 0.06)) problems.push(`tableau ${e.id}: not within some 6 km of ${s.place}`);
+          if (!(Math.hypot(t.at[0] - p.lat, t.at[1] - p.lon) < (t.far ?? 0.06))) problems.push(`tableau ${e.id}: not within some 6 km of ${s.place}`);
           for (const c of t.cast) if (!c.model.startsWith("+") && !drawable.has(c.model)) problems.push(`tableau ${e.id}: model "${c.model}" unknown`);
           const over = t.inTown == null && townAt(t.cast.flatMap((c) => [[c.x, c.z], ...(c.to ? [c.to] : [])]).map((q) => degreesOf(t, q)), s.year ?? s.around, townData, places);
           if (over) problems.push(`${j.id} step ${i}: tableau "${e.id}" stands inside ${over} in ${s.year ?? s.around}`);

@@ -27,7 +27,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import MESHY_LEGS from "@/data/meshy-legs.json";
-import { OFF_MIDDLE, holdStaff } from "./staff";
+import { OFF_MIDDLE, holdStaff, stowStaff } from "./staff";
 import { withMadeClips } from "./rowing";
 import { withProstrate } from "./prostrate";
 import { bakeClipsGently, type ClipSet, type Legs, type Skeleton, type Track, type Upper } from "./mixamo";
@@ -112,6 +112,7 @@ export function animTexture(textures: AnimTextures, anim: AnimData, rig?: unknow
         ? mixamoClips(anim.file).then(async (set) => {
             const all = Object.values(set.layout).reduce((n, c) => Math.max(n, c.start + c.frames), 0);
             const { data, legs } = await bakeClipsGently(rig as Skeleton, set);
+            stowStaff(key!, data, (rig as Skeleton).names.length, set.layout);
             const texture = halfTexture(data, (rig as Skeleton).names.length, all);
             // Where the legs are at every row, for the feet on hills (webgpu/models.ts).
             texture.userData.legs = legs;

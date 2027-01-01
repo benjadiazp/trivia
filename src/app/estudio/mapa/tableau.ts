@@ -29,8 +29,13 @@
 // its keel lies] it is stuck fast. `sail`: how much of it is gathered up
 // (models.ts). `decks` (of the tableau) [x0, z0, x1, z1, up]: floors made here
 // (a quay, a paved court), `up` metres over the ground of the middle, and whoever
-// comes onto one stands on it. `wild` (of the tableau): no field is laid out
-// within so many metres, whose rows are painted on the ground. A plant made here
+// comes onto one stands on it; with a sixth number they rise from `up` at z0 to
+// that at z1 (a flight of steps). `lamps` (of the tableau) [x, z, up]: small
+// flames, each with its glow, and the warm light of them all on people. `far` (of
+// the tableau): how far from its step's place it may be, in degrees, when the land
+// as drawn leaves no nearer ground for it (check-atlas.mjs). `wild` (of the
+// tableau): no field is laid out within so many metres, whose rows are painted on
+// the ground. A plant made here
 // comes out from its root to its tips between the seconds `grow`, and is gone the
 // same way between those of `wilt` (Jonás's, jonahPlant.ts). `dark` (of the
 // tableau) [from, until]: its `night` comes and goes between those seconds.
@@ -39,13 +44,16 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import data from "@/data/tableaux.json";
 import { steppedClip } from "./animation";
 import type { Subject } from "./cinema";
-import { ANGRY, ANGRY_WALK, LEAD_WALK, LED_LEFT, LED_RIGHT } from "./codeClips";
+import { ANGRY, ANGRY_WALK, LEAD_WALK, LED_LEFT, LED_RIGHT, RUN } from "./codeClips";
 import { HOLD_WALK } from "./holdWalk";
 import { booth, gourd, worm } from "./jonahPlant";
 import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { clearingsOf } from "./stageSpots.mjs";
 import { ravenFood, ravenMaterial, ravens } from "./ravens";
+import { bigStones, chains, dyedCloth, fortStairs, mole, podium, tentCloth, upperRoom, workshop } from "./paulProps";
+import { Pictures, softDot, tongue } from "./signs";
+import { setStoryFill } from "./sky";
 import type { Seat } from "./contactShadows";
 import { METER } from "./units";
 import type { VfxKind } from "./vfx";
@@ -53,7 +61,7 @@ import { floatShip } from "./water";
 
 /** `holds`: a prop in the hands of someone whose clip is `carry`. `spar`: he fights whoever is ahead of him, facing him as he moves; his part of a turn (sparAt). */
 type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; spar?: number; first?: boolean; grow?: [number, number]; wilt?: [number, number]; strength?: number };
-type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; dark?: [from: number, until: number]; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number][]; cast: Cast[] };
+type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; dark?: [from: number, until: number]; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number, far?: number][]; lamps?: [x: number, z: number, up: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
 export const CLEARINGS = clearingsOf(TABLEAUX);
@@ -68,9 +76,12 @@ type Context = {
   /** Whether those are drawn yet: their heights are known a second or two before. */
   courtDrawn?: (x: number, z: number) => boolean;
   rock?: () => THREE.Material;
+  masonry?: () => THREE.Material;
   /** The leaves of Jonás's plant (webgpu/leaf.ts). */
   leaf?: () => THREE.Material;
   brook?: () => { water: THREE.Material; bed: THREE.Material };
+  /** Whom the flames of the lamps turn to. */
+  camera?: THREE.Camera;
   /** Soft shadows under the seats set out (contactShadows.ts). */
   seats?: (list: Seat[]) => void;
   emit?: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
@@ -109,7 +120,7 @@ export function tableauGround(project: Context["project"]) {
   return (x: number, z: number) => spots.some((c) => Math.abs(x - c.at[0]) < c.r && Math.abs(z - c.at[1]) < c.r && Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 
-const tinted = (g: THREE.BufferGeometry, hex: string, seed = 0) => {
+export const tinted = (g: THREE.BufferGeometry, hex: string, seed = 0) => {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.deleteAttribute("uv");
   const c = new THREE.Color(hex);
@@ -151,7 +162,7 @@ function bier(body: boolean) {
   return mergeGeometries(parts);
 }
 
-const ball = (r: [number, number, number], at: [number, number, number], hex: string) => tinted(new THREE.SphereGeometry(1, 12, 8).scale(...r).translate(...at), hex);
+export const ball = (r: [number, number, number], at: [number, number, number], hex: string) => tinted(new THREE.SphereGeometry(1, 12, 8).scale(...r).translate(...at), hex);
 const ROCKS = ["#c6b592", "#b3a17f", "#d2c4a3", "#a59474"];
 /** The same shape shaded as one round surface: an icosahedron's faces share no points, and each showed. */
 function smooth(g: THREE.BufferGeometry) {
@@ -162,7 +173,7 @@ function smooth(g: THREE.BufferGeometry) {
   return whole.toNonIndexed();
 }
 /** Rough stones [x, y, z, wide, high, deep], each lumpy in its own way. */
-function rocks(list: number[][], detail = 3, hex = ROCKS) {
+export function rocks(list: number[][], detail = 3, hex = ROCKS) {
   return mergeGeometries(list.map(([x, y, z, w, h, d], n) => {
     const g = new THREE.IcosahedronGeometry(1, detail);
     const p = g.getAttribute("position");
@@ -433,7 +444,7 @@ const areopago = () =>
     outcrop([[0, -0.35, 3, 5.6, 1.9, 3.9], [-3.6, -0.5, 5.2, 4.4, 2.6, 3.6], [3.8, -0.4, 5.4, 4.8, 2.7, 3.8], [-1.2, 0, 1.2, 1.5, 0.4, 0.8], [1.5, 0, 1.1, 1.7, 0.36, 0.7]], (n) => (n < 3 ? 26 : 9), ["#cdc4b2", "#7d7263"], 0.55),
     outcrop([[-7, -0.1, 6.6, 4.6, 2.9, 3.6], [-3.4, 0, 8, 4.8, 2.4, 3.4], [0.8, -0.2, 8.4, 5, 2.1, 3.2], [4.8, 0.1, 7.8, 4.6, 2.9, 3.4], [8.2, -0.1, 6.6, 4.4, 2.5, 3.6]], () => 22, ["#c6bda9", "#776c5d"]),
   ]);
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, seed = 0) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, seed);
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: string, seed = 0) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex, seed);
 /**
  * A stone quay run out from the shore, 13.5 x 29 m, its top at y = 0: slabs
  * over a dark core, squared courses down its sides into the water, mooring
@@ -621,15 +632,17 @@ const STONE = new Set(["+crag", "+ledge", "+pillar", "+reef", "+areopago"]);
 /** Where the hands hold something, ahead of the body and up (metres): standing (the clip `carry`), and lower as they walk (holdWalk.ts). */
 const HANDS = { stand: [0.36, 1.08], walk: [0.34, 0.94] };
 /** What some do on the way as they do it standing. */
-const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK, [LEAD_WALK]: LEAD_WALK, [LED_LEFT]: LED_LEFT, [LED_RIGHT]: LED_RIGHT };
+const GAITS: Record<string, string> = { carry: HOLD_WALK, [ANGRY]: ANGRY_WALK, [LEAD_WALK]: LEAD_WALK, [LED_LEFT]: LED_LEFT, [LED_RIGHT]: LED_RIGHT, [RUN]: RUN };
 /** What is laid on the ground as it lies, soft at its edges: so far over it (metres), and whoever walks on it as much; nearer, the ground as drawn came through in great straight-edged pieces. */
 const DRAPED = new Set(["+strand"]);
+/** Of dressed stone, plaster and wood (webgpu/materials.ts masonryNodeMaterial). */
+const BUILT = new Set(["+fortStairs", "+upperRoom", "+workshop", "+podium", "+mole"]);
 const LAID = 0.1;
 /** Drawn with the plant's material: its leaves, and what must not slide along them a step away from the camera. */
 const LEAFY = new Set(["+gourd", "+dryGourd", "+booth", "+worm"]);
 /** What people sit on and other low things, and their width and depth (metres), for the soft shadow under them. */
-const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6] };
-const PROPS: Record<string, () => THREE.BufferGeometry> = {
+const SEATS: Record<string, [number, number]> = { "+bench": [0.62, 0.36], "+seat": [0.7, 0.55], "+amphorae": [1.7, 1.6], "+stool": [0.55, 0.45] };
+export const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
   "+bier": () => bier(true),
   "+litter": () => bier(false),
@@ -666,6 +679,16 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+gourd": () => gourd(false),
   "+dryGourd": () => gourd(true),
   "+worm": worm,
+  "+fortStairs": fortStairs, // the Antonia's, down to the temple's court (Hechos 21:35, 40)
+  "+chains": chains,
+  "+upperRoom": upperRoom, // a house of three floors (Hechos 20:8, 9)
+  "+stones": bigStones,
+  "+dyedCloth": dyedCloth,
+  "+workshop": workshop,
+  "+podium": podium,
+  "+mole": mole,
+  "+tentCloth": tentCloth,
+  "+stool": () => mergeGeometries([box(0.46, 0.07, 0.36, 0, 0.435, 0, "#8a6440"), ...[[-0.18, -0.13], [0.18, -0.13], [-0.18, 0.13], [0.18, 0.13]].map(([x, z]) => box(0.05, 0.42, 0.05, x, 0.21, z, "#6b4a2e"))]),
 };
 
 /** Seconds between one thrust of a man and his next. */
@@ -729,6 +752,7 @@ export function createTableaux(ctx: Context) {
   const rock = ctx.rock?.() ?? cloth;
   let leaves: THREE.Material | null = null;
   let glossy: THREE.Material | null = null;
+  let walls: THREE.Material | null = null;
   const falling = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, emissive: "#8fb0b8", emissiveIntensity: 0.25 });
   const trodden = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   // Each made the first time a step needs it.
@@ -738,7 +762,7 @@ export function createTableaux(ctx: Context) {
     const key = nth ? `${name}#${nth}` : name;
     let m = props.get(key);
     if (!m) {
-      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : name === "+spout" ? falling : name === "+ravens" ? (glossy ??= ravenMaterial()) : DRAPED.has(name) ? trodden : LEAFY.has(name) ? (leaves ??= ctx.leaf?.() ?? cloth) : cloth);
+      m = new THREE.Mesh(PROPS[name](), STONE.has(name) ? rock : BUILT.has(name) ? (walls ??= ctx.masonry?.() ?? cloth) : name === "+spout" ? falling : name === "+ravens" ? (glossy ??= ravenMaterial()) : DRAPED.has(name) ? trodden : LEAFY.has(name) ? (leaves ??= ctx.leaf?.() ?? cloth) : cloth);
       m.scale.setScalar(METER);
       m.receiveShadow = true;
       m.castShadow = !DRAPED.has(name);
@@ -898,6 +922,40 @@ export function createTableaux(ctx: Context) {
     });
     return k;
   };
+  // Small oil lamps burning (Hechos 20:8): two draws, however many.
+  let burning: { flame: Pictures; shine: Pictures } | null = null;
+  let filled = false;
+  const warm: [number, number, number] = [0, 0, 0];
+  const burn = (t: Tableau, f: ReturnType<typeof frameOf>, middle: number, s: number) => {
+    if (!t.lamps || !ctx.camera) return douse();
+    if (!burning) {
+      burning = { flame: new Pictures(24, tongue(), "covers", 6, ctx.camera), shine: new Pictures(24, softDot(), true, 7, ctx.camera) };
+      group.add(burning.flame.mesh, burning.shine.mesh);
+    }
+    const { flame, shine } = burning;
+    flame.mesh.visible = shine.mesh.visible = true;
+    const [ox, oz] = f.xz(0, 0);
+    out.set(ox, middle, oz);
+    flame.begin(out);
+    shine.begin(out);
+    t.lamps.forEach(([x, z, up], i) => {
+      const [wx, wz] = f.xz(x, z).map((v, k) => (v - (k ? oz : ox)) / METER);
+      const flicker = 1 + 0.05 * Math.sin(s * 9.1 + i * 2) + 0.035 * Math.sin(s * 14.7 + i * 5);
+      flame.put(wx, up + 0.028 * flicker, wz, 0.03, 0.075 * flicker, [2, 0.95, 0.26], 0.95);
+      shine.put(wx, up + 0.03, wz, 0.42 * flicker, 0.42 * flicker, [1, 0.55, 0.2], 0.3);
+    });
+    flame.end();
+    shine.end();
+    const flicker = 1 + 0.03 * Math.sin(s * 9.1);
+    [warm[0], warm[1], warm[2]] = [0.37 * flicker, 0.27 * flicker, 0.17 * flicker];
+    if (!filled) setStoryFill(() => warm);
+    filled = true;
+  };
+  const douse = () => {
+    if (burning) burning.flame.mesh.visible = burning.shine.mesh.visible = false;
+    if (filled) setStoryFill(null);
+    filled = false;
+  };
   const lists = new Map<string, ModelInstance[]>();
   const people = (t: Tableau) => t.cast.filter((c) => !c.model.startsWith("+"));
   // Only those there at the moment: a hidden copy would keep its name tag. The
@@ -969,7 +1027,8 @@ export function createTableaux(ctx: Context) {
       const under = (c: Cast, x: number, z: number, p: { x: number; z: number }) => {
         const sand = laid && !DRAPED.has(c.model) ? LAID * METER : 0;
         const deck = c.level ? undefined : t.decks?.find(([x0, z0, x1, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1);
-        return (c.level ? middle : deck ? Math.max(stand(x, z) + sand, middle + deck[4] * METER) : stand(x, z) + sand) + (c.up ?? 0) * METER;
+        const floor = deck && deck[4] + ((deck[5] ?? deck[4]) - deck[4]) * ((p.z - deck[1]) / (deck[3] - deck[1]));
+        return (c.level ? middle : floor !== undefined ? Math.max(stand(x, z) + sand, middle + floor * METER) : stand(x, z) + sand) + (c.up ?? 0) * METER;
       };
       group.visible = true;
       for (const m of props.values()) m.visible = false;
@@ -1081,6 +1140,7 @@ export function createTableaux(ctx: Context) {
         const plays = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] && s >= (c.begin ?? 0);
         o.clip = !plays ? undefined : c.hold !== undefined ? { name: c.clip!, start: s - c.hold, once: true } : c.begin !== undefined ? { name: c.clip!, start: c.begin, once: true } : { name: c.clip!, start: -n * 1.7 };
       }
+      burn(t, f, middle, s);
       ctx.seats?.(seats);
       turnHeads(id, list);
       const dark = t.dark ? THREE.MathUtils.smoothstep(s, t.dark[0], t.dark[0] + 1) * (1 - THREE.MathUtils.smoothstep(s, t.dark[1] - 1, t.dark[1])) : 1;
@@ -1105,6 +1165,7 @@ export function createTableaux(ctx: Context) {
     },
     clear() {
       group.visible = false;
+      douse();
       ctx.seats?.([]);
       if (looking) releaseLooks();
       looking = "";
@@ -1120,6 +1181,12 @@ export function createTableaux(ctx: Context) {
       brook?.look.bed.dispose();
       cloud?.materials[0].map?.dispose();
       for (const m of cloud?.materials ?? []) m.dispose();
+      douse();
+      for (const p of burning ? [burning.flame, burning.shine] : []) {
+        p.mesh.material.map?.dispose();
+        p.mesh.material.dispose();
+        p.mesh.geometry.dispose();
+      }
       for (const g of glows) {
         g.material.map?.dispose();
         g.material.dispose();
@@ -1127,6 +1194,7 @@ export function createTableaux(ctx: Context) {
       if (rock !== cloth) rock.dispose();
       if (leaves !== cloth) leaves?.dispose();
       glossy?.dispose();
+      if (walls !== cloth) walls?.dispose();
     },
   };
 }
