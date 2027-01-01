@@ -693,15 +693,18 @@ export function createGpuWater(ctx: GpuWaterContext) {
       if (REFLECT_BUILT) {
         const mir: N = mirrorAt(slope.mul(0.012)).toVar();
         // Waves this high break the hills' picture up: pulled out long down
-        // the screen by their slopes, and most of it lost.
-        If(storm.greaterThan(0.02), () => {
+        // the screen by their slopes, and most of it lost. So does the open
+        // sea's swell on any day: off Regio the coast stood in it whole, and
+        // ended at a line as straight as a step. By the shore it is calmer.
+        const broken: N = (lake ? storm : max(storm, calmShore.mul(0.7))).toVar();
+        If(broken.greaterThan(0.02), () => {
           const jitter: N = noise(p.div(METER).mul(vec2(0.11, 0.35))).sub(0.5).mul(0.05);
           const sum: N = vec4(0).toVar();
           for (const [off, w] of [[-0.05, 0.15], [-0.025, 0.25], [0, 0.25], [0.03, 0.2], [0.065, 0.15]]) {
-            const s: N = mirrorAt(slope.mul(0.03).add(vec2(0, jitter.add(off).mul(storm))));
+            const s: N = mirrorAt(slope.mul(0.03).add(vec2(0, jitter.add(off).mul(broken))));
             sum.addAssign(vec4(s.rgb.mul(s.a), s.a).mul(w));
           }
-          mir.assign(mix(mir, vec4(sum.rgb.div(max(sum.a, 1e-3)), sum.a.mul(0.45)), storm));
+          mir.assign(mix(mir, vec4(sum.rgb.div(max(sum.a, 1e-3)), sum.a.mul(0.45)), broken));
         });
         const k = mir.a.mul(reflectUniforms.on).mul(float(1).sub(smoothstep(1e-6, 1e-5, abs(meshOrigin.y.sub(reflectUniforms.plane))))).clamp(0, 1);
         sky = mix(sky, mir.rgb, k.mul(float(1).sub(rough.mul(0.8))));
