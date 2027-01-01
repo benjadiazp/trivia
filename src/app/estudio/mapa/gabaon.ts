@@ -244,10 +244,12 @@ const BESIEGERS = NEAREST + COMPANY * (COMPANIES - 1);
 const COLS = 6;
 /**
  * No plants where the cave's mouth is, nor where the camera runs or stands
- * among the armies (they closed over it, and men stood in them to the waist)
- * (sceneLand.ts).
+ * among the armies (they closed over it, and men stood in them to the waist):
+ * middles in the world and metres round them. Nor fields (sceneLand.ts): the
+ * night's march went over the hills' terraces, whose walls cut the men off at
+ * the shins in two straight bands.
  */
-export function gabaonGround(project: (lat: number, lon: number) => [number, number]) {
+function gabaonRound(project: (lat: number, lon: number) => [number, number]) {
   const [cx, cz] = project(...CAVE);
   const [mx, mz] = project(...MAQUEDA);
   const long = Math.hypot(cx - mx, cz - mz);
@@ -271,6 +273,12 @@ export function gabaonGround(project: (lat: number, lon: number) => [number, num
       const p = w.at(d * METER);
       round.push([p.x, p.z, half]);
     }
+  return round;
+}
+export const gabaonSpots = (project: (lat: number, lon: number) => [number, number]) => gabaonRound(project).map(([x, z, r]) => ({ at: [x, z] as [number, number], r: r * METER }));
+/** Whether a point is on one of them: nothing grows there. */
+export function gabaonGround(project: (lat: number, lon: number) => [number, number]) {
+  const round = gabaonRound(project);
   return (x: number, z: number) => round.some(([a, b, r]) => Math.abs(x - a) < r * METER && Math.hypot(x - a, z - b) < r * METER);
 }
 /** Where things are round Gabaón [x, z]: the five kings before Adoni-Zédec's company, that company, and the camp Israel comes upon first. */

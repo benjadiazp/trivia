@@ -322,3 +322,19 @@ waits for the owner. The list must not be filled again with polish.
     under the porticoes only runs with the shade maps off, which nobody has by
     default: left.
   - The bench has two new views, `jerusalen-6km` and `babilonia-6km`.
+- **2027-01-01, morning.** Second and last round of fresh eyes: all 208 steps
+  taken again, two viewers who have not seen the code, 30 findings. Two agents
+  film the scenes that don't show their card (Old Testament; Jesús, Pablo and
+  Jonás); the drawing faults were cured here:
+  - A man in eight whose tunic shone pure white (`abrahan` 2, 7; `jacob` 4, 7):
+    the pale of the Israelite man's cloth was listed as hair, and whitened with age.
+  - The straight bands that cut Josué's soldiers at the shins (`gabaon` 1): the
+    fields' terrace walls. The fields now leave free the stretches that are
+    filmed there, as the plants did.
+  - The sea's step off Regio: the coast stood whole in the water's mirror. The
+    open sea's swell breaks it up, as a storm's waves did.
+  - Babilonia snowed over by night (`babilonia-539` 5): a story puts out the
+    towns' own night, and this one brought no light in its place. It keeps the
+    town's (`townNight` in sky.ts). The near ground's night is a little less blue.
+  - The blue smear behind Babilonia: the wide map's rivers are strokes of atlas
+    blue in the photo. From low they are now the colour of far water.

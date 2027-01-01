@@ -995,6 +995,8 @@ export function createBabylon(ctx: BabylonContext) {
 
   // --- The sky and the water, from the stage and t.
   let skyKey = "";
+  // (The city's own night with it: without it the walls were black and the
+  // trodden earth between them lay like snow.)
   const setSky = (stage: BabylonStage | null, t: number) => {
     if (!stage) {
       if (skyKey) setCelestialOverride(null);
@@ -1007,7 +1009,7 @@ export function createBabylon(ctx: BabylonContext) {
     const key = `${hour}`;
     if (key === skyKey) return;
     skyKey = key;
-    setCelestialOverride({ hour, moonDir: moonAt(hour % 24, MOON_AGE), moonDay: false });
+    setCelestialOverride({ hour, moonDir: moonAt(hour % 24, MOON_AGE), moonDay: false, townNight: true });
   };
   const setWater = (stage: BabylonStage, t: number) => {
     const [a, b] = LEVELS[stage];
