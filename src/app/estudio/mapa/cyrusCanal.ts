@@ -46,6 +46,55 @@ export function bendingCourse(path: XZ[], mouth: number): XZ[] {
   return out;
 }
 
+/**
+ * The corners where the canal leaves the river, rounded and heaped up: the
+ * river's bank and the canal's each ended there in a cut, and between the two
+ * ends one saw dark gaps. `spot`: metres along the canal from the river's
+ * middle and to its side; `fromRiver`: metres to the river's middle line,
+ * which bends here; `base`: the height the banks stand on; `half`, half
+ * the canal's width; `river`, half the river's.
+ */
+export function canalCorners(spot: (along: number, side: number) => XZ, fromRiver: (x: number, z: number) => number, base: number, half: number, river: number) {
+  const [NA, NS] = [18, 16];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  const c = new THREE.Color();
+  for (const s of [-1, 1]) {
+    const first = pos.length / 3;
+    for (let i = 0; i <= NA; i++)
+      for (let k = 0; k <= NS; k++) {
+        const a = river - 10 + (52 * i) / NA;
+        const b = half - 4 + (44 * k) / NS;
+        const [x, z] = spot(a, s * b);
+        const h = 4 * smooth(river - 5, river + 5, fromRiver(x, z)) * (1 - smooth(river + 18, river + 42, a)) * smooth(half - 3, half + 5, b) * (1 - smooth(half + 16, half + 40, b));
+        const rough = 0.25 * Math.sin(a * 0.7 + s * b * 0.45) * Math.min(1, h / 2);
+        pos.push(x, base + (h > 0.01 ? h + rough : -3) * METER, z);
+        // Wet and dark at the water, dry above.
+        c.set("#8f7a59").lerp(new THREE.Color("#4a3b2b"), 1 - Math.min(1, h / 1.4)).multiplyScalar(0.94 + 0.08 * Math.sin(a * 1.3 + b * 2.1));
+        col.push(c.r, c.g, c.b);
+        if (!i || !k) continue;
+        const q = first + i * (NS + 1) + k;
+        const four = [q - NS - 2, q - NS - 1, q - 1, q];
+        idx.push(...(s > 0 ? [four[0], four[2], four[1], four[1], four[2], four[3]] : [four[0], four[1], four[2], four[1], four[3], four[2]]));
+      }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // (Whichever way round the canal runs, they look up.)
+  const n = g.getAttribute("normal");
+  let up = 0;
+  for (let i = 0; i < n.count; i++) up += n.getY(i);
+  if (up < 0) {
+    g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]]));
+    g.computeVertexNormals();
+  }
+  return g;
+}
+
 // --- Those who dig ---------------------------------------------------------------
 
 const DIGGERS = 26;

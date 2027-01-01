@@ -40,7 +40,7 @@ export const OFF_MIDDLE: Record<string, [number, number]> = { "israelite-elder":
  * goes with the forearm).
  */
 const HIS = { model: "pablo", bone: 9, forearm: 8 };
-const EMPTY_HANDED = new Set(["bound", "kneel-hug", "sew", "embrace", "lead-walk", "led-left", "led-right", "sit-ground", "tell-ground", "weep", "rise", "kneel", "pray"]);
+const EMPTY_HANDED = new Set(["bound", "kneel-hug", "sew", "embrace", "lead-walk", "led-left", "led-right", "sit-ground", "tell-ground", "weep", "rise", "kneel", "pray", "face-to-knees"]);
 function boneHis(geometry: THREE.BufferGeometry, local: THREE.Matrix4) {
   const [index, weight, pos] = ["skinIndex", "skinWeight", "position"].map((n) => geometry.getAttribute(n) as THREE.BufferAttribute);
   const tris = geometry.index;

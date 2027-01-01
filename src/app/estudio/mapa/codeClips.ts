@@ -81,6 +81,8 @@ export const TELL_GROUND = "tell-ground";
 export const WEEP = "weep";
 /** Standing blind: both hands out before him, feeling for somebody (Hechos 13:11). */
 export const GROPE = "grope";
+/** Down on the ground, folded over the thighs, the face between the knees (Elías, 1 Reyes 18:42). */
+export const FACE_TO_KNEES = "face-to-knees";
 const waving = (p: number): { arm: V; fore: V } => {
   const s = wave(p);
   return { arm: [-0.5 - 0.05 * s, 0.72, 0.3], fore: [-0.12 - 0.2 * s, 0.97, 0.16] };
@@ -128,6 +130,33 @@ const SQUAT: Turns = {
   })),
 };
 const MADE: Record<string, Made> = {
+  // On the heels, the knees a little apart, the whole back bent over them, the
+  // brow low between them and the forearms on the ground. He breathes.
+  [FACE_TO_KNEES]: {
+    body: "idle",
+    seconds: 4,
+    frames: 60,
+    hips: [0, -0.61, -0.06],
+    at: (p) => {
+      const breath = wave(p) * 1.2;
+      return {
+        Hips: bent(80),
+        Spine: bent(96 + breath * 0.4),
+        Spine1: bent(108 + breath),
+        Spine2: bent(116 + breath),
+        Neck: bent(130 + breath),
+        Head: bent(148 + breath),
+        ...both((side, m) => ({
+          [`${side}UpLeg`]: leg([0.3 * m, -0.64, 0.71], [0.15 * m, 0.73, 0.67]),
+          [`${side}Leg`]: leg([-0.12 * m, -0.04, -0.99], [0, -1, 0.05]),
+          [`${side}Foot`]: leg([0, -0.25, -0.97], [0, -0.97, 0.25]),
+          [`${side}Arm`]: arm(side, [0.42 * m, -0.45, 0.79], [-0.5 * m, 0.3, 0.8]),
+          [`${side}ForeArm`]: arm(side, [-0.3 * m, -0.22, 0.93], [-0.9 * m, 0.3, 0]),
+          [`${side}Hand`]: arm(side, [-0.3 * m, -0.05, 0.95], [-0.9 * m, 0.3, 0]),
+        })),
+      };
+    },
+  },
   // Legs crossed: the knees out and near the ground, the shins folded under
   // the robe, the hands on the knees. He breathes.
   [SIT_GROUND]: {

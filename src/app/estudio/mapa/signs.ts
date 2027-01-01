@@ -317,7 +317,8 @@ export function createSigns(ctx: Context) {
    * Fire flashing down among the hail and running along the ground (Éxodo
    * 9:23, 24), round the scene's middle: `k` 0-1 how much.
    */
-  const fireInHail = (f: Frame, origin: THREE.Vector3, t: number, k: number) => {
+  /** `lane`: none falls on whoever walks up the middle (Moisés, seen from behind him), nor runs over him. */
+  const fireInHail = (f: Frame, origin: THREE.Vector3, t: number, k: number, lane = false) => {
     const spot = (x: number, z: number) => {
       const [wx, wz] = f.xz(x, z);
       return [(wx - origin.x) / METER, (stand(wx, wz) - origin.y) / METER, (wz - origin.z) / METER];
@@ -329,7 +330,8 @@ export function createSigns(ctx: Context) {
       const n = i * 17 + turnNo;
       if (hash(n, 43) > k) continue;
       const far = 4 + hash(n, 45) ** 1.8 * 135;
-      const [x, z] = [(hash(n, 44) - 0.5) * (22 + far), far];
+      const off = (hash(n, 44) - 0.5) * (22 + far);
+      const [x, z] = [lane ? Math.sign(off) * (4.5 + 0.24 * far + 0.7 * Math.abs(off)) : off, far];
       const [gx, gy, gz] = spot(x, z);
       const [slantX, slantZ] = [0.35 + 0.3 * hash(n, 46), 0.2 * (hash(n, 47) - 0.5)];
       // Down in a third of a second.
@@ -351,7 +353,7 @@ export function createSigns(ctx: Context) {
         const along = (j / 8) * 15 * run;
         const [a, b] = [x + Math.cos(way) * along + 0.8 * Math.sin(along * 0.9 + n), z + Math.sin(way) * along + 0.8 * Math.cos(along * 0.7 + n)];
         const left = 1 - smooth(hit, 0.35 + j * 0.05, 0.95 + j * 0.06);
-        if (left <= 0) continue;
+        if (left <= 0 || (lane && Math.abs(a) < 3.5 + 0.2 * Math.max(0, b))) continue;
         const p = spot(a, b);
         // None right before the lens: from so near they are seen to be pictures.
         const e = ctx.camera.matrixWorld.elements;
@@ -575,7 +577,7 @@ export function createSigns(ctx: Context) {
       }
       for (const p of pictures) p.begin(far ? there : here);
       if (scene === "hail") fireInHail(f, here, t, smooth(t, 7.6, 9));
-      else if (scene === "hailEnds") fireInHail(f, here, t + 40, 0.75 * (1 - smooth(t, 5.4, 7)));
+      else if (scene === "hailEnds") fireInHail(f, here, t + 40, 0.75 * (1 - smooth(t, 5.4, 7)), true);
       else if (scene === "gosen") {
         // Toward Egipto's capital of old: up the river, southwest.
         const [ex, ez] = ctx.project(29.85, 31.25);

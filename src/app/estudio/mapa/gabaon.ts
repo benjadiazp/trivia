@@ -43,6 +43,7 @@ import { MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
+import { walks } from "./actKit";
 import { ANGRY_WALK } from "./codeClips";
 import { createHailFall } from "./hailFall";
 import { AT_EACH, CAVE_STONES, createCave, pusherAt, stoneAt } from "./gabaonCave";
@@ -163,7 +164,9 @@ class Way {
 
 /** Seconds of the kings step (Josué 10:22-27): the stones rolled away, the
  *  kings out and before Josué, led away, the stones back at sunset. */
-const KINGS = { open: [2, 5] as const, out: [5, 8.5] as const, away: 11.5, close: [12.5, 15.5] as const };
+/** The five, in the order the account names them (10:3): each in clothes of his own (aliases.json), or nobody could tell them from their men. */
+const KING_NAMES = ["adoni-zedec", "hoham", "piram", "jafia-1", "debir"];
+const KINGS = { open: [0.1, 2] as const, out: [1.2, 4.6] as const, away: 13.4, close: [13.3, 16] as const };
 
 /** Metres a second: a march by night, and men running for their lives or after them. */
 const MARCH_SPEED = 1.5;
@@ -190,7 +193,9 @@ const TURNS = [7.4, 8.6] as const;
 const COMMANDERS = 3.3;
 
 /** The step at the cave: when the kings run in, when Josué comes, and when the stones are rolled (Josué 10:16-18). */
-const CAVE_T = { in: [0.2, 3], josue: [1.6, 4.6], roll: [5, 8.6] } as const;
+const CAVE_T = { in: [0.4, 5.6], josue: [5.4, 7.8], roll: [7, 10] } as const;
+/** From how far out they come running, in sight all the way (metres from the mouth). */
+const KINGS_FROM = 26;
 /** How far each stone is over the mouth (0-1) at t; and whether it is on its way there (1) or away from it (-1). */
 const shutAt = (phase: "cave" | "kings", i: number, t: number) =>
   phase === "cave"
@@ -327,7 +332,7 @@ export function createGabaon(g: GabaonContext) {
     const tents = TENTED(phase) ? CAMP_BEARINGS.flatMap(() => Array.from({ length: 8 }, () => inst("tent"))) : [];
     const men = (n: number, model: string) => Array.from({ length: n }, () => inst(model));
     // The five kings, named (inspect.ts) by their place among the people of the step (journeys.json).
-    const kings = (first: number) => men(5, "soldier-canaan").map((o, i) => Object.assign(o, { partyIndex: first + i }));
+    const kings = (first: number) => KING_NAMES.map((name, i) => Object.assign(inst(name), { partyIndex: first + i }));
     list =
       phase === "siege"
         ? [...tents, ...kings(0), ...men(BESIEGERS, "soldier-canaan")]
@@ -688,11 +693,14 @@ export function createGabaon(g: GabaonContext) {
         const side = outward + Math.PI / 2;
         const x = cx + Math.sin(outward) * r + Math.sin(side) * (across + away * 18 * unit);
         const z = cz + Math.cos(outward) * r + Math.cos(side) * (across + away * 18 * unit);
-        put(list[n], { x, z, yaw: away > 0.05 ? side : outward }, scale, unit, t, null, (k > 0.02 && k < 0.98) || (away > 0.02 && away < 0.98));
+        put(list[n], { x, z, yaw: away > 0.05 ? side : outward }, scale, unit, t, null, false);
+        // (The steps to the row, and aside when they are led away.)
+        if (k > 0.01 && k < 0.995) walks(list[n], k * 5.5, t, t);
+        else if (away > 0.01) walks(list[n], away * 18, t, t);
         list[n++].visible = t > KINGS.out[0] + i * 0.45 && t < KINGS.away;
       }
       // Josué facing the cave, then turned to his men (10:25).
-      const turn = smooth(8.8, 9.6, t) * (1 - smooth(11, 11.8, t));
+      const turn = smooth(8.8, 9.6, t) * (1 - smooth(12.6, 13.4, t));
       put(list[n++], { x: cx + Math.sin(outward) * josueAt, z: cz + Math.cos(outward) * josueAt, yaw: outward + Math.PI + turn * Math.PI }, scale, unit, t, null, false);
       // His men in a wide half ring before the mouth; those nearest roll the stones.
       for (let i = 0; i < KING_GUARD; i++) {
@@ -705,11 +713,11 @@ export function createGabaon(g: GabaonContext) {
       // The cave at Maquedá: the five kings run in, one after another, and
       // are shut inside (Josué 10:16-18).
       for (let i = 0; i < 5; i++) {
-        const k = clamp01((t - CAVE_T.in[0] - i * 0.35) / (CAVE_T.in[1] - CAVE_T.in[0]));
-        const z = 15 + i * 1.1 - k * (18.5 + i * 1.1);
+        const k = clamp01((t - CAVE_T.in[0] - i * 0.2) / (CAVE_T.in[1] - CAVE_T.in[0]));
+        const z = KINGS_FROM + i * 1.1 - k * (KINGS_FROM + 3.5 + i * 1.1);
         const x = (i % 2 ? 1 : -1) * (0.35 + i * 0.22) * Math.min(1, Math.max(0, z) / 5) + 2.2 * Math.max(0, z / 15);
         const o = list[n++];
-        byCave(o, x, z, Math.PI - 0.12, t, { metres: k * 18, seconds: Math.max(0, t) * 1.6 });
+        byCave(o, x, z, Math.PI - 0.12, t, { metres: k * (KINGS_FROM + 3.5), seconds: Math.max(0, t), clip: "run" });
         o.visible = z > -3;
       }
       // Josué comes up before the mouth, on the camera's side of it, and points
@@ -721,7 +729,7 @@ export function createGabaon(g: GabaonContext) {
       for (let i = 0; i < 14; i++) {
         const left = i % 2 === 0;
         const at = i >> 1;
-        const k = smooth(3 + at * 0.12, 5.6 + at * 0.12, t);
+        const k = smooth(4.9 + at * 0.12, 7.5 + at * 0.12, t);
         const [x1, z1] = left ? [-12 - at * 1.25, 6.5 + ((at * 7) % 3) * 1.1] : [10.8 + at * 1.2, 8.4 + ((at * 5) % 3) * 1.2];
         const [x0, z0] = [x1 * 1.25, z1 + 12];
         const o = list[n++];
@@ -965,7 +973,8 @@ export function createGabaon(g: GabaonContext) {
           if (phase === "siege") return () => on(before(CAMP_BEARINGS[0], LINES - 14, 0, 0.6));
           const [cx, cz] = at(CAVE);
           const [mx, mz] = at(MAQUEDA);
-          // The kings themselves once out of the cave.
+          // The kings on their way into the cave, and once out of it.
+          if (ref === "@kings" && phase === "cave") return (t) => ({ pos: centroid(sample(Math.min(t, CAVE_T.in[1] - 0.8)), 0, 5), yaw: Math.atan2(mx - cx, mz - cz) });
           if (ref === "@kings" && phase === "kings") return (t) => ({ pos: centroid(sample(Math.max(t, KINGS.out[1])), 0, 5), yaw: Math.atan2(cx - mx, cz - mz) });
           return () => ({ pos: ground(cx, cz), yaw: Math.atan2(cx - mx, cz - mz) });
         }

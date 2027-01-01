@@ -4,12 +4,13 @@
 //   about it (2 Reyes 25:1), with a ramp and a ram (Ezequiel 4:2; 21:22).
 // - `breach`: after some 18 months a breach is made (25:3, 4). Which side is
 //   not said: here the north, where the ground is level.
-// - `burning`: the temple first, then the palace and the houses (25:9).
+// - `burning`: the temple first, then the palace and the houses (25:9);
+//   the temple comes down (templeFire.ts), over the city already broken.
 // - `captives`: those left are led away (25:11), north, the way armies went
 //   round the desert.
 // - `desolate`: nobody (2 Crónicas 36:21).
-// The city is the map's own: the steps keep the one of 608 standing
-// (journeys.json `scene.standing`) till it has burned; the ruins are the era
+// The city is the map's own: the first two steps keep the one of 608 standing
+// (journeys.json `scene.standing`); from `burning` on, the ruins are the era
 // `destruida` of towns.json. Nobody is shown hurt.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -18,6 +19,7 @@ import { castOf, clamp01, frameAt, loops, manyOf, mix, painted, rnd, smooth, tow
 import type { Subject } from "./cinema";
 import { BREACH } from "./stageSpots.mjs";
 import type { StoryContext } from "./story";
+import { createTempleFire, TEMPLE_FALLS, type CityFire } from "./templeFire";
 import { TOWNS } from "./townData";
 import { METER } from "./units";
 
@@ -213,7 +215,7 @@ export function createSiege(ctx: StoryContext): Act {
   const siege = castOf([...TENTS.map(() => "tent"), ...BLOCKS.flatMap(() => Array.from({ length: 40 }, () => SOLDIER)), ...Array.from({ length: GUARDS }, () => SOLDIER), ...Array.from({ length: DIGGERS }, (_, i) => (i % 3 ? "babylonian" : SOLDIER))]);
   const STORM = 84;
   const breach = castOf([...Array.from({ length: STORM }, () => SOLDIER), ...Array.from({ length: 8 }, () => "babylonian")]);
-  const TORCH = 26;
+  const TORCH = 22;
   const burning = castOf(Array.from({ length: TORCH }, () => SOLDIER));
   const ROWS = 34;
   const march = castOf([...Array.from({ length: ROWS * 4 }, (_, i) => PEOPLE[(i * 7 + (i >> 4)) % PEOPLE.length]), ...Array.from({ length: 24 }, () => SOLDIER), "ox", "ox", "ox", "ox", "babylonian", "babylonian"]);
@@ -306,34 +308,55 @@ export function createSiege(ctx: StoryContext): Act {
   };
   const temple = wide(TEMPLE);
   const palace = wide(PALACE);
-  type Blaze = { x: number; z: number; r: number; high: number; from: number; big: number };
+  // Its porch to the east (towns.json `templo-salomon`).
+  const house = frameAt(ctx.project(...TEMPLE), 84);
+  const fire = createTempleFire(ctx, house, house.yaw(0));
+  fire.group.visible = false;
+  group.add(fire.group);
+  type Blaze = CityFire & { big: number };
   const FIRES: Blaze[] = [
-    { ...temple, r: 11, high: 15, from: 0, big: 7 },
-    { ...temple, r: 8, high: 9, from: 0.4, big: 6 },
-    { ...palace, r: 16, high: 10, from: 2, big: 6 },
-    ...Array.from({ length: 74 }, (_, i): Blaze => {
-      // Over the north of the city and round the temple mount, spreading south and west.
-      const [x, z] = f.xz(330 * rnd(i + 100), 26 + 420 * rnd(i + 200) ** 1.3);
-      return { x, z, r: 4, high: 4, from: 1.5 + 6 * rnd(i + 300) + Math.hypot(x - temple.x, z - temple.z) / METER / 160, big: 3.4 };
-    }).filter((b) => Math.hypot(b.x - temple.x, b.z - temple.z) > 60 * METER),
+    { ...palace, r: 16, high: 10, from: -2, big: 6 },
+    ...Array.from({ length: 84 }, (_, i): Blaze => {
+      // Over the hill west of the temple and along the spur south of it, near ones and far.
+      const west = i % 4 > 0;
+      const [x, z] = west ? [temple.x - (150 + 420 * rnd(i + 100)) * METER, temple.z + (-260 + 620 * rnd(i + 200)) * METER] : [temple.x + (-60 + 120 * rnd(i + 100)) * METER, temple.z + (260 + 420 * rnd(i + 200)) * METER];
+      return { x, z, r: 3.5, high: 4.5 + 4 * rnd(i + 400), from: -4 + 7 * rnd(i + 300), big: 3.4 };
+    }),
   ];
   const burn = (rate: (n: number) => number, t: number) => {
-    for (const b of FIRES) {
-      const k = smooth(b.from, b.from + 3, t);
-      if (k <= 0) continue;
-      const top = ctx.floorAt ? Math.max(ground(b.x, b.z), ctx.floorAt(b.x, b.z)) : ground(b.x, b.z);
-      const some = b.big > 5 ? 5 : 1;
-      for (let i = rate(12 * some * k); i > 0; i--) {
-        const [a, r] = [Math.random() * 6.3, Math.sqrt(Math.random()) * b.r * METER];
-        ctx.emit("fire", v.set(b.x + Math.cos(a) * r, top + b.high * (0.35 + 0.65 * Math.random()) * METER, b.z + Math.sin(a) * r), 1, 1.5, b.big * (0.7 + 0.6 * Math.random()));
-      }
-      for (let i = rate(0.7 * some * k); i > 0; i--) ctx.emit("soot", v.set(b.x, top + (b.high + 5) * METER, b.z), 1, b.r, b.big > 5 ? 1.5 : 0.8);
-      if (b.big > 5) for (let i = rate(6 * k); i > 0; i--) ctx.emit("spark", v.set(b.x, top + b.high * METER, b.z), 1, b.r, 3);
-    }
+    // (The flames and the smoke are templeFire.ts's: here only what flies off them.)
+    const floor = fire.floor(ground);
+    const high = t < TEMPLE_FALLS + 1 ? 17 : 5;
+    for (let i = rate(26); i > 0; i--) ctx.emit("spark", v.set(temple.x, floor + high * METER, temple.z), 1, 10, 3);
   };
   /** Thin smoke still rising from what burned. */
   const smoulder = (rate: (n: number) => number, much: number) => {
     for (const b of FIRES) for (let i = rate((b.big > 5 ? 1.6 : 0.4) * much); i > 0; i--) ctx.emit("smoke", v.set(b.x + (Math.random() - 0.5) * b.r * METER, ground(b.x, b.z) + 1.5 * METER, b.z), 1, b.r * 0.6, 2.4 + 2 * Math.random());
+  };
+  const torches = Array.from({ length: TORCH }, () => new THREE.Vector3());
+  /** Those who set it on fire: some run out of the court before it, torch in hand, and they all watch it come down. */
+  const burners = (t: number) => {
+    const floor = fire.floor(ground);
+    for (let i = 0; i < TORCH; i++) {
+      const o = burning.all[i];
+      const s = i % 2 ? 1 : -1;
+      const row = i >> 1;
+      const [x1, z1] = [s * (5.5 + 1.9 * row + rnd(i)), 36 + 2.2 * (row % 4) + 1.6 * rnd(i + 9)];
+      const [x0, z0] = [s * (2 + 0.8 * rnd(i + 5)), 23 + 1.2 * rnd(i + 6)];
+      const runs = row < 4;
+      const k = runs ? smooth(-1 + row * 0.5, 3.4 + row * 0.5, t) : 1;
+      const [x, z] = [mix(x0, x1, k), mix(z0, z1, k)];
+      const [wx, wz] = house.xz(x, z);
+      o.position.set(wx, floor, wz);
+      o.yaw = house.yaw(runs && k < 0.99 ? toward(x0, z0, x1, z1) : toward(x, z, 0, 0));
+      o.visible = true;
+      if (k < 0.99 && runs) walks(o, k * Math.hypot(x1 - x0, z1 - z0), t + 3, t);
+      else if (i % 5 === 0) loops(o, "point", i);
+      else o.clip = undefined;
+      // (In the right hand, held out from the body.)
+      const a = o.yaw;
+      torches[i].set(wx + (Math.sin(a) * 0.3 - Math.cos(a) * 0.36) * METER, floor + 1.72 * METER, wz + (Math.cos(a) * 0.3 + Math.sin(a) * 0.36) * METER);
+    }
   };
 
   // --- Led away ----------------------------------------------------------------------
@@ -398,12 +421,13 @@ export function createSiege(ctx: StoryContext): Act {
       lastT = t;
       drawn = { scene, live };
       const rate = (n: number) => Math.floor(n * dt + Math.random());
-      const works = scene === "siege" || scene === "breach" || scene === "burning";
+      const works = scene === "siege" || scene === "breach";
       // (Open again by the time they are led away.)
       bank.visible = stakes.mesh.visible = works;
-      ramp.visible = works || scene === "captives";
+      ramp.visible = works || scene === "burning" || scene === "captives";
       hut.visible = ram.visible = scene === "siege" || scene === "breach";
       for (const c of carts) c.visible = scene === "captives";
+      fire.group.visible = scene === "burning";
       if (bank.visible) layBank();
       if (ramp.visible) layRamp();
       const at = { x: ox, z: oz, r: OPEN / 2 };
@@ -434,19 +458,15 @@ export function createSiege(ctx: StoryContext): Act {
         return { list: breach.shown(), night: 0, weather: { mode: "clear", haze: 0.35, wind: 7, windDir: 0.4 } };
       }
       if (scene === "burning") {
-        ctx.fallWalls("jerusalen", 30, at);
-        for (let i = 0; i < TORCH; i++) {
-          // Outside, before the breach, watching it burn.
-          const o = burning.all[i];
-          const [x, z] = [-34 + (i % 13) * 5.4 + 2 * rnd(i), -30 - 13 * rnd(i + 9) - (i > 12 ? 9 : 0)];
-          put(o, x, z, toward(x, z, -90, 160), heap(x, z));
-          o.clip = undefined;
-        }
+        fire.ask();
+        burners(t);
+        fire.lay(t, fire.floor(ground), FIRES, ground, torches.filter((_, i) => i % 3 === 0));
         if (dt > 0) {
           say("fire", 0.8);
-          burn(rate, t + 0.8);
+          if (t >= TEMPLE_FALLS) say("wallsFall", 0.6);
+          burn(rate, t);
         }
-        return { list: burning.shown(), night: 0.62 * smooth(-3, 3, t), weather: { mode: "clear", haze: 0.5, wind: 4, windDir: 0.4 } };
+        return { list: burning.shown(), night: 0.45, weather: { mode: "clear", haze: 0.4, wind: 4, windDir: 0.4 } };
       }
       if (scene === "captives") {
         lead(t);
@@ -476,7 +496,7 @@ export function createSiege(ctx: StoryContext): Act {
     },
     subject(ref, scene): Subject | null {
       const still = (x: number, z: number, yaw: number): Subject => () => ({ pos: seen.set(x, ground(x, z), z), yaw });
-      if (ref === "@temple") return still(temple.x, temple.z, f.yaw(0));
+      if (ref === "@temple") return () => ({ pos: seen.set(temple.x, scene === "burning" ? fire.floor(ground) : ground(temple.x, temple.z), temple.z), yaw: f.yaw(0) });
       // The nearer of the two companies on the march.
       if (ref === "@army")
         return (t) => {
@@ -497,6 +517,7 @@ export function createSiege(ctx: StoryContext): Act {
       drawn = null;
     },
     dispose() {
+      fire.dispose();
       for (const m of group.children) (m as THREE.Mesh).geometry?.dispose();
       for (const g of made) g.dispose();
       stakes.mesh.dispose();
