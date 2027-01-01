@@ -2426,3 +2426,52 @@ the commanders beside Josué as he speaks; the pace of every march and of the
 crossing; where the twelve set out from, that people watched, that the other ten
 stood behind Josué and Caleb, and Caleb's clothes; how high the smoke and the fire
 were; Josué at the head of the column round Jericó, and two days shown for seven.
+
+## The demons and the pigs, and eight cards seen at 4 s and 11 s (2027-01-01)
+
+Found by a viewer who looked at every step at 4 s and at 11 s; each cured and
+seen again in stills at those seconds.
+
+- **Los demonios y los cerdos** (`jesus` 11; tableau `gerasenos`, act `swine` in
+  `swine.ts`) had only the high map. Now four shots: the man runs from the tombs to Jesús on
+  the beach (Marcos 5:2, 6; Lucas 8:27); he kneels before him (Marcos 5:6);
+  the herd, 2,000 (Marcos 5:13), comes down a break in a bluff into the
+  lake, seen from 35 m over the water (Mateo 8:32), while its keepers
+  run off (Marcos 5:14); he sits clothed and calm before Jesús, and people of the
+  region look on from a way off (Marcos 5:15; Lucas 8:35). One man, as in
+  Marcos and Lucas; Mateo 8:28 counts two (the study note on Marcos 5:2).
+  - The place: the east shore 1.5 km south of Kursi, where the hills of the map come
+    nearest the water. Perspicacia («Gadarenos») says that the ruins of Kursi fit
+    the account best, and that it isn't certain.
+  - The pigs are made in code (no model of one): lean, dark, bristly. They go
+    under behind the foam and are gone by 14.6 s, when the shot is another.
+  - The drawn lake is a hand deep for some 20 m off this shore and looks like
+    wet sand there, so the bluff stands out into it (`OUT`).
+- **`pablo-3` 10**: the embrace is filmed from behind the elder. Pablo's arm goes
+  over his shoulder and through his cloak, which from the side was a
+  stump. The third head is out from between theirs. The elder is another model:
+  the light blue over `greek-man`'s cloak left its specks and holes in sight.
+- **`pablo-2` 12**: Áquila, Priscila and Pablo at work in one picture (Hechos 18:3). The leather
+  hangs further out, clear of Pablo's knee, which came through it.
+- **`pablo-1` 3**: from 8.2 s Pablo, Sergio Paulo on his seat and Bar-Jesús
+  together (Hechos 13:7-11).
+- **`jesus` 16**: all of it sooner (`L` in stages.ts): the stone is being moved at 4 s and Lázaro is
+  coming out at 11 (Juan 11:39-44). A natural rock's edge goes 2.6 m further down, for
+  the hillside falls away beside it.
+- **`pablo-roma` 7 and 8**: the dark of the hold stood up to her rail, over the
+  deck: the black slab. The «ribbon of foam» was her own side that had
+  fallen away, awash, with its pale strake and its jagged cut: it sinks now. The bank has the sea's
+  colour under the water and wet sand at its top, so nothing cuts it
+  straight. Pablo is followed as he comes up the beach.
+- **`pablo-roma` 14**: nobody stands between the camera and Pablo.
+- **`jesus` 18**: the name of whoever rides (the clip `ride`, also María's) stands at a
+  rider's height, not a standing man's (`bodyOf`, gaze.ts).
+- **`jonas` 1**: the shot goes with Jonás, not with the ship, and from a side where
+  no rope crosses him as he is lifted over the rail (Jonás 1:15).
+
+Ours, not the Bible's: in `jesus` 11 the bluff and its break, that the tombs were two
+doorways in rock (the study note says caves or chambers cut in it), where
+each stood, how the man looked before and after (Lucas 8:27 says he wore no
+clothes: he has a cloth round his waist), who came to look and how many, the looks of the
+pigs, their pace and that it took six seconds; in the others, the places of the
+people and the seconds.

@@ -1,7 +1,7 @@
 // Accounts told in code, each a scene of a module of its own: the shipwreck
 // at Malta (wreck.ts), the end of Jerusalén (siege607.ts), Babel
 // (babel.ts), the birth in Belén (birth.ts), the flight to Egipto (flight.ts),
-// the entry into Jerusalén (entry.ts). The effect `{ type: "act", scene }`
+// the entry into Jerusalén (entry.ts), the herd of the gerasenos (swine.ts). The effect `{ type: "act", scene }`
 // (journeys.json); how long each lasts is the step's own `scene.seconds`.
 //
 // A new account: a module that makes an `Act` (below), its scenes in SCENES,
@@ -17,6 +17,7 @@ import type { ModelInstance } from "./models";
 import type { StoryContext } from "./story";
 import type { setWeatherStory } from "./weather";
 import { SIEGE_GROUND, createSiege } from "./siege607";
+import { createSwine, SWINE_GROUND } from "./swine";
 import { METER } from "./units";
 import { createWreck } from "./wreck";
 
@@ -46,11 +47,12 @@ const SCENES: { scenes: string[]; make: (ctx: StoryContext) => Act }[] = [
   { scenes: ["entry"], make: createEntry },
   { scenes: ["birth"], make: createBirth },
   { scenes: ["flight"], make: createFlight },
+  { scenes: ["swine"], make: createSwine },
 ];
 
 /** Whether a point is where an account is told: nothing grows there, in any year, as with the tableaux (sceneLand.ts). */
 export function actGround(project: (lat: number, lon: number) => [number, number]) {
-  const spots = [...BABEL_GROUND, ...SIEGE_GROUND, ...ENTRY_GROUND, ...BIRTH_GROUND].map(([lat, lon, r]) => ({ at: project(lat, lon), r: r * METER }));
+  const spots = [...BABEL_GROUND, ...SIEGE_GROUND, ...ENTRY_GROUND, ...BIRTH_GROUND, ...SWINE_GROUND].map(([lat, lon, r]) => ({ at: project(lat, lon), r: r * METER }));
   return (x: number, z: number) => spots.some((c) => Math.abs(x - c.at[0]) < c.r && Math.abs(z - c.at[1]) < c.r && Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 

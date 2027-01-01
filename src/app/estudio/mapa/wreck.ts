@@ -21,7 +21,7 @@ import { createMaltaShore } from "./maltaShore";
 import { TABLEAUX } from "./tableau";
 import type { StoryContext } from "./story";
 import { METER } from "./units";
-import { deckAt } from "./voyage";
+import { deckAt, WAIST } from "./voyage";
 import { drawnSea, layOnWaves, SHIP_DRAFT, setSeaWeather, waterCuts, type HullCut } from "./water";
 
 /** Where she strikes, in the frame of the beach: x, z, and the way her bow points (as `malta` has her). */
@@ -175,7 +175,9 @@ export function createWreck(ctx: StoryContext): Act {
   const broken = new THREE.Group();
   hull.add(broken);
   {
-    const shape = new THREE.Shape([...GIRTH.map(([y, w]) => new THREE.Vector2(w - 0.16, y)), ...[...GIRTH].reverse().map(([y, w]) => new THREE.Vector2(0.16 - w, y))]);
+    // (Under the deck only: up to her rail it stood across the deck, a black slab.)
+    const inside = GIRTH.filter(([y]) => y < WAIST - 0.1);
+    const shape = new THREE.Shape([...inside.map(([y, w]) => new THREE.Vector2(w - 0.16, y)), ...[...inside].reverse().map(([y, w]) => new THREE.Vector2(0.16 - w, y))]);
     const hold = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: "#0d0906", side: THREE.DoubleSide }));
     hold.position.z = -3.4;
     broken.add(hold);
@@ -210,15 +212,26 @@ export function createWreck(ctx: StoryContext): Act {
   }
   // The bank she struck: sand under the waves, awash at its top (27:41).
   const bank = (() => {
-    const g = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    const g = new THREE.SphereGeometry(1, 120, 48, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = g.getAttribute("position");
+    // Dry sand at its top, wet below, and the colour of the deep water under that:
+    // in the trough of a wave, or where her hull cuts the sea, it has no edge.
+    const colours = new Float32Array(p.count * 3);
+    const [deep, wet, sand] = ["#1d3234", "#57503e", "#8c7a59"].map((h) => new THREE.Color(h));
+    const tone = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
       const k = 1 + 0.12 * Math.sin(Math.atan2(z, x) * 3 + 1) + 0.07 * Math.sin(Math.atan2(z, x) * 7);
-      p.setXYZ(i, x * 21 * k, y * 2.6 - 2.45, z * 7 * k);
+      const [bx, bz] = [x * 21 * k, z * 7 * k];
+      // Uneven, and rippled by the sea.
+      const by = y * 2.6 - 2.47 + 0.09 * Math.sin(bx * 0.9 + 1.4 * Math.sin(bz * 0.7)) + 0.06 * Math.sin(bz * 1.7 - bx * 0.6) + 0.02 * Math.sin(bz * 7 + 1.5 * Math.sin(bx * 1.3));
+      p.setXYZ(i, bx, by, bz);
+      const grit = 0.1 * Math.sin(bx * 2.1 + bz * 3.7) * Math.sin(bx * 0.7 - bz * 1.9);
+      tone.copy(deep).lerp(wet, smooth(-1, -0.25, by + grit)).lerp(sand, 0.8 * smooth(-0.05, 0.22, by + grit)).toArray(colours, i * 3);
     }
+    g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
     g.computeVertexNormals();
-    const mesh = new THREE.Mesh(painted(g, "#a08a63"), wood);
+    const mesh = new THREE.Mesh(g, wood);
     mesh.scale.setScalar(METER);
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -262,8 +275,9 @@ export function createWreck(ctx: StoryContext): Act {
     const sink = smooth(GIVES + 1.4, GONE, at);
     const last = smooth(GONE, LATER + 34, at);
     const [port, starboard] = sides;
-    // The port side falls out over the water and lies there.
-    port.position.set(0.4 * fall + 2.6 * sink, -1.5 * sink - 0.9 * last, -0.9 * fall - 1.6 * sink - 1.5 * last);
+    // The port side falls out over the water and goes under: awash, its pale
+    // strake with the jagged cut beside it looked like a ribbon of foam.
+    port.position.set(0.4 * fall + 2.6 * sink, -3.4 * sink - 0.9 * last, -0.9 * fall - 1.6 * sink - 1.5 * last);
     port.rotation.set(-0.05 * fall + shake, 0.05 * fall + 0.12 * sink, -0.32 * fall - 0.42 * sink + 0.03 * Math.sin(at * 1.7) * sink);
     // The other settles by the stern, still hanging on by the keel.
     starboard.position.set(-0.3 * fall - 0.5 * sink, -0.35 * fall - 1.1 * sink - 0.8 * last, -0.25 * fall - 0.75 * sink);

@@ -276,6 +276,15 @@
       "looks": [{"robe": "#d8caa6", "sash": "#c6b68e", "skin": "#d2c39d", "bands": [[0.1, 1.6, 0.13, "#c8b892"]]}],
       "wears": [{"piece": "boundHead", "colour": "#dccfad"}, {"piece": "windings", "colour": "#dccfad"}]
     },
+    "endemoniado": {
+      "base": "egyptian-man",
+      "looks": [{"kilt": "#6f604c", "hair": "#1d1510"}],
+      "wears": [{"piece": "longHair", "colour": "#1d1510"}]
+    },
+    "endemoniado-sano": {
+      "base": "israelite-fisherman",
+      "looks": [{"tunic": "#d9cdb2", "mantle": "#6f5b45", "belt": "#7a5a3c"}]
+    },
     "belsasar": {
       "base": "merchant",
       "named": true,
