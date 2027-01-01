@@ -195,7 +195,9 @@ const rockTomb = (reach: (a: number) => number, angles: number[], w: number, h: 
     const r = mix(r0, r1, out);
     const [x, y] = [s * r, MOUTH + c * r];
     const lump = (hewn ? smooth(0.12, 0.4, out) : smooth(-0.1, 0.15, out)) * 0.42;
-    return [x, y, z - 3.2 * out ** 2.2 + lump * grit(x, y, z)];
+    // (A natural rock goes on down where the hillside falls away beside it: its edge hung in the air.)
+    const foot = hewn ? 0 : 2.6 * out * smooth(0.3, -0.2, c);
+    return [x, y - foot, z - 3.2 * out ** 2.2 + lump * grit(x, y, z)];
   };
   for (const [k, z, l] of rings)
     for (const a of angles) {
@@ -494,7 +496,7 @@ export function createStages(ctx: StageContext) {
   const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
 
   // Lázaro's: when the stone goes, he prays, he calls, Lázaro comes out.
-  const L = { stone: 4.5, away: 7.5, pray: 8, call: 11, out: 12.2, stands: 15.5 };
+  const L = { stone: 3.6, away: 5.8, pray: 6, call: 8.2, out: 9, stands: 12 };
   const J = { down: 0.5, in: 5.6, under: 7, below: 8.9, rise: 9.7, up: 11, dove: 11.6, on: 14.8 };
   const G = { come: 7, there: 14, judas: 17 };
   const lazarusAt = (t: number) => mix(-2.3, 1.7, clamp01((t - L.out) / (L.stands - L.out)));
@@ -502,7 +504,7 @@ export function createStages(ctx: StageContext) {
   /** Where the scene's first figure is at t: a shot samples it many times over, so nobody else is placed. */
   const chariotAt = (t: number) => mix(-45, 22, clamp01(t / 14));
   const LAZARUS_STAND: [number, number] = [-0.8, 7.5];
-  const jesusAt = (t: number) => walk([[0, -4, 15], [4, ...LAZARUS_STAND]], t);
+  const jesusAt = (t: number) => walk([[0, -3.2, 13.2], [3.2, ...LAZARUS_STAND]], t);
   const leadAt = (scene: StageScene, t: number): [number, number] => {
     if (scene === "chariot") return [0, chariotAt(t)];
     if (scene !== "lazarus") return [0, 0];

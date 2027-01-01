@@ -40,6 +40,7 @@ export const STORY_SUBJECTS = [
   "@floodAltar", // Noé's altar
   "@inscription", // the altar with words on it (inscription.ts)
   "@riders", // María and the child on the donkey, José leading it (flight.ts)
+  "@herd", // where the pigs of the gerasenos go into the lake (swine.ts)
   "@army", // the pursuers' lead chariots
   "@pillar", // the pillar of fire
   "@sea", // the middle of the way through the sea

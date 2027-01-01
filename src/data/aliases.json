@@ -285,6 +285,16 @@
     "piram": { "base": "merchant", "named": true, "looks": [{ "robe": "#1f5c60", "trim": "#d8c48c", "cap": "#1f4f58", "belt": "#8a5a2a" }], "wears": [{ "piece": "headband", "colour": "#f0c34e" }, { "piece": "chain", "colour": "#d8d4c4" }] },
     "jafia-1": { "base": "nehemias", "named": true, "looks": [{ "coat": "#2f4680", "trim": "#dfe0d8", "shoes": "#4a3220" }], "wears": [{ "piece": "headband", "colour": "#f0c34e" }, { "piece": "sash", "colour": "#c9ccd0" }] },
     "debir": { "base": "merchant", "named": true, "looks": [{ "robe": "#c08a2c", "trim": "#7a2f25", "cap": "#7a2f25", "belt": "#5a2a1e" }], "wears": [{ "piece": "headband", "colour": "#f0c34e" }, { "piece": "locks", "colour": "#1c1511" }] },
+    "endemoniado": {
+      "base": "egyptian-man",
+      "looks": [{"kilt": "#6f604c", "hair": "#1d1510"}],
+      "wears": [{"piece": "longHair", "colour": "#1d1510"}]
+    },
+    "endemoniado-sano": {
+      "base": "israelite-fisherman",
+      "looks": [{"tunic": "#d9cdb2", "mantle": "#6f5b45", "belt": "#7a5a3c"}],
+      "wears": [{"piece": "longHair", "colour": "#1d1510"}]
+    },
     "belsasar": {
       "base": "merchant",
       "named": true,

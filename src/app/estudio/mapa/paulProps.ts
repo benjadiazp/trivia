@@ -185,7 +185,7 @@ export function dyedCloth() {
 export function tentCloth() {
   const [W, L] = [18, 40];
   // How it lies, from the lap out: ahead, up.
-  const line: [number, number][] = [[0.13, 0.67], [0.3, 0.69], [0.54, 0.68], [0.67, 0.54], [0.71, 0.28], [0.78, 0.07], [0.95, 0.035], [1.3, 0.03], [1.62, 0.025]];
+  const line: [number, number][] = [[0.13, 0.67], [0.3, 0.69], [0.54, 0.68], [0.73, 0.55], [0.8, 0.28], [0.86, 0.07], [1, 0.035], [1.3, 0.03], [1.62, 0.025]];
   const pos: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
