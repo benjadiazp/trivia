@@ -302,3 +302,10 @@ waits for the owner. The list must not be filled again with polish.
   labels say «Sergio Paulo» and «Priscila», as the texts do. Left: Filipos' prison
   (a step has one scene), Listra's temple of Zeus. Pictures in
   `bench/results/pablo-1231/`.
+- **2027-01-01, early.** Merged: Gabaón 0, 1, 2, 4, 5 and Éxodo 8, 13, 17, 25 filmed
+  again, and Sinaí's rock without its two-tone blotches; no text changed. They cost
+  more than the old shots (4 to 26 %, table in `plans/estudio/stories.md`), for people
+  now stand near the camera; `exodo` 17 takes 19 ms at 4K, within what the filmed
+  steps take (the burning bush: 18 to 29, as before). Accepted. Left: Jericó's dust
+  hides much of the ruins after 13 s. Pictures in `bench/results/exodo-gabaon-0101/`.
+  With this the first round of fresh eyes is cured.
