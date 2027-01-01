@@ -749,7 +749,9 @@ export function createTableaux(ctx: Context) {
   };
   /** Its points on the ground under them (again when a finer tile comes in). */
   const drape = (m: THREE.Mesh, c: Cast, f: ReturnType<typeof frameOf>) => {
-    const y = (x: number, z: number) => ground(...f.xz(c.x + x, c.z + z));
+    // (A mesh's own x runs to the left in the scene's metres: unturned, the sand took the
+    // heights of its other side, and where a beach sloped half of it lay under the ground.)
+    const y = (x: number, z: number) => ground(...f.xz(c.x - x, c.z + z));
     const p = m.geometry.getAttribute("position");
     let sum = 0;
     for (let i = 0; i < p.count; i += 97) sum += y(p.getX(i), p.getZ(i)) / METER;

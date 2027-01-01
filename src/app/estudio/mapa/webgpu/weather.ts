@@ -374,16 +374,16 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
   // pay for it.
   const meters = world.y.div(W.yPerMeter);
   const snow: N = float(0).toVar();
-  If(meters.greaterThan(W.snowLine.sub(400)), () => {
+  If(meters.greaterThan(W.snowLine.sub(select(px.greaterThan(20 * METER), float(960), float(400)))), () => {
     // Ragged by the absolute place (coarse enough to be precise anywhere),
     // as the roofs are (weatherOnSurface): their snow and the ground's meet.
     // It lies lower where the ground is gentle: steeper slopes shed it.
     // From far off the belt it thins out over is wider: hilltops only just
     // over the line were white specks all over the dark woods below it.
-    const soft = clamp(px.div(METER).sub(20), 0, 90);
+    const soft = clamp(px.div(METER).sub(20), 0, 90).add(clamp(px.div(METER).sub(110), 0, 200));
     snow.assign(smoothstep(W.snowLine.sub(110).sub(soft), W.snowLine.add(190).add(soft), meters.add(snowRagged(world.xz, px)).sub(float(1).sub(nrm.y).mul(500))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
     const lit = max(dot(nrm, u.sunDirection), 0).mul(0.5).add(0.62);
-    color.assign(mix(color, vec3(0.86, 0.89, 0.94).mul(lit), snow.mul(0.95)));
+    color.assign(mix(color, vec3(0.86, 0.89, 0.94).mul(lit), snow.mul(mix(float(0.95), float(0.7), smoothstep(20 * METER, 200 * METER, px)))));
   });
   // The rest only in wet weather, at dawn with dew, or in a flash.
   If(W.wet.add(W.dew).add(W.flash).greaterThan(0.001), () => {
@@ -448,7 +448,14 @@ const snowRagged = (ground: N, px?: N): N => {
     const n: N = noise(at).sub(0.5).mul(metres);
     return px ? n.mul(float(1).sub(smoothstep(size * 0.15 * METER, size * 0.5 * METER, px))) : n;
   };
-  return drift(turned(260, 0.8, 0.6).add(pull), 260, 170).add(drift(turned(83, 0.43, -0.9).add(pull), 83, 95)).add(drift(turned(24, 0.95, 0.31), 24, 60));
+  // From high up those are gone and the coarse heights alone drew the edge:
+  // smooth white lumps, as clouds. There drifts of some kilometres tear it.
+  const high: N = float(0).toVar();
+  if (px)
+    If(px.greaterThan(20 * METER), () => {
+      high.assign(noise(turned(1400, 0.6, 0.8)).sub(0.5).mul(480).add(noise(turned(520, 0.28, -0.96)).sub(0.5).mul(200)).mul(smoothstep(20 * METER, 90 * METER, px)));
+    });
+  return drift(turned(260, 0.8, 0.6).add(pull), 260, 170).add(drift(turned(83, 0.43, -0.9).add(pull), 83, 95)).add(drift(turned(24, 0.95, 0.31), 24, 60)).add(high);
 };
 
 

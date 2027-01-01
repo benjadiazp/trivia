@@ -274,3 +274,16 @@ waits for the owner. The list must not be filled again with polish.
   217/300 -> 133/133 ms, film 234/117 -> 100/117; no gap between pictures over
   100 ms (they were up to 249). What is left is the story's first frame (133 ms),
   spread over many small parts. Pictures of ten views as before.
+- **2026-12-31, night.** Fresh eyes, first round: three viewers over the stories up
+  to Pablo's journeys, the last six stories and 17 towns looked at by the main
+  session. The weakest scenes went to three agents (Gabaón and Éxodo; Creación to
+  Jesús; Pablo). Cured by the main session: a square in the sea round the camera
+  (the near picture of the depths is shallower than the data), islands and woods
+  nearly black from high up, the map's end (a white ragged border; now the
+  horizon's colour, sea and land alike), snow like white lumps, a black band on
+  Sinar's horizon, Babilonia's ground like snow at night, the Mar Grande named
+  twice and «Imperio romano» across the sea, Sarepta's wheat green in the drought,
+  and the beaches of Sidón and Bellos Puertos cut by a ruled line (their sand was
+  laid on the heights of its other side). Pictures in
+  `bench/results/lejos-1231/`. Malta's fire and Jerusalén's in 607 are particles:
+  a still picture does not show them, no fault.
