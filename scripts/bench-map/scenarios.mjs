@@ -15,6 +15,17 @@ export const SCENARIOS = [
     setup: `await B.go(30, "jerusalen", 0.1);`,
   },
   {
+    // From here a town is drawn whole from its far pictures (past 2.5 km it stood empty till 2026-12-31).
+    id: "jerusalen-6km",
+    label: "Jerusalén 30 E.C., 6 km",
+    setup: `await B.go(30, "jerusalen", 0.6);`,
+  },
+  {
+    id: "babilonia-6km",
+    label: "Babilonia 539 a.E.C., 6 km",
+    setup: `await B.go(-539, "babilonia", 0.6);`,
+  },
+  {
     id: "jerusalen-calle",
     label: "Jerusalén 30 E.C., street level",
     // 40 m from the point looked at, 8 m up (the ground keeps the camera above it).

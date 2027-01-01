@@ -29,6 +29,7 @@ const OUT = opt("out", `${TMP}/bench-map-perf-probe-${VIEW}${PARAMS.replace(/[^a
 
 const VIEWS = {
   "1km": `await B.go(30, "jerusalen", 0.1);`,
+  "6km": `await B.go(30, "jerusalen", 0.6);`,
   calle: `await B.go(30, "jerusalen", 0.1); await B.pose(0.004, 0.0008);`,
   mediterraneo: `await B.go(30, "jerusalen", 60);`,
   patios: `await B.go(-1000, "jerusalen", 0.025);`,

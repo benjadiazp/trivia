@@ -42,7 +42,7 @@ no new model, no paid credit and no choice of the owner's.
 
 - [x] Jerusalén's street, Rabá's and Babilonia: are the slowest frames worse
   since the last deploy? No (see the log).
-- [ ] The other rows of [open work](estudio/open-map-work.md) marked "time
+- [x] The other rows of [open work](estudio/open-map-work.md) marked "time
   again on a quiet PC".
 
 ### 2. Faults people can see
@@ -78,8 +78,8 @@ The rules, points and look of each game stay as they are.
 ### 5. Smoothness
 
 - [x] The long frames when a story opens or changes step.
-- [ ] Storms at 4K; the shade under the temple's porticoes made cheaper; the
-  far shore drawn twice in the water's mirror.
+- [x] Storms at 4K; the shade under the temple's porticoes made cheaper; the
+  far shore drawn twice in the water's mirror. (Measured; none worth a change: see the log.)
 - [x] Light and ground: far hills too bright on one side, houses shaded by the
   houses beside them, the sun near the horizon. (To be timed: see the log.)
 
@@ -309,3 +309,16 @@ waits for the owner. The list must not be filled again with polish.
   steps take (the burning bush: 18 to 29, as before). Accepted. Left: Jericó's dust
   hides much of the ruins after 13 s. Pictures in `bench/results/exodo-gabaon-0101/`.
   With this the first round of fresh eyes is cured.
+- **2027-01-01, before dawn.** Timed at 4K in turns, live (`59a3bac3`) against this
+  day's main. The card takes +1.4 ms at Jerusalén 1 km (of 18.6), +1.3 in Babilonia,
+  +1.1 in the storm, +0.8 at the lake, +0.65 over the Mediterranean, +0.2 in a story
+  step; from 6 km +2.1 over Jerusalén and +1.5 over Babilonia, whose towns the live
+  version leaves empty. Babilonia's slowest frames are better (p95 34.5 -> 22).
+  Uncapped, Jerusalén and the storm show frames of 350 to 400 ms in both versions:
+  the test's own, for held to 60 a second none passes 51 ms.
+  - Step 5's second box: the water's mirror costs 0.3 ms at the lake, within the
+    noise: the far shore stays in it. The storm costs what fair weather does; shade
+    4.6 ms, rain, haze and clouds some 1.4 each: nothing to cut. The cheaper shade
+    under the porticoes only runs with the shade maps off, which nobody has by
+    default: left.
+  - The bench has two new views, `jerusalen-6km` and `babilonia-6km`.
