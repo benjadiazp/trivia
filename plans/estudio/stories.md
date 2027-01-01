@@ -129,7 +129,7 @@ duró cada día creativo; cada uno duró al menos miles de años."
 | Día 4 (1:14-19) | sun, moon and stars made visible from the earth (created "in the beginning"); the haze clears to a blue sky (g21.3) | the cloud cover clears, a night with stars and moon, then day | |
 | Día 5 (1:20-23) | sea creatures, "great sea creatures", flying creatures | plesiosaurs off Carmel and Jope, pterosaurs over the coast, birds | the kinds (fossil animals as museum reconstructions) |
 | Día 6 (1:24-25) | land animals; the Bible doesn't name dinosaurs but God made all things; they fit days 5 and 6; the Bible doesn't say when or how they disappeared | herds of sauropods, ceratopsians, stegosaurs and theropods in the valleys of Jezreel and Hula and on the Golán | the kinds, places and herds |
-| Adán, 4026 a.E.C. (2:7, 8, 21, 22) | Adán formed, then Eva; Edén's traditional site south of Lake Van (Perspicacia «Edén»), gone with the Flood | a garden of trees at Edén until 2370 a.E.C.; links to Adán and Eva in the genealogy; no people models | where exactly |
+| Adán, 4026 a.E.C. (2:7, 8, 21, 22) | Adán formed, then Eva; Edén's traditional site south of Lake Van (Perspicacia «Edén»), gone with the Flood | a garden of trees at Edén until 2370 a.E.C.; links to Adán and Eva in the genealogy; since December 31 the two of them, near | where exactly |
 
 The dinosaurs are gone in the Adán step: the map never shows them with
 humans (the sources say Job lived long after them; not when they ended).
@@ -2230,3 +2230,52 @@ ravens and the cloaks, seen only still. Weak: the hail is dark, and the men in i
 Elías is small from 9 s on, and Jezreel isn't in sight at the end; the bank
 where Ciro's men dig is smooth and bare; Moisés's robe shows a little at the
 shoulder.
+
+## What a fresh viewer could not read, December 31
+
+People new to the map saw every step at 4 s and at 11 s. This is what they
+found in `creacion`, `diluvio`, `abrahan`, `sodoma`, `jacob`, `jose` and `jesus`.
+
+- **Plants** (`creacion` 5; Génesis 1:11, 12): the camera stands on the ground
+  of the Jezreel valley while grass, shrubs and trees with fruit come up
+  (`THIRD`, `ORCHARD`). Ours: which trees, where, and that they grow in
+  seconds. The pale angular patches were the bare rock's picture in the coarse
+  far relief, still there from above and no longer in the frame.
+- **Sun, moon and stars** (`creacion` 6; 1:14-19): from the lake's east shore,
+  the clouds part, the sun sets, then a young moon and the stars. The order
+  within those seconds is ours.
+- **Sea and air** (`creacion` 7; 1:20-23): the camera 3 m over a quiet sea,
+  plesiosaurs, a whale, dolphins and pterosaurs near (`makeShoal`). The kinds
+  and that they are together are ours. A shot at sea counts its height from
+  the sea's bed (here some 7 m down), not from the water.
+- **Adán and Eva** (`creacion` 9; 2:8, 9, 22): near, on green ground, with fruit
+  trees, the river and quiet animals. The garden had never been green when
+  the year changed with the camera still far: it was made once, too early.
+  They wear clothes here for decency only: they were naked (2:25).
+- **Moria** (`abrahan` 10): both faces from 8 s on, the ram beside them.
+- **Sarái's hair** came through her veil (`abrahan` 3, `sodoma` 2): bound to
+  the head, and the veil to the neck. `mend-weights.mjs` (`HAIR`) leaves out
+  the hair the veil hides. The women round Lot wear the same model.
+- **Fields in a clearing** (`jesus` 6, 14, 21, `abrahan` 3): the painted rows, the
+  tall crop and the terraces' walls thin out in an uneven line round the bare
+  ground of every stage and tableau (`farmland.ts` `clearings`): one cure for all.
+  Not yet round Babel, the sieges, the entry or the birth (`acts.ts`).
+- **The smoke of Sodoma** seen from Mamré (`sodoma` 4; 19:28, "como el humo
+  denso de un horno"): one broad column.
+- **The stairway** (`jacob` 1): the wall across its foot was the fold of Betel's
+  flock. No town's fold stands within 90 m of a staged account now.
+- **Siquem** (`jacob` 8): three men that are not one.
+- **José** (`jose` 0 and 1; 37:12-17): his father sends him off from the tents,
+  and the man at Siquem points the way. Sourced: that Jacob sent him from
+  the valley of Hebrón, and that a man found him wandering and told him of
+  Dotán. Ours: who stands by and how they all look.
+- **Transfiguration** (`jesus` 15; Mateo 17:1-8): the glow is laid over the snow
+  instead of added to it, behind him, with a faint one on his face.
+- **Into Jerusalén** (`jesus` 18): those who walk leave the middle of the road open,
+  and the near view is from ahead of him.
+
+Left as they are: the rainbow (`diluvio` 7) comes at 17.8 s with the words that
+name it. The ark touching ground (`diluvio` 5) still looks afloat at 11 s:
+the mountains are under the water then, as the text says. A lean, a splash
+and a nearer camera were tried: the first two were not seen, and the third
+showed the land too soon.

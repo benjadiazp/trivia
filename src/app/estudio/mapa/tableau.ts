@@ -703,7 +703,7 @@ export function createTableaux(ctx: Context) {
       const r = Math.min(1, Math.hypot((i % N) - 31.5, Math.floor(i / N) - 31.5) / 31);
       // Laid over what is behind it, not added to it: added to the snow of the
       // Hermón it was all past white, a flat disc with a hard edge.
-      const k = Math.round(255 * 0.62 * (0.5 + 0.5 * Math.cos(Math.PI * r)) ** 1.5);
+      const k = Math.round(255 * 0.72 * (0.5 + 0.5 * Math.cos(Math.PI * r)) ** 1.5);
       data.set([255, 255, 255, k], i * 4);
     }
     const map = new THREE.DataTexture(data, N, N);
