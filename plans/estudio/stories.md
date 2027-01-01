@@ -2279,3 +2279,9 @@ name it. The ark touching ground (`diluvio` 5) still looks afloat at 11 s:
 the mountains are under the water then, as the text says. A lean, a splash
 and a nearer camera were tried: the first two were not seen, and the third
 showed the land too soon.
+
+The card's work (ms a frame at 1200x675, shadows as they come, before and
+after): `creacion` 5 2.8 and 2.8, 7 1.9 and 1.9, 8 3.5 and 3.2, 9 3.7 and 3.5.
+`jose` 0 went from 2.2 to 4.7: it was an empty land from afar and is now
+people, tents and a flock from near, as `jesus` 15 is (4.8). Not measured at
+4K.
