@@ -287,3 +287,11 @@ waits for the owner. The list must not be filled again with polish.
   laid on the heights of its other side). Pictures in
   `bench/results/lejos-1231/`. Malta's fire and Jerusalén's in 607 are particles:
   a still picture does not show them, no fault.
+- **2026-12-31, late.** The other nine towns looked at: nothing to cure (the straight
+  line east of the Jordán in 30 E.C. is the Imperio romano as its source map draws
+  it, very roughly). Merged: Creación 5 to 7 and 9 filmed from near, José in his
+  first two steps, Sodoma, the Moria, the entry into Jerusalén, and no crop rows
+  under the people of any scene; no text changed. `jose` 0 costs 4.7 ms instead of
+  2.2 (at 1200x675): it was an empty land from afar, and now costs what the other
+  filmed steps do. Accepted. The light of the transfiguration, which had come out
+  too faint, made stronger. Pictures in `bench/results/historias4-1231/`.

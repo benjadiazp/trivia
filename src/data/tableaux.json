@@ -1237,14 +1237,14 @@
       "at": [33.41495, 35.85727], "facing": 20, "bare": 8, "night": 0.62, "looks": [[0, 0, 3], [2, 3, 0]],
       "cast": [
         {"model": "jesus", "x": 0, "z": 1.2, "face": 180, "clip": "idle"},
-        {"model": "+glow", "x": 0, "z": 1.75, "face": 0, "up": 2, "scale": 5},
+        {"model": "+glow", "x": 0, "z": 1.75, "face": 0, "up": 1.75, "scale": 6.2, "strength": 1.35},
         {"model": "moises", "x": -1.9, "z": 1.5, "face": 110, "clip": "idle", "show": [4.2, 99]},
         {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "idle", "show": [4.2, 99]},
         {"model": "pedro", "x": -1.2, "z": -3.6, "face": 18, "clip": "kneel"},
         {"model": "santiago-2", "x": 2.15, "z": -4.0, "face": 335, "clip": "pray"},
         {"model": "juan-apostol", "x": 3.4, "z": -2.3, "face": 312, "clip": "kneel"},
         {"model": "+cloud", "x": 0, "z": 2.2, "up": 4.1, "scale": 7, "t": [7, 10.6]},
-        {"model": "+glow", "x": 0, "z": 0.85, "face": 0, "up": 1.62, "scale": 1.5, "strength": 0.25}
+        {"model": "+glow", "x": 0, "z": 0.85, "face": 0, "up": 1.62, "scale": 0.95, "strength": 0.85}
       ]
     },
     "templo-doce": {
