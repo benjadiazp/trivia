@@ -117,8 +117,17 @@ export const groundView = uniform(0).setGroup(renderGroup);
 export const soilTune = uniform(new THREE.Vector4(1, 1, 1, 1)).setGroup(renderGroup);
 /** The least brightness of the far land seen from low (linear light): dark woods under a clear sky. */
 const FAR_LAND = 0.075;
-/** How low the camera is for that lift (1 near the ground, 0 from 3 km up): one number a picture, not one a pixel. */
-const farFromLow: N = uniform(0).setGroup(renderGroup).onRenderUpdate(((frame: { camera?: THREE.Camera }) => 1 - THREE.MathUtils.smoothstep(frame.camera?.matrixWorld.elements[13] ?? 1, 0.05, 0.3)) as never);
+/**
+ * How much of that lift, by the camera's height (world units): all of it near
+ * the ground, none from 3 km up, and most again where countries are seen
+ * whole (30-80 km): beside lands under a territory's pale colour, those with
+ * none (Chipre, Creta, the islands) were nearly black. One number a picture,
+ * not one a pixel.
+ */
+const farFromLow: N = uniform(0).setGroup(renderGroup).onRenderUpdate(((frame: { camera?: THREE.Camera }) => {
+  const up = frame.camera?.matrixWorld.elements[13] ?? 1;
+  return 1 - THREE.MathUtils.smoothstep(up, 0.05, 0.3) + 0.8 * THREE.MathUtils.smoothstep(up, 3, 8);
+}) as never);
 // All tiles see the same town list and soil values. Share their buffers
 // across draws, as the lookup grids below already do.
 export const TOWN_ZONES = 32;
