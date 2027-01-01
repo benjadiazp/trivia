@@ -345,3 +345,15 @@ waits for the owner. The list must not be filled again with polish.
     Greek man's blue cloak keeps its holes (his skin and his cloak are nearly one
     colour in the model's picture). Seen once and not explained: `jesus` 11 opened
     straight on a cold page had no Jesús at second 3, and green discs on the beach.
+  - Merged: twelve steps of the Old Testament that show what their card says
+    (stories.md): Jerusalén burns, Ciro, Belsasar's hall and Darío, Elías bowed,
+    the whole camp and the cloud, the five kings, José's last day.
+  - The clothes: a rerun of dress-zones.mjs on 2026-12-31 put the colour groups of
+    seventeen people in another order, and the numbers written by hand for them
+    (aliases.json, MENDS) then named the wrong ones. All seventeen have their old
+    groups back (the branch had cured thirteen; the Israelite man, woman and elder
+    and the water carrier were left), and the script keeps whoever is in the file.
+    The white tunic of this morning came from the same: its patch is gone.
+  - Lidia's cream veil had a bright orange edge: what comes as far forward as the
+    cheeks was kept undyed. Cured for those made from Rebeca only (MENDS `veil`).
+    Débora, made from Rebeca too, was not looked at.

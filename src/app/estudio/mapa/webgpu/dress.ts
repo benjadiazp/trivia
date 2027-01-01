@@ -52,19 +52,21 @@ const CORD: Record<string, [from: number, to: number, slot: number]> = { "israel
  * somebody's skin or hair than its own cloth, and kept its old colour there:
  * a white dress with stains like blood, a mantle with holes of dark blue.
  * `one`: groups that are one garment, folds and all. `hair`: a group that is hair, not cloth.
- * `cloth`: one that is cloth, not hair (the man's headcloth hides his: the pale of his tunic
- * was browned as hair, and on the one in eight going grey it came out pure white).
+ * (These are numbers in src/data/dress-zones.json: when scripts/models/dress-zones.mjs makes
+ * somebody's groups again they come in another order, and theirs here must be written again.)
  * `body`: between these heights (metres), no farther from the middle than
  * `half` (below 0: past it on that side, for the elder, whose hand and staff are in the middle) and no nearer the front than `front`, there is only cloth: a group
  * found there counts as another, [found, is]. `more`: the same, in up to two
  * more boxes [from, to, half] (a skirt wider than between the hands). `brow`: how far above the chin
  * the bare forehead goes, where not 15 cm, and `cheek` how far to each side the
- * features do, where not 5.5 (Nehemías's cheeks are the colour of his gold hems).
+ * features do, where not 5.5 (Nehemías's cheeks are the colour of his gold hems). `veil`: one
+ * that comes as far forward as the cheeks: a look's colour reaches all of it but the features
+ * (made from Rebeca, Lidia's cream veil kept a bright orange edge).
  */
-type Mend = { one?: number[][]; hair?: number; cloth?: number; brow?: number; cheek?: number; body?: { from: number; to: number; half: number; front?: number; as: [number, number][]; more?: [number, number, number][] } };
+type Mend = { one?: number[][]; hair?: number; brow?: number; cheek?: number; veil?: boolean; body?: { from: number; to: number; half: number; front?: number; as: [number, number][]; more?: [number, number, number][] } };
 export const MENDS: Record<string, Mend> = {
   "israelite-woman": { one: [[4, 6, 8], [2, 3]], body: { from: 0.28, to: 1.2, half: 0.26, as: [[3, 4], [7, 6]] } },
-  "israelite-man": { cloth: 0, one: [[0, 2, 5, 8, 9]], body: { from: 0.3, to: 1.4, half: 1, as: [[3, 6]] } },
+  "israelite-man": { one: [[0, 2, 5, 8, 9]], body: { from: 0.3, to: 1.4, half: 1, as: [[3, 6]] } },
   "israelite-elder": { one: [[0, 7, 8]], body: { from: 0.36, to: 1.38, half: -0.12, as: [[5, 0], [9, 0], [4, 0], [3, 7]] } },
   "israelite-fisherman": { body: { from: 0.4, to: 0.86, half: 1, as: [[0, 6], [2, 1], [8, 7]] } },
   "israelite-child": { hair: 1 },
@@ -73,6 +75,7 @@ export const MENDS: Record<string, Mend> = {
   isaac: { one: [[2, 7, 8], [0, 6]], body: { from: 0.25, to: 1.42, half: 1, as: [[1, 6], [3, 8], [8, 7]] } },
   noe: { one: [[1, 4, 7, 9]] },
   nehemias: { cheek: 0.085 },
+  rebeca: { veil: true },
   "greek-man": { one: [[2, 6, 7]], body: { from: 0.64, to: 0.98, half: 0.19, front: 0.03, as: [[0, 7], [4, 7], [3, 7], [9, 7]] } },
   sara: { brow: 0.19, cheek: 0.068, body: { from: 0.3, to: 1.4, half: 1, front: 0.01, as: [[3, 2], [5, 2]] } },
 };
@@ -246,10 +249,11 @@ const table: N = (() => {
   zoneNames.forEach((name, z) => {
     const mend = MENDS[name];
     const { face } = zones[name];
-    const groups = zones[name].groups.map((g, k) => (k === mend?.hair ? [...g.slice(0, 3), 2, 0] : k === mend?.cloth ? [...g.slice(0, 3), 4, g[4]] : g)) as Zone[];
+    const groups = zones[name].groups.map((g, k) => (k === mend?.hair ? [...g.slice(0, 3), 2, 0] : g)) as Zone[];
     if (groups.length > GROUPS) throw new Error(`${name}: more than ${GROUPS} colour groups`);
     const at = z * ZONE_ROWS * 4;
-    data.set([face[0], face[1], mend?.cheek ?? 0.055, mend?.brow ?? 0.15], at);
+    // (The brow below 0: `veil`.)
+    data.set([face[0], face[1], mend?.cheek ?? 0.055, (mend?.brow ?? 0.15) * (mend?.veil ? -1 : 1)], at);
     const cord = CORD[name];
     if (cord) data.set([...cord, 1], at + 4);
     const garments = garmentsOf(groups, mend?.one);
@@ -288,7 +292,7 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
       // The face: no dye there, whatever colour a lit cheek comes nearest.
       const face: N = smoothstep(head.x.sub(0.015), head.x.add(0.015), at.y).mul(smoothstep(head.y.sub(0.015), head.y.add(0.015), at.z)).toVar();
       // The features alone, for a fixed look: not the cloth or hair beside them.
-      const features: N = face.mul(float(1).sub(smoothstep(head.z, head.z.add(0.015), at.x.abs()))).mul(float(1).sub(smoothstep(head.x.add(head.w), head.x.add(head.w).add(0.02), at.y))).toVar();
+      const features: N = face.mul(float(1).sub(smoothstep(head.z, head.z.add(0.015), at.x.abs()))).mul(float(1).sub(smoothstep(head.x.add(head.w.abs()), head.x.add(head.w.abs()).add(0.02), at.y))).toVar();
       const code: N = uint(max(t.negate().sub(1), 0)).toVar();
       const nat: N = field(code, 0, 3);
       const dye: N = field(code, 3, 4);
@@ -352,7 +356,7 @@ export function dressAlbedo(zone: N, rgb: N, t: N, at: N): N {
           // group's colour is often in both.
           const painted: N = fixed.and(row.w.greaterThan(0).and(at.y.greaterThan(0.1)).or(row.w.lessThan(0).and(at.y.lessThan(0.5)))).toVar();
           If(role.equal(4), () => {
-            w.mulAssign(float(1).sub(face));
+            w.mulAssign(float(1).sub(painted.and(head.w.lessThan(0)).select(features, face)));
           });
           // Nor is a face: a look may paint a group taken for skin (a pink veil) or hair (a shaved head).
           w.mulAssign(float(1).sub(features.mul(float(painted))));
