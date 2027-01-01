@@ -85,13 +85,13 @@ The rules, points and look of each game stay as they are.
 
 ### 6. Fresh eyes
 
-- [ ] Agents who haven't seen the code look at pictures of every story and of
+- [x] Agents who haven't seen the code look at pictures of every story and of
   the main towns by era, and rank what looks wrong. The worst are cured, then
   looked at once more. At most two rounds.
 
 ### 7. Close
 
-- [ ] The full set of checks, a build, a last speed comparison against
+- [x] The full set of checks, a build, a last speed comparison against
   `59a3bac3`, the plans up to date, and a report for the owner with pictures.
 
 **When to stop:** when what is left is only what nobody would notice, or what
@@ -357,3 +357,20 @@ waits for the owner. The list must not be filled again with polish.
   - Lidia's cream veil had a bright orange edge: what comes as far forward as the
     cheeks was kept undyed. Cured for those made from Rebeca only (MENDS `veil`).
     Débora, made from Rebeca too, was not looked at.
+- **2027-01-01, close.** All checks at 0 (tsc, lint, the eight check:*), build of 4,311
+  files. Nothing deployed: live is still `59a3bac3`. Last timing at 4K, live
+  against this build, no agent working, GPU ms a frame: Jerusalén 1 km +0.96 of
+  17.3, the open sea +0.63 of 8.8, Galilea +0.64 of 16.7, a story +0.41 of 9.8.
+  - Babilonia can't be told from this run: two pairs, +1.2 and -5.8 (one on a
+    loaded PC); 2026-12-31 gave +1.3. Its slowest frames are 14 ms shorter in both.
+  - The storm read +2.4, but both builds go between some 125 and 245 draws from one
+    run to another, and here each side was caught in another state (why it has two
+    is not known). Of 2026-12-31's two pairs, the one in the same state: +1.0.
+  - "Jerusalén's street" had not been the same view since 2026-12-31, and nobody
+    wrote it down: its camera stood 68 m off and now stands at the 60 m asked for, so
+    the city behind the court is in the picture (11.9 ms). Put at the very same
+    point: 8.65 against 7.8, +0.85. (What lets it go lower was not looked for.)
+  - Not timed at 4K: `jesus` 11 with its herd. The near story scenes cost the card
+    13 to 28 ms at full sharpness, as the ones before them did (13 to 26): there the
+    map lowers its sharpness to keep up.
+  - Left, for another day: `estudio/open-map-work.md`, "Left by the away plan".

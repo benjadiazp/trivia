@@ -280,3 +280,24 @@ Checked on 2026-12-22 against `src/app/estudio/mapa` and `git log`.
   needs another phone measurement after the December 29 changes; (3) writing in the world: only
   Belsasar's writing exists (`babylon.ts`, its own CanvasTexture), no
   general inscriptions or signs. All three are in bucket A above.
+
+## Left by the away plan (2027-01-01)
+
+Seen in the last round of fresh eyes or by the agents; small, none blocks a deploy.
+
+- People: the Greek man's light blue cloak has holes (cloak and skin nearly one colour
+  in the model's picture); at Mileto an arm passes through a shoulder; `squareBeard`
+  and `shawl` sit badly on those made from `nehemias` and `merchant`; Hur's hands
+  reach only the sleeve's edge; Débora's veil to be looked at near.
+- Stories: `pablo-3` 17 hardly shows Pablo; `exodo` 1 and 13 show Moisés small;
+  `gabaon` 5 at 11 s has no names on the kings and a half-open cave; `elias` 4 from
+  behind is a dim hump; `elias` 5 ends 2.8 km from Jezreel; Jericó's dust hides the
+  ruins after 13 s; Filipos' prison isn't filmed; several steps of Pablo's are only
+  the map. `diluvio` 7: a viewer saw no rainbow at 4 and 11 s (not checked).
+  `jesus` 11 opened straight on a cold page once lacked Jesús at second 3 and had
+  green discs on the beach (not seen again, but the cold page was not reached).
+- Places: Malta's sandbank and foam, Pafos' houses in the sea, Tiro's island, no
+  bridges at Ur and Roma, the joint of Nínive's river and moat, ruined temples too
+  clean, pools that mirror no sky, storm clouds grey at night, few lamps in small
+  towns, holes in far levels, wedges at the corner of Ciro's canal.
+- The bench: why the storm has two states (some 125 and 245 draws).
