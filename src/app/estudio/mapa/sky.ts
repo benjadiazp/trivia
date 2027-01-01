@@ -164,8 +164,10 @@ export type CelestialOverride = {
   moonDir?: THREE.Vector3 | null;
   /** The moon drawn clearly in daylight (not only pale). */
   moonDay?: boolean;
+  /** The towns keep their own night and lamps (`skyUniforms.night`): for a story that looks at a whole town and brings it no light of its own. */
+  townNight?: boolean;
 };
-let override: { hour: number | null; moonDir: THREE.Vector3 | null; moonDay: boolean } = { hour: null, moonDir: null, moonDay: false };
+let override: { hour: number | null; moonDir: THREE.Vector3 | null; moonDay: boolean; townNight: boolean } = { hour: null, moonDir: null, moonDay: false, townNight: false };
 let overrideKey = "";
 /**
  * For stories: holds the sun still at an hour's place for as long as it
@@ -178,8 +180,9 @@ export function setCelestialOverride(o: CelestialOverride | null) {
         hour: o.hour !== undefined ? o.hour : override.hour,
         moonDir: o.moonDir !== undefined ? (o.moonDir ? o.moonDir.clone().normalize() : null) : override.moonDir,
         moonDay: o.moonDay ?? override.moonDay,
+        townNight: o.townNight ?? override.townNight,
       }
-    : { hour: null, moonDir: null, moonDay: false };
+    : { hour: null, moonDir: null, moonDay: false, townNight: false };
   overrideKey = JSON.stringify([override.hour, override.moonDir?.toArray(), override.moonDay]);
 }
 
@@ -736,7 +739,7 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
       // (Written as "not the same", so the first frame, against NaN, applies.)
       const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override && Math.abs(overcastOf() - applied.overcast) < 0.03 && Math.abs(storyGloom - applied.gloom) < 0.03);
       if (changed) apply();
-      told += ((storyTold ? 1 : 0) - told) * 0.04;
+      told += ((storyTold && !override.townNight ? 1 : 0) - told) * 0.04;
       skyUniforms.night.value = towns.night * (1 - told);
       skyUniforms.lamps.value = towns.lamps * (1 - told);
       if (changed || !probe || flipped || owed) {

@@ -611,6 +611,12 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const dark = smoothstep(0.05, 0.15, lum).oneMinus();
         const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
         color.assign(mix(color, lifted.div(level), fromLow.mul(land).mul(dark)));
+        // The wide map's rivers are strokes of the atlas's clear blue in the
+        // photo itself (terrain.ts kindRiver), kilometres wide: to be read
+        // from above, but behind Babilonia by night a blue smear lay on the
+        // plain. From low they are water far off, hardly told from the land.
+        const stroke = smoothstep(1.4, 2.2, photo.b.div(max(photo.r, 0.01))).mul(step(0.1, kind.g)).mul(max(water, sea).oneMinus());
+        color.assign(mix(color, vec3(0.1, 0.115, 0.11), stroke.mul(smoothstep(0.05, 0.3, cameraPosition.y).oneMinus()).mul(0.9)));
       });
     };
 
@@ -1333,7 +1339,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
 
     // By night, from low, the land with its fields and roads is as dim as the
     // walls on it (streetShade.ts nightWalls); from high it keeps the map's own night.
-    color.mulAssign(mix(1, NEAR_NIGHT, close.mul(u.night).mul(clamp(max(water, sea), 0, 1).oneMinus())));
+    color.mulAssign(mix(vec3(1), NEAR_NIGHT, close.mul(u.night).mul(clamp(max(water, sea), 0, 1).oneMinus())));
 
     // The weather (webgpu/weather.ts): snow by altitude, wet ground, puddles, dew, the flash.
     weatherGround(color, groundN, world, demN, px, max(water, sea));

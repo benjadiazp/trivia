@@ -52,6 +52,8 @@ const CORD: Record<string, [from: number, to: number, slot: number]> = { "israel
  * somebody's skin or hair than its own cloth, and kept its old colour there:
  * a white dress with stains like blood, a mantle with holes of dark blue.
  * `one`: groups that are one garment, folds and all. `hair`: a group that is hair, not cloth.
+ * `cloth`: one that is cloth, not hair (the man's headcloth hides his: the pale of his tunic
+ * was browned as hair, and on the one in eight going grey it came out pure white).
  * `body`: between these heights (metres), no farther from the middle than
  * `half` (below 0: past it on that side, for the elder, whose hand and staff are in the middle) and no nearer the front than `front`, there is only cloth: a group
  * found there counts as another, [found, is]. `more`: the same, in up to two
@@ -59,10 +61,10 @@ const CORD: Record<string, [from: number, to: number, slot: number]> = { "israel
  * the bare forehead goes, where not 15 cm, and `cheek` how far to each side the
  * features do, where not 5.5 (Nehemías's cheeks are the colour of his gold hems).
  */
-type Mend = { one?: number[][]; hair?: number; brow?: number; cheek?: number; body?: { from: number; to: number; half: number; front?: number; as: [number, number][]; more?: [number, number, number][] } };
+type Mend = { one?: number[][]; hair?: number; cloth?: number; brow?: number; cheek?: number; body?: { from: number; to: number; half: number; front?: number; as: [number, number][]; more?: [number, number, number][] } };
 export const MENDS: Record<string, Mend> = {
   "israelite-woman": { one: [[4, 6, 8], [2, 3]], body: { from: 0.28, to: 1.2, half: 0.26, as: [[3, 4], [7, 6]] } },
-  "israelite-man": { one: [[0, 2, 5, 8, 9]], body: { from: 0.3, to: 1.4, half: 1, as: [[3, 6]] } },
+  "israelite-man": { cloth: 0, one: [[0, 2, 5, 8, 9]], body: { from: 0.3, to: 1.4, half: 1, as: [[3, 6]] } },
   "israelite-elder": { one: [[0, 7, 8]], body: { from: 0.36, to: 1.38, half: -0.12, as: [[5, 0], [9, 0], [4, 0], [3, 7]] } },
   "israelite-fisherman": { body: { from: 0.4, to: 0.86, half: 1, as: [[0, 6], [2, 1], [8, 7]] } },
   "israelite-child": { hair: 1 },
@@ -244,7 +246,7 @@ const table: N = (() => {
   zoneNames.forEach((name, z) => {
     const mend = MENDS[name];
     const { face } = zones[name];
-    const groups = zones[name].groups.map((g, k) => (k === mend?.hair ? [...g.slice(0, 3), 2, 0] : g)) as Zone[];
+    const groups = zones[name].groups.map((g, k) => (k === mend?.hair ? [...g.slice(0, 3), 2, 0] : k === mend?.cloth ? [...g.slice(0, 3), 4, g[4]] : g)) as Zone[];
     if (groups.length > GROUPS) throw new Error(`${name}: more than ${GROUPS} colour groups`);
     const at = z * ZONE_ROWS * 4;
     data.set([face[0], face[1], mend?.cheek ?? 0.055, mend?.brow ?? 0.15], at);

@@ -38,8 +38,11 @@ export const nightWalls = (): N => {
   const glow: N = normalWorld.xz.dot(u.sunDirection.xz).mul(0.28).add(normalWorld.y.mul(-0.18)).add(0.42);
   return vec3(0.16, 0.2, 0.33).mul(glow.mul(u.night).mul(Math.PI)) as N;
 };
-/** What the ground seen from low keeps of the map's night. */
-export const NEAR_NIGHT = 0.34;
+/**
+ * What the ground seen from low keeps of the map's night: less of its blue, for
+ * pale trodden earth between brown walls took all of it and Babilonia looked snowed over.
+ */
+export const NEAR_NIGHT: N = vec3(0.32, 0.285, 0.225);
 
 /** How much of the sky's light a wall keeps at the foot of a lane as wide as its houses are high, or narrower (0.3 to 0.4 by its geometry). */
 const LEAST = 0.4;
