@@ -608,7 +608,7 @@ export function createTales(g: TaleContext) {
       const helper = list[n++];
       const anim = MODELS[helper.model]?.anim;
       const gone = LOOKOUT * smooth(0, 1, clamp01((t - 0.3) / 5.4));
-      put(helper, sx - (2.2 + gone) * unit, sz - (2.2 + 0.12 * gone) * unit, -Math.PI / 2 + 0.1 * (1 - gone / LOOKOUT), scale);
+      put(helper, sx - (2.2 + gone) * unit, sz - (3.4 + 0.03 * gone) * unit, -Math.PI / 2 + 0.03 * (1 - gone / LOOKOUT), scale);
       if (anim?.clips.walk && gone > 0.05 && gone < LOOKOUT - 0.05) helper.clip = steppedClip(anim, "walk", gone, t, t);
       else if (t > 9 && t < 13 && has(helper, "point")) helper.clip = { name: "point", start: 9 };
       else if (gone > 1 && has(helper, "look")) helper.clip = { name: "look", start: 0 };

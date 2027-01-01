@@ -130,29 +130,30 @@ const SQUAT: Turns = {
   })),
 };
 const MADE: Record<string, Made> = {
-  // On the heels, the knees a little apart, the whole back bent over them, the
-  // brow low between them and the forearms on the ground. He breathes.
+  // On the knees, the back rounded over them, the head low between the arms and
+  // the hands on the ground. He breathes. (Folded flatter, Elías's stiff mantle
+  // stood off him and from behind he looked like a beast.)
   [FACE_TO_KNEES]: {
     body: "idle",
     seconds: 4,
     frames: 60,
-    hips: [0, -0.61, -0.06],
+    hips: [0, -0.56, -0.05],
     at: (p) => {
       const breath = wave(p) * 1.2;
       return {
-        Hips: bent(80),
-        Spine: bent(96 + breath * 0.4),
-        Spine1: bent(108 + breath),
-        Spine2: bent(116 + breath),
-        Neck: bent(130 + breath),
-        Head: bent(148 + breath),
+        Hips: bent(50),
+        Spine: bent(75 + breath * 0.4),
+        Spine1: bent(95 + breath),
+        Spine2: bent(108 + breath),
+        Neck: bent(120 + breath),
+        Head: bent(135 + breath),
         ...both((side, m) => ({
-          [`${side}UpLeg`]: leg([0.3 * m, -0.64, 0.71], [0.15 * m, 0.73, 0.67]),
+          [`${side}UpLeg`]: leg([0.25 * m, -0.8, 0.55], [0.1 * m, 0.55, 0.82]),
           [`${side}Leg`]: leg([-0.12 * m, -0.04, -0.99], [0, -1, 0.05]),
           [`${side}Foot`]: leg([0, -0.25, -0.97], [0, -0.97, 0.25]),
-          [`${side}Arm`]: arm(side, [0.42 * m, -0.45, 0.79], [-0.5 * m, 0.3, 0.8]),
-          [`${side}ForeArm`]: arm(side, [-0.3 * m, -0.22, 0.93], [-0.9 * m, 0.3, 0]),
-          [`${side}Hand`]: arm(side, [-0.3 * m, -0.05, 0.95], [-0.9 * m, 0.3, 0]),
+          [`${side}Arm`]: arm(side, [0.3 * m, -0.75, 0.6], [-0.5 * m, 0.3, 0.8]),
+          [`${side}ForeArm`]: arm(side, [-0.2 * m, -0.45, 0.87], [-0.9 * m, 0.3, 0]),
+          [`${side}Hand`]: arm(side, [-0.1 * m, -0.1, 0.98], [-0.9 * m, 0.3, 0]),
         })),
       };
     },

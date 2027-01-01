@@ -688,11 +688,16 @@ export const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+podium": podium,
   "+egyptPorch": egyptPorch,
   "+bed": bed,
+  "+tentMat": tentMat,
   "+mole": mole,
   "+tentCloth": tentCloth,
   "+stool": () => mergeGeometries([box(0.46, 0.07, 0.36, 0, 0.435, 0, "#8a6440"), ...[[-0.18, -0.13], [0.18, -0.13], [-0.18, 0.13], [0.18, 0.13]].map(([x, z]) => box(0.05, 0.42, 0.05, x, 0.21, z, "#6b4a2e"))]),
 };
 
+/** Reed mats over the floor of a tent: the model's own cloth looked like a strip of pale water in the shade. */
+function tentMat() {
+  return mergeGeometries(Array.from({ length: 9 }, (_, i) => box(0.9, 0.03, 5.9, -3.6 + i * 0.9, 0.1 + 0.004 * (i % 2), 0, ["#8a7450", "#7d6846", "#93804f"][i % 3], i)));
+}
 /** The porch of a great Egyptian's house (José's, Génesis 50:22): whitewashed brick with painted bands, two doors, a flat roof on wooden columns like tied papyrus. Ours. */
 function egyptPorch() {
   const [red, blue, gold, dark] = ["#a4472f", "#2f6a86", "#c99a3c", "#1c1510"];
