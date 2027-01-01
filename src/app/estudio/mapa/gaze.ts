@@ -39,7 +39,7 @@ export function lookAt(who: ModelInstance, at: THREE.Vector3 | null) {
 export const releaseLooks = () => wanted.clear();
 
 // Clips in which the head has its own business (bowed, on the ground, at work).
-const BUSY = new Set(["pray", "bow", "kneel", "dig", "plant", "milk", "work", "pull", "water", "embrace", "kneel-hug", "sew", "doze", "weep"]);
+const BUSY = new Set(["pray", "bow", "kneel", "dig", "plant", "milk", "work", "pull", "water", "embrace", "kneel-hug", "sew", "doze", "weep", "grope"]);
 /** Whether someone in this clip can look up from it. */
 export const freeToLook = (clip?: string) => !clip || !BUSY.has(clip);
 

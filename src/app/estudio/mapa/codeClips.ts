@@ -79,6 +79,8 @@ export const DOZE = "doze";
 export const TELL_GROUND = "tell-ground";
 /** Standing, the face in both hands. */
 export const WEEP = "weep";
+/** Standing blind: both hands out before him, feeling for somebody (Hechos 13:11). */
+export const GROPE = "grope";
 const waving = (p: number): { arm: V; fore: V } => {
   const s = wave(p);
   return { arm: [-0.5 - 0.05 * s, 0.72, 0.3], fore: [-0.12 - 0.2 * s, 0.97, 0.16] };
@@ -495,6 +497,30 @@ const MADE: Record<string, Made> = {
         RightArm: arm("Right", [-0.36, -0.78, 0.5], [0.2, 0.6, 0.7]),
         RightForeArm: arm("Right", [-0.16 - 0.14 * slow, 0.3 + 0.16 * beat, 0.92], [0.2, 0.9, -0.2]),
         RightHand: arm("Right", [-0.14 - 0.2 * slow, 0.36 + 0.24 * beat, 0.9], [0.5, 0.8, -0.2]),
+      };
+    },
+  },
+  [GROPE]: {
+    body: "idle",
+    seconds: 3.2,
+    frames: 40,
+    at: (p) => {
+      const s = wave(p);
+      const t = Math.sin(p * Math.PI * 4);
+      return {
+        Spine1: bent(7),
+        Neck: bent(-4),
+        Head: bent(-10),
+        ...both((side, m) => {
+          // One hand reaches as the other draws back, both sweeping to the sides.
+          const reach = 0.5 + 0.5 * m * s;
+          const across = (0.16 + 0.1 * t) * m + 0.12 * s;
+          return {
+            [`${side}Arm`]: arm(side, [0.3 * m + across * 0.5, -0.62 + 0.3 * reach, 0.5 + 0.3 * reach], [0, 0.8, 0.5]),
+            [`${side}ForeArm`]: arm(side, [across, 0.12 + 0.06 * t * m, 0.96], [0, 1, 0]),
+            [`${side}Hand`]: arm(side, [across * 1.2, 0.2, 0.95], [0, 1, -0.1]),
+          };
+        }),
       };
     },
   },

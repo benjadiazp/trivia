@@ -109,6 +109,9 @@ export function upperRoom() {
   // Its back wall has one side only: seen through the windows from the street, and not in the way of the camera behind it.
   const wall = [[half, floor], [half, floor + high], [-half, floor + high], [-half, floor]].map(([x, y]) => [x, y, back + 0.05]);
   b.face(wall[3], wall[0], wall[1], wall[2], "#f2dfb4");
+  // The ceiling, seen from below: a box has no underside, and the sky would show through.
+  const under = floor + high - 0.01;
+  b.face([-half, under, back], [half, under, back], [half, under, front], [-half, under, front], "#e6cf9f");
   for (let z = back + 0.4; z < front; z += 0.8) at(-half, floor + high - 0.2, z - 0.08, half, floor + high, z + 0.08, WOOD, 0.1);
   at(-half - 0.05, floor + high, back - 0.05, half + 0.05, floor + high + 0.16, front + 0.05, "#7a5a3a", 0.02);
   b.hip(-half - 0.45, back - 0.45, half + 0.45, front + 0.45, floor + high + 0.16, 1.5, TILE);
@@ -212,7 +215,7 @@ export function tentCloth() {
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(list);
     g.computeVertexNormals();
-    return tinted(g, drop ? "#2c231c" : "#43352a", 3);
+    return tinted(g, drop ? "#44362a" : "#5f4c3a", 3);
   };
   // Both its sides.
   return mergeGeometries([sheet(index, 0), sheet(index.map((_, i) => index[i - (i % 3) + 2 - (i % 3)]), 0.008)]);

@@ -2230,3 +2230,45 @@ ravens and the cloaks, seen only still. Weak: the hail is dark, and the men in i
 Elías is small from 9 s on, and Jezreel isn't in sight at the end; the bank
 where Ciro's men dig is smooth and bare; Moisés's robe shows a little at the
 shoulder.
+
+## Pablo's journeys filmed, December 31
+
+Of the 51 steps of `pablo-1`, `pablo-2` and `pablo-3`, only Atenas had people
+in it. Seven more are filmed now, each a tableau with its shots (18 to 21 s).
+Not a letter of a title or a text changed (the narration's dry run: 0 clips).
+
+| Step | What is seen | From the text | Ours |
+| --- | --- | --- | --- |
+| `pablo-3` 17, `arresto` | Two men drag Pablo over the temple's court, a crowd after them; Claudio Lisias and two officers run down the stairs, soldiers behind; Pablo in two chains between two soldiers, others holding the crowd off | Hechos 21:30-36; the Antonia at the north-west corner of the court, with its own way down to it (Perspicacia «Antonia») | where on the Antonia's wall the stairs and their gate stood, and their shape (none are drawn there: `+fortStairs`); how many people; Lisias's white cloak |
+| `pablo-3` 5, `troas-eutico` | A house of three floors at night, its top windows lit; inside, Pablo speaks and Eutico nods in the window; the window empty; below, Pablo on his knees embraces him, alive | 20:7-12: midnight, many lamps, the third floor, the window; Timoteo, Aristarco and Lucas were there (20:4-6) | the house (`+upperRoom`) and its place in the town. The fall isn't shown, nor anyone lying there |
+| `pablo-1` 7, `listra` | Before the gate a lame man listens, Pablo looks at him, he gets up and walks, the people cry out; then, farther out, stones on the ground, the disciples round Pablo, and he gets up | 14:8-11, 19, 20 | the spot by the gate (the text puts Zeus's temple there, which isn't drawn); how many disciples. The stoning isn't shown |
+| `pablo-2` 6, `filipos-rio` | Pablo sits by a river and speaks to women; Lidia listens, her purple beside her; then both stand in the water, her household on the bank | 16:13-15 | the river's course: the map has none there (Perspicacia «Filipos»: the Gangites ran near the town). It is the brook of other stories, 6 m wide. The baptism stops just before |
+| `pablo-2` 12, `corinto-taller` | The flight over the town, shorter, then a court: Áquila, Priscila and Pablo sew dark cloth; Silas and Timoteo arrive | 18:1-5 | the court and how they worked (`+workshop`, `+tentCloth`); tents of goat hair, the «cilicio», are in Perspicacia «Tarso»; what these three sewed, the text does not say |
+| `pablo-3` 10, `mileto` | On a quay Pablo kneels and prays with the elders of Éfeso; they weep and embrace him, and go with him to the ship | 20:36-38 | the quay: the text says neither where they prayed nor how the harbour was |
+| `pablo-1` 3, `pafos` | Before Sergio Paulo, Bar-Jesús speaks against Pablo, who looks at him and points; he feels about and is led by the hand; the proconsul rises, amazed | 13:6-12 | the proconsul's house (the Roman court of `roma`, on a footing with steps, `+podium`), and who else was there |
+
+`arresto` stands on the temple's court as drawn (`floor`). Two of the seven
+aren't where one would look for them:
+
+- **Mileto** is some 7 km inland as the map is drawn: its gulf has silted up
+  since, and the relief is today's. The scene is at the nearest shore with
+  deep enough water, to the south-west, on a mole 100 m long, since the land
+  as drawn goes under the water little by little (`far` in its tableau lets it
+  stand over 6 km from its place).
+- **Corinto**: the Acrocorinto isn't seen. The relief rises evenly to some
+  590 m in the south, with no rock of its own over the town. It isn't faked.
+
+New for these, and free for others:
+
+- **Poses** (`codeClips.ts`): `rise` (up off the ground, once), `bound`,
+  `kneel-hug`, `sew`, `doze`, `tell-ground` (speaking, seated on the ground),
+  `weep`, `grope` (blind, feeling for somebody). Pablo's staff is part of his model; it goes away in the poses where
+  his hands are busy (`staff.ts` `stowStaff`).
+- **Tableaux**: a deck with a sixth number slopes (stairs people run down);
+  `lamps` are small flames with a glow and one warm light on people, two draws
+  for all of them.
+- **People** (`aliases.json`): Eutico, Marcos, Áquila, Priscila, Lidia, Lisias,
+  Bar-Jesús, Sergio Paulo, and a Silas who can walk. Their clothes are ours.
+
+Marcos is now in the steps from Salamina to Perga (Hechos 13:5, 13), and
+Priscila and Áquila in Corinto and Éfeso (18:2, 19) as well as Cencreas.
