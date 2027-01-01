@@ -677,9 +677,9 @@ export function createCreation(ctx: CreationContext) {
     };
     return {
       sea: [
-        ...make("plesiosaur", 1, round(5, 8, 8, 1.4, 1.9, -1.25)),
-        ...make("plesiosaur", 0.8, round(20, 34, 12, 1.4, 4.4, -1)),
-        ...make("plesiosaur", 1.1, round(-8, 58, 14, 1.6, 0.4, -1.4)),
+        ...make("plesiosaur", 1, round(5, 8, 8, 1.4, 1.9, -1.95)),
+        ...make("plesiosaur", 0.8, round(20, 34, 12, 1.4, 4.4, -1.55)),
+        ...make("plesiosaur", 1.1, round(-8, 58, 14, 1.6, 0.4, -2.1)),
         ...make("whale", 1, (t, up) => [-15 + t * 1.6, 31, -2.3 + 0.9 * Math.sin(t * 0.55 + 0.4) - 5 * (1 - up), Math.PI / 2, [-0.09 * Math.cos(t * 0.55 + 0.4), 0]]),
         ...[0, 1, 2].flatMap((k) => make("dolphin", 1, leap(k))),
       ],
