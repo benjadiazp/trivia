@@ -211,6 +211,9 @@ export const hillsNorth: N = uniform(new THREE.Vector4(-3, -2, -1, 0)).setGroup(
 /** The middle of Elim's springs (campOasis.ts), world x, z. */
 export const oasisMiddle: N = uniform(new THREE.Vector2(-1e4, -1e4)).setGroup(renderGroup);
 
+/** The middle of Sinaí's mountains, world x, z: red granite, in no beds, near which the rock comes in softly at any distance. */
+export const graniteMiddle: N = uniform(new THREE.Vector2(-1e4, -1e4)).setGroup(renderGroup);
+
 /** Where the low shrubs stand as plants (groundCover.ts): the middle of their patch (x, z), how far it reaches, and how much of them shows. */
 export const scrubRound: N = uniform(new THREE.Vector4(0, 0, 1, 0)).setGroup(renderGroup);
 
@@ -862,7 +865,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // noise, lit by the sun (or moon) of the hour.
     const close = float(1).sub(smoothstep(0.0008, 0.005, px)).mul(select(groundView.equal(3), float(0), float(1)));
     If(close.greaterThan(0).and(max(water, sea).lessThan(0.5)), () => {
-      const steep = nrm.y.oneMinus();
+      const granite = smoothstep(12000 * METER, 9000 * METER, length(ground.sub(graniteMiddle)));
+      // `nrm` is the face of the mesh's own triangle: where two of them are a
+      // little steeper than those beside, the rock ended along their straight
+      // edges, a paler rectangle on Sinaí's foot. There the smooth slope is read.
+      const steep = mix(nrm.y, demN.y, granite).oneMinus();
       const sv = kind.b.mul(2).sub(1);
       const sandK = clamp(sv.negate().mul(1.6), 0, 1).mul(oasis.oneMinus());
       const greenK = max(oasis, clamp(sv.mul(1.4), 0, 1).mul(hills.mul(0.3).oneMinus()), hills.mul(smoothstep(0.25, 0.65, glade).mul(0.5).add(0.2)));
@@ -883,7 +890,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const soil0 = mix(vec3(0.24, 0.15, 0.09), vec3(0.33, 0.23, 0.15), n10).mul(n3.mul(0.3).add(0.85));
       const strata = sin(world.y.mul(9000).add(n10.mul(3))).mul(0.5).add(0.5);
       const stone0 = mix(vec3(0.4, 0.37, 0.31), vec3(0.54, 0.5, 0.42), n10.mul(0.7).add(n1.mul(0.3))).mul(
-        strata.mul(0.2).mul(f1).add(n3.sub(0.5).mul(0.15)).add(0.85)
+        strata.mul(0.2).mul(f1).mul(granite.oneMinus()).add(n3.sub(0.5).mul(0.15)).add(0.85)
       );
       const sand0 = mix(vec3(0.62, 0.47, 0.25), vec3(0.74, 0.6, 0.36), n10).mul(n1.mul(0.12).add(0.92));
       const grass0 = mix(vec3(0.33, 0.29, 0.11), vec3(0.42, 0.37, 0.16), n3).mul(n1.mul(0.25).add(0.85));
@@ -892,9 +899,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // From some kilometres up the noise that breaks the rock's edge made a
       // hard two-tone pattern of every steep slope, like camouflage: there it
       // fades, and the rock comes in with the slope.
-      const afar = smoothstep(0.00015, 0.0007, px);
+      // (On Sinaí's granite from near too: its heights are a point every 100 m, so
+      // a whole mountainside has one slope, and it was camouflage at its foot.)
+      const afar = max(smoothstep(0.00015, 0.0007, px), granite);
       const rock = max(smoothstep(mix(0.28, 0.16, afar), mix(0.5, 0.75, afar), steep.add(patchN.sub(0.5).mul(mix(0.35, 0.1, afar)))), smoothstep(0.74, 0.9, patchN).mul(afar.oneMinus().mul(0.45).add(0.15)));
-      const scree = smoothstep(0.12, 0.25, steep).mul(rock.oneMinus()).mul(smoothstep(0.45, 0.6, n10));
+      const scree = smoothstep(0.12, 0.25, steep).mul(rock.oneMinus()).mul(smoothstep(0.45, 0.6, n10)).mul(granite.mul(0.8).oneMinus());
       // In and round an ancient town (townZones): the photo and the classes
       // read from it may show a modern city, whose pale concrete reads as
       // sand; the town stands on soil.

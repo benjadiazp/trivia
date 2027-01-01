@@ -19,7 +19,7 @@
 import music from "@/data/music.json";
 import { audioContext, musicEnabled, subscribeMusic } from "../../sfx";
 import type { StoryStep } from "./story";
-import { JERICHO } from "./storyTimes";
+import { JERICHO, RED_SEA } from "./storyTimes";
 
 type Recorded = { file: string; kind: "bed" | "hit"; duration: number; hitAt?: number };
 const RECORDED = music as Record<string, Recorded>;
@@ -57,7 +57,7 @@ const EXPLORE_BED = false;
 
 // The Red Sea (story.ts, crossing): to the shore 0-3 s, the sea opens 3-5 s,
 // across 5-11 s, it closes 12.5-14.5 s.
-const SEA = { open: 3, opened: 4.6, follow: 7, closes: 12.5, closed: 13.2 };
+const SEA = { opened: 1.6, follow: 7, closes: RED_SEA.closes, closed: RED_SEA.closes + 0.7 };
 
 /** A step's music in time, from its data or from what happens in it. */
 export function planFor(step: StoryStep & { music?: MusicPlan }): MusicCue[] {
@@ -78,8 +78,7 @@ export function planFor(step: StoryStep & { music?: MusicPlan }): MusicCue[] {
     // The chariots closing in at night, awe as the sea stands open, the
     // army following them in, and victory as it closes.
     return [
-      { cue: "pursuit", at: 0, fade: 1.5 },
-      { cue: "silence", at: SEA.open, fade: 1.2 },
+      { cue: "pursuit", at: 0, fade: 0.8 },
       { cue: "miracle", at: SEA.opened },
       { cue: "pursuit", at: SEA.follow, fade: 3 },
       { cue: "silence", at: SEA.closes - 0.3, fade: 0.6 },

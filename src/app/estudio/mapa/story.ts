@@ -33,7 +33,7 @@ import { createTableaux } from "./tableau";
 import { createSigns, type Signs, type SignScene } from "./signs";
 import { createActs } from "./acts";
 import { personOfModel } from "./landmarks";
-import { JERICHO, sceneSeconds } from "./storyTimes";
+import { JERICHO, RED_SEA, sceneSeconds } from "./storyTimes";
 
 type LatLon = [number, number];
 
@@ -194,6 +194,8 @@ const PEOPLE = ["israelite-man", "israelite-man", "israelite-woman", "israelite-
 class Actors {
   private pool: ModelInstance[] = [];
   private used = 0;
+  /** They have no names over them: nobody is in the picture under his. */
+  unnamed = false;
   begin() {
     this.used = 0;
   }
@@ -212,6 +214,7 @@ class Actors {
     inst.yaw = yaw;
     // (A ship's lean, when the copy was one.)
     inst.tilt = undefined;
+    inst.untagged = this.unnamed;
     inst.scale = Math.max(1, scale);
     this.used++;
   }
@@ -403,23 +406,23 @@ const HORNS = MARCHERS.findIndex((m, i) => i > 0 && m !== "soldier-israel");
 const ARK = MARCHERS.indexOf("priest-with-ark");
 
 // Jericó on film (cinema.ts), on the same clock as the scene: over the
-// plain from the east as Israel comes up from the Jordan, behind the Ark as
-// they march round, among the priests with the horns, low at the foot of
-// the wall for the blast and the shout, wide as the walls fall outward, and
-// in over the rubble. The march is the seven days told in seconds, so the
-// camera keeps close to the column (little lag).
+// plain from the east as Israel comes up from the Jordan, before Josué at the
+// head of those who march round the wall, among the priests with the horns
+// for the blast and the shout, wide as the walls fall outward, and in over
+// the rubble with the men.
 const JERICHO_SHOTS: Shot[] = [
-  { kind: "establish", at: 0, subject: "@town", distance: [5200, 2400], height: [2200, 800], angle: [108, 98], fov: [40, 36], ease: "out" },
-  { kind: "track", at: JERICHO.march - 0.3, subject: "@ark", distance: 28, height: 9, angle: 140, lag: 0.08, lead: 0.15, aim: 1.2, handheld: 0.15 },
-  { kind: "ground", at: 10.3, subject: "@horns", distance: 3.6, height: 2.4, angle: 200, side: 0.7, lag: 0, lead: 0.12, aim: 1.5, handheld: 0.3 },
-  { kind: "locked", at: 13.3, subject: "@wall", relative: true, distance: 36, height: 1.2, angle: 180, aim: 6, tilt: [4, 8], fov: [52, 46], handheld: 0.1 },
-  { kind: "crane", at: JERICHO.fall - 0.15, subject: "@wall", look: "@town", relative: true, distance: [150, 210], height: [40, 95], angle: 180, fov: 46, handheld: 0.5, ease: "out" },
-  { kind: "dolly", at: JERICHO.fallen, subject: "@wall", look: "@town", relative: true, distance: [210, 95], height: [95, 45], angle: [180, 205], fov: [46, 38], blend: 1.2 },
+  { kind: "establish", at: 0, subject: "@town", distance: [3800, 2000], height: [1500, 620], angle: [108, 98], fov: [40, 36], ease: "out" },
+  { kind: "track", at: JERICHO.march, subject: "@josue", relative: true, distance: [11, 8], height: [3, 2.3], angle: [-24, -14], lag: 0, lead: 0, aim: 1.2, fov: 48, handheld: 0.15 },
+  { kind: "track", at: JERICHO.again, subject: "@ark", relative: true, distance: [19, 15], height: [5, 3.6], angle: [-34, -22], lag: 0, lead: 0, aim: 1.4, fov: 48, handheld: 0.15 },
+  { kind: "crane", at: JERICHO.shout - 0.1, subject: "@wall", look: "@town", relative: true, distance: [120, 190], height: [26, 80], angle: 180, fov: 46, handheld: 0.4, ease: "out" },
+  { kind: "dolly", at: JERICHO.fallen, subject: "@wall", look: "@town", relative: true, distance: [190, 135], height: [80, 62], angle: [180, 205], fov: [46, 40], blend: 1.2 },
 ];
 // The company on the way to Jericó, drawn some 8 times life size: from the
 // plain they read as people, and they are gone (replaced by the real-size
 // march) when the camera comes down.
 const JERICHO_SIZE = 15 * METER;
+/** Metres a second (world units) the column goes round the wall. */
+const MARCH_SPEED = 1.8 * METER;
 
 export type StoryPlayer = {
   /** Plays a step; resolves when its scene has finished (or was stopped). */
@@ -644,24 +647,21 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // Where the sea opens: the near shore, and the far one.
     const shoreA = b.part ? b.path.lengths[1] : 0;
     const shoreB = b.part ? b.path.lengths[2] : 0;
-    // To the shore (0-3 s), wait while the sea opens (3-5 s), and all of
-    // them across before it closes (5-11 s): the last one reaches the far
-    // shore as the first walks on.
+    // To the shore, wait while the sea opens, and all of them across before
+    // it closes: the last one reaches the far shore as the first walks on.
     const lead = b.part
-      ? t < 3
-        ? smooth(0, 3, t) * shoreA
-        : t < 5
-          ? shoreA
-          : shoreA + smooth(5, 11, t) * (shoreB - shoreA + column)
+      ? t < RED_SEA.cross
+        ? smooth(0, RED_SEA.shore, t) * shoreA
+        : shoreA + clamp01((t - RED_SEA.cross) / (RED_SEA.over - RED_SEA.cross)) * (shoreB - shoreA + column)
       : smooth(0.3, travelEnd - 0.6, t) * (L + column);
     return { lead, L, column, spacing, shoreA, shoreB, travelEnd };
   };
   /** How far along the way the army's lead chariots are at t. */
   const chaseAt = (b: Built, t: number, s: number) => {
     const { L, shoreA, shoreB, lead, column, spacing } = motion(b, t, s);
-    // To the shore by 8 s, then into the sea after them, two thirds across when it closes;
+    // To the shore, then into the sea after them, two thirds across when it closes;
     // never past the pillar, which keeps them from Israel all night (Éxodo 14:20).
-    return b.part ? Math.min(pillarAt(lead, column, spacing) - spacing * 7, smooth(1.5, 8, t) * shoreA + smooth(8, 12.5, t) * (shoreB - shoreA) * 0.7) : smooth(1, b.duration, t) * L * 0.8;
+    return b.part ? Math.min(pillarAt(lead, column, spacing) - spacing * 7, smooth(0, RED_SEA.after, t) * shoreA + smooth(RED_SEA.after, RED_SEA.closes, t) * (shoreB - shoreA) * 0.7) : smooth(1, b.duration, t) * L * 0.8;
   };
   /** The pillar stands behind the last of the company. */
   const pillarAt = (lead: number, column: number, spacing: number) => lead - column - spacing * 4;
@@ -701,7 +701,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const marcherAt = (r: Ring, i: number, t: number, out: THREE.Vector3) => {
     const J = JERICHO;
     const gap = 2.6 * METER;
-    const lead = smooth(J.march, J.blast - 0.5, t) * r.total * 1.5;
+    // At a man's walk, each shot on another day and another stretch of the wall: a
+    // lap told in seconds took them past it at 130 m/s.
+    const lead = t < J.again ? r.total * 0.2 + MARCH_SPEED * (t - J.march) : r.total * 0.5 + MARCH_SPEED * (Math.min(t, J.blast) - J.blast);
     // After the shout, every man straight ahead into the town (Josué 6:20).
     const inward = smooth(J.fallen - 0.5, J.end - 0.5, t);
     // Two abreast, so the column reads as an army.
@@ -732,8 +734,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const marcher = (i: number): Subject => (t) => {
       const r = b.walls && marchRing(b.walls.town);
       if (!r || t < JERICHO.march) return town()(t);
-      marcherAt(r, i, t, out);
-      return { pos: out };
+      // (Its heading given: worked out from its motion it would turn at the cut to the other day.)
+      const yaw = marcherAt(r, i, t, out);
+      return { pos: out, yaw };
     };
     const byRef = (ref: SubjectRef | undefined): Subject => {
       if (ref == null) return placeAt(step.to);
@@ -780,6 +783,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
           return marcher(HORNS + 3);
         case "@ark":
           return marcher(ARK);
+        case "@josue":
+          return marcher(0);
       }
       const p = ctx.place?.(ref);
       return p ? () => ({ pos: out.copy(p) }) : placeAt(step.to);
@@ -846,10 +851,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       ctx.frame([new THREE.Vector3(x, ctx.groundAt(x, z), z)], 0.022);
     }
     cue("march", J.march, 0.5);
-    cue("ramsHorn", 7.5);
-    cue("march", 10.5, 0.5);
-    cue("ramsHorn", 10.8);
-    cue("ramsHorn", 13.6);
+    cue("ramsHorn", J.march + 0.7);
+    cue("march", J.again + 0.4, 0.5);
+    cue("ramsHorn", J.again + 0.6);
     cue("longBlast", J.blast, 0.8);
     cue("warCry", J.shout, 0.8);
     cue("wallsFall", J.fall, 0.9);
@@ -860,9 +864,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // Clouds of dust roll up all along the wall as it comes down, and drift.
     const dt = Math.max(0, Math.min(0.1, t - w.lastT));
     w.lastT = t;
-    const ringNow = live && t > J.fall - 0.2 && t < J.fallen + 1.5 ? ctx.townOutline(w.town) : null;
+    const ringNow = live && t > J.fall - 0.2 && t < J.fallen ? ctx.townOutline(w.town) : null;
     if (ringNow && dt > 0) {
-      const n = Math.round(dt * (t < J.fallen ? 160 : 40));
+      const n = Math.round(dt * 160 * (1 - smooth(J.fall + 1.5, J.fallen, t)));
       for (let i = 0; i < n; i++) {
         const k = Math.random() * ringNow.length;
         const a = ringNow[Math.floor(k)];
@@ -879,6 +883,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       return;
     }
     w.marchers.forEach((m, i) => (m.yaw = marcherAt(ring, i, t, m.position)));
+    // From far over the falling wall nobody could be told under his name.
+    w.marchers[0].untagged = t >= J.shout - 0.1;
     w.shown = true;
   };
   const at = (step: StoryStep, b: Built, t: number, live = true, over = false) => {
@@ -892,6 +898,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const { lead, L, column, spacing, shoreA, shoreB, travelEnd } = motion(b, t, s);
 
     actors.begin();
+    // The last shot looks back at the sea: those who led are behind the camera,
+    // and their names stood in the sky.
+    actors.unnamed = crossing && t >= RED_SEA.over - 0.7;
     const walking = L > 0 && t > 0.3 && t < travelEnd - 0.6;
     if (b.ship) {
       // By ship.
@@ -926,10 +935,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
     // The sea opens at night with a strong east wind (Éxodo 14:21) and closes
     // over the army at dawn (14:27).
-    const open = crossing ? smooth(3, 5, t) * (1 - smooth(12.5, 14.5, t)) : 0;
+    const open = crossing ? smooth(...RED_SEA.opens, t) * (1 - smooth(RED_SEA.closes, RED_SEA.closed, t)) : 0;
     const pillarOn = step.effects.some((e) => e.type === "pillar") ;
     // (It is gone from behind them as the sea closes.)
-    const fire = !pillarOn ? 0 : crossing ? 1 - smooth(11.6, 12.8, t) : 1;
+    const fire = !pillarOn ? 0 : crossing ? 1 - smooth(RED_SEA.closes - 0.9, RED_SEA.closes + 0.3, t) : 1;
     storyUniforms.partAmount.value = open;
     if (b.part) {
       storyUniforms.partA.value.copy(b.part.a);
@@ -953,11 +962,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // The army: chariots coming from the start of the way, gaining on the
     // people, and swallowed by the sea when it closes.
     if (hasPursuit) {
-      const appear = smooth(1.5, 3, t);
-      // To the shore by 8 s, then into the sea after them, two thirds across
-      // when it closes.
+      const appear = smooth(0.5, 2, t);
       const chase = chaseAt(b, t, s);
-      const sink = crossing ? smooth(12.8, 14.8, t) : 0;
+      const sink = crossing ? smooth(RED_SEA.closes + 0.3, RED_SEA.closed + 0.3, t) : 0;
       if (appear > 0 && sink < 1)
         for (let i = 0; i < 12; i++) {
           const d = chase - Math.floor(i / 3) * spacing * 2.6;

@@ -12,30 +12,32 @@ import { outcrop } from "./tableau";
 /** The mouth, how far to each side and how high. */
 const MOUTH = { half: 1.75, high: 2.45 };
 
+/** How finely each block of the hill is cut. */
+const detail = (n: number) => (n < 4 ? 17 : n < 8 ? 11 : 6);
+/** The first of its blocks that go down with the ground by themselves (`settle`): what goes into it at the sides, and the fallen ones. */
+const LOOSE = 4;
+const BLOCKS: [x: number, y: number, z: number, w: number, h: number, d: number][] = [
+  // The two sides, what lies over the mouth, and the hill behind.
+  [-5.3, 1.4, -4.6, 7.3, 7.4, 9.4],
+  [5.6, 1.1, -4.9, 7.9, 6.6, 9.8],
+  [0.3, 4.75, -5, 8.6, 4.6, 9],
+  [-0.6, 3, -11.5, 15, 8.6, 9],
+  // It goes down into the ground on both sides.
+  [-11, -0.2, -5.6, 8, 5, 9],
+  [12, -0.5, -6.4, 9, 4.6, 9],
+  [-16.5, -0.9, -7, 7, 3.4, 8],
+  [18, -1, -8, 7, 3.2, 7],
+  // Fallen blocks at its foot.
+  [-8.4, 0, 1.2, 2.2, 1.7, 1.9],
+  [8.9, -0.1, 1.6, 2.6, 1.6, 2],
+  [-12.6, 0, 1.4, 1.5, 1.1, 1.4],
+  [13.4, 0, 2.4, 1.7, 1.2, 1.5],
+  [6.6, -0.1, 3.4, 0.9, 0.7, 0.8],
+];
+
 /** The hill of rock with the cave in it: great blocks round an opening, dark inside. */
 function crag() {
-  const g = outcrop(
-    [
-      // The two sides, what lies over the mouth, and the hill behind.
-      [-5.3, 1.4, -4.6, 7.3, 7.4, 9.4],
-      [5.6, 1.1, -4.9, 7.9, 6.6, 9.8],
-      [0.3, 4.75, -5, 8.6, 4.6, 9],
-      [-0.6, 3, -11.5, 15, 8.6, 9],
-      // It goes down into the ground on both sides.
-      [-11, -0.2, -5.6, 8, 5, 9],
-      [12, -0.5, -6.4, 9, 4.6, 9],
-      [-16.5, -0.9, -7, 7, 3.4, 8],
-      [18, -1, -8, 7, 3.2, 7],
-      // Fallen blocks at its foot.
-      [-8.4, 0, 1.2, 2.2, 1.7, 1.9],
-      [8.9, -0.1, 1.6, 2.6, 1.6, 2],
-      [-12.6, 0, 1.4, 1.5, 1.1, 1.4],
-      [13.4, 0, 2.4, 1.7, 1.2, 1.5],
-      [6.6, -0.1, 3.4, 0.9, 0.7, 0.8],
-    ],
-    (n) => (n < 4 ? 17 : n < 8 ? 11 : 6),
-    ["#cdbb98", "#6f5f49"],
-  );
+  const g = outcrop(BLOCKS, detail, ["#cdbb98", "#6f5f49"]);
   // No daylight reaches in: darker the farther from the mouth.
   const [p, c] = [g.getAttribute("position"), g.getAttribute("color")];
   for (let i = 0; i < p.count; i++) {
@@ -88,6 +90,13 @@ export function pusherAt(i: number, m: number, k: number, dir: number) {
 
 export function createCave(rock: THREE.Material) {
   const hill = new THREE.Mesh(crag(), rock);
+  // Each loose block's corners in the hill's one mesh (an icosahedron cut so fine has so many), and how far down it lies now.
+  let first = 0;
+  const loose = BLOCKS.map(([x, , z], n) => {
+    const from = first;
+    first += 60 * (detail(n) + 1) ** 2;
+    return { x, z, from, until: first, down: 0 };
+  }).slice(LOOSE);
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(7, 5).translate(0, 1.6, -5.2), new THREE.MeshBasicMaterial({ color: "#070504" }));
   // Rounded by hand or by weather, no two alike.
   const stones = STONES.map(({ r }, i) => new THREE.Mesh(outcrop([[0, 0, 0, 2 * r, 1.9 * r, 1.85 * r]], () => 8, i % 2 ? ["#c4b18c", "#74634c"] : ["#d2c19d", "#7c6b53"]).rotateY(i * 1.3), rock));
@@ -98,6 +107,17 @@ export function createCave(rock: THREE.Material) {
     hill,
     dark,
     stones,
+    /** Sets the loose blocks on the ground: `up` metres it lies over the mouth's at x, z. (They are few, and move only as finer ground comes.) */
+    settle(up: (x: number, z: number) => number) {
+      const p = hill.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (const b of loose) {
+        const now = up(b.x, b.z);
+        if (Math.abs(now - b.down) < 0.03) continue;
+        for (let i = b.from; i < b.until; i++) p.setY(i, p.getY(i) + now - b.down);
+        b.down = now;
+        p.needsUpdate = true;
+      }
+    },
     dispose() {
       for (const m of meshes) m.geometry.dispose();
       dark.material.dispose();

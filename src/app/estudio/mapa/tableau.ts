@@ -59,8 +59,8 @@ import { METER } from "./units";
 import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
 
-/** `holds`: a prop in the hands of someone whose clip is `carry`. `spar`: he fights whoever is ahead of him, facing him as he moves; his part of a turn (sparAt). */
-type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; spar?: number; first?: boolean; grow?: [number, number]; wilt?: [number, number]; strength?: number };
+/** `holds`: a prop in the hands of someone whose clip is `carry`. `spar`: he fights whoever is ahead of him, facing him as he moves; his part of a turn (sparAt). `who`: his place among the people the step names, for one whose model is nobody's own. */
+type Cast = { model: string; holds?: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; spar?: number; who?: number; first?: boolean; grow?: [number, number]; wilt?: [number, number]; strength?: number };
 type Tableau = { at: [number, number]; facing: number; bare: number; wild?: number; inTown?: number; night?: number; dark?: [from: number, until: number]; floor?: number; looks?: [first: number, last: number, at: number][]; decks?: [x0: number, z0: number, x1: number, z1: number, up: number, far?: number][]; lamps?: [x: number, z: number, up: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
@@ -969,7 +969,7 @@ export function createTableaux(ctx: Context) {
   };
   const listOf = (id: string) => {
     let l = lists.get(id);
-    if (!l) lists.set(id, (l = people(TABLEAUX[id]).map((c) => ({ model: c.model, position: new THREE.Vector3(), yaw: 0, scale: c.scale ?? 1, dynamic: true, visible: true }))));
+    if (!l) lists.set(id, (l = people(TABLEAUX[id]).map((c) => ({ model: c.model, position: new THREE.Vector3(), yaw: 0, scale: c.scale ?? 1, dynamic: true, visible: true, partyIndex: c.who }))));
     return l;
   };
   /** Where one of the cast is at second s, and its heading. */
