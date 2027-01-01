@@ -295,3 +295,10 @@ waits for the owner. The list must not be filled again with polish.
   2.2 (at 1200x675): it was an empty land from afar, and now costs what the other
   filmed steps do. Accepted. The light of the transfiguration, which had come out
   too faint, made stronger. Pictures in `bench/results/historias4-1231/`.
+- **2026-12-31, near midnight.** Merged: seven of Pablo's steps filmed (the arrest,
+  Eutico, Listra, Filipos, Corinto, Mileto, Pafos), each with its verses and what is
+  our guess in `plans/estudio/stories.md`; no text changed, nothing to record. 12.6
+  to 17.5 ms a frame at 4K, as Atenas. Marcos, Áquila and Priscila have labels; the
+  labels say «Sergio Paulo» and «Priscila», as the texts do. Left: Filipos' prison
+  (a step has one scene), Listra's temple of Zeus. Pictures in
+  `bench/results/pablo-1231/`.

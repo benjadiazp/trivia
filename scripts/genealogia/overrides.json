@@ -1053,5 +1053,19 @@
   "id:jehoas-2": {
     "spouses": [],
     "why": "Jehoadín was the wife of Jehoás of Judá (2 Reyes 14:1, 2), not of this king of Israel"
+  },
+  "id:paulo": {
+    "names": [
+      "Sergio Paulo",
+      "Paulo"
+    ],
+    "why": "the map and Hechos 13:7 name the proconsul in full; «Paulo» alone is taken for Pablo"
+  },
+  "id:prisca": {
+    "names": [
+      "Priscila",
+      "Prisca"
+    ],
+    "why": "the name Hechos 18 gives her, and the texts of Pablo’s journeys; «Prisca» is the one of the letters"
   }
 }
