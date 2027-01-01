@@ -15,9 +15,16 @@ export const STAGE_LENGTH: Record<StageScene, number> = { ladder: 19, chariot: 1
 
 // Jericó (Josué 6), in seconds: the people come over the Jordan, the view
 // comes down to the town, they march around it with the horns (the seven
-// days and the seven times of the last day told in a lap and a half), the
+// days, and the seven times of the last, told in two of them: from `again` it
+// is another day), the
 // long blast and the shout, the walls fall, and every man goes straight in.
-export const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16, fallen: 19.5, end: 23.5 };
+export const JERICHO = { arrive: 3.5, march: 3.5, again: 6.1, blast: 8.6, shout: 9.2, fall: 9.7, fallen: 13.2, end: 18 };
+
+// The mar Rojo (Éxodo 14), in seconds: they are at the shore, the sea stands
+// open, they cross with the chariots after them, all of them over before it
+// closes on the army. (They stood before it till second 5, and what the step
+// is about was seen for three seconds.)
+export const RED_SEA = { shore: 1.1, opens: [0.2, 1.9], cross: 1.1, over: 11.4, after: 4.5, closes: 12.6, closed: 14.6, end: 16 } as const;
 
 /** A creative day: the world goes from one stage to the next (creation.ts play). */
 export const CREATION_SECONDS = 10;
@@ -35,7 +42,7 @@ export function sceneSeconds(step: Pick<StoryStep, "effects" | "travel" | "from"
   const flood = step.effects.find((e) => e.type === "flood");
   if (flood) return FLOOD_LENGTH[flood.scene];
   if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
-  if (step.effects.some((e) => e.type === "partSea")) return 16;
+  if (step.effects.some((e) => e.type === "partSea")) return RED_SEA.end;
   // A filmed step whose way there says nothing of how long it lasts (journeys.json `scene.seconds`).
   if (step.seconds) return step.seconds;
   if (step.travel === "none" || !step.from) return 3;

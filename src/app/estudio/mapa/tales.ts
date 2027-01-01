@@ -66,6 +66,7 @@ import { logPile } from "./logs";
 import { steppedClip } from "./animation";
 import { RUN } from "./codeClips";
 import { cloudAt, createHandCloud } from "./handCloud";
+import { createMountainSmoke } from "./mountainSmoke";
 import { OARS, rowing, underWay } from "./wakes";
 
 type LatLon = [number, number];
@@ -389,6 +390,7 @@ export function createTales(g: TaleContext) {
   const cargo = Array.from({ length: 6 }, () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial));
   // The small cloud from the sea (1 Reyes 18:44).
   const handCloud = createHandCloud(g.camera);
+  const smoking = createMountainSmoke(g.camera);
   // The cloud that hid Jesús (Hechos 1:9): soft puffs facing the camera.
   const puffMaterial = new THREE.SpriteMaterial({ map: softPuff(), color: "#f4f1ea", transparent: true, depthWrite: false, fog: true });
   const puffs = Array.from({ length: 14 }, (_, i) => ({ sprite: new THREE.Sprite(puffMaterial), dx: (hash(i, 1) - 0.5) * 2, dy: hash(i, 2), dz: (hash(i, 3) - 0.5) * 1.4, s: 0.6 + hash(i, 4) * 0.6 }));
@@ -435,8 +437,8 @@ export function createTales(g: TaleContext) {
   const pennantMaterial = new THREE.MeshLambertMaterial({ color: "#a5402c", side: THREE.DoubleSide });
   const pennant = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 28, 1), pennantMaterial);
   pennant.frustumCulled = false;
-  group.add(greatFish.group, ladder, pennant, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), handCloud.mesh, ...bannerMeshes);
-  const props = [stern, bilge, greatFish.group, ladder, pennant, ...ropeMeshes, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), handCloud.mesh, ...bannerMeshes];
+  group.add(greatFish.group, ladder, pennant, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), handCloud.mesh, ...smoking.meshes, ...bannerMeshes);
+  const props = [stern, bilge, greatFish.group, ladder, pennant, ...ropeMeshes, ...altarStones, altarWood, ...altarFire.meshes, ...baalStones, baalWood, ...cargo, ...puffs.map((p) => p.sprite), handCloud.mesh, ...smoking.meshes, ...bannerMeshes];
 
   const ways = {
     run: new Way(RUN_WAY, g.project),
@@ -1284,7 +1286,14 @@ export function createTales(g: TaleContext) {
     for (const p of props) p.visible = false;
     layOars(scene, t, unit);
     if (scene === "calm" && isDrawn(listOf(scene, false)[0])) layStern(t, unit);
-    group.visible = scene === "calm" || scene === "walkWater" || scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension" || scene === "bush" || isVoyage(scene);
+    group.visible = scene === "calm" || scene === "walkWater" || scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension" || scene === "bush" || scene === "sinai" || isVoyage(scene);
+    if (scene === "sinai") {
+      // Over the side of the summit that Israel sees.
+      const [[sx, sz], [fx, fz]] = [at(SAFSAFA), at(FOOT)];
+      const [mx, mz] = [mix(sx, fx, 0.2), mix(sz, fz, 0.2)];
+      const top = stand(mx, mz);
+      smoking.at(t, new THREE.Vector3(mx, top, mz), (x, z) => (stand(mx + x * METER, mz + z * METER) - top) / METER, 0.45 + 0.55 * storm(scene, t));
+    }
     if (scene === "bush" && isDrawn(listOf(scene, false)[1])) {
       const [bx, bz] = at(BUSH);
       altarFire.bush(t, unit, new THREE.Vector3(bx, stand(bx, bz), bz));
@@ -1592,13 +1601,6 @@ export function createTales(g: TaleContext) {
       // Pedro going down in the waves.
       if (scene === "walkWater" && t > 12.6 && t < 15) for (let i = 0; i < rate(20); i++) g.emit("splash", v.copy(list[2].position).setY(y + 0.3 * unit), 1, 0.8 * scale, scale);
     }
-    if (scene === "sinai") {
-      // The mountain smoking like a kiln, Jehová come down on it in fire (19:18).
-      const [mx, mz] = at(SAFSAFA);
-      const top = stand(mx, mz);
-      for (let i = 0; i < rate(22 * storm(scene, t)); i++) g.emit("ash", v.set(mx + (Math.random() - 0.5) * 500 * METER, top + Math.random() * 200 * METER, mz + (Math.random() - 0.5) * 500 * METER), 1, 300, 0.6);
-      for (let i = 0; i < rate(8); i++) g.emit("fire", v.set(mx + (Math.random() - 0.5) * 120 * METER, top, mz + (Math.random() - 0.5) * 120 * METER), 1, 40, 14);
-    }
     if (scene === "bush") {
       const [bx, bz] = at(BUSH);
       const gy = stand(bx, bz);
@@ -1643,7 +1645,8 @@ export function createTales(g: TaleContext) {
       if (playing) live(scene, t, unit, list);
       else lastT = t;
       setSky(scene, t);
-      setFill(scene === "walkWater" ? 1 + 0.1 * smooth(13, 14.5, t) - 0.35 * smooth(17, 19, t) : 0);
+      // (The foot of Sinaí is in the mountain's own shade, under its cloud: the people were lost on it.)
+      setFill(scene === "walkWater" ? 1 + 0.1 * smooth(13, 14.5, t) - 0.35 * smooth(17, 19, t) : scene === "sinai" ? 0.32 : 0);
       g.strikeCamp?.(scene === "march" ? struckAt(t) : null);
       note(noteOf(scene, t));
       // The waves on the water follow the storm (water.ts).
@@ -1775,6 +1778,7 @@ export function createTales(g: TaleContext) {
       greatFish.dispose();
       altarFire.dispose();
       handCloud.dispose();
+      smoking.dispose();
       for (const m of [oars.geometry, ...ropeMeshes.map((m) => m.geometry), stern.geometry, bilge.geometry, stoneGeometry, boxGeometry, ladder.geometry, pennant.geometry, altarWood.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
       puffMaterial.map?.dispose();
       for (const m of [plankMaterial, bilgeMaterial, oarMaterial, ropeMaterial, pennantMaterial, stoneMaterial, woodMaterial, altarLogs, baalLogs, puffMaterial, ...clothMaterials.values()]) m.dispose();

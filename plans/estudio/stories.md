@@ -2346,3 +2346,83 @@ Left, or weak:
   robe, a bag): looked at, they don't show.
 - Houses of Pafos near the harbour stand in the sea as drawn; the shot starts
   nearer so as not to show them.
+
+## The people the text is about: Gabaón and Éxodo (December 31)
+
+People who had never seen the map looked at every step at 4 and at 11 s. In
+these two stories the camera often filmed land. Each step now shows what its
+card says from its first seconds on.
+
+- **Marches kilometres long** (`gabaon` 1, 2 and 4). The men were drawn six
+  times life size and run over the hills in seconds. They are life size now,
+  at a man's pace, and each shot films them farther along the way (`Legs` in
+  gabaon.ts; the hail already did so). No plants stand on the stretches filmed.
+- **`gabaon` 0**: fourteen companies in ranks all round the hill, the tents
+  behind them, and the five kings together before the nearest, each named
+  (`partyIndex`).
+- **`gabaon` 1**: Josué leads the column by moonlight, up from the Jordan, in
+  the hills, and over the last crest with Gabaón below. The torches and the
+  camps' fires are drawn from the step's second (`Pictures`), so a paused step
+  has them too.
+- **`gabaon` 2**: the camp fallen upon at dawn, then the flight up a slope the
+  sun reaches (the old place lay in shade).
+- **`gabaon` 4**: Josué is in every shot of the sun and the moon, and from
+  12.6 s the pursuit. A shot that aims (`look`) at something a kilometre off
+  cuts away whoever is nearer than some 10 m, since the near plane goes with
+  the distance to what is aimed at: that was why he was missing.
+- **`gabaon` 5**: the hill's loose blocks were laid level with its mouth, over
+  ground that falls away. Each goes down to its own ground (`settle`).
+- **`exodo` 8**: the sea stands open by second 2, not 5 (`RED_SEA` in
+  storyTimes.ts, which the music follows): Israel between the two walls, the
+  pillar behind them, and at the end the chariots in the same way as it closes. The
+  names of those who led go from the sky in that last shot, which looks back.
+- **`exodo` 13**: the smoke and the fire on the mountain are drawn from the
+  step's second (mountainSmoke.ts, for the loose particles, which had drifted
+  off by the time anyone looked), and Israel stands at its foot in every shot.
+- **`exodo` 17**: a new scene, `espias`: Moisés sends the twelve off, and from
+  6.8 s Josué and Caleb speak before the people (Números 13:17; 14:6-9). `who`
+  in a tableau's cast names one whose model is nobody's own.
+- **`exodo` 25**: the walls fall at 9.7 s, not 16. The march is at a man's walk, in two
+  shots on two days, for a lap told in seconds went by at 130 m/s. Josué has no
+  name over him once he is too far to be seen. The dust thins from the
+  fall on, but after 13 s it still hides most of the ruins.
+- **Sinaí's camouflage** (`exodo` 1, 13 and 14). Its heights are a point every
+  100 m, so a whole mountainside has one slope, near the one at which the
+  ground turns to rock: the noise that breaks that edge painted all of it in
+  two tones. Within 9 to 12 km of the mountain the rock comes in as softly near
+  as it does from afar, and with no beds (the stripes): it is granite. The paler
+  rectangle was two triangles of the mesh a little steeper than their
+  neighbours, for the rock went by the slope of the mesh's own face. There it
+  goes by the smooth slope (the normals' picture).
+
+What the steps cost, GPU ms at 3840x2160 on the GTX 1080 Ti, held at 2, 5, 8, 11
+and 15 s (so without loose particles, such as Jericó's dust):
+
+| Step | Before | After |
+| --- | --- | --- |
+| `gabaon` 0 | 21.4, 22.1, 26.0, 16.5, 16.6 | 18.3, 23.8, 23.6, 21.0, 20.4 |
+| `gabaon` 1 | 18.1, 22.1, 20.1, 22.0, 18.1 | 24.9, 23.2, 24.6, 17.5, 17.0 |
+| `gabaon` 2 | 16.7, 27.0, 23.8, 18.4, 16.9 | 22.5, 24.7, 25.2, 24.3, 24.4 |
+| `gabaon` 4 | 19.7, 11.9, 11.6, 10.2, 19.7 | 22.6, 16.8, 16.9, 11.1, 18.7 |
+| `exodo` 1 (same shots) | 18.5, 25.6, 24.0, 26.1, 28.8 | 18.8, 25.7, 24.3, 26.3, 29.3 |
+| `exodo` 8 | 16.6, 13.6, 17.4, 10.0, 15.0 | 18.7, 15.7, 15.2, 13.8, 18.0 |
+| `exodo` 13 | 13.6, 18.0, 19.2, 9.4, 16.0 | 16.2, 16.4, 15.0, 17.4, 16.4 |
+| `exodo` 17 | 15.8, 15.9, 15.8, 14.5, 15.1 | 20.6, 20.1, 19.2, 18.5, 18.6 |
+| `exodo` 25 | 19.1, 20.1, 22.3, 25.4, 15.6 | 20.7, 21.9, 21.9, 21.4, 22.8 |
+
+**The 3 % a change may cost is met only by the ground** (`exodo` 1: 1 to 2 %). The
+new shots cost more than the old in most seconds: over the five, 4 to 7 % more in
+`gabaon` 0 and 1, `exodo` 13 and 25, 12 % in `exodo` 8, and 17 to 26 % in
+`gabaon` 2 and 4 and `exodo` 17, which now takes over a 60 Hz frame (16.7 ms)
+all along. By parts (the profiler's G): in `exodo` 17 the shade in the corners
+(AO), which cost nothing from far, takes 4.4 ms from near, and the people 1.7;
+in `exodo` 13 at 11 s the ground takes 5.1 more and the people 1.5; in `gabaon`
+0 at 15 s the ground 3.7 and AO 3.6. That is the price of standing beside people.
+
+Ours, not the Bible's: how many companies there were, their order and tents, and
+that the kings stood together; the moon on the night of the march, the torches,
+the crest; from which side the camp was attacked and the slope of the flight;
+the commanders beside Josué as he speaks; the pace of every march and of the
+crossing; where the twelve set out from, that people watched, that the other ten
+stood behind Josué and Caleb, and Caleb's clothes; how high the smoke and the fire
+were; Josué at the head of the column round Jericó, and two days shown for seven.

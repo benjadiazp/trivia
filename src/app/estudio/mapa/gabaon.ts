@@ -2,8 +2,10 @@
 // of the effect `{ type: "gabaon", phase }` (journeys.json, journey
 // "gabaon"). Research: ~/trivia-research-cache/research/stories/gabaon.md.
 //
-// 1. siege: the five Amorite kings camp around Gabaón (Josué 10:1-5).
-// 2. march: Josué's army climbs all night from Guilgal, with torches (10:6-9).
+// 1. siege: the five Amorite kings camp around Gabaón (Josué 10:1-5): their
+//    companies all round the hill, the five together before the nearest.
+// 2. march: Josué's army climbs all night from Guilgal, with torches (10:6-9),
+//    and comes over the last crest: the kings' fires round the town below.
 // 3. rout: at dawn Israel falls on the camps; the Amorites flee west by the
 //    ascent of Bet-Horón (10:9, 10).
 // 4. hail: great hailstones fall on them on the descent of Bet-Horón (10:11).
@@ -23,14 +25,19 @@
 // The fallen play their model's fall clip (ModelInstance.clip, from the
 // moment they fall on the story's clock) where the model has one, and topple
 // only where it hasn't.
-// Only the particles (torches, hail, dust) and the sounds need playing.
+// Only the particles (hail, dust, smoke) and the sounds need playing.
+//
+// The ways are kilometres long and the people life size: each shot
+// (journeys.json) films them farther along (`Legs`), walking or running as fast
+// as men do. A column drawn six times life size, or run over the hills in
+// seconds, was specks from afar and a blur from near.
 //
 // Illustration, not from the Bible: the numbers of men, the tents, the
-// torches, the routes between the named places, the storm clouds, where
+// companies' order, where the five kings stood, the torches and the fires, the routes between the named places, the storm clouds, where
 // Josué stood and the cave's look.
 import * as THREE from "three";
 import { METER } from "./units";
-import { setCelestialOverride, sunAt } from "./sky";
+import { setCelestialOverride, setStoryFill, sunAt } from "./sky";
 import { placeById } from "./atlas.mjs";
 import { MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
@@ -40,6 +47,7 @@ import { ANGRY_WALK } from "./codeClips";
 import { createHailFall } from "./hailFall";
 import { AT_EACH, CAVE_STONES, createCave, pusherAt, stoneAt } from "./gabaonCave";
 import { steppedClip } from "./animation";
+import { Pictures, softDot, tongue } from "./signs";
 import { GABAON_LENGTH } from "./storyTimes";
 
 type LatLon = [number, number];
@@ -89,8 +97,11 @@ const AZECA = ll("azeca", [31.7, 34.936]);
 const MAQUEDA = ll("maqueda", [31.733, 34.952]);
 // Where Israel gathers east of Gabaón at the end of the night.
 const STAGING: LatLon = [GABAON[0] + 0.002, GABAON[1] + 0.014];
+// Just over the last crest before Gabaón, 1 km from it: from there one looks down on
+// the valley round its hill (found on the fine terrain).
+const CREST: LatLon = [31.8487, 35.1944];
 // Up from the Jordan valley by the hills north of Jerusalén.
-const MARCH_WAY: LatLon[] = [GUILGAL, [31.878, 35.41], [31.866, 35.35], [31.868, 35.29], [31.858, 35.235], STAGING];
+const MARCH_WAY: LatLon[] = [GUILGAL, [31.878, 35.41], [31.866, 35.35], [31.868, 35.29], [31.858, 35.235], STAGING, CREST];
 // From the camps west to the ascent of Bet-Horón, down its descent, south
 // through the valley of Ayalón and on to Azecá.
 const FLIGHT_WAY: LatLon[] = [
@@ -109,19 +120,25 @@ const FLIGHT_WAY: LatLon[] = [
   [31.725, 34.952],
   AZECA,
 ];
-// Josué on the slope below Bet-Horón Baja, over the valley of Ayalón (Perspicacia «Ayalón»: he was probably near that plain).
-const JOSUE: LatLon = [31.889, 35.074];
+// Josué below Bet-Horón Baja, over the valley of Ayalón (Perspicacia «Ayalón»: he was probably near that plain),
+// on a brow open both to it and toward Gabaón (found on the fine terrain; 200 m lower a hill stood before each).
+const JOSUE: LatLon = [31.8872, 35.0716];
 // The cave by Maquedá (Perspicacia «Maquedá»: many caves near the site).
 const CAVE: LatLon = [MAQUEDA[0] - 0.0012, MAQUEDA[1] + 0.0028];
-// The Amorite camps round Gabaón: compass bearings from the town (the kings came up from the south).
-const CAMP_BEARINGS = [120, 160, 200, 240, 280];
+// The five kings' camps round Gabaón: compass bearings from the town, Adoni-Zédec's first (the kings came up from the south).
+const CAMP_BEARINGS = [160, 110, 215, 280, 345];
+/** Metres from the town's middle to the companies' first row, in the valley round its hill, and to the tents behind them. */
+const LINES = 430;
+const TENTS = 520;
+/** Companies round it, one every so many degrees from Adoni-Zédec's. */
+const COMPANIES = 14;
 
 /** A way over the ground, in world units. */
 class Way {
   xz: [number, number][];
   lengths = [0];
-  constructor(lls: LatLon[], g: GabaonContext) {
-    this.xz = lls.map(([a, b]) => g.project(a, b));
+  constructor(lls: LatLon[], project: GabaonContext["project"]) {
+    this.xz = lls.map(([a, b]) => project(a, b));
     for (let i = 1; i < this.xz.length; i++) this.lengths.push(this.lengths[i - 1] + Math.hypot(this.xz[i][0] - this.xz[i - 1][0], this.xz[i][1] - this.xz[i - 1][1]));
   }
   get length() {
@@ -148,9 +165,29 @@ class Way {
  *  kings out and before Josué, led away, the stones back at sunset. */
 const KINGS = { open: [2, 5] as const, out: [5, 8.5] as const, away: 11.5, close: [12.5, 15.5] as const };
 
+/** Metres a second: a march by night, and men running for their lives or after them. */
+const MARCH_SPEED = 1.5;
+const RUN = 4.2;
+/** From which second of a step, how many metres along its way the head of the column is (a cut of the camera at each); less than 0: before the way's end. */
+type Legs = readonly (readonly [from: number, metres: number])[];
+/** Up out of the Jordan valley, with the camp below; in the hills; and over the crest before Gabaón. */
+const MARCH_LEGS: Legs = [[0, 3730], [4.8, 13380], [9.6, -4.5]];
+/** At dawn in the nearest camp; then up toward Bet-Horón. */
+const ROUT_LEGS: Legs = [[0, 0], [4.6, 3640], [10, 3890]];
+/** From which second the sun's step films the pursuit, down in the valley of Ayalón. */
+const PURSUIT: readonly [from: number, metres: number] = [12.6, 14500];
+const legAt = (legs: Legs, t: number) => legs.findLast(([from]) => t >= from) ?? legs[0];
+const metresOn = (w: Way, metres: number) => (metres < 0 ? w.length / METER + metres : metres);
+/** How far behind the last of the Amorites Israel's first men come. */
+const BEHIND = 18;
+
 /** The hail step: from which second, how far down the descent (0-1) the army is. */
 const HAIL_SPEED = 4.6;
 const HAIL_PLACES: [number, number][] = [[-1, 0.22], [4.6, 0.42], [9.4, 0.55]];
+
+/** The sun's step: when Josué turns from the sun to the moon; and which way from him (a heading) his commanders stand. */
+const TURNS = [7.4, 8.6] as const;
+const COMMANDERS = 3.3;
 
 /** The step at the cave: when the kings run in, when Josué comes, and when the stones are rolled (Josué 10:16-18). */
 const CAVE_T = { in: [0.2, 3], josue: [1.6, 4.6], roll: [5, 8.6] } as const;
@@ -200,23 +237,55 @@ function army(count: number, cols: number, seed: number, falls: { share: number;
 
 const AMORITES = 250;
 const ISRAEL = 200;
+/** Of the besiegers: in the company the camera is with, and in each of the others. */
+const NEAREST = 90;
+const COMPANY = 28;
+const BESIEGERS = NEAREST + COMPANY * (COMPANIES - 1);
 const COLS = 6;
-/** No plants where the cave's mouth is, nor on the way down where the camera runs among the army (they closed over it) (sceneLand.ts). */
+/**
+ * No plants where the cave's mouth is, nor where the camera runs or stands
+ * among the armies (they closed over it, and men stood in them to the waist)
+ * (sceneLand.ts).
+ */
 export function gabaonGround(project: (lat: number, lon: number) => [number, number]) {
   const [cx, cz] = project(...CAVE);
   const [mx, mz] = project(...MAQUEDA);
   const long = Math.hypot(cx - mx, cz - mz);
   const [px, pz] = [cx + ((cx - mx) / long) * 6 * METER, cz + ((cz - mz) / long) * 6 * METER];
-  const [[ax, az], [bx, bz]] = [project(...BET_HORON_ALTA), project(...BET_HORON_BAJA)];
-  const [dx, dz] = [bx - ax, bz - az];
-  const way = Math.hypot(dx, dz);
-  const [from, place] = HAIL_PLACES[1];
-  const [k0, k1] = [place * way + (from * HAIL_SPEED - 30) * METER, place * way + (HAIL_PLACES[2][0] * HAIL_SPEED + 45) * METER];
-  return (x: number, z: number) => {
-    if (Math.hypot(x - px, z - pz) < 21 * METER) return true;
-    const along = ((x - ax) * dx + (z - az) * dz) / way;
-    return along > k0 && along < k1 && Math.abs((x - ax) * dz - (z - az) * dx) / way < 27 * METER;
+  const round: [x: number, z: number, r: number][] = [[px, pz, 21]];
+  const spots = campSpots(project);
+  round.push([...spots.kings, 26], [...spots.lines, 46], [...spots.attack, 70]);
+  const [jx, jz] = project(...JOSUE);
+  round.push([jx, jz, 13]);
+  // The stretches of the ways that are filmed: from, to (metres) and how wide.
+  const march = new Way(MARCH_WAY, project);
+  const flight = new Way(FLIGHT_WAY, project);
+  const [hail, place] = [HAIL_PLACES[1], (k: number) => (flight.to(3) + k * (flight.to(4) - flight.to(3))) / METER];
+  const stretches: [Way, number, number, number][] = [
+    [flight, place(hail[1]) + hail[0] * HAIL_SPEED - 30, place(hail[1]) + HAIL_PLACES[2][0] * HAIL_SPEED + 45, 27],
+    ...MARCH_LEGS.map(([, m]): [Way, number, number, number] => [march, metresOn(march, m) - 100, metresOn(march, m) + 40, 9]),
+    ...[...ROUT_LEGS.slice(1), PURSUIT].map(([, m]): [Way, number, number, number] => [flight, m - 110, m + 75, 27]),
+  ];
+  for (const [w, from, to, half] of stretches)
+    for (let d = from; d <= to; d += half * 0.7) {
+      const p = w.at(d * METER);
+      round.push([p.x, p.z, half]);
+    }
+  return (x: number, z: number) => round.some(([a, b, r]) => Math.abs(x - a) < r * METER && Math.hypot(x - a, z - b) < r * METER);
+}
+/** Where things are round Gabaón [x, z]: the five kings before Adoni-Zédec's company, that company, and the camp Israel comes upon first. */
+function campSpots(project: (lat: number, lon: number) => [number, number]) {
+  const [gx, gz] = project(...GABAON);
+  const from = (bearing: number, metres: number): [number, number] => {
+    const b = (bearing * Math.PI) / 180;
+    return [gx + Math.sin(b) * metres * METER, gz - Math.cos(b) * metres * METER];
   };
+  return { kings: from(CAMP_BEARINGS[0], LINES - 14), lines: from(CAMP_BEARINGS[0], LINES + 12), attack: from(CAMP_BEARINGS[1], LINES + 40) };
+}
+/** No field where the kings and the nearest camps stand: its rows are painted on the ground, and they stood in the vines (sceneLand.ts). */
+export function gabaonCamps(project: (lat: number, lon: number) => [number, number]) {
+  const { kings, attack } = campSpots(project);
+  return (x: number, z: number) => Math.hypot(x - kings[0], z - kings[1]) < 75 * METER || Math.hypot(x - attack[0], z - attack[1]) < 80 * METER;
 }
 // Israel's men round the cave while the kings are brought out.
 const KING_GUARD = 32;
@@ -231,72 +300,132 @@ export function createGabaon(g: GabaonContext) {
   // The cave and the great stones rolled over its mouth (gabaonCave.ts), in metres.
   const cave = createCave(g.rock?.() ?? new THREE.MeshLambertMaterial({ vertexColors: true }));
   const hail = createHailFall(g.camera);
-  group.add(...cave.meshes, hail.mesh);
+  // The torches of the night march and the camps' fires, there in a paused step too: flames, what shines round them, and the torches' staves.
+  const flames = new Pictures(240, tongue(), "covers", 6, g.camera);
+  const shine = new Pictures(70, softDot(), true, 5, g.camera);
+  const staves = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.028, 0.02, 1.15, 5).translate(0, 0.55, 0), new THREE.MeshLambertMaterial({ color: "#4a3522" }), 40);
+  staves.frustumCulled = false;
+  staves.visible = false;
+  group.add(...cave.meshes, hail.mesh, flames.mesh, shine.mesh, staves);
 
-  const way = {
-    march: new Way(MARCH_WAY, g),
-    flight: new Way(FLIGHT_WAY, g),
-    // Israel comes onto the flight way from where it gathered, past the camps.
-    pursuit: new Way([...MARCH_WAY.slice(-3), ...FLIGHT_WAY], g),
-  };
+  const way = { march: new Way(MARCH_WAY, g.project), flight: new Way(FLIGHT_WAY, g.project) };
   const at = (p: LatLon) => g.project(p[0], p[1]);
   const [gx, gz] = at(GABAON);
 
   // Who is in each phase: fixed lists, written in place every frame.
-  const amorites = army(AMORITES, COLS, 211, null);
-  const fleeing = { rout: army(AMORITES, COLS, 211, { share: 0.25, from: 3.5, to: 15.5 }), hail: army(AMORITES, COLS, 977, null), sun: army(AMORITES, COLS, 1453, { share: 0.3, from: 2, to: 17 }) };
+  const besiegers = army(BESIEGERS, COLS, 211, null);
+  const fleeing = { rout: army(AMORITES, COLS, 211, { share: 0.16, from: 3.4, to: 15.5 }), hail: army(AMORITES, COLS, 977, null), sun: army(AMORITES, COLS, 1453, { share: 0.12, from: 13, to: 17 }) };
   const israel = army(ISRAEL, 5, 3307, null);
   // A second set for the shots to sample other moments without moving what is drawn.
   const lists = new Map<string, ModelInstance[]>();
   const inst = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
+  const TENTED = (phase: GabaonPhase) => phase === "siege" || phase === "march" || phase === "rout";
   const listOf = (phase: GabaonPhase, scratch = false) => {
     const key = `${phase}${scratch ? "+" : ""}`;
     let list = lists.get(key);
     if (list) return list;
-    const tents = phase === "siege" || phase === "march" || phase === "rout" ? CAMP_BEARINGS.flatMap(() => Array.from({ length: 8 }, () => inst("tent"))) : [];
+    const tents = TENTED(phase) ? CAMP_BEARINGS.flatMap(() => Array.from({ length: 8 }, () => inst("tent"))) : [];
     const men = (n: number, model: string) => Array.from({ length: n }, () => inst(model));
+    // The five kings, named (inspect.ts) by their place among the people of the step (journeys.json).
+    const kings = (first: number) => men(5, "soldier-canaan").map((o, i) => Object.assign(o, { partyIndex: first + i }));
     list =
       phase === "siege"
-        ? [...tents, ...men(AMORITES, "soldier-canaan")]
+        ? [...tents, ...kings(0), ...men(BESIEGERS, "soldier-canaan")]
         : phase === "march"
-          ? [...tents, ...men(ISRAEL, "soldier-israel")]
+          ? [...tents, inst("josue"), ...men(ISRAEL, "soldier-israel")]
           : phase === "hail"
             ? men(AMORITES, "soldier-canaan")
             : phase === "rout"
-            ? [...tents, ...men(AMORITES, "soldier-canaan"), ...men(ISRAEL, "soldier-israel")]
+            ? [...tents, ...men(AMORITES, "soldier-canaan"), inst("josue"), ...men(ISRAEL, "soldier-israel")]
             : phase === "sun"
               ? [inst("josue"), ...men(7, "soldier-israel"), ...men(AMORITES, "soldier-canaan"), ...men(ISRAEL, "soldier-israel")]
               : phase === "cave"
-                ? [...men(5, "soldier-canaan"), inst("josue"), ...men(14, "soldier-israel"), ...men(CAVE_STONES * AT_EACH, "israelite-fisherman")]
-                : [...men(5, "soldier-canaan"), inst("josue"), ...men(KING_GUARD, "soldier-israel"), ...men(CAVE_STONES * AT_EACH, "israelite-fisherman")];
+                ? [...kings(1), inst("josue"), ...men(14, "soldier-israel"), ...men(CAVE_STONES * AT_EACH, "israelite-fisherman")]
+                : [...kings(1), inst("josue"), ...men(KING_GUARD, "soldier-israel"), ...men(CAVE_STONES * AT_EACH, "israelite-fisherman")];
     lists.set(key, list);
     return list;
   };
 
   // --- Where everyone is at t ---------------------------------------------------
 
-  const campCenter = (c: number, unit: number) => {
-    const b = (CAMP_BEARINGS[c] * Math.PI) / 180;
-    const r = 700 * METER + 40 * unit;
-    return [gx + Math.sin(b) * r, gz - Math.cos(b) * r] as const;
+  /** A place before the town, `metres` out on a bearing: `across` to the right for someone there who looks at it, `back` farther from it. */
+  const before = (bearing: number, metres: number, across: number, back: number) => {
+    const b = (bearing * Math.PI) / 180;
+    const [s, c] = [Math.sin(b), -Math.cos(b)];
+    const r = metres + back;
+    return { x: gx + (s * r + c * across) * METER, z: gz + (c * r - s * across) * METER, yaw: Math.atan2(-s, -c) };
   };
-  /** A man in his camp, milling about a little. */
-  const inCamp = (m: Man, unit: number, t: number) => {
-    const [cx, cz] = campCenter(m.camp, unit);
-    const r = 55 * unit;
-    const x = cx + m.cx * r + Math.sin(t * 0.5 + m.ph * 9) * 2 * unit;
-    const z = cz + m.cz * r + Math.cos(t * 0.4 + m.ph * 7) * 2 * unit;
-    return { x, z, yaw: Math.atan2(gx - x, gz - z) + (m.jx - 0.5) * 0.8 };
+  /** A man of the companies round the town, in his rank, shifting his weight. */
+  const inLine = (i: number, m: Man, t: number) => {
+    const company = i < NEAREST ? 0 : 1 + ((i - NEAREST) % (COMPANIES - 1));
+    const n = i < NEAREST ? i : Math.floor((i - NEAREST) / (COMPANIES - 1));
+    const wide = company ? 14 : 18;
+    // (A gap in the middle of the nearest, for the kings to be seen through and theirs to come and go.)
+    const col = (n % wide) - (wide - 1) / 2;
+    const p = before(CAMP_BEARINGS[0] + (company * 360) / COMPANIES, LINES, col * 2.1 + m.jx * 0.9 + (company ? 0 : Math.sign(col) * 1.6), Math.floor(n / wide) * 2.5 + m.jz * 0.9);
+    p.yaw += m.jx * 0.35 + Math.sin(t * 0.5 + m.ph * 20) * 0.06;
+    return p;
   };
-  /** A man in ranks on a way, the head at `lead`; `scatter` 0 in good order, 1 in flight. */
-  const inRanks = (m: Man, w: Way, lead: number, unit: number, scatter: number, cols: number, t: number) => {
-    const rowGap = 2.4 * unit * (1 + scatter * 0.8);
-    const d = lead - m.row * rowGap + m.jz * scatter * rowGap * 4;
-    const p = w.at(Math.max(0, d));
-    const across = ((m.col - (cols - 1) / 2) * 1.7 + m.jx * (0.4 + scatter * 6)) * unit + Math.sin(t * 1.3 + m.ph * 20) * scatter * 1.5 * unit;
-    return { x: p.x + Math.cos(p.yaw) * across, z: p.z - Math.sin(p.yaw) * across, yaw: p.yaw + (m.jx * 0.3 + Math.sin(t * 2 + m.ph * 11) * 0.15) * (0.3 + scatter) };
+  /** One of the five kings, before Adoni-Zédec's company: turned a little to one another. */
+  const kingAt = (i: number) => {
+    const p = before(CAMP_BEARINGS[0], LINES - 14, (i ? [0, -1.7, 1.75, -3.4, 3.5][i] : 0), [0, 0.5, 0.35, 1.5, 1.3][i]);
+    p.yaw += [0, -0.35, 0.35, -0.6, 0.6][i];
+    return p;
   };
-  const columnOf = (n: number, cols: number, unit: number, scatter: number) => Math.ceil(n / cols) * 2.4 * unit * (1 + scatter * 0.8);
+  /** A place on a way at `d` world units, `across` metres to its right. */
+  const beside = (w: Way, d: number, across: number) => {
+    const p = w.at(d);
+    return { x: p.x - Math.cos(p.yaw) * across * METER, z: p.z + Math.sin(p.yaw) * across * METER, yaw: p.yaw };
+  };
+  const marchLead = (t: number) => {
+    const [from, metres] = legAt(MARCH_LEGS, t);
+    // They come to a stand on the crest.
+    const till = Math.min(t, 13.6);
+    return (metresOn(way.march, metres) + MARCH_SPEED * (till - from - 0.25 * Math.max(0, till - 11.6) ** 2)) * METER;
+  };
+  /** A man of the column, five abreast behind Josué. */
+  const inColumn = (m: Man, t: number) => {
+    const p = beside(way.march, marchLead(t) - (5 + m.row * 2.3 + m.jz * 0.7) * METER, (m.col - 2) * 1.45 + m.jx * 0.6);
+    p.yaw += Math.sin(t * 0.7 + m.ph * 11) * 0.06;
+    return p;
+  };
+  // The camp Israel comes upon first, laid along the way of the attack: from the crest, straight through it.
+  const attack = (() => {
+    const [x, z] = campSpots(g.project).attack;
+    const [ex, ez] = at(CREST);
+    const long = Math.hypot(x - ex, z - ez);
+    return { x, z, dx: (x - ex) / long, dz: (z - ez) / long };
+  })();
+  const onAttack = (along: number, across: number) => ({ x: attack.x + (attack.dx * along - attack.dz * across) * METER, z: attack.z + (attack.dz * along + attack.dx * across) * METER });
+  const attackYaw = Math.atan2(attack.dx, attack.dz);
+  /** An Amorite as they are fallen upon: about his camp, then off, each in his own moment. */
+  const surprised = (m: Man, t: number) => {
+    const [along, across] = [m.cx * 30, m.cz * 40];
+    // Those the attack comes to first start first.
+    const start = 0.5 + ((along + 30) / 60) * 1.7 + m.ph * 1.1;
+    const run = Math.max(0, t - start);
+    const [a, b] = [along + RUN * 1.05 * run * (0.9 + 0.2 * m.ph), across + m.jx * 1.7 * run];
+    return { ...onAttack(a, b), yaw: run > 0 ? attackYaw + m.jx * 0.5 : attackYaw + Math.PI + m.jz * 4, runs: run > 0 };
+  };
+  /** An Israelite of the attack, in loose rows. */
+  const attacking = (m: Man, t: number) => ({ ...onAttack(-46 - (m.row * 5 + m.col) * 0.42 - m.ph * 3 + RUN * t, (m.col - 2) * 11 + m.jx * 11), yaw: attackYaw + m.jz * 0.3 });
+  /** Where the middle of those who flee is, on the way (world units), at t of the rout or of the sun's step. */
+  const fleeLead = (phase: "rout" | "sun", t: number) => {
+    const [from, metres] = phase === "sun" ? PURSUIT : legAt(ROUT_LEGS, t);
+    return (metres + RUN * (t - from)) * METER;
+  };
+  /** A man in flight, all over the slope and in no order. */
+  const inFlight = (m: Man, lead: number, t: number) => {
+    const p = beside(way.flight, lead + (m.cz * 30 + 2 * Math.sin(t * 0.5 + m.ph * 30)) * METER, m.cx * 21 + Math.sin(t * 0.9 + m.ph * 20) * 1.2);
+    p.yaw += m.jx * 0.4 + Math.sin(t * 1.6 + m.ph * 11) * 0.12;
+    return p;
+  };
+  /** A man of Israel close behind them. */
+  const afterThem = (m: Man, lead: number, t: number) => {
+    const p = beside(way.flight, lead - (30 + BEHIND + m.row * 1.7 + m.ph * 3) * METER, (m.col - 2) * 6.5 + m.jx * 6 + Math.sin(t * 0.8 + m.ph * 20) * 0.6);
+    p.yaw += m.jz * 0.25;
+    return p;
+  };
 
   /** Puts a copy where a man is, running or standing, fallen or not. */
   const put = (o: ModelInstance, p: { x: number; z: number; yaw: number }, scale: number, unit: number, t: number, m: Man | null, running: boolean) => {
@@ -319,38 +448,6 @@ export function createGabaon(g: GabaonContext) {
       }
     } else if (running) o.position.y += Math.abs(Math.sin(t * 11 + (m?.ph ?? 0.37) * 40)) * 0.12 * unit;
   };
-  /** Where a man is in flight at t (his place frozen once he falls). */
-  const flightAt = (m: Man, w: Way, lead: (t: number) => number, unit: number, scatter: number, cols: number, t: number) => {
-    const tt = Math.min(t, m.fall);
-    return inRanks(m, w, lead(tt), unit, scatter, cols, tt);
-  };
-
-  // The leads of each army, as functions of t (world units along their way).
-  // The flight is kilometres long and told in seconds: fast while the camera
-  // is wide, slow while it is close among them (the shots in journeys.json).
-  const pace = (keys: [number, number][]) => (t: number) => {
-    if (t <= keys[0][0]) return keys[0][1];
-    for (let i = 1; i < keys.length; i++)
-      if (t <= keys[i][0]) {
-        const [t0, a] = keys[i - 1];
-        const [t1, b] = keys[i];
-        return a + (b - a) * smooth(0, 1, (t - t0) / (t1 - t0)) * 0.5 + (b - a) * ((t - t0) / (t1 - t0)) * 0.5;
-      }
-    return keys[keys.length - 1][1];
-  };
-  const routPace = pace([[3, 0], [4.5, 0.03], [12, 0.13], [16.5, 1]]);
-  // The night march: up from the valley while the camera is high, slow among the torches.
-  const marchPace = pace([[0.4, 0], [3.5, 0.5], [8, 0.6], [11, 0.62], [13.2, 1]]);
-  const routLead = (unit: number) => {
-    const colA = columnOf(AMORITES, COLS, unit, 1);
-    const end = way.flight.to(4);
-    const amor = (t: number) => colA + routPace(t) * (end - colA * 0.3);
-    const start = way.pursuit.to(2);
-    const camps = way.pursuit.to(3) + 300 * METER;
-    // Israel falls on the camps (0-4 s), then keeps close behind them up the ascent.
-    const isr = (t: number) => Math.max(start + smooth(0.3, 4, t) * (camps - start), way.pursuit.to(3) + amor(t) - colA - 120 * METER);
-    return { amor, isr, colA };
-  };
   // The hail step: down the descent of Bet-Horón (Josué 10:11), from the upper
   // town to the lower one. They run as fast as men do; at each cut of the
   // camera (journeys.json) we are farther down it.
@@ -366,16 +463,6 @@ export function createGabaon(g: GabaonContext) {
     const across = (m.cx * 34 + Math.sin(t * 0.9 + m.ph * 20) * 1.2) * unit;
     return { x: w.x + Math.cos(w.yaw) * across, z: w.z - Math.sin(w.yaw) * across, yaw: w.yaw + m.jx * 0.4 + Math.sin(t * 1.6 + m.ph * 11) * 0.12 };
   };
-  const sunLead = (unit: number) => {
-    const colA = columnOf(AMORITES, COLS, unit, 1);
-    const from = way.flight.to(6);
-    const to = way.flight.to(7);
-    const amor = (t: number) => from + (to - from) * (t / GABAON_LENGTH.sun);
-    const offset = way.pursuit.to(3);
-    const isr = (t: number) => offset + amor(t) - colA - 250 * METER;
-    return { amor, isr, colA };
-  };
-
   // --- The sky -----------------------------------------------------------------
 
   const [jx, jz] = at(JOSUE);
@@ -398,9 +485,12 @@ export function createGabaon(g: GabaonContext) {
     const d = new THREE.Vector2(ax - jx, az - jz).normalize();
     return new THREE.Vector3(d.x, Math.tan((9 * Math.PI) / 180), d.y).normalize();
   })();
+  const marchMoon = new THREE.Vector3(-0.72, 0.62, 0.32).normalize();
   const SKY: Partial<Record<GabaonPhase, { hour: number; moon?: boolean }>> = {
-    // Dawn over the camps (Josué 10:9: after the night's march).
-    rout: { hour: 6.4 },
+    // By moonlight: high in the west, ahead of them, on the faces the camera sees. (Its hour only turns the sun away from it, for a full moon; how dark it is comes from `night`.)
+    march: { hour: 8, moon: true },
+    // Dawn over the camps (Josué 10:9: after the night's march): the sun just up, or the slopes that look west lay black.
+    rout: { hour: 7.2 },
     hail: { hour: 8.3 },
     sun: { hour: sunHour, moon: true },
     // The sun still where it stood.
@@ -414,10 +504,21 @@ export function createGabaon(g: GabaonContext) {
   const setSky = (phase: GabaonPhase | null, t = 0) => {
     const base = phase ? SKY[phase] : undefined;
     const s = base && phase === "kings" ? { ...base, hour: kingsHour(t) } : base;
-    const key = s ? `${s.hour}|${s.moon}` : "";
+    const key = s ? `${s.hour}|${s.moon}|${phase === "march"}` : "";
     if (key === skySet) return;
     skySet = key;
-    setCelestialOverride(s ? { hour: s.hour, moonDir: s.moon ? moonDir : null, moonDay: !!s.moon } : null);
+    setCelestialOverride(s ? { hour: s.hour, moonDir: phase === "march" ? marchMoon : s.moon ? moonDir : null, moonDay: !!s.moon } : null);
+  };
+
+  // What lights the men over the hour's own light: the moon, and the grey of dawn before the sun reaches them.
+  const light: [number, number, number] = [0, 0, 0];
+  let lit = false;
+  const lightMen = (phase: GabaonPhase | null, t: number) => {
+    const on = phase === "march" || phase === "rout";
+    if (phase === "march") [light[0], light[1], light[2]] = [0.3, 0.34, 0.46];
+    else if (phase === "rout") light.fill(0.34 - 0.14 * smooth(0, 6, t));
+    if (on !== lit) setStoryFill(on ? () => light : null);
+    lit = on;
   };
 
   let noteShown: string | null = null;
@@ -511,52 +612,66 @@ export function createGabaon(g: GabaonContext) {
     const list = listOf(phase, scratch);
     const scale = unit / METER;
     let n = 0;
-    const tents = phase === "siege" || phase === "march" || phase === "rout";
-    if (tents)
-      for (let c = 0; c < CAMP_BEARINGS.length; c++) {
-        const [cx, cz] = campCenter(c, unit);
+    if (TENTED(phase))
+      for (const bearing of CAMP_BEARINGS)
         for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + c;
-          const r = (34 + (k % 3) * 9) * unit;
-          const x = cx + Math.sin(a) * r;
-          const z = cz + Math.cos(a) * r;
-          put(list[n++], { x, z, yaw: a + Math.PI }, scale, unit, t, null, false);
+          // Two rows of tents behind the king's company, none quite in line.
+          const p = before(bearing, TENTS, ((k % 4) - 1.5) * 15 + Math.sin(k * 5.1 + bearing) * 3, (k >> 2) * 15 + Math.cos(k * 3.7 + bearing) * 3);
+          put(list[n++], { ...p, yaw: p.yaw + Math.sin(k * 7.3 + bearing) * 0.5 }, scale, unit, t, null, false);
         }
-      }
     if (phase === "siege") {
-      for (const m of amorites) put(list[n++], inCamp(m, unit, t), scale, unit, t, null, false);
+      for (let i = 0; i < 5; i++) {
+        const o = list[n++];
+        put(o, kingAt(i), scale, unit, t, null, false);
+      }
+      besiegers.forEach((m, i) => put(list[n++], inLine(i, m, t), scale, unit, t, null, false));
     } else if (phase === "march") {
-      const col = columnOf(ISRAEL, 5, unit, 0);
-      const L = way.march.length;
-      const lead = col + marchPace(t) * (L - col * 0.5);
-      for (const m of israel) put(list[n++], inRanks(m, way.march, lead, unit, 0, 5, t), scale, unit, t, m, t > 0.4 && t < 13.2);
+      const head = beside(way.march, marchLead(t), 0);
+      put(list[n++], head, scale, unit, t, null, false);
+      for (const m of israel) put(list[n++], inColumn(m, t), scale, unit, t, m, false);
     } else if (phase === "hail") {
       for (const m of fleeing.hail) put(list[n++], inHail(m, t, unit), scale, unit, t, m, true);
     } else if (phase === "rout" || phase === "sun") {
-      const L = phase === "rout" ? routLead(unit) : sunLead(unit);
-      const men = fleeing[phase];
-      const T = GABAON_LENGTH[phase];
-      if (phase === "sun") {
-        // Josué and his commanders, facing Gabaón.
-        const face = Math.atan2(gx - jx, gz - jz);
-        put(list[n++], { x: jx, z: jz, yaw: face }, scale, unit, t, null, false);
+      // The sun's step: Josué and his commanders, then the pursuit he goes on with.
+      const pursuit = phase === "sun" && t >= PURSUIT[0];
+      const camp = phase === "rout" && t < ROUT_LEGS[1][0];
+      const from = phase === "sun" ? PURSUIT[0] : legAt(ROUT_LEGS, t)[0];
+      const lead = camp ? 0 : fleeLead(phase, t);
+      const josue = phase === "sun" ? list[n++] : null;
+      if (josue) {
+        // He speaks to the sun over Gabaón, then to the moon over the valley (10:12).
+        const turn = smooth(...TURNS, t);
+        const [sun, moon] = [Math.atan2(gx - jx, gz - jz), Math.atan2(moonDir.x, moonDir.z)];
+        const face = sun + Math.atan2(Math.sin(moon - sun), Math.cos(moon - sun)) * turn;
+        put(josue, { x: jx, z: jz, yaw: face }, scale, unit, t, null, false);
+        if (MODELS.josue?.anim?.clips.point && Math.abs(turn - 0.5) > 0.45) josue.clip = { name: "point", start: 0 };
         for (let i = 0; i < 7; i++) {
-          const a = face + Math.PI + (i - 3) * 0.38;
-          const r = (4 + (i % 2) * 2.5) * unit;
-          put(list[n++], { x: jx + Math.sin(a) * r, z: jz + Math.cos(a) * r, yaw: face + (i - 3) * 0.05 }, scale, unit, t, null, false);
+          // His commanders on the side away from both, looking where he does.
+          const a = COMMANDERS + (i - 3) * 0.2;
+          const r = 4.6 + (i % 2) * 2.2;
+          put(list[n], { x: jx + Math.sin(a) * r * METER, z: jz + Math.cos(a) * r * METER, yaw: face + (i - 3) * 0.06 }, scale, unit, t, null, false);
+          list[n++].visible = !pursuit;
         }
       }
-      for (const m of men) {
-        let p = flightAt(m, way.flight, L.amor, unit, 1, COLS, t);
-        if (phase === "rout") {
-          // From the camps into flight, each in his own moment.
-          const k = smooth(2.2 + m.ph * 1.2, 4.6 + m.ph * 1.2, Math.min(t, m.fall));
-          const c = inCamp(m, unit, Math.min(t, 2.2));
-          p = { x: c.x + (p.x - c.x) * k, z: c.z + (p.z - c.z) * k, yaw: k < 0.5 ? c.yaw : p.yaw };
-        }
-        put(list[n++], p, scale, unit, t, m, t < T - 0.2 && (phase !== "rout" || t > 2.5));
+      for (const m of fleeing[phase]) {
+        const o = list[n++];
+        // He lies where he fell: those who fell before the camera went on aren't here.
+        if (phase === "sun" && !pursuit) o.visible = false;
+        else if (camp) {
+          const p = surprised(m, Math.min(t, m.fall));
+          put(o, p, scale, unit, t, m, p.runs);
+        } else if (m.fall < from) o.visible = false;
+        else put(o, inFlight(m, fleeLead(phase, Math.min(t, m.fall)), Math.min(t, m.fall)), scale, unit, t, m, true);
       }
-      for (const m of israel) put(list[n++], inRanks(m, way.pursuit, L.isr(t), unit, 0.35, 5, t), scale, unit, t, m, t < T - 0.2);
+      // Josué ahead of his men.
+      const first = josue ?? list[n++];
+      if (camp) put(first, { ...onAttack(-41 + RUN * t, 5), yaw: attackYaw }, scale, unit, t, null, true);
+      else if (phase === "rout" || pursuit) put(first, beside(way.flight, lead - (27 + BEHIND) * METER, 2), scale, unit, t, null, true);
+      for (const m of israel) {
+        const o = list[n++];
+        if (phase === "sun" && !pursuit) o.visible = false;
+        else put(o, camp ? attacking(m, t) : afterThem(m, lead, t), scale, unit, t, m, true);
+      }
     } else if (phase === "kings") {
       // The kings brought out of the cave before Josué (Josué 10:22-24),
       // then led away out of sight before the evening (10:26 is not shown).
@@ -621,7 +736,7 @@ export function createGabaon(g: GabaonContext) {
   /** The cave and its stones. (The storm over the army is the map's weather.) */
   const props = (phase: GabaonPhase, t: number) => {
     const caved = phase === "cave" || phase === "kings";
-    group.visible = caved || phase === "hail";
+    group.visible = caved || phase === "hail" || TENTED(phase);
     if (phase === "hail") hail.at(t, smooth(0.2, 1.6, t), ground(...middleOfHail(t)));
     else hail.clear();
     for (const m of cave.meshes) m.visible = caved;
@@ -632,6 +747,9 @@ export function createGabaon(g: GabaonContext) {
         m.rotation.y = outward;
         m.scale.setScalar(METER);
       }
+      // What lies at the hill's foot goes down with the ground, or it hung in the air on the low side.
+      const foot = stand(cx, cz);
+      cave.settle((x, z) => (g.groundAt(...caveXZ(x, z)) - foot) / METER);
       cave.stones.forEach((s, i) => {
         const { k } = shutAt(phase as "cave" | "kings", i, t);
         const at = stoneAt(i, k);
@@ -646,6 +764,65 @@ export function createGabaon(g: GabaonContext) {
         s.scale.setScalar(METER);
       });
     }
+  };
+
+  /** The camps' fires and the torches, burning in a paused step too. */
+  const stave = new THREE.Matrix4();
+  const lean = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  const size = new THREE.Vector3(METER, METER, METER);
+  const burn = (phase: GabaonPhase, t: number, list: ModelInstance[]) => {
+    const dark = phase === "march";
+    if (!TENTED(phase) || (phase === "rout" && t >= ROUT_LEGS[1][0])) {
+      for (const p of [flames, shine]) {
+        p.begin(axis.set(0, 0, 0));
+        p.end();
+      }
+      staves.visible = false;
+      return;
+    }
+    const first = list[CAMP_BEARINGS.length * 8];
+    // Measured from near the camera: from the map's origin, 32 bits are too few for a flame.
+    const origin = dark ? out.copy(first.position).clone() : new THREE.Vector3(gx, stand(gx, gz), gz);
+    flames.begin(origin);
+    shine.begin(origin);
+    const fire = (x: number, y: number, z: number, high: number, seed: number, tongues: number) => {
+      for (let i = 0; i < tongues; i++) {
+        const [a, own] = [i * 2.4 + seed, 0.7 + 0.3 * Math.sin(t * (7 + (i % 3)) + seed * 3 + i * 2)];
+        axis.set(0.16 * Math.sin(t * 5 + seed + i), 1, 0.16 * Math.cos(t * 4.3 + seed * 2 + i)).normalize();
+        const h = high * own * (i ? 0.75 : 1);
+        flames.put(x + Math.cos(a) * high * 0.14 * (i ? 1 : 0), y + h * 0.4, z + Math.sin(a) * high * 0.14 * (i ? 1 : 0), high * 0.5, h, i % 2 ? [2, 1.15, 0.35] : [1.75, 0.55, 0.09], 0.75, 0, axis);
+      }
+    };
+    CAMP_BEARINGS.forEach((bearing, c) => {
+      for (let k = 0; k < 3; k++) {
+        const p = before(bearing, TENTS, (k - 1) * 17, 7.5 + (k % 2) * 13);
+        const [x, z] = [(p.x - origin.x) / METER, (p.z - origin.z) / METER];
+        const y = (stand(p.x, p.z) - origin.y) / METER;
+        fire(x, y, z, 1.5, c * 3 + k, 3);
+        // Seen from the last crest, a kilometre away: what it lights round it.
+        if (dark) shine.put(x, y + 2, z, 17, 12, [1, 0.5, 0.16], 0.6 + 0.08 * Math.sin(t * 6 + c + k));
+      }
+    });
+    let n = 0;
+    if (dark)
+      for (let i = 0; i < israel.length; i++) {
+        if (!israel[i].torch) continue;
+        const o = list[CAMP_BEARINGS.length * 8 + 1 + i];
+        // Held up at his right side, leaning ahead.
+        const [s, c] = [Math.sin(o.yaw), Math.cos(o.yaw)];
+        const [x, y, z] = [o.position.x + (s * 0.22 - c * 0.42) * METER, o.position.y + 1.05 * METER, o.position.z + (c * 0.22 + s * 0.42) * METER];
+        stave.compose(axis.set(x, y, z), lean.setFromAxisAngle(rollAxis.set(c, 0, -s), 0.16), size);
+        staves.setMatrixAt(n++, stave);
+        const at = [(x - origin.x) / METER + s * 0.18, (y - origin.y) / METER + 1.12, (z - origin.z) / METER + c * 0.18] as const;
+        fire(...at, 0.46, i, 3);
+        shine.put(at[0], at[1] + 0.1, at[2], 2.6, 2.6, [1, 0.5, 0.16], 0.34 + 0.05 * Math.sin(t * 9 + i));
+      }
+    staves.count = n;
+    staves.visible = n > 0;
+    staves.instanceMatrix.needsUpdate = true;
+    flames.end();
+    shine.end();
   };
 
   /** Particles and sounds: only while playing (seeking shows none). */
@@ -664,35 +841,24 @@ export function createGabaon(g: GabaonContext) {
       const k = n * dt;
       return Math.floor(k) + (Math.random() < k % 1 ? 1 : 0);
     };
-    const tentCount = phase === "siege" || phase === "march" || phase === "rout" ? CAMP_BEARINGS.length * 8 : 0;
-    // Smoke from the camps' fires, glowing at night.
-    if (phase === "siege" || phase === "march" || (phase === "rout" && t < 4))
-      for (let c = 0; c < CAMP_BEARINGS.length; c++) {
-        const [cx, cz] = campCenter(c, unit);
-        const p = new THREE.Vector3(cx, stand(cx, cz), cz);
-        for (let i = 0; i < rate(3); i++) g.emit("smoke", p, 1, 6 * scale, scale);
-        if (phase === "march") for (let i = 0; i < rate(8); i++) g.emit("fire", p, 1, 3 * scale, scale * 1.2);
+    // Smoke from the camps' fires.
+    if (phase === "siege" || (phase === "rout" && t < ROUT_LEGS[1][0]))
+      for (const bearing of CAMP_BEARINGS) {
+        const p = before(bearing, TENTS, 0, 7);
+        const at = new THREE.Vector3(p.x, stand(p.x, p.z), p.z);
+        for (let i = 0; i < rate(2); i++) g.emit("smoke", at, 1, 6, 0.7);
       }
-    // Torches along the column on the night march.
     if (phase === "march") {
-      for (let i = 0; i < israel.length; i++) {
-        if (!israel[i].torch) continue;
-        const o = list[tentCount + i];
-        const p = o.position.clone();
-        p.y += 2.1 * unit;
-        p.x += Math.sin(o.yaw + 1.2) * 0.4 * unit;
-        p.z += Math.cos(o.yaw + 1.2) * 0.4 * unit;
-        for (let k = 0; k < rate(9); k++) g.emit("fire", p, 1, 0.15 * scale, scale * 0.35);
-        if (Math.random() < dt * 3) g.emit("spark", p, 1, 0.2 * scale, scale * 0.5);
-      }
+      const o = list[CAMP_BEARINGS.length * 8 + 1 + 2 + 6 * Math.floor(Math.random() * (ISRAEL / 6))];
+      if (o && Math.random() < dt * 14) g.emit("spark", o.position.clone().setY(o.position.y + 2.3 * METER), 1, 0.2, 0.4);
     }
     // Dust kicked up by the running armies.
-    if (phase === "rout" || phase === "hail" || phase === "sun") {
-      const from = tentCount + (phase === "sun" ? 8 : 0);
-      for (let i = 0; i < rate(phase === "rout" ? 22 : 10); i++) {
+    if (phase === "rout" || phase === "hail" || (phase === "sun" && t > PURSUIT[0])) {
+      const from = (TENTED(phase) ? CAMP_BEARINGS.length * 8 : 0) + (phase === "sun" ? 8 : 0);
+      for (let i = 0; i < rate(10); i++) {
         const o = list[from + Math.floor(Math.random() * (list.length - from))];
-        if (down(o)) continue;
-        g.emit("dust", o.position, 1, (phase === "hail" ? 1 : 2) * scale, (phase === "hail" ? 0.03 : 0.12) * scale);
+        if (down(o) || o.visible === false) continue;
+        g.emit("dust", o.position, 1, scale, 0.03 * scale);
       }
     }
     // The hail: great stones falling all over the fleeing Amorites, and dust where they strike.
@@ -731,6 +897,8 @@ export function createGabaon(g: GabaonContext) {
       if (current !== phase) this.begin(phase);
       const list = place(phase, t, unit);
       props(phase, t);
+      burn(phase, t, list);
+      lightMen(phase, t);
       if (playing) live(phase, t, unit, list);
       else lastT = t;
       setSky(phase, t);
@@ -740,7 +908,8 @@ export function createGabaon(g: GabaonContext) {
         note(t < 6 ? null : hours >= 23 ? "Casi un día entero, y el sol sigue sobre Gabaón" : `${hours === 1 ? "Ha pasado 1 hora" : `Han pasado ${hours} horas`} y el sol sigue sobre Gabaón`);
       } else note(null);
       // All night on the march; dawn coming as Israel falls on the camps.
-      const night = phase === "march" ? smooth(0, 2, t) * (0.92 - 0.12 * smooth(11, 14, t)) : phase === "rout" ? 0.78 * (1 - smooth(0.5, 6, t)) : phase === "hail" ? 0.22 * smooth(0, 2.5, t) : 0;
+      // (Dark enough for the torches, light enough to see who marches: at 0.92 there was nothing but black hills.)
+      const night = phase === "march" ? 0.74 : phase === "rout" ? 0.34 * (1 - smooth(0.5, 5, t)) : phase === "hail" ? 0.22 * smooth(0, 2.5, t) : 0;
       // The storm of the hail step (Josué 10:11), for the map's weather.
       const weather =
         phase === "hail"
@@ -752,7 +921,7 @@ export function createGabaon(g: GabaonContext) {
     subject(ref: string, phase: GabaonPhase, unit: number): Subject | null {
       // Sampled on the second set of copies, so what is drawn stays at the step's own t.
       const sample = (t: number) => place(phase, t, unit, true);
-      const tentCount = phase === "siege" || phase === "march" || phase === "rout" ? CAMP_BEARINGS.length * 8 : 0;
+      const on = (p: { x: number; z: number; yaw: number }) => ({ pos: ground(p.x, p.z), yaw: p.yaw });
       // Seen from Josué below Bet-Horón; on the kings step from the cave.
       const [ox, oz] = phase === "kings" ? at(CAVE) : [jx, jz];
       const sky = (dir: () => THREE.Vector3): Subject => () => {
@@ -762,32 +931,29 @@ export function createGabaon(g: GabaonContext) {
       };
       switch (ref) {
         case "@israel":
-          // The head of the column on the march; the middle of the army after.
+          // The middle of the column's first half on the march; its first men after.
           return (t) => {
             if (phase === "siege") return { pos: ground(...at(STAGING)) };
-            const l = sample(t);
-            if (phase === "march") return { pos: centroid(l, tentCount, tentCount + 12) };
-            if (phase === "cave" || phase === "kings") return { pos: centroid(l, 6, l.length - CAVE_STONES * AT_EACH) };
-            const from = l.length - ISRAEL;
-            return { pos: centroid(l, from, from + 60) };
+            if (phase === "march") return on(beside(way.march, marchLead(t) - 24 * METER, 0));
+            if (phase === "cave" || phase === "kings") return { pos: centroid(sample(t), 6, sample(t).length - CAVE_STONES * AT_EACH) };
+            if (phase === "rout" && t < ROUT_LEGS[1][0]) return on({ ...onAttack(-52 + RUN * t, 0), yaw: attackYaw });
+            return on(beside(way.flight, fleeLead(phase === "sun" ? "sun" : "rout", t) - (36 + BEHIND) * METER, 0));
           };
         case "@amorites":
           return (t) => {
-            if (phase === "siege" || phase === "march") {
-              // Adoni-Zédec's camp, south of the town.
-              const [cx, cz] = campCenter(1, unit);
-              return { pos: ground(cx, cz) };
-            }
-            const l = sample(t);
-            if (phase === "cave" || phase === "kings") return { pos: centroid(l, 0, 5) };
+            // Adoni-Zédec's company, before the town.
+            if (phase === "siege" || phase === "march") return on(before(CAMP_BEARINGS[0], LINES, 0, 2));
+            if (phase === "cave" || phase === "kings") return { pos: centroid(sample(t), 0, 5) };
             // (Its heading given: worked out from its motion it would turn at each cut.)
             if (phase === "hail") return { pos: ground(...middleOfHail(t)), yaw: way.flight.at(hailLead(t)).yaw };
-            const from = tentCount + (phase === "sun" ? 8 : 0);
-            return { pos: centroid(l, from, from + 90) };
+            // The camp that is fallen upon stays where it is; then the middle of the flight.
+            if (phase === "rout" && t < ROUT_LEGS[1][0]) return on({ ...onAttack(0, 0), yaw: attackYaw });
+            return on(beside(way.flight, fleeLead(phase, t), 0));
           };
         case "@josue":
           return (t) => {
             if (phase === "cave" || phase === "kings") return { pos: out.copy(sample(t)[5].position) };
+            if (phase === "march") return on(beside(way.march, marchLead(t), 0));
             return { pos: ground(jx, jz), yaw: Math.atan2(gx - jx, gz - jz) };
           };
         case "@sun":
@@ -796,6 +962,7 @@ export function createGabaon(g: GabaonContext) {
           return sky(() => moonDir);
         case "@cave":
         case "@kings": {
+          if (phase === "siege") return () => on(before(CAMP_BEARINGS[0], LINES - 14, 0, 0.6));
           const [cx, cz] = at(CAVE);
           const [mx, mz] = at(MAQUEDA);
           // The kings themselves once out of the cave.
@@ -809,6 +976,7 @@ export function createGabaon(g: GabaonContext) {
       current = null;
       group.visible = false;
       setSky(null);
+      lightMen(null, 0);
       note(null);
     },
     dispose() {
@@ -816,6 +984,10 @@ export function createGabaon(g: GabaonContext) {
       g.scene.remove(group);
       cave.dispose();
       hail.dispose();
+      flames.dispose();
+      shine.dispose();
+      staves.geometry.dispose();
+      (staves.material as THREE.Material).dispose();
     },
   };
 }

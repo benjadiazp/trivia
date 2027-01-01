@@ -24,7 +24,7 @@ import { METER } from "./models";
 import { stageGround, stageSpots } from "./stages";
 import { tableauGround, tableauSpots, wildGround } from "./tableau";
 import { taleGround } from "./tales";
-import { gabaonGround } from "./gabaon";
+import { gabaonCamps, gabaonGround } from "./gabaon";
 import { floodGround } from "./floodSpots";
 import type { buildTerrainOff } from "./terrainPaint";
 import type { GroundLookup } from "./sceneGround";
@@ -126,6 +126,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // Elim's springs (campOasis.ts): green ground round them.
   const [elimX, elimZ] = terrain.project(...SITES.elim.center);
   gpu.oasisMiddle.value.set(elimX, elimZ);
+  gpu.graniteMiddle.value.set(...terrain.project(28.553, 33.962));
   const springGreen = (x: number, z: number) => oasisGreen((x - elimX) / METER, (z - elimZ) / METER);
   const ecology = createEcology({
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
@@ -155,7 +156,8 @@ export function createSceneLand(deps: SceneLandDeps) {
   // Roma's Tíber, Ur's Éufrates and canal (riversideWater.ts).
   const riversides = createRiversides({ scene, project: terrain.project, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), waterMaterial: mirrorWater });
   own(riversides);
-  const wild = wildGround(terrain.project);
+  const [untilled, camps] = [wildGround(terrain.project), gabaonCamps(terrain.project)];
+  const wild = (x: number, z: number) => untilled(x, z) || camps(x, z);
   const farmland = createFarmland({
     ecology,
     fineAt,
