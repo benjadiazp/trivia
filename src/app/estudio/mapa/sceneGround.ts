@@ -409,8 +409,10 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     };
   };
   // The ground's node materials in place of the stand-ins.
+  const { lat, lon } = terrain.meta.regions.wide;
+  const rim = { min: terrain.project(lat[1], lon[0]), max: terrain.project(lat[0], lon[1]), horizon: (scene.fog as THREE.Fog).color };
   const swap = new Map<THREE.Material, THREE.Material>([
-    [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, photo: !!wideColors, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
+    [wideMaterial, gpu.groundNodeMaterial({ rim, map: wideTexture, kind: wideKind, normals: wideNormals, photo: !!wideColors, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
     [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, photo: !!detailColors, under: holeMask(fineLevel), shadow: shadows?.node })],
   ]);
   const swapped: THREE.Mesh[] = [];

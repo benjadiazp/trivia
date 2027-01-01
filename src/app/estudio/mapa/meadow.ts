@@ -74,6 +74,8 @@ export function createMeadow(ctx: Ground, spot: { lat: number; lon: number; radi
   const c: number[] = [];
   const index: number[] = [];
   const [lush, dry, bank] = ["#7d9650", "#b3ae6c", "#647f42"].map((h) => new THREE.Color(h));
+  // Greener where a river waters it.
+  const thirst = streams.length ? 0.45 : 1;
   const at: Point[] = [];
   for (let i = 0; i <= RINGS; i++)
     for (let j = 0; j < ROUND; j++) {
@@ -82,7 +84,7 @@ export function createMeadow(ctx: Ground, spot: { lat: number; lon: number; radi
       const [e, n] = [Math.cos(a) * r, Math.sin(a) * r];
       at.push([e, n]);
       uv.push(e / 11, n / 11);
-      const paint = lush.clone().lerp(dry, 0.75 * patches(e, n));
+      const paint = lush.clone().lerp(dry, 0.75 * thirst * patches(e, n));
       if (shore) paint.lerp(bank, 0.7 * (1 - THREE.MathUtils.smoothstep(shore(e, n), 0, 26)));
       // (Its edge wanders in and out.)
       const edge = 1 - THREE.MathUtils.smoothstep(r / spot.radius + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7), 0.55, 0.88);
@@ -151,12 +153,19 @@ export function createMeadow(ctx: Ground, spot: { lat: number; lon: number; radi
     const a = b * 1.05 + 0.4 * hash(b, 7);
     const [r, lean, high, w] = [0.05 + 0.1 * hash(b, 8), 0.1 + 0.18 * hash(b, 9), 0.24 + 0.2 * hash(b, 10), 0.03];
     const [ca, sa] = [Math.cos(a), Math.sin(a)];
-    blades.push(ca * r - sa * w, -0.05, sa * r + ca * w, ca * r + sa * w, -0.05, sa * r - ca * w, ca * (r + lean), high, sa * (r + lean));
-    for (let k = 0; k < 3; k++) sides.push(0, 1, 0);
+    const [one, two, tip] = [
+      [ca * r - sa * w, -0.05, sa * r + ca * w],
+      [ca * r + sa * w, -0.05, sa * r - ca * w],
+      [ca * (r + lean), high, sa * (r + lean)],
+    ];
+    // Both faces, each with the light of the ground: as one face seen from
+    // both sides, its back took the light from below and was black up close.
+    blades.push(...one, ...two, ...tip, ...two, ...one, ...tip);
+    for (let k = 0; k < 6; k++) sides.push(0, 1, 0);
   }
   tuft.setAttribute("position", new THREE.Float32BufferAttribute(blades, 3));
   tuft.setAttribute("normal", new THREE.Float32BufferAttribute(sides, 3));
-  const blade = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  const blade = new THREE.MeshLambertMaterial();
   const tufts = new THREE.InstancedMesh(tuft, blade, TUFTS);
   tufts.frustumCulled = false;
   tufts.receiveShadow = true;
@@ -169,13 +178,24 @@ export function createMeadow(ctx: Ground, spot: { lat: number; lon: number; radi
     // (In drifts, and off the water.)
     if (i < TUFTS * 4 && (patches(e * 2.3, n * 2.3) < 0.42 || (shore && shore(e, n) < 0.4))) continue;
     const k = roots.push([e, n]) - 1;
-    tufts.setColorAt(k, hash(i, 33) < 0.07 ? tint.set(FLOWERS[Math.floor(hash(Math.round(e / 25), Math.round(n / 25)) * 4)]) : tint.copy(lush).lerp(dry, 0.8 * hash(i, 34)));
+    tufts.setColorAt(k, hash(i, 33) < 0.07 ? tint.set(FLOWERS[Math.floor(hash(Math.round(e / 25), Math.round(n / 25)) * 4)]) : tint.copy(lush).lerp(dry, 0.8 * thirst * hash(i, 34)));
   }
   group.add(tufts);
   made.push(tuft, blade, tufts);
   const put = new THREE.Object3D();
+  const standing = Float32Array.from(blades);
+  let grown = 1;
   const api = {
     group,
+    /** The grass comes up out of the ground (the third day), 0 to 1. */
+    grow(k: number) {
+      if (k === grown) return;
+      grown = k;
+      green.opacity = Math.min(1, k * 1.6);
+      const b = tuft.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 1; i < b.array.length; i += 3) b.array[i] = -0.3 + (standing[i] + 0.3) * k;
+      b.needsUpdate = true;
+    },
     /** On the ground as drawn: the finer tiles arrive after it. */
     lay() {
       const lie = (g: THREE.BufferGeometry, points: Point[], over: number) => {

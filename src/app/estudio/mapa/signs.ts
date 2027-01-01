@@ -387,10 +387,10 @@ export function createSigns(ctx: Context) {
   };
 
   /** Smoke going up from x, y, z: `high` and `wide` metres, blown toward x by `lean` of its height. */
-  const smoke = (x: number, y: number, z: number, high: number, wide: number, lean: number, count: number, alpha: number, t: number, seed: number, lit: number, colour: readonly number[]) => {
+  const smoke = (x: number, y: number, z: number, high: number, wide: number, lean: number, count: number, alpha: number, t: number, seed: number, lit: number, colour: readonly number[], foot = 0.34) => {
     for (let i = 0; i < count; i++) {
       const p = (i / count + t * 0.011 + hash(seed, 71)) % 1;
-      const r = wide * (0.34 + 0.95 * p ** 0.8);
+      const r = wide * (foot + 0.95 * p ** 0.8);
       const [a, b] = [(hash(i, seed + 72) - 0.5) * r * 0.7, (hash(i, seed + 73) - 0.5) * r * 0.7];
       // Lit from under by the fire, pale and thin at the top.
       const under = lit * (1 - smooth(p, 0, 0.3));
@@ -585,7 +585,8 @@ export function createSigns(ctx: Context) {
         burnPlain(t + 30, smooth(t, 0, 9), ground);
       } else if (scene === "smokeFar") {
         // One great smoke of them all, as dense as a kiln's, wide at its foot.
-        BURNING.forEach(([x, z, big], i) => smoke(x * 1.25, 0, z * 1.25, 9200 * (0.6 + 0.4 * big), 2500 * big, 0.26, 62, 0.8, t + 90, i * 10, 0.05, [0.2, 0.185, 0.18]));
+        // (Near one another and broad from the ground up: apart, they stood on thin legs.)
+        BURNING.forEach(([x, z, big], i) => smoke(x * 0.55, -300, z * 0.55, 12500 * (0.6 + 0.4 * big), 3300 * big, 0.2, 62, 0.86, t + 90, i * 10, 0.05, [0.15, 0.138, 0.135], 0.62));
       }
       if (!far) falling(here, t, scene === "hail" ? smooth(t, 7.2, 8.4) : scene === "hailEnds" ? 1 - smooth(t, 6.4, 7.8) : 0, scene === "harvestThunder" ? smooth(t, 7.8, 9.2) : scene === "rainEnds" ? 0.35 * (1 - smooth(t, 0.5, 3)) : 0);
       for (const p of pictures) p.end();

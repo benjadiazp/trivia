@@ -32,7 +32,8 @@ import { createMeadow, EDEN_RIVER, shoreOf } from "./meadow";
 import { METER } from "./units";
 import { MODELS, type ModelInstance } from "./models";
 import { storyUniforms } from "./life";
-import { setStoryWeather } from "./sky";
+import { moonAt, setCelestialOverride, setStoryFill, setStoryWeather } from "./sky";
+import { drawnSea, setSeaWeather } from "./water";
 import type { VfxKind } from "./vfx";
 import type { Levels, StorySound } from "./ambience";
 
@@ -100,8 +101,21 @@ export type CreationLook = ReturnType<typeof lookAt>;
 
 /** Where the sixth day's step looks (journeys.json), in the valley of Jezreel. */
 const SIXTH = { lat: 32.603, lon: 35.302, radius: 620, near: 25 };
+/** Where the third day's step looks: in the same valley, beside the sixth's. */
+const THIRD = { lat: 32.5985, lon: 35.3095, radius: 450, near: 5 };
+/** Where the fifth day's step looks, off Carmel. */
+const FIFTH = { lat: 32.787, lon: 34.935 };
 /** The view this near (its distance, as drawn), the herds of `close` are there. */
 const CLOSE = 420 * METER;
+
+// "Árboles frutales [...] según su género" (Génesis 1:11, 12): figs, olives,
+// date palms and vines, those the Bible names most, before the camera; where
+// each stands is ours. Metres from the middle of THIRD; of the model's size.
+const ORCHARD: [model: string, east: number, north: number, scale: number][] = [
+  ["sycamore-fig", -8, 7, 0.62], ["olive-tree", 4.5, 5, 0.85], ["date-palm", 11, 13, 0.85], ["grapevine", 0.5, -6, 1], ["grapevine", 5.5, -7.5, 0.95], ["date-palm", -1, 19, 1], ["olive-tree", -16, 17, 1],
+  ["sycamore-fig", 20, 24, 0.9], ["olive-tree", 6, 28, 1], ["date-palm", 15, 17, 0.7], ["sycamore-fig", -12, 36, 1], ["olive-tree", 32, 38, 1.05], ["date-palm", -27, 33, 1], ["date-palm", -23, 38, 0.8],
+  ["shrub", -4, -4, 0.8], ["shrub", 12, 1, 0.9], ["shrub", -13, 2, 1], ["shrub", 17, 10, 0.9], ["papyrus", -5.5, 15, 0.5],
+];
 
 // The volcanic fields of the region, where basalt shows that lava flowed:
 // the Golán and the Haurán (Basán; Jebel el-Druze), and the great volcanoes
@@ -168,6 +182,12 @@ const glade = (east: number, north: number) => Math.sin(east * 0.021 + 1.3 * Mat
 const EDEN_ANIMALS: [model: string, east: number, north: number, count: number, apart: number][] = [
   ["deer", -4, -46, 3, 3.6], ["sheep", 15, -52, 5, 2.4], ["lion", 19, -34, 2, 3], ["ox", 36, -30, 3, 4.5], ["elephant", 21, 16, 3, 8], ["giraffe", -2, 44, 3, 7],
   ["zebra", -13, -8, 4, 4.5], ["horse", 70, 40, 3, 7], ["ostrich", 6, -16, 2, 5], ["bear", -80, 20, 2, 5], ["deer", -110, 60, 4, 9], ["camel", 120, 0, 3, 8],
+];
+
+// "Todo árbol deseable a la vista y bueno para comer" (Génesis 2:9): fruit
+// trees about the man and the woman; where each stands is ours.
+const EDEN_TREES: [model: string, east: number, north: number, scale: number][] = [
+  ["sycamore-fig", -13, 17, 0.62], ["olive-tree", 10, 12, 0.9], ["date-palm", -4, 27, 0.9], ["date-palm", 3, 31, 0.75], ["sycamore-fig", 19, 26, 0.7], ["grapevine", -8, 5, 1], ["grapevine", 8, 4, 1], ["olive-tree", -22, 10, 1],
 ];
 
 /** Seeded random numbers, so every visit shows the same world. */
@@ -566,6 +586,139 @@ export function createCreation(ctx: CreationContext) {
   let footing = Infinity;
   let edenLand: ReturnType<typeof createMeadow> | null = null;
   let sixthLand: ReturnType<typeof createMeadow> | null = null;
+  // The third day's meadow, its trees growing with the stage, and the fruit on the nearest.
+  let thirdLand: ReturnType<typeof createMeadow> | null = null;
+  type Sapling = { inst: ModelInstance; full: number; late: number };
+  let orchard: Sapling[] | null = null;
+  const makeOrchard = () => {
+    const [ox, oz] = ctx.project(THIRD.lat, THIRD.lon);
+    const rnd = random(311);
+    const list: Sapling[] = [];
+    const add = (model: string, east: number, north: number, full: number) => {
+      if (!MODELS[model]) return;
+      list.push({ inst: { model, position: new THREE.Vector3(ox + east * METER, 0, oz - north * METER), yaw: rnd() * Math.PI * 2, scale: full, dynamic: true }, full, late: Math.min(0.09, Math.hypot(east, north) * 0.0009 + rnd() * 0.03) });
+    };
+    for (const [model, east, north, full] of ORCHARD) add(model, east, north, full);
+    // More of them beyond, thicker the farther (a wood at the back).
+    for (let i = 0; i < 90; i++) {
+      const [a, r] = [(rnd() - 0.5) * 2.2, 48 + 210 * rnd() ** 0.8];
+      add(["sycamore-fig", "olive-tree", "date-palm", "olive-tree", "shrub"][Math.floor(rnd() * 5)], Math.sin(a) * r, Math.cos(a) * r, 0.8 + 0.4 * rnd());
+    }
+    return list;
+  };
+  const fruitGeometry = new THREE.IcosahedronGeometry(1, 1);
+  const fruitMaterial = new THREE.MeshLambertMaterial();
+  let fruit: THREE.InstancedMesh | null = null;
+  let gardenTrees: Sapling[] = [];
+  let gardenFruit: THREE.InstancedMesh | null = null;
+  const FRUIT: Record<string, string> = { "sycamore-fig": "#c2632f", "olive-tree": "#4c4a5e" };
+  const makeFruit = (from: Sapling[]) => {
+    const bearing = from.filter((s) => FRUIT[s.inst.model]);
+    const EACH = 90;
+    const mesh = new THREE.InstancedMesh(fruitGeometry, fruitMaterial, bearing.length * EACH);
+    const rnd = random(59);
+    const put = new THREE.Object3D();
+    const colour = new THREE.Color();
+    bearing.forEach(({ inst, full }, k) => {
+      const [w, h, d] = MODELS[inst.model].meters;
+      for (let i = 0; i < EACH; i++) {
+        // On the crown's outside, more of it low, where it hangs.
+        const a = rnd() * Math.PI * 2;
+        const up = -0.75 + 1.3 * rnd();
+        const out = Math.sqrt(1 - up * up) * (0.86 + 0.08 * rnd());
+        put.position.set(inst.position.x + Math.cos(a) * out * w * 0.44 * full * METER, inst.position.y + (0.63 + up * 0.32) * h * full * METER, inst.position.z + Math.sin(a) * out * d * 0.44 * full * METER);
+        put.scale.setScalar((inst.model === "olive-tree" ? 0.045 : 0.075) * (0.8 + 0.4 * rnd()) * METER);
+        put.updateMatrix();
+        mesh.setMatrixAt(k * EACH + i, put.matrix);
+        mesh.setColorAt(k * EACH + i, colour.set(FRUIT[inst.model]).multiplyScalar(0.8 + 0.5 * rnd()));
+      }
+    });
+    mesh.computeBoundingSphere();
+    return mesh;
+  };
+
+  // The fifth day before the camera: a plesiosaur at the surface, dolphins
+  // leaping, a whale beyond, pterosaurs low over them. By the clock since the
+  // step began, so that each viewing shows them alike. (Metres from FIFTH.)
+  type Swimmer = { inst: ModelInstance; at: (t: number, up: number) => void };
+  let shoal: { sea: Swimmer[]; air: Swimmer[] } | null = null;
+  const makeShoal = () => {
+    const [ox, oz] = ctx.project(FIFTH.lat, FIFTH.lon);
+    const make = (model: string, scale: number, move: (t: number, up: number) => [east: number, north: number, height: number, heading: number, tilt?: [number, number]]): Swimmer[] => {
+      if (!MODELS[model]) return [];
+      const inst: ModelInstance = { model, position: new THREE.Vector3(), yaw: 0, scale, dynamic: true, tilt: [0, 0] };
+      return [{ inst, at: (t, up) => {
+        const [east, north, height, heading, tilt] = move(t, up);
+        const [x, z] = [ox + east * METER, oz - north * METER];
+        // What swims goes up and down with the waves.
+        const wave = height < 3 ? (drawnSea.heightAt?.(x, z) ?? 0) * 0.8 : 0;
+        inst.position.set(x, (height + wave) * METER, z);
+        // (A model looks to +z, the south; `heading` from the north toward the east.)
+        inst.yaw = Math.PI - heading + (FACING[model] ?? 0);
+        inst.tilt![0] = tilt?.[0] ?? 0;
+        inst.tilt![1] = tilt?.[1] ?? 0;
+      } }];
+    };
+    const round = (east: number, north: number, r: number, speed: number, from: number, deep: number) => (t: number, up: number): [number, number, number, number] => {
+      const a = from + (t * speed) / r;
+      return [east + Math.sin(a) * r, north + Math.cos(a) * r, deep + 0.18 * Math.sin(t * 0.9 + from) - 5 * (1 - up), a + Math.PI / 2];
+    };
+    const leap = (k: number) => (t: number, up: number): [number, number, number, number, [number, number]] => {
+      const T = 3.9;
+      const u = (((t + k * 1.3) % T) + T) % T / 1.15;
+      const east = ((((t * 3.4 + k * 5 + 4) % 60) + 60) % 60) - 30;
+      const rise = u < 1 ? Math.sin(u * Math.PI) : 0;
+      return [east, 17 + k * 2.6, (u < 1 ? -1 + 2.7 * rise : -2.6) - 5 * (1 - up), Math.PI / 2 - 0.15, [u < 1 ? -0.85 * Math.cos(u * Math.PI) : 0, 0]];
+    };
+    const wing = (k: number) => (t: number, up: number): [number, number, number, number, [number, number]] => {
+      const r = 15 + k * 2.6;
+      const a = 1.2 + k * 1.35 + (t * 7) / r;
+      return [Math.sin(a) * r * 1.35 + 9, 38 + Math.cos(a) * r, 8.5 + k * 1.9 + 1.2 * Math.sin(t * 0.6 + k) + 40 * (1 - up), a + Math.PI / 2, [0, -0.25]];
+    };
+    return {
+      sea: [
+        ...make("plesiosaur", 1, round(5, 8, 8, 1.4, 1.9, -1.25)),
+        ...make("plesiosaur", 0.8, round(20, 34, 12, 1.4, 4.4, -1)),
+        ...make("plesiosaur", 1.1, round(-8, 58, 14, 1.6, 0.4, -1.4)),
+        ...make("whale", 1, (t, up) => [-15 + t * 1.6, 31, -2.3 + 0.9 * Math.sin(t * 0.55 + 0.4) - 5 * (1 - up), Math.PI / 2, [-0.09 * Math.cos(t * 0.55 + 0.4), 0]]),
+        ...[0, 1, 2].flatMap((k) => make("dolphin", 1, leap(k))),
+      ],
+      air: [0, 1, 2, 3, 4].flatMap((k) => make("pterosaur", 1, wing(k))),
+    };
+  };
+  // The fourth day's sky, by the clock since its step began: the clouds part
+  // on a low sun, it sets, and the young moon and the stars are left. In
+  // place of the night told by `gloom`, which has neither (scrubbing keeps it).
+  const skyHour = (t: number) => 16.1 + 0.4 * Math.min(1, t / 4.6) + 3.1 * sm(4.4, 8.6, t) + 0.035 * Math.min(20, Math.max(0, t - 8.6));
+  let skyHeld = false;
+  const holdSky = (t: number | null) => {
+    if (t === null) {
+      if (skyHeld) setCelestialOverride(null);
+      skyHeld = false;
+      return;
+    }
+    skyHeld = true;
+    const hour = skyHour(t);
+    setCelestialOverride({ hour, moonDir: moonAt(hour, 4), moonDay: false });
+  };
+
+  // A quiet sea for the fifth day's animals: in its usual waves they were
+  // hidden, and the camera went up and down over the crests.
+  let seaHeld = false;
+  const holdSea = (on: boolean) => {
+    if (on) setSeaWeather({ wind: 3, swell: 0.1, storm: 0 });
+    else if (seaHeld) setSeaWeather(null);
+    seaHeld = on;
+  };
+  // Under the clouds of the third day the plants were nearly black: a little
+  // more of the light that comes through them.
+  const DIFFUSE = [0.42, 0.44, 0.4] as const;
+  let lit = false;
+  const light = (on: boolean) => {
+    if (on !== lit) setStoryFill(on ? () => DIFFUSE : null);
+    lit = on;
+  };
+
   const plant = (spot: { lat: number; lon: number; r: number; n: number }, seed: number, kinds: (h: number, rnd: () => number) => string) => {
     const rnd = random(seed);
     const list: ModelInstance[] = [];
@@ -605,7 +758,9 @@ export function createCreation(ctx: CreationContext) {
       const d = shore(e, n);
       if (d > -0.5 && d < 1.6) reeds.push(own("papyrus", e, n, 0.5 + 0.35 * rnd()));
     }
-    return [...trees, ...animals, ...reeds];
+    const fruiting = EDEN_TREES.filter(([model]) => MODELS[model]).map(([model, east, north, scale]) => own(model, east, north, scale));
+    gardenTrees = fruiting.map((inst) => ({ inst, full: inst.scale, late: 0 }));
+    return [...trees, ...animals.filter((m) => fruiting.every((f) => m.position.distanceTo(f.position) > 4 * METER)), ...reeds, ...fruiting];
   };
   const reground = (list: ModelInstance[]) => {
     for (const t of list) t.position.y = ctx.groundAt(t.position.x, t.position.z);
@@ -624,10 +779,16 @@ export function createCreation(ctx: CreationContext) {
   let playedFrom: number | null = null;
   let changed = true;
   let motionTime = 0;
+  /** When the day being told began (performance.now, in seconds). */
+  let dayStart = 0;
 
   const apply = () => {
     look = lookAt(shown ?? 7);
     const active = shown !== null;
+    // The fourth day told by a step has a real evening (holdSky).
+    const evening = active && playedFrom === 4 && shown! < 5;
+    if (evening) look.gloom = 0;
+    holdSky(evening ? motionTime - dayStart : null);
     setStoryWeather(active ? look.overcast : 0, active ? look.gloom : 0);
     storyUniforms.barren.value = active ? look.barren : 0;
   };
@@ -690,7 +851,8 @@ export function createCreation(ctx: CreationContext) {
       changed = true;
       return new Promise<void>((done) => {
         playedFrom = from;
-        play = { from, to: Math.max(from, to - 0.04), start: performance.now() / 1000, seconds, done };
+        dayStart = performance.now() / 1000;
+        play = { from, to: Math.max(from, to - 0.04), start: dayStart, seconds, done };
       });
     },
     /** For ?depurar: where the volcanoes are. */
@@ -743,7 +905,11 @@ export function createCreation(ctx: CreationContext) {
         shown += Math.sign(target - shown) * step;
         changed = true;
       }
-      if (shown === null && !changed) return { render: false, models: false };
+      const gardenYears = (shown === null || shown >= 6.99) && year >= -4026 && year < -2370;
+      const inEden = gardenYears && distance < 12000 * METER;
+      // Edén's ground comes and goes with the view, also after its year was
+      // set: from afar, on the way there, it isn't made yet.
+      if (shown === null && !changed && !inEden && !edenLand?.group.visible) return { render: false, models: false };
       const stage = shown;
       // The scene reads the day's look before this update. Give its
       // last change one more frame, then let a paused map sleep.
@@ -828,6 +994,30 @@ export function createCreation(ctx: CreationContext) {
       // Models: the animals, the third day's trees, Edén's garden (until the Flood).
       const list: ModelInstance[] = [];
       if (active && (look.land || look.swimming || look.flying)) list.push(...placeAnimals(now, distance));
+      if (active && stage! > 3.655) {
+        if (!orchard) {
+          orchard = makeOrchard();
+          reground(orchard.map((s) => s.inst));
+        }
+        for (const { inst, full, late } of orchard) {
+          inst.scale = full * (0.04 + 0.96 * sm(3.675 + late, 3.775 + late, stage!));
+          list.push(inst);
+        }
+      }
+      const nearShoal = active && distance < CLOSE && stage! >= 4.99 && stage! < 6;
+      holdSea(nearShoal);
+      if (nearShoal && (look.swimming || look.flying)) {
+        shoal ??= makeShoal();
+        const day = now - dayStart;
+        const show = (some: Swimmer[], up: number) => {
+          for (const one of some) {
+            one.at(day, up);
+            list.push(one.inst);
+          }
+        };
+        if (look.swimming) show(shoal.sea, sm(5.05, 5.35, stage!));
+        if (look.flying) show(shoal.air, sm(5.15, 5.5, stage!));
+      }
       if (active && look.plants) {
         if (!groves) {
           groves = GROVES.flatMap((g, i) => plant(g, 500 + i * 13, wild));
@@ -835,7 +1025,7 @@ export function createCreation(ctx: CreationContext) {
         }
         list.push(...groves);
       }
-      if ((stage === null || stage >= 6.99) && year >= -4026 && year < -2370) {
+      if (gardenYears) {
         if (!garden) {
           garden = plantEden();
           reground(garden);
@@ -844,25 +1034,59 @@ export function createCreation(ctx: CreationContext) {
       }
       // Their green ground: only from near enough to see it.
       let fresh = false;
-      const inEden = (stage === null || stage >= 6.99) && year >= -4026 && year < -2370 && distance < 12000 * METER;
       if (inEden && !edenLand) group.add((edenLand = createMeadow(ctx, { ...EDEN, radius: 900, near: -20 }, EDEN_RIVER, normals)).group);
+      if (gardenFruit) {
+        gardenFruit.visible = inEden && distance < CLOSE;
+        if (gardenFruit.visible) fruitMaterial.color.setScalar(1);
+      }
       if (edenLand) {
         edenLand.group.visible = inEden;
         if (inEden && lifeOn) edenLand.run(now);
       }
-      const onSixth = active && look.land && distance < CLOSE;
+      const beside = (spot: { lat: number; lon: number }) => {
+        const [x, z] = ctx.project(spot.lat, spot.lon);
+        return distance < CLOSE && Math.hypot(t.x - x, t.z - z) < 500 * METER;
+      };
+      const onThird = active && stage! > 3.655 && beside(THIRD);
+      light(onThird && stage! < 4.1);
+      if (onThird && !thirdLand) group.add((thirdLand = createMeadow(ctx, THIRD, [], normals)).group);
+      if (thirdLand) {
+        thirdLand.group.visible = onThird;
+        if (onThird) thirdLand.grow(sm(3.655, 3.78, stage!));
+      }
+      if (fruit) {
+        fruit.visible = onThird && stage! > 3.86;
+        // It ripens once the trees are grown.
+        if (fruit.visible) fruitMaterial.color.setScalar(0.35 + 0.65 * sm(3.86, 3.95, stage!));
+      }
+      const onSixth = active && look.land && beside(SIXTH);
       if (onSixth && !sixthLand) group.add((sixthLand = createMeadow(ctx, SIXTH, [], normals)).group);
       if (sixthLand) sixthLand.group.visible = onSixth;
       // The ground's finer tiles arrive after them: laid on it again.
-      if (inEden || onSixth) {
-        const [x, z] = inEden ? ctx.project(EDEN.lat, EDEN.lon) : ctx.project(SIXTH.lat, SIXTH.lon);
+      if (inEden || onSixth || onThird) {
+        const spot = inEden ? EDEN : onThird ? THIRD : SIXTH;
+        const [x, z] = ctx.project(spot.lat, spot.lon);
         const sum = [[0, 0], [150, 90], [-160, 40], [30, -170], [-70, 180]].reduce((n, [e, q]) => n + ctx.groundAt(x + e * METER, z + q * METER), 0);
         if (Math.abs(sum - footing) > 0.05 * METER) {
           footing = sum;
           if (inEden) {
             edenLand!.lay();
             reground(garden!);
+            if (gardenFruit) {
+              group.remove(gardenFruit);
+              gardenFruit.dispose();
+            }
+            group.add((gardenFruit = makeFruit(gardenTrees)));
             fresh = true;
+          } else if (onThird) {
+            thirdLand!.lay();
+            reground(orchard!.map((s) => s.inst));
+            if (fruit) {
+              group.remove(fruit);
+              fruit.dispose();
+            }
+            group.add((fruit = makeFruit(orchard!.slice(0, ORCHARD.length))));
+            fruit.visible = false;
           } else sixthLand!.lay();
         }
       }
@@ -880,6 +1104,9 @@ export function createCreation(ctx: CreationContext) {
       dropLava();
       if (groves) reground(groves);
       if (garden) reground(garden);
+      // (The third day's, with its fruit, as its footing changes: update.)
+      if (orchard) reground(orchard.map((s) => s.inst));
+      if (garden || orchard) footing = Infinity;
       edenLand?.lay();
       sixthLand?.lay();
     },
@@ -892,6 +1119,14 @@ export function createCreation(ctx: CreationContext) {
       deepMaterial.dispose();
       edenLand?.dispose();
       sixthLand?.dispose();
+      thirdLand?.dispose();
+      fruit?.dispose();
+      gardenFruit?.dispose();
+      fruitGeometry.dispose();
+      fruitMaterial.dispose();
+      holdSky(null);
+      holdSea(false);
+      light(false);
       normals.dispose();
       ceiling.geometry.dispose();
       ceilingMaterial.dispose();

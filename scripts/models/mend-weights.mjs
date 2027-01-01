@@ -62,6 +62,14 @@ const ROBES = { "levite-priest": { waist: 0.93, hem: 0.13, sleeves: true }, "sol
 const CLOAKS = { abrahan: { near: 0.09, far: 0.2 }, moises: { near: 0.09, far: 0.2 }, samuel: { near: 0.09, far: 0.17, under: 0.12 } };
 
 /**
+ * Whose hair under the veil is left out (metres: from this height up, behind
+ * this z, painted darker than this). It goes with the head and the veil's
+ * back with the neck: whenever Sara looked up, or only breathed, the hair at
+ * her crown came through as a black hole (2026-12-31). What frames the face stays.
+ */
+const HAIR = { sara: { from: 1.44, behind: 0.075, dark: 0.24 } };
+
+/**
  * The people Meshy rigged that need it (the child, the farmer, the shepherd
  * and the other soldiers walk well as they came), in metres, in the pose of
  * the file: `robe`, as ROBES (`hands`: what is nearer the middle, or lower, than this,
@@ -600,6 +608,8 @@ export function mendPerson(id, docs, own = 0, pictures = []) {
   const near = gridOf(full.nodes, 0.03);
   skins.forEach((skin, level) => {
     if (CLOAKS[id]?.under) skin.leaveOut(CLOAKS[id].under);
+    const hair = HAIR[id];
+    if (hair && pictures[level]) skin.drop((p, a, b) => p.y > hair.from && p.z < hair.behind && pictures[level](a, b) < hair.dark);
     // (Without its dark lining a skirt shows the back of its own cloth inside, and nothing comes through it.)
     if (own && OWN[id].robe) {
       const arms = Object.keys(OWN_BONES).filter((b) => /Arm|Hand/.test(OWN_BONES[b])).map(Number);
@@ -647,7 +657,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       if (!m[set]) continue;
       const docs = [];
       for (const file of m[set]) docs.push(await io.readBinary(new Uint8Array(readFileSync(new URL(`public${file}`, root)))));
-      if (set === "files" && own && OWN[id].robe?.lining) pictures = await Promise.all(docs.map(lightOf));
+      if (set === "files" && ((own && OWN[id].robe?.lining) || HAIR[id])) pictures = await Promise.all(docs.map(lightOf));
       mendPerson(id, docs, own, pictures);
       for (const [level, doc] of docs.entries()) {
         const bytes = await io.writeBinary(doc);

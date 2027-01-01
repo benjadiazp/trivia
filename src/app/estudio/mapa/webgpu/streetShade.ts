@@ -39,7 +39,7 @@ export const nightWalls = (): N => {
   return vec3(0.16, 0.2, 0.33).mul(glow.mul(u.night).mul(Math.PI)) as N;
 };
 /** What the ground seen from low keeps of the map's night. */
-export const NEAR_NIGHT = 0.5;
+export const NEAR_NIGHT = 0.34;
 
 /** How much of the sky's light a wall keeps at the foot of a lane as wide as its houses are high, or narrower (0.3 to 0.4 by its geometry). */
 const LEAST = 0.4;

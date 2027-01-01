@@ -21,8 +21,8 @@ import { oasisGreen } from "./campOasis";
 import { GALILEE_HILLS, HILLS_MOIST, galileeHills } from "./plantScatter";
 import { inRift as inRiftAt, riverTest } from "./terrain";
 import { METER } from "./models";
-import { stageGround } from "./stages";
-import { tableauGround, wildGround } from "./tableau";
+import { stageGround, stageSpots } from "./stages";
+import { tableauGround, tableauSpots, wildGround } from "./tableau";
 import { taleGround } from "./tales";
 import { gabaonGround } from "./gabaon";
 import { floodGround } from "./floodSpots";
@@ -165,6 +165,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z) || ninevehWater.keepOut(x, z) || riversides.keepOut(x, z) || wild(x, z),
     wayDistance: (x, z) => countryside.wayDistance(x, z),
     onStage: (x, z) => onStage(x, z),
+    clearings: [...stageSpots(terrain.project), ...tableauSpots(terrain.project)],
     project: terrain.project,
   });
   own(farmland);

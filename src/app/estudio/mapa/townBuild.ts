@@ -18,6 +18,7 @@ import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } 
 import { cityRiver, cityWaterside } from "./cityRiver";
 import { ACROPOLIS_FOOT, ACROPOLIS_TOP, ANTONIA_FOOT, AVENUE_GATE, AVENUE_PIECE, COURT_LEVEL, courtFlights, courtStairs, GATED, LEVEL_COURT, mountStairs, poolEdge, wilsonFootprint } from "./monuments";
 import { hullOf } from "./roadRoute";
+import { SPOTS } from "./stageSpots.mjs";
 import { inSea, precinctPart } from "./cityWorks";
 import { riversideOf } from "./riversides";
 import { overgrown, ruinSteps, stoodBefore } from "./townRuins";
@@ -1629,7 +1630,16 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         walkers.push({ inst: model(random() < 0.65 ? "sheep" : "goat", x, z, heading), heading, speed: 0.25 * METER, poly: null, home: [fx, fz], range: 30 * METER, wait: random() * 6 });
       }
       // Their fold of stacked stones for the night, close by.
-      if (f === 0 && !ctx.waterAt(fx + 30 * METER, fz) && !onExit(fx + 30 * METER, fz, 10 * METER)) model("sheepfold", fx + 30 * METER, fz, random() * Math.PI);
+      if (f === 0 && !ctx.waterAt(fx + 30 * METER, fz) && !onExit(fx + 30 * METER, fz, 10 * METER)) {
+        const turn = random() * Math.PI;
+        // Not where an account is staged: Betel's stood behind the stairway of
+        // Jacob's dream, and its wall shone through the steps.
+        const staged = Object.values(SPOTS).some(({ at }) => {
+          const [x, z] = ctx.project(at[0], at[1]);
+          return Math.hypot(x - fx - 30 * METER, z - fz) < 90 * METER;
+        });
+        if (!staged) model("sheepfold", fx + 30 * METER, fz, turn);
+      }
     }
     // The well outside the first gate (or in the middle of a village), where
     // the women draw water, a trough beside it.
