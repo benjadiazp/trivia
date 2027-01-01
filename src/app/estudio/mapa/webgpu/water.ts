@@ -72,7 +72,7 @@ import { LAKES, LAKE_RAISE, drawnSea, jonswap, justCutFar, seaWeatherAt, setSeaW
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { weatherUniforms } from "../weather";
-import { shared, sharedTexture, skyAt } from "./common";
+import { RIM, shared, sharedTexture, skyAt } from "./common";
 import { inRift } from "../lakes";
 import { watersSeen } from "./waterSeen";
 import { PICTURE as WAKE_PICTURE, wakeUniforms } from "../wakes"; // [wakes hook, row 32]
@@ -848,7 +848,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       });
       // Fades into the sky at the edges of the map, like the land.
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));
-      const edge = smoothstep(0, 0.06, min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4)));
+      const edge = smoothstep(...RIM, min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4)));
       // ?depurar: one part of the shading alone (water.view = 1 under, 2 sky, 3 foam,
       // 4 whitecaps, 5 breakers, 6 wash, 7 shore distance, 8 shallows picture,
       // 9 the far sea: slicks red, gusts green, shelf blue; 10 the wakes' picture: foam red, raised green, sunk blue).

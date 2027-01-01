@@ -98,7 +98,7 @@ import { weatherGround } from "./weather";
 import { wadiWater } from "./wadis";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
-import { cloudDensity, drawnScale, hash, noise, parting, reliefOn, shadeStrength, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
+import { RIM, cloudDensity, drawnScale, hash, noise, parting, reliefOn, shadeStrength, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGroundFactor, giGroundPixel } from "./gi"; // [gi hook, row 48]
 import { OASIS_BEND } from "../campOasis";
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
@@ -117,6 +117,8 @@ export const groundView = uniform(0).setGroup(renderGroup);
 export const soilTune = uniform(new THREE.Vector4(1, 1, 1, 1)).setGroup(renderGroup);
 /** The least brightness of the far land seen from low (linear light): dark woods under a clear sky. */
 const FAR_LAND = 0.075;
+/** And of bare earth there, told by the photo's brown: as dark as woods, a plain (Sinar) ended in a black band under the sky. */
+const FAR_EARTH = 0.15;
 /**
  * How much of that lift, by the camera's height (world units): all of it near
  * the ground, none from 3 km up, and most again where countries are seen
@@ -128,6 +130,8 @@ const farFromLow: N = uniform(0).setGroup(renderGroup).onRenderUpdate(((frame: {
   const up = frame.camera?.matrixWorld.elements[13] ?? 1;
   return 1 - THREE.MathUtils.smoothstep(up, 0.05, 0.3) + 0.8 * THREE.MathUtils.smoothstep(up, 3, 8);
 }) as never);
+/** The least brightness of brown land now: bare earth's from low, the woods' from high up, where the map keeps its own darks. */
+const farEarth: N = uniform(FAR_LAND).setGroup(renderGroup).onRenderUpdate(((frame: { camera?: THREE.Camera }) => THREE.MathUtils.lerp(FAR_EARTH, FAR_LAND, THREE.MathUtils.smoothstep(frame.camera?.matrixWorld.elements[13] ?? 1, 0.05, 0.3))) as never);
 // All tiles see the same town list and soil values. Share their buffers
 // across draws, as the lookup grids below already do.
 export const TOWN_ZONES = 32;
@@ -403,9 +407,10 @@ const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.gr
  * key light's cascaded shadows (shadows.ts), which darken only the light
  * from the sun (or moon): the sky's light stays. `hole`: a box not
  * drawn (the wide map under the detailed one); `under`: a finer level whose
- * loaded tiles this one leaves to it.
+ * loaded tiles this one leaves to it. `rim`: the box the map ends at, and
+ * the horizon's colour now, which the ground goes into there.
  */
-export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; photo?: boolean; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean; layers?: () => { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null } | null }) {
+export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; photo?: boolean; hole?: { min: [number, number]; max: [number, number] }; rim?: { min: [number, number]; max: [number, number]; horizon: THREE.Color }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean; layers?: () => { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null } | null }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
   // `perTile`: one material for every streamed tile of both levels, each mesh
   // bringing its own pictures and its own hole (`userData.ground`, read per object). Building
@@ -598,7 +603,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const flat: N = max(photo.mul(level), vec3(0.0004)).toVar();
         const hue: N = sqrt(flat).toVar();
         const lum: N = dot(flat, vec3(0.3, 0.59, 0.11)).toVar();
-        const lifted = hue.mul(sqrt(lum.mul(lum).add(FAR_LAND * FAR_LAND)).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
+        const least: N = mix(FAR_LAND, farEarth, smoothstep(1.03, 1.2, hue.r.div(max(hue.g, 0.001))));
+        const lifted = hue.mul(sqrt(lum.mul(lum).add(least.mul(least))).div(dot(hue, vec3(0.3, 0.59, 0.11)))).mul(cloudLight);
         const dark = smoothstep(0.05, 0.15, lum).oneMinus();
         const land = max(float(1).sub(max(water, sea)), step(2 * METER, world.y));
         color.assign(mix(color, lifted.div(level), fromLow.mul(land).mul(dark)));
@@ -1334,7 +1340,17 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // Bare rock before the plants (creation.ts, life.ts `barren`): no green.
     const lum = color.dot(vec3(0.3, 0.59, 0.11));
     color.assign(mix(color, vec3(lum.mul(0.85), lum.mul(0.8), lum.mul(0.74)), barren));
-    return vec4(color.mul(u.tint), 1);
+    const shown: N = color.mul(u.tint).toVar();
+    // The end of the map goes into the horizon's colour of the hour, as the
+    // sea does. (The colour painted there is a fixed one, and lit: a white
+    // ragged border against any sky but noon's.)
+    if (opts.rim) {
+      const { min: a, max: b, horizon } = opts.rim;
+      const e: N = ground.sub(vec2(...a)).div(vec2(b[0] - a[0], b[1] - a[1]));
+      const inner = min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4));
+      shown.assign(mix(shared({ value: horizon }, horizon), shown, smoothstep(...RIM, inner)));
+    }
+    return vec4(shown, 1);
   })();
   return m;
 }

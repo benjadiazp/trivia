@@ -22,6 +22,9 @@ export type N = any;
  */
 export const shared = <T>(u: { value: T }, initial: T): N => uniform(initial as N).setGroup(renderGroup).onRenderUpdate(() => u.value as N);
 
+/** Where the end of the map goes into the horizon's colour: shares of its width from its edge. The land's (ground.ts) and the sea's (water.ts) alike, or it stood out past the land. */
+export const RIM: [number, number] = [0.006, 0.055];
+
 // A texture not made yet (the roads' masks, the clouds) is read as this
 // until it is: one transparent black texel.
 // Filtered, as all the real ones are (the clouds, the fields' mask, the

@@ -542,7 +542,7 @@
       ]
     },
     "sarepta": {
-      "at": [33.45504, 35.29631], "facing": 45, "bare": 7, "looks": [[0, 0, 1], [1, 2, 0]],
+      "at": [33.45504, 35.29631], "facing": 45, "bare": 7, "wild": 110, "looks": [[0, 0, 1], [1, 2, 0]],
       "cast": [
         {"model": "elias", "x": -1.0, "z": 0, "face": 85, "clip": "idle"},
         {"model": "townswoman", "x": 0.85, "z": 0.1, "face": 265, "clip": "carry"},

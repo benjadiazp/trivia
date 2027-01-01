@@ -191,6 +191,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   });
 
   // Seas first, then lands, deserts, lakes and rivers.
+  /** The second spot of a sea named at two: only where the first is not in view (the mar Grande stood twice in one view). */
+  const SAME_SEA: Record<string, string> = { "mar-grande-este": "mar-grande" };
   const FEATURE_RANK = { sea: 4, region: 3, desert: 2, lake: 1, river: 0 };
 
   // Painted again once the page's fonts are in (the first pictures may have
@@ -715,6 +717,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     // Seas, lakes, rivers, deserts and lands. "lead": the lands and rivers
     // that fill the view, before the lesser towns; a land's name may cover a
     // few of their dots then, a river's may not (its own line is there).
+    const seasNamed = new Set<string>();
     const placeFeatures = (lead: boolean) => {
       for (const { f, key } of featureOrder) {
         if (led.has(f)) continue;
@@ -723,7 +726,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         const sprite = labels.sprite(key, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
         if (lead && !(sprite && fills(FEATURE_KM[f.feature.id] ?? 0, sprite.w))) continue;
         // Not twice: Galilea the land under Galilea the territory.
-        const free = !named.has(f.feature.name);
+        const free = !named.has(f.feature.name) && !seasNamed.has(SAME_SEA[f.feature.id]);
         const was = shifts.get(f) ?? 0;
         let dy: number | undefined;
         if (free && sprite)
@@ -748,6 +751,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
             break;
           }
         const show = dy !== undefined;
+        if (show) seasNamed.add(f.feature.id);
         if (lead && !show) continue;
         if (lead) {
           led.add(f);
@@ -878,7 +882,10 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         const sprite = labels.sprite(`n|${name}`, () => textSpec(name, spanLook(styles.feature, "nation")));
         screenOf(controls.target);
         const half = sprite ? (sprite.w / 2) * TERRITORY_SCALE : 0;
-        const dy = sprite ? HERE_AT.find((d) => groundIs(here, sx, sy + d * u, w, h) && takeName(sx - half, sy + (d - 15) * u, sx + half, sy + (d + 15) * u)) : undefined;
+        const fits = (d: number, dry: boolean) => groundIs(here, sx, sy + d * u, w, h) && !(dry && overWater(sx, sy + d * u, half, w, h)) && takeName(sx - half, sy + (d - 15) * u, sx + half, sy + (d + 15) * u);
+        // On dry land if it can. An empire's name not at all otherwise: by
+        // Troas, «Imperio romano» lay across the sea with its middle on an islet.
+        const dy = sprite ? HERE_AT.find((d) => fits(d, true)) ?? (EMPIRES.has(here) ? undefined : HERE_AT.find((d) => fits(d, false))) : undefined;
         if (sprite && dy !== undefined) queue(controls.target, sprite, 0, dy * u, 1, TERRITORY_SCALE);
       }
     }
