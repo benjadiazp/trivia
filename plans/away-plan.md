@@ -338,3 +338,10 @@ waits for the owner. The list must not be filled again with polish.
     town's (`townNight` in sky.ts). The near ground's night is a little less blue.
   - The blue smear behind Babilonia: the wide map's rivers are strokes of atlas
     blue in the photo. From low they are now the colour of far water.
+  - Merged: the herd of the gerasenos (`jesus` 11, which was the plain map: a new
+    scene, swine.ts) and eight scenes of Jesús, Pablo and Jonás filmed again
+    (stories.md). Left: the embrace at Mileto still passes an arm through a
+    shoulder (hidden by the angle), the sandbank of Malta is a plain patch, the
+    Greek man's blue cloak keeps its holes (his skin and his cloak are nearly one
+    colour in the model's picture). Seen once and not explained: `jesus` 11 opened
+    straight on a cold page had no Jesús at second 3, and green discs on the beach.
