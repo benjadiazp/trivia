@@ -2449,10 +2449,12 @@ seen again in stills at those seconds.
     6.4 in `jesus` 10, with the whole herd in sight 5.5.
   - The drawn lake is a hand deep for some 20 m off this shore and looks like
     wet sand there, so the bluff stands out into it (`OUT`).
-- **`pablo-3` 10**: the embrace is filmed from behind the elder. Pablo's arm goes
-  over his shoulder and through his cloak, which from the side was a
-  stump. The third head is out from between theirs. The elder is another model:
-  the light blue over `greek-man`'s cloak left its specks and holes in sight.
+- **`pablo-3` 10**: the embrace is filmed from behind the elder. Pablo's arm still
+  goes through his shoulder, which from the side was a stump: the angle hides
+  it, nothing else. The third head is out from between theirs. The elder is
+  another model: why `greek-man` in light blue had white specks and holes wasn't
+  looked for (probably how the clothes are painted, webgpu/dress.ts), and he can
+  still be seen so elsewhere.
 - **`pablo-2` 12**: Áquila, Priscila and Pablo at work in one picture (Hechos 18:3). The leather
   hangs further out, clear of Pablo's knee, which came through it.
 - **`pablo-1` 3**: from 8.2 s Pablo, Sergio Paulo on his seat and Bar-Jesús
@@ -2463,10 +2465,10 @@ seen again in stills at those seconds.
 - **`pablo-roma` 7 and 8**: the dark of the hold stood up to her rail, over the
   deck: the black slab. The «ribbon of foam» was her own side that had
   fallen away, awash, with its pale strake and its jagged cut: it sinks now. The bank has the sea's
-  colour under the water and wet sand at its top, so nothing cuts it
-  straight. Pablo is followed as he comes up the beach.
+  colour under the water and wet sand at its top, so its edge is uneven
+  and dark, no longer a straight cut; it is still a plain patch of sand. Pablo is followed as he comes up the beach.
 - **`pablo-roma` 14**: nobody stands between the camera and Pablo.
-- **`jesus` 18**: the name of whoever rides (the clip `ride`, also María's) stands at a
+- **`jesus` 18**: the name of whoever rides (the clips `ride` and `cradle`, María's on the way to Egipto) stands at a
   rider's height, not a standing man's (`bodyOf`, gaze.ts).
 - **`jonas` 1**: the shot goes with Jonás, not with the ship, and from a side where
   no rope crosses him as he is lifted over the rail (Jonás 1:15).

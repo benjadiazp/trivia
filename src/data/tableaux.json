@@ -1442,7 +1442,7 @@
         {"model": "jesus", "x": 0, "z": 9, "face": -23, "clip": "talk", "show": [8.8, 99]},
         {"model": "endemoniado", "x": -13, "z": 29, "face": 147, "clip": "run", "to": [-0.72, 10.95], "t": [0, 4.5], "show": [0, 4.5]},
         {"model": "endemoniado", "x": -0.72, "z": 10.75, "face": 157, "clip": "kneel", "show": [4.5, 8.8]},
-        {"model": "endemoniado-sano", "x": -0.66, "z": 10.6, "face": 157, "clip": "sit-ground", "show": [8.8, 99]},
+        {"model": "endemoniado-sano", "x": -0.66, "z": 10.6, "up": -0.08, "face": 157, "clip": "sit-ground", "show": [8.8, 99]},
         {"model": "pedro", "x": 1.5, "z": 6.9, "face": -20, "clip": "look"},
         {"model": "juan-apostol", "x": -1.3, "z": 6.3, "face": 5, "clip": "idle"},
         {"model": "israelite-fisherman", "x": 0.3, "z": 5.3, "face": -8, "clip": "look"},

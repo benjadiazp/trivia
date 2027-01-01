@@ -283,7 +283,8 @@
     },
     "endemoniado-sano": {
       "base": "israelite-fisherman",
-      "looks": [{"tunic": "#d9cdb2", "mantle": "#6f5b45", "belt": "#7a5a3c"}]
+      "looks": [{"tunic": "#d9cdb2", "mantle": "#6f5b45", "belt": "#7a5a3c"}],
+      "wears": [{"piece": "longHair", "colour": "#1d1510"}]
     },
     "belsasar": {
       "base": "merchant",

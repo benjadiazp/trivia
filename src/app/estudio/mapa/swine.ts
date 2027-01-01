@@ -99,9 +99,9 @@ const PIGS = Array.from({ length: HERD }, (_, i) => {
 const TONES = ["#4b3d33", "#5e4b3c", "#39302b", "#6f594a", "#847062", "#54433a"].map((h) => new THREE.Color(h));
 /** Those who tended them: where they stand, and where they run to. */
 const KEEPERS: { model: string; from: [number, number]; to: [number, number] }[] = [
-  { model: "israelite-shepherd", from: [-61, 4], to: [-73, 30] },
-  { model: "israelite-farmer", from: [-63.5, 7], to: [-75, 34] },
-  { model: "greek-man", from: [-59.5, 8], to: [-71, 36] },
+  { model: "israelite-shepherd", from: [-59.5, -8], to: [-73, 12] },
+  { model: "israelite-farmer", from: [-61.5, -5], to: [-74, 17] },
+  { model: "greek-man", from: [-58.5, -3], to: [-71, 21] },
 ];
 
 export function createSwine(ctx: StoryContext): Act {
